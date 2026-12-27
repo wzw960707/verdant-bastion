@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
-import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
+import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Smartphone} from 'lucide-react'
 import {type Battle} from '../game/battle'
 import {type Reward,settle} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
@@ -58,10 +58,8 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  }
  function locate(clientX:number,clientY:number){
  const r=canvas.current!.getBoundingClientRect()
- const vertical=window.innerHeight>window.innerWidth
- const x=vertical?(clientY-r.top)/r.height:(clientX-r.left)/r.width
- const y=vertical?(r.right-clientX)/r.width:(clientY-r.top)/r.height
- return cellAt(x*W,y*H)
+ if(!r.width||!r.height)return null
+ return cellAt((clientX-r.left)/r.width*W,(clientY-r.top)/r.height*H)
  }
  function place(a:Aim|null){
  if(!a||!b.playable)return
@@ -223,6 +221,9 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
  {win&&l.mode==='story'&&l.index<47&&<button className="gold" onClick={()=>play(makeLevel('story',l.index+1))}>下一关<ChevronRight/></button>}</div></div>
  </Pop>}
+ {window.innerHeight>window.innerWidth&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
+ <div className="orientationCard"><Smartphone size={76} aria-hidden="true"/><h2>请横屏游玩</h2><p>战斗需要横屏来完整展示五行战线和触控操作。旋转设备后即可继续守护树心。</p><button className="gold" onClick={home}><House/>返回家园</button></div>
+ </div>}
  </div>
 }
 

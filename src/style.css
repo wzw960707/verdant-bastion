@@ -105,7 +105,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .pop.wide{width:918px}
 .pop p{margin:14px 0 22px}
 .pop h3{text-align:center}
-.close{position:absolute;right:-18px;top:-20px;width:62px;height:62px;background:linear-gradient(#bf7549,#9a4033)}
+.close{position:absolute;z-index:2;right:-18px;top:-20px;width:62px;height:62px;background:linear-gradient(#bf7549,#9a4033)}
 .fancy{text-align:center;margin-bottom:30px;position:relative;display:flex;align-items:center;justify-content:center;gap:21px}
 .fancy:before,.fancy:after{content:"";display:block;width:86px;height:2px;background:linear-gradient(90deg,transparent,#ebcb71)}
 .fancy:after{transform:rotate(180deg)}
@@ -250,4 +250,233 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .ware{height:458px}
 .ware p{font-size:21px;min-height:65px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Compact screens use the page as a real document. The illustrated 1600 × 940
+   frame remains the desktop presentation and the battle viewport, while hub
+   pages reflow into touch-sized cards and a scrollable column. */
+@media (max-width:1099px){
+ html,body,#root{overflow:hidden}
+ .game.hubMode{position:fixed;inset:0;width:100vw;height:100dvh;transform:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain}
+ .game.hubMode .hub{position:relative;inset:auto;width:100%;height:auto;min-height:100dvh;overflow:visible}
+ .game.hubMode .haven{position:absolute;inset:0;width:100%;height:100%;min-height:100dvh;object-fit:cover}
+ .homeView{position:relative;inset:auto;min-height:100dvh;height:auto;padding:14px 12px 122px;display:flex;flex-direction:column;gap:15px}
+ .homeView>.top{position:relative;inset:auto;width:100%;height:auto;min-height:58px;display:flex;flex-wrap:wrap;gap:8px;z-index:1}
+ .homeView>.top>.icon{width:52px!important;height:52px!important}
+ .homeView>.top h1{font-size:30px;letter-spacing:3px}
+ .homeView>.top small{font-size:10px;letter-spacing:2px}
+ .homeView>.top .currencies{order:3;flex:1 1 100%;margin-left:0;gap:8px}
+ .homeView>.top .currencies span{flex:1;min-width:0;justify-content:center;padding:5px 8px;font-size:19px}
+ .homeView>.top .currencies .icon{width:28px!important;height:28px!important}
+ .homeView>.top .round{width:52px;height:52px}
+ .modeNav{position:relative;inset:auto;order:1;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .modeLink{width:auto;height:78px;min-width:0;padding:5px 8px;border-radius:22px;font-size:18px;gap:4px;justify-content:flex-start;overflow:hidden}
+ .modeLink .icon{width:49px!important;height:49px!important;margin-right:1px}
+ .modeLink>div{min-width:0;text-align:left}
+ .modeLink small{font-size:12px;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .modeLink>svg{width:18px;height:18px;margin-left:auto}
+ .welcome{position:relative;inset:auto;order:2;width:100%;display:flex;align-items:center;margin:0}
+ .party{width:100%;justify-content:center;padding:0 10px;margin-bottom:-4px}
+ .party .portrait{width:31vw!important;height:31vw!important;max-width:132px;max-height:132px}
+ .party .portrait:nth-child(2){margin:0 -9vw}
+ .welcome .gold{width:100%;min-width:0;min-height:60px;font-size:25px;letter-spacing:2px}
+ .welcome .gold .icon{width:50px!important;height:50px!important}
+ .welcome p{margin-top:9px;font-size:15px;line-height:1.4;letter-spacing:.5px;text-align:center}
+ .seasonLink{position:relative;inset:auto;order:3;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .seasonLink button{min-width:0;min-height:98px;gap:2px}
+ .seasonLink button .icon{width:62px!important;height:62px!important}
+ .seasonLink span{max-width:100%;padding:4px 10px;font-size:16px;overflow:hidden;text-overflow:ellipsis}
+ .menu{position:fixed;z-index:25;left:0;right:0;bottom:0;width:100%;height:auto;min-height:104px;padding:6px 4px;border-radius:24px 24px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;overflow:hidden}
+ .menu button{width:auto;min-width:0;gap:0;font-size:12px;line-height:1.1;letter-spacing:0}
+ .menu button .icon{width:40px!important;height:40px!important}
+ .menu button+button:before{display:none}
+ .menu i{width:14px;height:14px;top:1px;right:18%}
+
+ .hub.inside{min-height:100dvh;padding-bottom:14px}
+ .hub.inside .top{position:sticky;z-index:8;top:0;left:auto;right:auto;width:100%;height:auto;min-height:66px;padding:9px 12px;margin:0;background:linear-gradient(180deg,#123a34f5,#123a34d9 78%,transparent);gap:8px}
+ .hub.inside .top .round{width:50px;height:50px}
+ .hub.inside .top h2{font-size:26px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hub.inside .top .currencies{margin-left:auto;gap:5px;min-width:0}
+ .hub.inside .top .currencies span{min-width:0;padding:4px 7px;font-size:16px}
+ .hub.inside .top .currencies .icon{width:25px!important;height:25px!important}
+ .hub.inside .page{position:relative;inset:auto;width:auto;height:auto;min-height:0;margin:5px 10px 12px;animation:rise .28s}
+ .hub.inside .page>.split,.hub.inside .split{height:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .hub.inside .split>section{min-width:0;min-height:0}
+ .hub.inside .panel{padding:18px 14px;border-width:3px;border-radius:23px}
+ .hub.inside h2{font-size:27px}
+ .hub.inside h3{font-size:22px}
+ .hub.inside p{font-size:16px;line-height:1.5}
+ .hub.inside .row{min-width:0;flex-wrap:wrap}
+ .hub.inside .row.between{gap:9px}
+ .hub.inside .round{width:50px;height:50px}
+ .hub.inside .stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+ .hub.inside .stages .stage{height:178px;min-width:0;padding-top:16px;gap:5px}
+ .hub.inside .stages .stage .portrait{width:82px!important;height:82px!important}
+ .hub.inside .stages .stage .icon{width:67px!important;height:67px!important}
+ .hub.inside .stage b{font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hub.inside .stage>span:first-child{font-size:14px}
+ .hub.inside .details{gap:11px}
+ .hub.inside .details .gold{width:100%;align-self:stretch}
+ .hub.inside .tabs{gap:5px;flex-wrap:wrap;overflow:visible}
+ .hub.inside .tabs button{flex:1 1 auto;min-height:46px;padding:5px 10px;font-size:16px}
+ .hub.inside .scroll{max-height:none;overflow:visible;padding:2px 0 4px}
+ .hub.inside .listItem{gap:9px;padding:12px 10px;margin-bottom:10px;font-size:16px}
+ .hub.inside .listItem>.icon{width:44px!important;height:44px!important}
+ .hub.inside .listItem>.btn,.hub.inside .listItem>.gold{font-size:15px;min-height:46px;padding:5px 9px}
+ .hub.inside .rosterGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 7px;margin:15px 0}
+ .hub.inside .rosterGrid .gcard{width:100%;height:132px;min-width:0}
+ .hub.inside .rosterGrid .gcard .portrait{width:84px!important;height:84px!important}
+ .hub.inside .rosterGrid .gcard b{font-size:14px}
+ .hub.inside .heroHead{align-items:center;flex-direction:column;text-align:center;gap:6px}
+ .hub.inside .heroHead .portrait{width:140px!important;height:140px!important}
+ .hub.inside .heroHead h2{font-size:27px}
+ .hub.inside .heroInfo .attributes{font-size:16px;gap:5px;padding:9px 5px}
+ .hub.inside .heroInfo .attributes svg{width:20px;height:20px}
+ .hub.inside .mobGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;margin:14px 0}
+ .hub.inside .mobGrid .stage{height:137px;min-width:0;gap:2px}
+ .hub.inside .mobGrid .stage .portrait{width:70px!important;height:70px!important}
+ .hub.inside .mobGrid .stage b{font-size:13px}
+ .hub.inside .bestiary .challenge .portrait{width:180px!important;height:180px!important}
+ .hub.inside .challenge{padding:22px 16px;gap:12px}
+ .hub.inside .challenge .gold,.hub.inside .challenge>.btn{width:100%}
+ .hub.inside .previewMob{width:100%;max-width:100%;gap:0;justify-content:center;overflow:hidden}
+ .hub.inside .previewMob .portrait{width:clamp(64px,12vw,105px)!important;height:clamp(64px,12vw,105px)!important}
+ .hub.inside .eventCenter{height:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .hub.inside .eventArchive{height:330px;padding:17px 12px}
+ .hub.inside .eventArchive h2,.hub.inside .eventPoster h2{font-size:25px}
+ .hub.inside .eventArchive p,.hub.inside .eventDetail p{font-size:15px}
+ .hub.inside .eventCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+ .hub.inside .eventCard{min-height:118px;padding:12px 4px 6px}
+ .hub.inside .eventCard .icon{width:45px!important;height:45px!important}
+ .hub.inside .eventCard b{font-size:15px}
+ .hub.inside .eventCard small{font-size:11px}
+ .hub.inside .eventDetail{padding:16px 12px}
+ .hub.inside .eventPoster{gap:9px;padding:10px}
+ .hub.inside .eventOrb{width:76px;height:76px}
+ .hub.inside .eventOrb .icon{width:56px!important;height:56px!important}
+ .hub.inside .eventFacts{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .hub.inside .eventFacts span{font-size:12px;padding:7px 5px}
+ .hub.inside .eventEnemies{flex-wrap:wrap;justify-content:center;gap:4px;padding:8px}
+ .hub.inside .eventEnemies>b{flex:1 0 100%;margin-right:0;text-align:left}
+ .hub.inside .eventEnemies .portrait{width:56px!important;height:56px!important}
+ .hub.inside .eventEnemies .portrait:last-child{width:68px!important;height:68px!important}
+ .hub.inside .eventSubgrid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .hub.inside .garden,.hub.inside .store{padding:18px 12px}
+ .hub.inside .garden>.row:first-child,.hub.inside .store>.row:first-child{align-items:flex-start}
+ .hub.inside .garden .tabs{margin-top:14px}
+ .hub.inside .garden .tabs button{font-size:14px}
+ .hub.inside .plots,.hub.inside .wares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+ .hub.inside .plot,.hub.inside .ware{height:auto;min-height:235px;padding:12px 7px;gap:8px}
+ .hub.inside .plot .plant{height:92px}
+ .hub.inside .plot .plant .icon{width:78px!important;height:78px!important}
+ .hub.inside .plot h3,.hub.inside .ware h3{font-size:17px;text-align:center}
+ .hub.inside .plot p,.hub.inside .ware p{font-size:13px;min-height:0;text-align:center}
+ .hub.inside .ware>.icon{width:83px!important;height:83px!important}
+ .hub.inside .ware .gold,.hub.inside .ware .btn{min-height:46px;width:100%;padding:5px 4px;font-size:14px;white-space:normal}
+ .hub.inside .taskList .listItem{align-items:flex-start}
+ .hub.inside .taskList .listItem>.gold{margin-left:auto}
+ .scrim{position:absolute;z-index:40;padding:10px;overflow:auto;place-items:start center}
+ .pop,.pop.wide{width:min(100%,680px);max-height:calc(100dvh - 20px);overflow:auto;padding:25px 16px 20px;border-radius:24px}
+ .pop h2{font-size:27px}
+ .close{right:3px;top:3px;width:50px;height:50px}
+ .pop p{font-size:16px}
+ .guideBody{height:auto;max-height:none;padding:0;overflow:visible}
+ .guideBody .row{gap:6px;flex-wrap:wrap}
+ .guideBody .row.center .portrait{width:82px!important;height:82px!important}
+ .options label{gap:8px;padding:14px 2px;font-size:16px}
+ .options input{width:42%;height:30px}
+ .options strong{width:52px;font-size:15px}
+ .orientationCard .gold{min-width:220px;margin:20px auto 0}
+}
+
+@media (max-width:1099px) and (orientation:landscape) and (max-height:620px){
+ .homeView{padding:8px 14px 82px;gap:8px}
+ .homeView>.top{min-height:50px;flex-wrap:nowrap;align-items:center}
+ .homeView>.top>.icon{width:43px!important;height:43px!important}
+ .homeView>.top h1{font-size:26px}
+ .homeView>.top .currencies{order:initial;flex:0 1 auto;margin-left:auto}
+ .homeView>.top .currencies span{font-size:16px}
+ .homeView>.top .round{width:45px;height:45px}
+ .modeNav{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+ .modeLink{height:64px;border-radius:18px;padding:4px;font-size:14px}
+ .modeLink .icon{width:37px!important;height:37px!important}
+ .modeLink small{font-size:10px}
+ .welcome{display:grid;grid-template-columns:minmax(0,1fr) 235px;column-gap:12px;align-items:center}
+ .party{grid-row:span 2;padding:0}
+ .party .portrait{width:17vw!important;height:17vw!important;max-width:100px;max-height:100px}
+ .party .portrait:nth-child(2){margin:0 -5vw}
+ .welcome .gold{font-size:21px;min-height:53px}
+ .welcome .gold .icon{width:42px!important;height:42px!important}
+ .welcome p{font-size:13px;margin-top:4px}
+ .seasonLink{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .seasonLink button{min-height:72px;flex-direction:row}
+ .seasonLink button .icon{width:46px!important;height:46px!important}
+ .seasonLink span{font-size:14px;padding:3px 8px}
+ .menu{min-height:70px;height:70px;border-radius:18px 18px 0 0;padding:3px}
+ .menu button{font-size:11px}
+ .menu button .icon{width:31px!important;height:31px!important}
+ .hub.inside .top{min-height:56px;padding:5px 10px}
+ .hub.inside .top .round{width:44px;height:44px}
+ .hub.inside .top h2{font-size:23px}
+ .hub.inside .page{margin:4px 10px 10px}
+ .hub.inside .page>.split,.hub.inside .split{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .hub.inside .split.tasks,.hub.inside .split.season,.hub.inside .split.bestiary{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+ .hub.inside .panel{padding:13px 12px;border-radius:19px}
+ .hub.inside h2{font-size:23px}
+ .hub.inside p{font-size:14px}
+ .hub.inside .stages{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .hub.inside .stages .stage{height:145px;padding-top:11px}
+ .hub.inside .stages .stage .portrait{width:56px!important;height:56px!important}
+ .hub.inside .stages .stage .icon{width:48px!important;height:48px!important}
+ .hub.inside .stages .stage>div{gap:2px}
+ .hub.inside .stages .stage>div .icon{width:18px!important;height:18px!important}
+ .hub.inside .stage b{font-size:12px}
+ .hub.inside .stage>span:first-child{font-size:11px}
+ .hub.inside .rosterGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .hub.inside .rosterGrid .gcard{height:112px}
+ .hub.inside .rosterGrid .gcard .portrait{width:67px!important;height:67px!important}
+ .hub.inside .rosterGrid .gcard b{font-size:11px}
+ .hub.inside .heroHead{flex-direction:row;text-align:left}
+ .hub.inside .heroHead .portrait{width:105px!important;height:105px!important}
+ .hub.inside .mobGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .hub.inside .mobGrid .stage{height:108px}
+ .hub.inside .mobGrid .stage .portrait{width:52px!important;height:52px!important}
+ .hub.inside .eventCenter{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+ .hub.inside .eventArchive{height:calc(100dvh - 72px)}
+ .hub.inside .eventCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hub.inside .eventSubgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hub.inside .plots,.hub.inside .wares{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* The battle keeps a uniform world scale on short landscape screens. The
+   controls gain physical touch area without changing the renderer's 1600 × 940
+   coordinate system, so pointer-to-cell conversion stays exact. */
+@media (max-width:1099px) and (orientation:landscape) and (max-height:620px){
+ .game.battleMode .battleTop{left:20px;right:20px;top:12px;height:108px;gap:12px}
+ .game.battleMode .battleTop>.round,.game.battleMode .topright>.round{width:105px;height:105px}
+ .game.battleMode .stageTag{height:108px;min-width:300px;padding-inline:18px;font-size:24px}
+ .game.battleMode .stageTag span{font-size:26px}
+ .game.battleMode .stageTag .icon{width:27px!important;height:27px!important}
+ .game.battleMode .wave{left:548px;width:390px;height:94px;padding-inline:42px}
+ .game.battleMode .weather,.game.battleMode .speed{height:82px;padding-inline:13px;font-size:21px}
+ .game.battleMode .topright{gap:10px}
+ .game.battleMode .dock{left:22px;right:22px;bottom:10px;height:220px;padding-inline:16px;gap:10px;border-radius:38px}
+ .game.battleMode .energy{width:142px;height:210px}
+ .game.battleMode .energy .halo{width:112px;height:112px}
+ .game.battleMode .energy .icon{width:84px!important;height:84px!important}
+ .game.battleMode .energy strong{font-size:39px}
+ .game.battleMode .hand{gap:8px;margin-top:-7px}
+ .game.battleMode .gcard{width:120px;height:200px;border-radius:18px}
+ .game.battleMode .gcard .portrait{width:128px!important;height:128px!important}
+ .game.battleMode .gcard b{height:42px;font-size:19px}
+ .game.battleMode .cost{font-size:19px}
+ .game.battleMode .tools{gap:8px;margin-left:8px}
+ .game.battleMode .skill{font-size:19px}
+ .game.battleMode .skill span,.game.battleMode .skill i{width:78px;height:78px}
+ .game.battleMode .skill span .icon{width:62px!important;height:62px!important}
+ .game.battleMode .begin{width:230px;gap:10px}
+ .game.battleMode .gold.start{width:230px;height:122px;min-height:122px;font-size:29px}
+ .game.battleMode .gold.start .icon{width:52px!important;height:52px!important}
+ .game.battleMode .guideLink{font-size:18px}
+ .game.battleMode .fieldTip{top:678px;font-size:19px}
+}
 
