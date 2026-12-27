@@ -34,33 +34,154 @@ function button(page,name){
  return page.getByRole('button',{name:new RegExp(name)})
 }
 
-async function assertNoHorizontalOverflow(page,label){
- const metrics=await page.evaluate(()=>{
-  const visible=[...document.querySelectorAll('.hub .homeView,.hub .homeView *,.hub .page,.hub .page *')]
-   .filter(node=>{const style=getComputedStyle(node);const rect=node.getBoundingClientRect();return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0})
-  const overflow=visible.map(node=>({tag:node.tagName,cls:node.className?.toString?.()||'',rect:node.getBoundingClientRect().toJSON()}))
-   .filter(({rect})=>rect.left<-1||rect.right>innerWidth+1)
-  const game=document.querySelector('.game')
-  return {
-   viewportWidth:innerWidth,
-   documentWidth:document.documentElement.scrollWidth,
-   bodyWidth:document.body.scrollWidth,
-   gameWidth:game?.scrollWidth||0,
-   gameClientWidth:game?.clientWidth||0,
-   overflow:overflow.slice(0,8),
-  }
- })
- assert(metrics.documentWidth<=metrics.viewportWidth+1,`${label} document horizontal overflow ${JSON.stringify(metrics)}`)
- assert(metrics.bodyWidth<=metrics.viewportWidth+1,`${label} body horizontal overflow ${JSON.stringify(metrics)}`)
- assert(metrics.gameWidth<=metrics.gameClientWidth+1,`${label} game horizontal overflow ${JSON.stringify(metrics)}`)
- assert.equal(metrics.overflow.length,0,`${label} clipped horizontal element ${JSON.stringify(metrics.overflow)}`)
+const auditErrors = []
+let audited = 0
+
+// Inspect the active surface only. In particular, a modal is supposed to cover
+// the page behind it. All coordinates below are physical CSS pixels.
+async function auditLayout(page, label, selector) {
+  const root = page.locator(selector)
+  await root.waitFor()
+  const { errors, checked } = await root.evaluate(async surface => {
+    await document.fonts.ready
+    const animations = surface.getAnimations({ subtree: true })
+      .filter(a => a.effect?.getComputedTiming().endTime < Infinity)
+    await Promise.allSettled(animations.map(a => a.finished))
+
+    const errors = []
+    const tolerance = 1
+    const box = el => el.getBoundingClientRect()
+    const name = el => (el.tagName + (el.classList.length ? '.' + [...el.classList].join('.') : '') + ' ' +
+      (el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20)))
+    const rectText = r => [r.left, r.top, r.width, r.height].map(Math.round).join(',')
+    const withinX = (a, b) => a.left >= b.left - tolerance && a.right <= b.right + tolerance
+    const within = (a, b) => withinX(a, b) && a.top >= b.top - tolerance && a.bottom <= b.bottom + tolerance
+    const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+    const visible = el => {
+      const rect = box(el)
+      return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+    }
+    const all = [surface, ...surface.querySelectorAll('*')]
+      .filter(el => el instanceof HTMLElement || el instanceof SVGSVGElement)
+      .filter(visible)
+    // Compare siblings in a common scroll position, then reveal each control
+    // separately. Restore the player's place before exercising the next action.
+    const scrollers = all.filter(el => el.scrollHeight > el.clientHeight &&
+      ['scroll','auto'].includes(getComputedStyle(el).overflowY))
+    const offsets = scrollers.map(el => el.scrollTop)
+    scrollers.forEach(el => { el.scrollTop = 0 })
+
+    for (const el of [document.documentElement, document.body, document.querySelector('.game'), ...all]) {
+      if (el.clientWidth && el.scrollWidth > el.clientWidth + tolerance)
+        errors.push(name(el) + ' content width ' + el.scrollWidth + ' > ' + el.clientWidth)
+      const owner = el.parentElement?.closest('button')
+      if (owner && !within(box(el), box(owner)))
+        errors.push(name(el) + ' outside button ' + name(owner) + ' ' + rectText(box(el)))
+      if (!withinX(box(el), viewport)) errors.push(name(el) + ' outside viewport ' + rectText(box(el)))
+    }
+    const targets = all.filter(el => el.matches('button, input, h1, h2, h3, .welcome p'))
+    const rects = targets.map(box)
+    for (const [i, el] of targets.entries()) {
+      const rect = rects[i]
+      if (el.matches('button') && (rect.height < 40 || rect.width < 40))
+        errors.push(name(el) + ' small touch target ' + rectText(rect))
+      // Deliberate title/subtitle and icon/label groups are separate text nodes.
+      // A single label must fit on one line and be fully inside its control.
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      const lines = []
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const parts = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0)
+        if (parts.some(r => Math.abs(r.top - parts[0].top) > tolerance))
+          errors.push(name(el) + ' wrapped label ' + text.textContent.trim())
+        for (const r of parts) {
+          if (!withinX(r, rect)) errors.push(name(el) + ' text clipped ' + rectText(r))
+          lines.push(r.top + r.height / 2)
+        }
+      }
+      if (el.matches('h1,h2,h3,.welcome p') && Math.max(...lines) - Math.min(...lines) > rect.height / 3)
+        errors.push(name(el) + ' multiline title')
+      for (let j = 0; j < i; j++) {
+        const other = rects[j]
+        if (el.contains(targets[j]) || targets[j].contains(el)) continue
+        const dx = Math.min(rect.right, other.right) - Math.max(rect.left, other.left)
+        const dy = Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top)
+        if (dx > tolerance && dy > tolerance)
+          errors.push(name(el) + ' overlaps ' + name(targets[j]) + ' by ' + Math.round(dx) + '×' + Math.round(dy))
+      }
+    }
+
+    for (const el of targets) {
+      if (surface.matches('.hub.inside, .pop')) el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})
+      const rect = box(el)
+      if (!within(rect, viewport)) errors.push(name(el) + ' unreachable ' + rectText(rect))
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        if (parent.matches('.pop, .panel, .popHeader, .popBody, .page, .row, .tabs, .listItem, .menu, .modeNav, .dock, .battleTop, .stage, .plot, .ware') &&
+            !within(rect, box(parent))) errors.push(name(el) + ' outside ' + name(parent) + ' ' + rectText(rect))
+        if (parent === surface) break
+      }
+      // Midpoints avoid the transparent corners of circular buttons.
+      for (const [x, y] of [[.5,.5],[.1,.5],[.9,.5],[.5,.1],[.5,.9]]) {
+        const hit = document.elementFromPoint(rect.left + x * rect.width, rect.top + y * rect.height)
+        if (!el.contains(hit)) {
+          errors.push(name(el) + ' covered by ' + (hit ? name(hit) : 'viewport edge') + ' at ' + x + ',' + y)
+          break
+        }
+      }
+    }
+    scrollers.forEach((el, i) => { el.scrollTop = offsets[i] })
+    return { errors, checked: targets.length }
+  })
+  assert(checked > 0, label + ' empty audit')
+  if (errors.length) auditErrors.push(label + '\n' + errors.join('\n'))
+  audited += checked
 }
 
-async function assertDialogFits(page,label){
- const rect=await page.getByRole('dialog').boundingBox()
- assert(rect,`${label} dialog missing`)
- const width=page.viewportSize().width
- assert(rect.x>=-1&&rect.x+rect.width<=width+1,`${label} dialog clipped horizontally ${JSON.stringify(rect)}`)
+async function assertHome(page, label) {
+  await auditLayout(page, label + ' 主页', '.hub')
+  const layout = await page.locator('.homeView').evaluate(home => {
+    const rect = selector => home.querySelector(selector).getBoundingClientRect().toJSON()
+    const group = selector => [...home.querySelectorAll(selector)].map(el => el.getBoundingClientRect().toJSON())
+    return {
+      modes: group('.modeLink'), nav: rect('.modeNav'), menu: rect('.menu'), entries: group('.menu button'),
+      icons: group('.menu .icon'), labels: group('.menuShort, .menuLabel').filter(r => r.width),
+      story: rect('.welcome .gold'), subtitle: rect('.welcome p'), scroll: home.scrollHeight - home.clientHeight
+    }
+  })
+  const { modes, nav, menu, entries, icons, labels, story, subtitle } = layout
+  const same = (a,b) => Math.abs(a-b) <= 1
+  assert(layout.scroll <= 1, label + ' home requires scrolling')
+  assert.equal(modes.length, 5)
+  assert(same(modes[0].width, nav.width), label + ' featured mode should span both columns')
+  for (const i of [1,3]) {
+    const left = modes[i], right = modes[i+1]
+    assert(same(left.top, right.top) && same(left.width, right.width) &&
+      right.left - left.right >= 8 && left.top - modes[i-1].bottom >= 8 &&
+      same(left.left, nav.left) && same(right.right, nav.right), label + ' orphaned or cramped mode row')
+  }
+  assert(story.bottom + 6 <= subtitle.top && subtitle.bottom + 10 <= menu.top, label + ' campaign or subtitle obstructed')
+  assert.equal(entries.length, 7)
+  assert.equal(labels.length, 7)
+  entries.forEach((entry,i) => {
+    assert(same(entry.top, entries[0].top) && entry.width >= 44 && entry.height >= 48 &&
+      labels[i].top >= icons[i].bottom + 2 && labels[i].bottom <= menu.bottom, label + ' cramped menu item ' + i)
+  })
+}
+
+async function auditDialog(page,label,title) {
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  if (title) assert.equal(await dialog.locator('.fancy').innerText(), title)
+  await auditLayout(page, label, '.pop')
+  const outer = await dialog.boundingBox()
+  const close = await dialog.locator('.close').boundingBox()
+  const {width,height} = page.viewportSize()
+  assert(outer.x >= 0 && outer.y >= 0 && outer.x + outer.width <= width && outer.y + outer.height <= height,
+    label + ' dialog outside viewport')
+  assert(close.x >= outer.x && close.y >= outer.y + 4 && close.x + close.width <= outer.x + outer.width - 4 &&
+    close.y + close.height <= outer.y + outer.height, label + ' close button clipped')
 }
 
 async function assertControlFullyScrollable(page,control,label,click=false){
@@ -118,44 +239,203 @@ async function exerciseMobileBottomActions(page,label){
  await page.locator('.game').evaluate(e=>e.scrollTop=0)
 }
 
-async function exerciseHub(page,label){
- await assertNoHorizontalOverflow(page,`${label} home`)
- for(const popup of ['设置','战斗指南']){
-  await button(page,popup).first().click()
-  await page.getByRole('dialog').waitFor()
-  await assertDialogFits(page,`${label} ${popup}`)
-  await page.getByRole('button',{name:'关闭',exact:true}).click()
- }
- for(const pageName of hubPages){
-  await button(page,pageName).first().click()
-  await page.locator('.page').waitFor()
-  await assertNoHorizontalOverflow(page,`${label} ${pageName}`)
-  const bottomControl=page.locator('.page button').last()
-  if(await bottomControl.count())await assertControlFullyScrollable(page,bottomControl,`${label} ${pageName} 页面底端`)
-  await page.getByRole('button',{name:'返回',exact:true}).first().click()
-  await page.locator('.homeView').waitFor()
-  await page.locator('.game').evaluate(e=>e.scrollTop=0)
- }
+async function exercisePreferences(page, label) {
+  const dialog = page.getByRole('dialog')
+  await button(page, '^设置$').tap()
+  await auditDialog(page, label + ' 设置', '游戏设置')
+  assert(await dialog.locator('.popBody').evaluate(el => el.scrollHeight <= el.clientHeight + 1),
+    label + ' settings actions should fit without scrolling')
+  assert.equal(await dialog.locator('.saveActions button:enabled').count(), 3)
+  // Make a real previous save in the isolated test context.
+  const toggle = dialog.getByRole('switch').first()
+  await toggle.tap()
+  await toggle.tap()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), button(page,'导出存档').tap()
+  ])
+  assert.match(download.suggestedFilename(), /\.json$/)
+  assert.equal(await download.failure(), null)
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'), button(page,'导入存档').tap()
+  ])
+  await chooser.setFiles(await download.path())
+  await button(page,'确认恢复').waitFor()
+  await auditDialog(page, label + ' 导入存档', '确认恢复进度')
+  await button(page,'取消').tap()
+  await button(page,'恢复上一份').tap()
+  await button(page,'确认恢复').waitFor()
+  await auditDialog(page, label + ' 恢复上一份', '确认恢复进度')
+  await button(page,'取消').tap()
+  await dialog.locator('.close').tap()
+  await dialog.waitFor({state:'hidden'})
 }
 
-async function selectAndDeploy(page){
+async function exerciseGuide(page, label) {
+  await button(page,'战斗指南').tap()
+  for (const [i,title] of ['守种人的第一战','五脉相克','守护树心'].entries()) {
+    await auditDialog(page, label + ' 指南 ' + title, title)
+    await button(page, i === 2 ? '明白了' : '下一步').tap()
+  }
+  await page.getByRole('dialog').waitFor({state:'hidden'})
+}
+
+async function exercisePageStates(page, label, name) {
+  const check = async state => auditLayout(page, label + ' ' + name + ' ' + state, '.hub')
+  if (name === '主线战役') {
+    await button(page,'下一章').tap()
+    await check('未解锁')
+  } else if (name === '节日活动') {
+    await page.locator('.eventCard').last().tap()
+    await check('长活动名')
+  } else if (name === '主题赛季') {
+    await button(page,'赛季远征').tap()
+    await auditDialog(page, label + ' 赛季远征', '赛季远征')
+    await page.locator('.close').tap()
+  } else if (name === '守卫殿堂') {
+    for (const tab of ['天赋','圣物']) {
+      await button(page, '^' + tab + '$').tap()
+      await check(tab)
+    }
+    await page.locator('.rosterGrid .gcard').nth(6).tap()
+    await button(page,'^招募').tap()
+    await button(page,'替换出战').tap()
+    await auditDialog(page, label + ' 换阵', '选择要替换的守卫')
+    await page.locator('.close').tap()
+  } else if (name === '潮群图鉴') {
+    await button(page,'下一页').tap()
+    await check('翻页')
+    await button(page,'^首领$').tap()
+    await check('首领')
+  } else if (name === '温室') {
+    await button(page,'幻晶蕨').tap()
+    await button(page,'种下幻晶蕨').first().tap()
+    await check('已种植')
+  } else if (name === '任务与成就') {
+    await button(page,'成就收藏').tap()
+    await check('成就')
+  } else if (name === '背包' || name === '林间商店') {
+    for (const tab of ['圣物','守卫外观']) {
+      await button(page, '^' + tab + '$').tap()
+      await check(tab)
+    }
+  }
+}
+
+// Chromium emulation normally reports zero for all four safe-area insets.
+// Also reserve space for a notch and a home indicator without changing the viewport.
+async function assertSafeArea(page, label) {
+  const { width, height } = page.viewportSize()
+  const portrait = height > width
+  const top = portrait ? 47 : 0
+  const side = portrait || width < 800 ? 0 : 47
+  const bottom = portrait ? 34 : 21
+  const patch = await page.addStyleTag({ content: `.game {
+    --safe-top:${top}px; --safe-bottom:${bottom}px;
+    --safe-left:${side}px; --safe-right:${side}px;
+  }` })
+  try {
+    await assertHome(page, label + ' 安全区')
+    const header = await page.locator('.top').boundingBox()
+    const menu = await page.locator('.menu').boundingBox()
+    assert(header.y >= top && menu.x >= side && menu.x + menu.width <= width - side &&
+      menu.y + menu.height <= height - bottom, label + ' home intrudes into safe area')
+  } finally {
+    await patch.evaluate(el => el.remove())
+  }
+}
+
+async function exerciseSpecialBattles(page, label) {
+  await button(page,'返回家园').tap()
+  await button(page,'放弃对局').tap()
+  await button(page,'节日活动').tap()
+  await page.locator('.eventCard').last().tap()
+  await button(page,'进入活动战场').tap()
+  await auditBattle(page, label + ' 长活动名')
+  await page.locator('.stageTag').tap()
+  await auditDialog(page, label + ' 活动战斗详情')
+  await page.locator('.close').tap()
+  await button(page,'返回家园').tap()
+
+  await button(page,'无尽深渊').tap()
+  await button(page,'开始挑战').tap()
+  await button(page,'开始战斗').tap()
+  await button(page,'暂停').tap()
+  await auditDialog(page,label + ' 无尽暂停','战斗暂停')
+  await button(page,'撤离结算').tap()
+  await page.getByRole('dialog',{name:'深渊战报'}).waitFor()
+  await auditDialog(page,label + ' 撤离结算','深渊战报')
+  await page.locator('.close').tap()
+  await page.locator('.homeView').waitFor()
+}
+
+async function exerciseHub(page, label) {
+  await assertHome(page,label)
+  await assertSafeArea(page,label)
+  await exercisePreferences(page,label)
+  await exerciseGuide(page,label)
+  for (const name of hubPages) {
+    await button(page, '^' + name).first().tap()
+    await page.locator('.page').waitFor()
+    await auditLayout(page, label + ' ' + name, '.hub')
+    const last = page.locator('.page button').last()
+    await assertControlFullyScrollable(page, last, label + ' ' + name + ' 页面底端')
+    await exercisePageStates(page, label, name)
+    await page.getByRole('button',{name:'返回',exact:true}).tap()
+    await page.locator('.homeView').waitFor()
+  }
+}
+
+async function auditBattle(page,label) {
+  await auditLayout(page, label + ' 战场', '.arena')
+  const result = await page.locator('.world').evaluate(canvas => {
+    // The renderer maps the playable nine by five cells into this part of the scene.
+    const rect = canvas.getBoundingClientRect()
+    const x = col => rect.left + (226 + 130 * col) * rect.width / 1600
+    const y = row => rect.top + (151 + 114 * row) * rect.height / 940
+    const blocked = []
+    for (let col = 0; col < 9; col++) {
+      for (let row = 0; row < 5; row++) {
+        if (document.elementFromPoint(x(col + .5),y(row + .5)) !== canvas) blocked.push([col,row])
+      }
+    }
+    const bounds = selector => document.querySelector(selector)?.getBoundingClientRect()
+    return {
+      blocked, top: y(0), bottom: y(5), hud: bounds('.battleTop').bottom,
+      dock: bounds('.dock').top, hint: bounds('.fieldTip')?.toJSON(),
+    }
+  })
+  assert.deepEqual(result.blocked, [], label + ' blocked deployment cells')
+  assert(result.hud <= result.top && result.dock >= result.bottom, label + ' controls obscure the battlefield')
+  if (result.hint) assert(result.hint.top >= result.bottom && result.hint.bottom <= result.dock,
+    label + ' hint overlaps the dock or bottom lane ' + JSON.stringify(result))
+}
+
+async function exerciseBattleDialogs(page, label) {
+  for (const selector of ['.stageTag','.weather','.energy','.battleHelp','.topright [aria-label="设置"]']) {
+    await page.locator(selector).tap()
+    await auditDialog(page, label + ' 战斗弹窗 ' + selector)
+    await page.locator('.close').tap()
+  }
+}
+
+async function selectAndDeploy(page,touch){
  const card=await page.locator('.dock .gcard').first().boundingBox()
  assert(card,'battle guard card missing')
- await page.mouse.move(card.x+card.width/2,card.y+card.height/2)
- await page.mouse.down();await page.mouse.up()
+ const pointer = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
+ await pointer(card.x+card.width/2,card.y+card.height/2)
  const rect=await page.locator('canvas.world').boundingBox()
  assert(rect,'battle canvas missing')
  const x=rect.x+(226+130*2.5)/1600*rect.width
  const y=rect.y+(151+114*.5)/940*rect.height
- await page.mouse.click(x,y)
+ await pointer(x,y)
  await page.waitForTimeout(80)
- await page.mouse.click(x,y)
+ await pointer(x,y)
  await page.waitForTimeout(80)
  const toast=await page.locator('.toast').textContent()
  assert(toast&&toast.includes('·'),`deployment did not select a guard ${toast||''}`)
 }
 
-async function exerciseBattle(page,label){
+async function exerciseBattle(page,label,touch=true){
  const rect=await page.locator('canvas.world').boundingBox()
  assert(rect,`${label} battle canvas missing`)
  const width=page.viewportSize().width,height=page.viewportSize().height
@@ -166,13 +446,24 @@ async function exerciseBattle(page,label){
  assert(start,`${label} start wave button missing`)
  assert(start.height>=48,`${label} start wave control too small ${JSON.stringify(start)}`)
  assert(start.x>=-1&&start.x+start.width<=width+1&&start.y>=-1&&start.y+start.height<=height+1,`${label} start wave clipped ${JSON.stringify(start)}`)
- await selectAndDeploy(page)
+ if (touch) {
+  await auditBattle(page,label)
+  await exerciseBattleDialogs(page,label)
+ }
+ await selectAndDeploy(page,touch)
  await button(page,'开始战斗').click()
  await page.waitForTimeout(100)
  assert.equal(await button(page,'开始战斗').count(),0,`${label} battle did not start`)
+ if (touch) await auditBattle(page,label+' 开战后')
  await button(page,'暂停').click()
  await page.getByRole('dialog').waitFor()
+ if (touch) await auditDialog(page,label+' 暂停','战斗暂停')
  await button(page,'继续游戏').click()
+ if (touch) {
+  await button(page,'返回家园').tap()
+  await auditDialog(page,label+' 离开','离开战场')
+  await button(page,'继续守护').tap()
+ }
 }
 
 async function enterBattle(page){
@@ -193,11 +484,13 @@ try{
     deviceScaleFactor:1,
    })
    const page=await context.newPage()
+   page.setDefaultTimeout(8000)
    const errors=[]
    page.on('pageerror',error=>errors.push(`pageerror: ${error.message}`))
    page.on('console',message=>{if(message.type()==='error')errors.push(`console: ${message.text()}`)})
    await page.goto(url,{waitUntil:'networkidle'})
    if(viewport.height>viewport.width)await seedMobileRegressionProfile(page)
+   audited = 0
    await exerciseHub(page,viewport.name)
    if(viewport.height>viewport.width)await exerciseMobileBottomActions(page,viewport.name)
 
@@ -205,22 +498,25 @@ try{
    if(viewport.height>viewport.width){
     await page.locator('.battleOrientation').waitFor()
     assert.equal(await page.locator('.battleOrientation h2').innerText(),'请横屏游玩')
+    await auditLayout(page,viewport.name+' 旋转提示','.battleOrientation')
     const returnButton=page.locator('.battleOrientation button')
     assert(await returnButton.isVisible(),`${viewport.name} orientation return button hidden`)
     await returnButton.click()
     await page.locator('.homeView').waitFor()
     await enterBattle(page)
-    await page.setViewportSize({width:667,height:375})
+    await page.setViewportSize(viewport.height===844 ? {width:844,height:390} : {width:667,height:375})
     await page.waitForTimeout(120)
     assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} did not leave portrait battle guard after rotation`)
     await exerciseBattle(page,`${viewport.name} rotated`)
    }else{
     assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} landscape battle guard unexpectedly visible`)
     await exerciseBattle(page,viewport.name)
+    await exerciseSpecialBattles(page,viewport.name)
    }
    if(errors.length)throw new Error(`${viewport.name} runtime errors\n${errors.join('\n')}`)
+   assert.equal(auditErrors.length, 0, auditErrors.join("\n"))
    await context.close()
-   console.log(`${viewport.name}: passed`)
+   console.log(`${viewport.name}: passed (${audited} geometry checks)`)
   }
 
   for(const viewport of [{name:'1280x720-desktop',width:1280,height:720},{name:'1600x940-desktop',width:1600,height:940}]){
@@ -230,7 +526,7 @@ try{
    page.on('console',message=>{if(message.type()==='error')errors.push(`console: ${message.text()}`)})
    await page.goto(url,{waitUntil:'networkidle'})
    await button(page,'设置').click();await page.getByRole('dialog').waitFor();await page.getByRole('button',{name:'关闭',exact:true}).click()
-   await enterBattle(page);await exerciseBattle(page,viewport.name)
+   await enterBattle(page);await exerciseBattle(page,viewport.name,false)
    assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} desktop orientation guard unexpectedly visible`)
    if(errors.length)throw new Error(`${viewport.name} runtime errors\n${errors.join('\n')}`)
    await context.close();console.log(`${viewport.name}: passed`)

@@ -145,16 +145,21 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  useEffect(()=>{audio.setEventTheme(l.mode==='event'?l.event:undefined)},[l.mode,l.event])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
+ const portrait=(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)
  const win=b.phase==='won'
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const hint=sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 60%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
  info>=0?guards[info].name+' · '+guards[info].desc:
  b.messageTime>0?b.message:ready&&p.settings.guide?(p.tutorial?'点击下方守卫，再点草地部署':'自由布阵 · '+goals[l.goal]):''
  return <div className="field">
+ <div className="arena" inert={portrait}>
+ <div className="scene">
  <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} aria-label="战场 · 五行九列" onPointerMove={e=>{hover.current=locate(e.clientX,e.clientY)}} onPointerLeave={()=>hover.current=null} onPointerUp={e=>{if(e.button===0)place(locate(e.clientX,e.clientY))}} onContextMenu={e=>{e.preventDefault();select(null)}}/>
+ {b.active&&b.upcoming.slice(0,1).map((s,i)=>s.at-b.waveTime<1.6&&<span className="incoming" key={i} style={{left:(worldX(9)+25)/W*100+'%',top:(worldY(s.row)-21)/H*100+'%'}}>!</span>)}
+ </div>
  <div className="battleTop">
  <button className="round homeButton" aria-label="返回家园" title="返回家园" onClick={leave}><House fill="#fff0bf" strokeWidth={2.2}/></button>
- <button className="stageTag hud" onClick={()=>modal('level')}><div><span>{label(l)}</span>{l.name}<Info size={21}/></div>
+ <button className="stageTag hud" onClick={()=>modal('level')}><div><span className={l.mode==='story'?'':'modeName'}>{label(l)}</span>{l.name}<Info size={21}/></div>
  <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=b.hp?'spent':''}/>)}</div></button>
  <button className="wave hud" onClick={()=>modal('level')}>
  <div className="waveText">第 <strong>{b.wave+1}</strong> <i>/</i> {endless?'∞':b.total} 波</div>
@@ -164,12 +169,12 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  <div className="topright">
  <button className="weather hud" onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{weathers[l.weather]}</button>
  <button className="speed hud" aria-label="切换倍速" title="切换倍速 F" onClick={cycle}><FastForward size={26} fill="currentColor"/>{speed}×</button>
+ <button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
  <button className="round" title="暂停 空格" aria-label="暂停" onClick={pause}><Pause fill="currentColor"/></button>
  <button className="round" aria-label="设置" onClick={openSettings}><Settings/></button>
  </div>
  </div>
  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&<Hand size={23}/>}{hint}</div>}
- {b.active&&b.upcoming.slice(0,1).map((s,i)=>s.at-b.waveTime<1.6&&<span className="incoming" key={i} style={{left:worldX(9)+25,top:worldY(s.row)-21}}>!</span>)}
  <div className="dock">
  <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包">
  <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
@@ -192,6 +197,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  {ready||b.breakTime>0?<button className="gold start" onClick={begin}><Icon name={ready?'swords':'flag'} size={55}/>{ready?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:
  <div className="kills"><Icon name="skull" size={40}/>击退 <strong>{b.kills}</strong></div>}
  <button className="guideLink" onClick={openHelp}><BookOpen size={21}/>战斗指南</button>
+ </div>
  </div>
  </div>
  {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>
@@ -221,7 +227,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
  {win&&l.mode==='story'&&l.index<47&&<button className="gold" onClick={()=>play(makeLevel('story',l.index+1))}>下一关<ChevronRight/></button>}</div></div>
  </Pop>}
- {(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
+ {portrait&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
  <div className="orientationCard"><Smartphone size={76} aria-hidden="true"/><h2>请横屏游玩</h2><p>战斗需要横屏来完整展示五行战线和触控操作。旋转设备后即可继续守护树心。</p><button className="gold" onClick={home}><House/>返回家园</button></div>
  </div>}
  </div>

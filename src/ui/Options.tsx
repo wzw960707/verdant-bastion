@@ -19,26 +19,29 @@ export function Preferences({p,update,restore,toast,close}:Actions&{restore:(s:P
  }
  if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.stars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
  return <Pop title="游戏设置" close={close} wide>
+ <div className="preferences">
  <div className="options">
  {(['music','sound'] as const).map(k=><label key={k}>{k==='music'?<Music2/>:<Volume2/>}{k==='music'?'背景音乐':'游戏音效'}
  <input type="range" min={0} max={100} value={Math.round(p.settings[k]*100)} onChange={e=>update(s=>{s.settings[k]=+e.target.value/100})}/><strong>{Math.round(p.settings[k]*100)}%</strong></label>)}
  {(['effects','guide'] as const).map(k=><label key={k}>{k==='effects'?'环境粒子与动态光效':'备战引导'}<button className={'switch '+(p.settings[k]?'on':'')} role="switch" aria-checked={p.settings[k]} onClick={()=>update(s=>{s.settings[k]=!s.settings[k]})}><i/></button></label>)}
  </div>
+ <div className="savePanel">
  <h3>本地存档</h3>
  <p>进度自动保存在此浏览器。更换设备或清理网站数据前，请导出存档。</p>
  <input hidden ref={picker} type="file" accept=".json,application/json" onChange={async e=>{
  const f=e.target.files?.[0];e.target.value=''
  if(f)try{if(f.size>4e6)throw Error();offer(await f.text())}catch{toast('存档读取失败')}
  }}/>
- <div className="row center"><button className="btn" onClick={exportFile}><Download/>导出存档</button><button className="btn" onClick={()=>picker.current?.click()}><Upload/>导入存档</button>
+ <div className="row center saveActions"><button className="btn" onClick={exportFile}><Download/>导出存档</button><button className="btn" onClick={()=>picker.current?.click()}><Upload/>导入存档</button>
  <button className="btn" onClick={()=>{try{offer(localStorage.getItem(BACKUP))}catch{toast('无法读取备份')}}}><History/>恢复上一份</button></div>
+ </div></div>
  </Pop>
 }
 export function Guide({close}:{close:()=>void}){
  const [i,set]=useState(0)
  return <Pop title={['守种人的第一战','五脉相克','守护树心'][i]} close={close} wide>
  <div className="guideBody">
- {i===0?<><div className="row center"><Portrait id={1}/><Icon name="dew" size={66}/><ArrowRight/><Portrait id={0}/><Icon name="swords" size={72}/><Portrait id={64} enemy/></div>
+ {i===0?<><div className="row center guideArt"><Portrait id={1}/><Icon name="dew" size={66}/><ArrowRight/><Portrait id={0}/><Icon name="swords" size={72}/><Portrait id={64} enemy/></div>
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。你需要率领六位守卫，将它们安全送回家。</p>
  <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。日铃灵持续产出灵露，芽弓手守住一行，岩木卫挡在前方。试着在薄弱的战线补一位焰尾狐。</p>
  <p>点击已部署的守卫或敌人可以查看技能。回收自费守卫时，备战全额返还，战斗返还 60%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
@@ -49,7 +52,7 @@ export function Guide({close}:{close:()=>void}){
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
  <p>快捷键　1–6 选守卫　Q 星雨　R 回收　F 倍速　空格 开始或暂停　Esc 取消</p></>}
  </div>
- <div className="row between"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>
+ <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>
  </Pop>
 }
 

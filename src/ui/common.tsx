@@ -17,7 +17,7 @@ function Picture({source,size,className}:{source:HTMLCanvasElement;size:number;c
  const w=c.width=c.height=Math.min(448,Math.ceil(size*2))
  c.getContext('2d')!.drawImage(source,0,0,w,w)
  },[source,size])
- return <canvas ref={ref} className={className} style={{width:size,height:size}} aria-hidden="true"/>
+ return <canvas ref={ref} className={className} style={{'--original-size':size+'px'} as CSSProperties} aria-hidden="true"/>
 }
 export function Portrait({id,size=132,enemy=false}:{id:number;size?:number;enemy?:boolean}){
  return <Picture source={sprite(id,enemy)} size={size} className="portrait"/>
@@ -33,9 +33,13 @@ export function GuardCard({id,active,onClick,level,children}:{id:number;active?:
 }
 export function Pop({title,close,children,wide=false}:{title:string;close:()=>void;children:ReactNode;wide?:boolean}){
  return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
- <section className={'pop panel '+(wide?'wide':'')} role="dialog" aria-label={title}>
+ <section className={'pop panel '+(wide?'wide':'')} role="dialog" aria-modal="true" aria-label={title}>
+ <header className="popHeader">
+ <h2 className="fancy">{title}</h2>
  <button className="round close" aria-label="关闭" onClick={close}><X/></button>
- <h2 className="fancy">{title}</h2>{children}</section></div>
+ </header>
+ <div className="popBody" key={title}>{children}</div>
+ </section></div>
 }
 export function Currencies({p}:{p:Profile}){return <div className="currencies"><span><Icon name="coin"/>{p.coins}</span><span><Icon name="crystal"/>{p.gems}</span></div>}
 export function Top({title,back,p}:{title:string;back:()=>void;p:Profile}){return <div className="top"><button className="round" aria-label="返回" onClick={back}><ChevronLeft/></button><h2>{title}</h2><Currencies p={p}/></div>}

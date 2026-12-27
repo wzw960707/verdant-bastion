@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type CSSProperties} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
 import {load,save,rollover,type Profile} from './game/profile'
@@ -11,11 +11,10 @@ function viewportSize(){
  const viewport=window.visualViewport
  return {w:viewport?.width||window.innerWidth,h:viewport?.height||window.innerHeight}
 }
-function dimensions(battle=false):CSSProperties{
+function dimensions():CSSProperties{
  const {w,h}=viewportSize()
- if(!battle&&(Math.max(w,h)<1100||Math.min(w,h)<650))return {left:0,top:0,width:'100vw',height:'100vh',transform:'none'}
- const s=Math.min(Math.max(w,h)/1600,Math.min(w,h)/940)
- return {transform:`translate(-50%, -50%) rotate(${h>w?90:0}deg) scale(${s})`}
+ // Only the desktop frame uses this scale. Compact layouts size the canvas separately.
+ return {'--frame-scale':Math.min(w/1600,h/940)} as CSSProperties
 }
 export type ViewportSupport='portrait'|'supported'
 export function viewportSupport(width:number,height:number,_coarse=false):ViewportSupport{
@@ -28,7 +27,7 @@ export default function App(){
  const current=useRef(p)
  const [battle,setBattle]=useState<Battle|null>(null)
  const [popup,show]=useState<'help'|'settings'|null>(null)
- const [size,resize]=useState(()=>dimensions(false))
+ const [size,resize]=useState(dimensions)
  const [message,setMessage]=useState('')
  const timer=useRef(0)
  function toast(s:string){
@@ -51,8 +50,8 @@ export default function App(){
  setBattle(new Battle(l,current.current))
  }
  const actions:Actions={p,update,toast,play,help:()=>show('help'),settings:()=>show('settings')}
- useEffect(()=>{
- const layout=()=>resize(dimensions(!!battle))
+ useLayoutEffect(()=>{
+ const layout=()=>resize(dimensions())
  layout()
   window.addEventListener('resize',layout)
   window.addEventListener('orientationchange',layout)
@@ -62,7 +61,7 @@ export default function App(){
    window.removeEventListener('orientationchange',layout)
    window.visualViewport?.removeEventListener('resize',layout)
   }
- },[battle])
+ },[])
  useEffect(()=>{
  const focus=()=>audio.focus(!document.hidden)
  const unlock=()=>audio.unlock(current.current.settings)

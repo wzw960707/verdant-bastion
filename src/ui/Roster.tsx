@@ -1,11 +1,23 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById} from '../game/content'
 import {equip,stats,upgrade,upgradeCost} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
+// Reveal the selected entry when the detail panel is below the card grid.
+function useDetailPanel(){
+ const ref=useRef<HTMLElement>(null)
+ function reveal(){
+  const panel=ref.current
+  if(panel && panel.getBoundingClientRect().top>window.innerHeight/2)
+   panel.scrollIntoView({block:'start'})
+ }
+ return {ref,reveal}
+}
+
 export function Roster({p,update}:Actions){
+ const info=useDetailPanel()
  const [id,set]=useState(0),[swap,show]=useState(false),[tab,choose]=useState(0)
  const g=guards[id],s=stats(p,id),lv=p.levels[id],owned=lv>0,team=p.team.includes(id),cost=upgradeCost(lv),slot=p.equipment[id]
  function enhance(){
@@ -14,16 +26,16 @@ export function Roster({p,update}:Actions){
  return <div className="split roster">
  <section className="panel">
  <div className="row between"><h2>守卫名册</h2><strong>{p.levels.filter(Boolean).length} / {guards.length}</strong></div>
- <div className="rosterGrid">{guards.map((_,i)=><GuardCard key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>set(i)}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
+ <div className="rosterGrid">{guards.map((_,i)=><GuardCard key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
  <p>勾选标记为出战守卫。活动守卫在对应主题首通后解锁，可加入六人编队。</p>
  </section>
- <section className="panel heroInfo">
+ <section ref={info.ref} className="panel heroInfo">
  <div className="heroHead"><Portrait id={id} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv:'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
  <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
  <div className="tabs">{['技能','天赋','圣物'].map((t,i)=><button className={tab===i?'active':''} key={i} onClick={()=>choose(i)}>{t}</button>)}</div>
  <div className="grow scroll">
  {tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.desc}</p><p>进阶可提高基础生命和攻击力，最高 10 级。</p><p>已装备　{slot<0?'无':relics[slot].name}</p></div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
- {['锐意 · 攻击 +15%，行动速度 +8%','坚毅 · 最大生命 +40%'].map((name,i)=><button className={'listItem '+(p.talents[id]===i+1?'highlight':'')} key={name} disabled={lv<2} onClick={()=>update(d=>{d.talents[id]=i+1},'天赋已激活')}><Icon name={i?'shield':'swords'} size={45}/>{name}{p.talents[id]===i+1?<Check/>:lv<2?<Lock/>:null}</button>)}</>:<>
+ {[['锐意','攻击 +15%，行动速度 +8%'],['坚毅','最大生命 +40%']].map(([name,effect],i)=><button className={'listItem '+(p.talents[id]===i+1?'highlight':'')} key={name} disabled={lv<2} onClick={()=>update(d=>{d.talents[id]=i+1},'天赋已激活')}><Icon name={i?'shield':'swords'} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>{p.talents[id]===i+1?<Check/>:lv<2?<Lock/>:null}</button>)}</>:<>
  {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下圣物':'圣物已装备')}>
  <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}
  </div>
@@ -35,6 +47,7 @@ export function Roster({p,update}:Actions){
 }
 
 export function Bestiary({p}:Actions){
+ const info=useDetailPanel()
  const [filter,change]=useState(0),[page,turn]=useState(0),[selected,select]=useState(0)
  const list=allMonsters.filter(m=>filter===0||filter===1&&p.seen.includes(m.id)||filter===2&&m.boss||filter>2&&m.el===filter-3)
  const pages=Math.max(1,Math.ceil(list.length/12))
@@ -47,13 +60,13 @@ export function Bestiary({p}:Actions){
  <section className="panel">
  <div className="tabs filters">{['全部','已遇见','首领',...elements].map((v,i)=><button key={i} className={i===filter?'active':''} onClick={()=>{change(i);turn(0);select(-1)}}>{v}</button>)}</div>
  <div className="mobGrid">
- {slice.map(a=><button key={a.id} className={'stage '+(a.id===m?.id?'active':'')} onClick={()=>select(a.id)}>
+ {slice.map(a=><button key={a.id} className={'stage '+(a.id===m?.id?'active':'')} onClick={()=>{select(a.id);info.reveal()}}>
  {p.seen.includes(a.id)&&<Checked/>}<Portrait enemy id={a.id} size={117}/><b>{a.name}</b></button>)}
  {!slice.length&&<p>完成一次战斗后，遇见的物种将在这里记录。</p>}
  </div>
  <div className="row between"><strong>已遇见 {p.seen.length} / {allMonsters.length}</strong><div className="row"><button aria-label="上一页" className="round" disabled={!page} onClick={()=>jump(page-1)}><ChevronLeft/></button>{page+1} / {pages}<button aria-label="下一页" className="round" disabled={page===pages-1} onClick={()=>jump(page+1)}> <ChevronRight/></button></div></div>
  </section>
- <section className="panel challenge">
+ <section ref={info.ref} className="panel challenge">
  {m?<><Portrait id={m.id} size={266} enemy/><h2>{m.name} <El el={m.el}/></h2>
  <strong>No. {String(m.id+1).padStart(3,'0')}　{m.boss?'三阶段首领':m.event?eventById(m.event)?.mechanicName:behaviors[m.family]}　{p.seen.includes(m.id)?'已遇见':'未遇见'}</strong>
  <p>{m.desc}</p><div className="attributes"><span><Heart/>{m.hp}</span><span><Swords/>{m.atk}</span><span>{m.speed.toFixed(2)} 格/秒</span></div>

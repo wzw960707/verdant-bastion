@@ -14,7 +14,7 @@ export function Quests({p,update}:Actions){
  const ready=list.filter(t=>!done(t.id)&&t.value>=t.need)
  return <div className="split tasks">
  <section className="panel challenge"><Icon name="flag" size={155}/><h2>守望委托</h2>
- {['每日任务','每周任务','成就收藏'].map((title,i)=><button className={type===i?'gold':'btn'} key={i} onClick={()=>pick(i)}>{title}</button>)}
+ <div className="questTypes">{['每日任务','每周任务','成就收藏'].map((title,i)=><button className={type===i?'gold':'btn'} key={i} onClick={()=>pick(i)}>{title}</button>)}</div>
  <p>{['本地时间午夜更新','周一开启下一期任务','记录守种人的成长历程'][type]}</p>
  <span>已领取 {completed} / {list.length}</span></section>
  <section className="panel taskList">
@@ -60,17 +60,18 @@ export function Garden({p,update}:Actions){
  return <section className="panel garden">
  <div className="row between"><h2>星舟温室</h2><div className="row"><Icon name="leaf"/>月华肥 × {p.bag[2]}　累计收获 {p.harvest}</div></div>
  <p>选择种子后在空花圃种下，离线也能生长。每次收获增加 10 赛季经验。</p>
- <div className="tabs">{crops.map((c,i)=><button key={c.name} onClick={()=>plant(i)} className={i===seed?'active':''}><Icon name={c.icon}/>{c.name}　{c.time/60} 分钟　产出 × {c.amount}</button>)}</div>
+ <div className="tabs">{crops.map((c,i)=><button key={c.name} onClick={()=>plant(i)} className={i===seed?'active':''}>
+ <span><Icon name={c.icon}/>{c.name}</span><small>{c.time/60} 分钟</small><small>产出 × {c.amount}</small></button>)}</div>
  <div className="plots">{p.plots.map((v,i)=>{
  const crop=crops[v?.crop??seed]
  const remain=v?Math.max(0,Math.ceil((v.time+crop.time*1000-now)/1000)):0
  return <div className="plot" key={i}>
  <div className="plant"><Icon name={v&&!remain?crop.icon:'seed'} size={v?166:108}/></div>
  <h3>{v?crop.name:'空花圃'} · {i+1}</h3>
- <span>{remain?Math.floor(remain/60)+' 分 '+remain%60+' 秒':v?'已成熟':'等待播种'}</span>
- <button className={remain?'btn':'gold'} disabled={!!remain&&!p.bag[2]} onClick={()=>{
+ <span>{remain?Math.floor(remain/60)+' 分 '+remain%60+' 秒':v?'已成熟':'等待播种'}{remain>0&&<small>催熟需月华肥 × 1</small>}</span>
+ <button aria-label={remain?'用月华肥催熟并收获':undefined} className={remain?'btn':'gold'} disabled={!!remain&&!p.bag[2]} onClick={()=>{
  update(s=>grow(s,i,seed,Date.now(),remain>0),v?'收获 '+crop.name+'，奖励已入账':'已种下 '+crop.name);time(Date.now())
- }}>{v?remain?'用月华肥催熟并收获':'收获':'种下'+crop.name}</button>
+ }}>{v?remain?'催熟并收获':'收获':'种下'+crop.name}</button>
  </div>
  })}</div>
  </section>
@@ -82,7 +83,7 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  <div className="row between"><div className="tabs">{['补给道具','圣物','守卫外观'].map((t,i)=><button key={i} className={tab===i?'active':''} onClick={()=>choose(i)}>{t}</button>)}</div>
  <button className="btn" onClick={()=>go(shop?'bag':'shop')}><Icon name={shop?'bag':'chest'}/>{shop?'查看背包':'前往商店'}</button></div>
  <p>{tab===2?'外观改变场上守卫配色，不影响战斗属性。':shop?'使用战斗与任务获得的金币购买物品。':tab===1?'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':'在战斗中点击灵露图标使用补给，月华肥可用于温室。'}</p>
- <div className="wares">
+ <div className={'wares '+(tab===0?'supplies':'')}>
  {tab===2?skinNames.map((name,i)=>{
  const owned=i===0||p.skins.includes(i),inUse=p.skin===i
  return <div className="ware" key={name}><div style={{filter:'hue-rotate('+[0,-38,94,206][i]+'deg)'}}><Portrait id={0} size={191}/></div>

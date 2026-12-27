@@ -10,8 +10,11 @@ import {Roster,Bestiary} from './Roster'
 import {Garden,Store,Quests,Season,EventCenter} from './Economy'
 import {audio} from '../audio/sound'
 const pages:Record<Page,string>={home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心'}
-const menu:[Page,IconName][]=[['team','shield'],['book','book'],['garden','seed'],['quests','flag'],['bag','bag'],['shop','chest'],['rank','crown']]
-const modes:[Page,IconName,string][]=[['events','flag','节日活动'],['daily','sun','每日秘境'],['weekly','moon','周常试炼'],['endless','skull','无尽深渊'],['season','crown','主题赛季']]
+const menu:[Page,IconName,string][]=[
+ ['team','shield','守卫'],['book','book','图鉴'],['garden','seed','温室'],['quests','flag','任务'],
+ ['bag','bag','背包'],['shop','chest','商店'],['rank','crown','排行']
+]
+const modes:[Page,IconName][]=[['daily','sun'],['weekly','moon'],['endless','skull'],['season','crown']]
 export function Hub(a:Actions){
  const [page,go]=useState<Page>('home')
  const bg=useRef<HTMLCanvasElement>(null)
@@ -19,20 +22,32 @@ export function Hub(a:Actions){
  useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
  const next=Math.min(47,p.stars.filter(Boolean).length)
+ const {day,month}=calendar()
+ const featured=eventDefinitions.find(e=>e.featuredMonth===month)
+ const subtitles:Partial<Record<Page,string>>={daily:day,weekly:'周一轮换',endless:'最高 '+p.best+' 波',season:seasons[month]}
  const unclaimed=[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))
  return <div className={'hub '+(home?'':'inside')}>
  <canvas width={2400} height={1410} ref={bg} className="haven"/>
  {home?<div className="homeView">
  <div className="top"><Icon name="tower" size={95}/><div><h1>翠境守望</h1><small>VERDANT BASTION</small></div><Currencies p={p}/>
  <button className="round" onClick={a.help} aria-label="战斗指南"><BookOpen/></button><button aria-label="设置" className="round" onClick={a.settings}><Settings/></button></div>
- <div className="modeNav">{modes.map(([k,icon,name])=><button className="modeLink" key={k} onClick={()=>go(k)}>
- <Icon name={icon} size={84}/><div>{name}<small>{k==='events'?'推荐 · '+(eventDefinitions.find(e=>e.featuredMonth===calendar().month)?.season||'全年档案'):k==='daily'?calendar().day:k==='weekly'?'周一轮换':k==='season'?seasons[calendar().month]:'最高 '+p.best+' 波'}</small></div><ChevronRight/></button>)}</div>
+ <nav className="modeNav" aria-label="活动与挑战">
+ <button className="modeLink featured" onClick={()=>go('events')}>
+ <Icon name="flag" size={84}/><span>节日活动<small>{featured?'推荐 · '+featured.season:'全年档案'}</small></span><ChevronRight/>
+ </button>
+ {modes.map(([key,icon])=><button className="modeLink" key={key} onClick={()=>go(key)}>
+ <Icon name={icon} size={84}/><span>{pages[key]}<small>{subtitles[key]}</small></span><ChevronRight/></button>)}
+ </nav>
  <div className="welcome"><div className="party">{[p.team[4],p.team[0],p.team[3]].map((i,j)=><Portrait key={j} id={i} size={j===1?238:180}/>)}</div>
  <button className="gold" onClick={()=>go('story')}><Icon name="swords" size={64}/>主线战役<ChevronRight/></button>
  <p>{label(campaign[next])}　{campaign[next].name}</p></div>
  <div className="seasonLink"><button onClick={()=>go('season')}><Icon name="chest" size={101}/><span>赛季通行证</span></button>
  <button onClick={()=>go('quests')}><Icon name="flag" size={95}/><span>每日任务</span>{unclaimed&&<i/>}</button></div>
- <div className="menu">{menu.map(([key,icon])=><button key={key} onClick={()=>go(key)}><Icon name={icon} size={79}/>{pages[key]}{key==='quests'&&unclaimed&&<i/>}</button>)}</div>
+ <nav className="menu" aria-label="家园功能">{menu.map(([key,icon,short])=>
+ <button key={key} aria-label={pages[key]} onClick={()=>go(key)}>
+ <Icon name={icon} size={79}/><span className="menuLabel">{pages[key]}</span><span className="menuShort">{short}</span>
+ {key==='quests'&&unclaimed&&<i/>}
+ </button>)}</nav>
  </div>:<>
  <Top p={p} title={pages[page]} back={()=>go('home')}/>
  <div className="page" key={page}>
@@ -46,7 +61,7 @@ function Story({p,play,next}:Actions&{next:number}){
  function change(n:number){setCh(n);setIdx(n*8)}
  return <div className="split">
  <section className="panel chapter">
- <div className="row between"><button className="round" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button><h2>第 {ch+1} 章 · {chapters[ch][0]}</h2><button className="round" disabled={ch===5} onClick={()=>change(ch+1)}><ArrowRight/></button></div>
+ <div className="row between"><button className="round" aria-label="上一章" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button><h2>第 {ch+1} 章 · {chapters[ch][0]}</h2><button className="round" aria-label="下一章" disabled={ch===5} onClick={()=>change(ch+1)}><ArrowRight/></button></div>
  <div className="stages">{campaign.slice(ch*8,ch*8+8).map((s,i)=>{
  const locked=s.index>next,stars=p.stars[s.index]
  return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>setIdx(s.index)}>
