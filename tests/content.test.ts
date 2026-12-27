@@ -1,0 +1,73 @@
+import {describe,test,expect} from 'vitest'
+import {makeLevel,calendar,campaign,waveFor} from '../src/game/levels'
+import {behaviors,guards,monsters,counters,react,goals,terrains,weathers,mods} from '../src/game/content'
+import {cellAt} from '../src/art/render'
+import {worldX,worldY} from '../src/art/scene'
+describe('procedural world',()=>{
+ test('differentiates twelve roles and all 300 configurations',()=>{
+ expect(new Set(guards.map(g=>g.role)).size).toBe(12)
+ expect(new Set(monsters.map(m=>m.name)).size).toBe(300)
+ expect(monsters.filter(m=>m.boss)).toHaveLength(60)
+ expect(behaviors).toHaveLength(16)
+ for(const m of monsters){
+ expect(m.hp*m.atk*m.speed).toBeGreaterThan(0)
+ expect(m.el).toBeLessThan(5)
+ expect(monsters[m.id]).toBe(m)
+ }
+ })
+ test('all 48 maps have valid waves, objectives and an actual final boss',()=>{
+ const units=campaign.flatMap(l=>l.waves.flat())
+ const species=new Set(units.map(s=>s.id))
+ console.log('campaign:',units.length,'spawns,',species.size,'unique enemy configurations')
+ expect(campaign).toHaveLength(48)
+ expect(new Set(campaign.map(l=>l.name)).size).toBe(48)
+ expect(units.length).toBeGreaterThan(3000)
+ expect([...species].filter(i=>i<240)).toHaveLength(240)
+ expect(units.every(s=>s.row>=0&&s.row<5&&s.at>=0&&monsters[s.id])).toBe(true)
+ for(const l of campaign){
+ expect(l.waves.at(-1)?.some(s=>s.id===l.boss)).toBe(true)
+ expect(l.waves.every(w=>w.every((s,i)=>!i||s.at>=w[i-1].at))).toBe(true)
+ expect(goals[l.goal]&&terrains[l.terrain]&&weathers[l.weather]&&mods[l.mod]).toBeTruthy()
+ expect(new Set(l.tiles).size).toBe(l.terrain?6:0)
+ expect(l.tiles.every(t=>t>=0&&t<45&&t!==20)).toBe(true)
+ }
+ })
+ test.each([2027,2028])('generates an entire year including leap days (%i)',y=>{
+ const levels=Array.from({length:calendar(new Date(y,11,31)).ordinal},(_,i)=>makeLevel('daily',0,new Date(y,0,i+1)))
+ expect(levels.length).toBe(y===2027?365:366)
+ for(const key of ['key','seed','day','waves'] as const)expect(new Set(levels.map(l=>JSON.stringify(l[key]))).size).toBe(levels.length)
+ expect(new Set(levels.map(l=>l.boss)).size).toBe(60)
+ for(let i=1;i<levels.length;i++){
+ const a=levels[i-1],b=levels[i]
+ expect([a.mod!==b.mod,a.terrain!==b.terrain,a.weather!==b.weather,a.boss!==b.boss].every(Boolean)).toBe(true)
+ expect(b.waves.flat().every(s=>s.id>=0&&s.id<300&&s.row<5&&s.row>=0)).toBe(true)
+ }
+ })
+ test('local calendar, weekly and season events have stable boundaries',()=>{
+ const d=(n:number,h=0)=>new Date(2026,11,n,h)
+ expect(makeLevel('daily',0,d(26))).toEqual(makeLevel('daily',0,d(26,23)))
+ expect(makeLevel('daily',0,d(26)).key).not.toBe(makeLevel('daily',0,d(27)).key)
+ expect(makeLevel('weekly',0,d(21)).waves).toEqual(makeLevel('weekly',0,d(27)).waves)
+ expect(makeLevel('weekly',0,d(27)).key).not.toBe(makeLevel('weekly',0,d(28)).key)
+ expect(makeLevel('season',0,d(31)).key).not.toBe(makeLevel('season',0,d(32)).key)
+ })
+ test('infinite mode lazily generates bounded waves and a boss every fifth wave',()=>{
+ const l=makeLevel('endless')
+ expect(waveFor(l,4).some(s=>s.id===l.boss)).toBe(true)
+ for(let i=0;i<300;i++){
+ const w=waveFor(l,i)
+ expect(w.length).toBeLessThanOrEqual(31)
+ expect(w.some(s=>monsters[s.id].boss)).toBe((i+1)%5===0)
+ }
+ })
+ test('elements, combos and canvas coordinates are internally consistent',()=>{
+ for(let i=0;i<5;i++){
+ expect(counters(i,(i+1)%5)).toBe(1.45)
+ expect(counters((i+1)%5,i)).toBe(.8)
+ for(let j=0;j<5;j++)expect(react(i,j)).toBe(react(j,i))
+ for(let j=0;j<9;j++)expect(cellAt(worldX(j+.5),worldY(i))).toEqual({row:i,col:j})
+ }
+ expect(cellAt(0,0)).toBe(null)
+ })
+})
+

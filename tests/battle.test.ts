@@ -1,0 +1,98 @@
+import {describe,expect,test} from 'vitest'
+import {Battle,STEP} from '../src/game/battle'
+import {campaign,makeLevel} from '../src/game/levels'
+import {fresh} from '../src/game/profile'
+import {mobId,bossId,guards} from '../src/game/content'
+function empty(i=0){
+ const b=new Battle(campaign[i],fresh())
+ b.enemies=[];b.units=[];b.energy=1500
+ return b
+}
+describe('fixed-step engine',()=>{
+ test('real opening can be won without upgrades, items or debug actions',()=>{
+ const b=new Battle(campaign[0],fresh())
+ expect(b.deploy(0,2,0)).toBe('')
+ b.start();b.advance(200)
+ console.log('opening',b.phase,b.kills,b.time,b.hp)
+ expect(b.phase).toBe('won');expect(b.wave).toBe(4)
+ expect(b.kills).toBeGreaterThanOrEqual(30)
+ expect(b.time).toBeLessThan(180)
+ })
+ test('deployment rules and recovery do not mint free resources',()=>{
+ const b=new Battle(campaign[0],fresh())
+ expect(b.recycle(1,0)).toBe('');expect(b.energy).toBe(200)
+ expect(b.deploy(2,7,0)).not.toBe('')
+ expect(b.deploy(0,-1,1)).not.toBe('')
+ expect(b.deploy(0,1,0)).toBe('');expect(b.deploy(0,1,0)).not.toBe('')
+ b.recycle(1,0);expect(b.energy).toBe(200)
+ b.deploy(0,1,0);b.start();b.recycle(1,0)
+ expect(b.energy).toBe(170)
+ b.pause();const snapshot=JSON.stringify(b.result())
+ expect(b.deploy(0,3,1)).not.toBe('');b.advance(50)
+ expect(JSON.stringify(b.result())).toBe(snapshot)
+ b.pause();b.advance(1);expect(b.time).toBeCloseTo(1)
+ })
+ test('identical controls give identical simulation at 30 fps and 120 fps',()=>{
+ const a=new Battle(campaign[0],fresh()),b=new Battle(campaign[0],fresh())
+ a.start();b.start()
+ a.advance(18)
+ for(let i=0;i<18*120;i++)b.advance(1/120)
+ expect(b.enemies).toEqual(a.enemies);expect(b.units).toEqual(a.units);expect(b.kills).toBe(a.kills)
+ })
+ test('rooting, splash and elemental counters apply in battle',()=>{
+ const b=empty();b.deploy(0,0,0);b.deploy(3,1,0)
+ const a=b.spawn(bossId(1,1),0,5),near=b.spawn(1,1,5)
+ a.mark=1
+ b.strike(b.units[0],a,10);expect(a.root).toBeGreaterThan(0)
+ expect(a.max-a.hp).toBeCloseTo(14.5)
+ a.mark=3;b.strike(b.units[1],a,20)
+ expect(a.burn).toBeGreaterThan(0);expect(near.hp).toBeLessThan(near.max)
+ })
+ test('boss stages, stuns and cooldowns',()=>{
+ const b=empty();b.start()
+ const boss=b.spawn(bossId(0,0),2,6)
+ expect(b.meteor(6,2)).toBe('')
+ expect(b.meteor(6,2)).not.toBe('')
+ b.advance(STEP);expect(boss.stage).toBe(1);expect(boss.shield).toBeGreaterThan(0)
+ boss.hp=1;b.advance(STEP);expect(boss.stage).toBe(2)
+ expect(b.enemies.length).toBeGreaterThanOrEqual(5)
+ })
+ test('all roles have a working action',()=>{
+ for(let id=0;id<guards.length;id++){
+ const b=empty()
+ b.profile.levels[id]=1;b.profile.team[0]=id;b.start()
+ expect(b.deploy(id,2,2)).toBe('')
+ const u=b.units[0],a=b.spawn(bossId(0,1),2,id===1?8:3.11)
+ b.advance(7)
+ if(id===1)expect(b.energy).toBeGreaterThan(1500-50+7*b.rate+20)
+ else{expect(u.casts).toBeGreaterThan(0);expect(a.hp).toBeLessThan(a.max)}
+ }
+ })
+ test('a failed special objective ends the battle',()=>{
+ const b=new Battle({...campaign[2],goal:2},fresh())
+ expect(b.recycle(2,2)).not.toBe('')
+ b.units.find(u=>u.tree)!.hp=0;b.start();b.advance(STEP)
+ expect(b.phase).toBe('lost')
+ const defeat=empty();defeat.start()
+ for(let i=0;i<6;i++)defeat.spawn(mobId(0,0),0,0)
+ defeat.advance(1);expect(defeat.ward[0]).toBe(false);expect(defeat.hp).toBe(0);expect(defeat.phase).toBe('lost')
+ })
+ test('terrain, splitting, digging, flying and stage restrictions',()=>{
+ const b=empty(2);const tile=b.level.tiles[0]
+ expect(b.deploy(0,tile%9,Math.floor(tile/9))).toContain('断层')
+ b.start()
+ const mole=b.spawn(10,1,5.1)
+ b.spawn(6,1,5.4)
+ b.meteor(5,1);b.advance(3)
+ expect(b.seen.has(0)).toBe(true);expect(mole.hp).toBeLessThanOrEqual(0)
+ const f=empty();f.start();f.deploy(2,2,1)
+ const fly=f.spawn(3,1,3)
+ f.advance(3);expect(fly.x).toBeLessThan(2.5)
+ const noStar=new Battle({...campaign[2],goal:3},fresh());noStar.start();expect(noStar.meteor(2,1)).toContain('禁用')
+ })
+ test('endless retreat and no battle after settlement',()=>{
+ const b=new Battle(makeLevel('endless'),fresh());b.start();b.advance(1);b.pause();b.retreat()
+ expect(b.finished).toBe(true);expect(b.deploy(0,0,0)).not.toBe('');expect(b.reason).toContain('撤离')
+ })
+})
+

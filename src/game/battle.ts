@@ -1,0 +1,337 @@
+import {blessings,counters,guards,mobId,monsters,react,rng} from './content'
+import {waveFor,type Level} from './levels'
+import {stats,type Profile,type Result} from './profile'
+export type Phase='ready'|'playing'|'pause'|'won'|'lost'
+type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:number;hit:number;action:number}
+export type Unit=Actor & {atk:number;cd:number;casts:number;poison:number;jam:number;paid:number;tree:boolean}
+export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;stage:number;skill:number;child:boolean;hidden:boolean}
+export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave';x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export const STEP=1/30
+export const MAX_EFFECTS=250
+export const MAX_SHOTS=256
+const distance=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y)
+const near=(a:{x:number;y:number},b:{x:number;y:number})=>Math.abs(a.y-b.y)<=1&&Math.abs(a.x-b.x)<=1.1
+const alive=(a:Actor)=>a.hp>0
+export class Battle {
+ readonly level:Level
+ readonly profile:Profile
+ readonly run=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+ phase:Phase='ready'
+ units:Unit[]=[]
+ enemies:Enemy[]=[]
+ shots:Shot[]=[]
+ effects:Effect[]=[]
+ seen=new Set<number>()
+ ward=[true,true,true,true,true]
+ energy=175; hp=5;time=0;wave=0;kills=0;escaped=0;placed=0;starCD=0
+ cursor=0;waveTime=0;breakTime=0;nextId=0;boost=1
+ message='';messageTime=0;reason=''
+ private random:()=>number
+ private pending=0
+ private blessing=-1
+ private schedule:Level['waves'][number]
+ constructor(level:Level,profile:Profile){
+ this.level=level;this.profile=profile;this.random=rng(level.seed)
+ this.schedule=level.waves[0]
+ const opening=level.mode==='story'&&level.index===0
+ this.energy=(opening?100:430)+(level.mod===0?100:0)
+ if(opening){
+ ;[[0,1,0],[1,0,1],[3,2,1],[5,1,2],[2,4,2],[4,2,3],[1,0,3],[0,1,4]].forEach(([id,col,row])=>this.addUnit(id,col,row,0))
+ }else{
+ if(level.goal===2)this.addUnit(2,2,2,0,true)
+ // An advance party previews all lanes in preparation.
+ const preview=new Set<number>()
+ this.schedule=this.schedule.map(s=>{
+ if(preview.has(s.row))return s
+ preview.add(s.row);return {...s,at:0,x:7.7+this.random()*1.3}
+ }).sort((a,b)=>a.at-b.at)
+ }
+ this.spawnDue()
+ this.effects=[]
+ }
+ get total(){return this.level.mode==='endless'?Infinity:this.level.waves.length}
+ get rate(){return 5*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)}
+ get dark(){return this.level.weather===5||this.level.mod===3&&Math.floor(this.time/20)%2===1}
+ get progress(){return this.breakTime?1:Math.min(.98,this.cursor/this.schedule.length*.6+.4*(1-this.enemies.length/this.schedule.length))}
+ get finished(){return this.phase==='won'||this.phase==='lost'}
+ get paused(){return this.phase==='pause'}
+ get active(){return this.phase==='playing'}
+ get playable(){return this.active||this.phase==='ready'}
+ get boss(){return this.enemies.find(e=>monsters[e.id].boss)}
+ get upcoming(){return this.schedule.slice(this.cursor,this.cursor+3)}
+ start(){if(this.phase==='ready'){this.phase='playing';this.notify('第 1 波 · 守住树心');this.fx('wave',4,2)}}
+ pause(){if(this.active)this.phase='pause';else if(this.paused)this.phase='playing'}
+ notify(msg:string){this.message=msg;this.messageTime=2.6}
+ private fx(kind:Effect['kind'],x:number,y:number,el=0,text?:string,target?:Actor){
+ if(this.effects.length<MAX_EFFECTS)this.effects.push({kind,x,y,el,text,toX:target?.x,toY:target?.y})
+ }
+ tile(col:number,row:number){
+ return this.level.tiles.includes(row*9+col)?this.level.terrain:0
+ }
+ at(col:number,row:number){return this.units.find(a=>a.x===col+.5&&a.y===row&&alive(a))}
+ cost(id:number,col=-1,row=-1){return Math.ceil(stats(this.profile,id).cost*(this.tile(col,row)===6?.5:1))}
+ private addUnit(id:number,col:number,row:number,paid:number,tree=false){
+ const {hp,cd,atk}=stats(this.profile,id),x=col+.5,max=tree?1800:hp
+ const u:Unit={id,uid:++this.nextId,x,y:row,hp:max,max,cd,atk,casts:0,poison:0,jam:0,timer:guards[id].role==='sun'?cd:.15,hit:0,action:0,paid,tree}
+ this.units.push(u)
+ if(this.profile.equipment[id]===2)this.units.filter(a=>near(a,u)).forEach(a=>this.heal(a,120))
+ this.fx('spawn',x,row,guards[id].el)
+ return u
+ }
+ deploy(id:number,col:number,row:number){
+ if(!this.playable||!this.profile.team.includes(id)||!this.profile.levels[id])return '请选择已出战的守卫'
+ if(!Number.isInteger(col)||!Number.isInteger(row)||row<0||row>4||col<0||col>8)return '请在草甸内布阵'
+ if(this.tile(col,row)===2)return '断层上无法部署'
+ if(this.at(col,row))return '此处已有守卫'
+ if(this.enemies.some(e=>e.y===row&&Math.abs(e.x-col-.5)<.54))return '敌人占据了这个位置'
+ const cost=this.cost(id,col,row)
+ if(this.energy<cost)return '灵露不足，还需 '+Math.ceil(cost-this.energy)
+ this.energy-=cost;this.addUnit(id,col,row,cost)
+ this.placed++;return ''
+ }
+ recycle(col:number,row:number){
+ const u=this.at(col,row)
+ if(!this.playable||!u)return '请选择要回收的守卫'
+ if(u.tree)return '古树需要你的保护'
+ const amount=Math.floor(u.paid*(this.active?.6:1))
+ this.energy+=amount;this.units.splice(this.units.indexOf(u),1)
+ if(!this.active&&u.paid)this.placed--
+ this.fx('gain',u.x,u.y,0,'+'+amount)
+ return ''
+ }
+ meteor(col:number,row:number){
+ if(!this.active)return '开战后可释放星雨'
+ if(this.level.goal===3)return '本关禁用星雨'
+ if(this.starCD>0)return '星雨尚在冷却'
+ this.starCD=this.level.mod===11?10:20
+ this.fx('rain',col+.5,row,2)
+ for(const e of this.enemies.slice())if(Math.abs(e.y-row)<=1&&Math.abs(e.x-col-.5)<=1.65){
+ e.root=1.6;this.hurt(e,300+this.wave*12,2,true)
+ }
+ return ''
+ }
+ useItem(i:number){
+ if(!this.playable||i<0||i>1||!this.profile.bag[i])return false
+ if(i===1&&this.hp>=5)return false
+ if(i===0)this.energy+=120;else this.hp++
+ this.notify(i?'树心恢复 1 点':'灵露 +120')
+ return true
+ }
+ spawn(id:number,y:number,x=9.4,child=false){
+ const m=monsters[id]
+ const factor=this.level.scale*(this.level.mode==='endless'?1+this.wave*.095:1)*(this.level.mod===4?1.2:1)
+ const max=Math.round(m.hp*factor*(child?.45:1))
+ const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1),
+ age:0,shield:this.level.mod===2||m.rank===2?.23*max:0,slow:0,root:0,burn:0,mark:-1,markTime:0,shifted:false,stage:0,skill:3,child,hidden:m.family===10}
+ this.enemies.push(e);this.seen.add(id)
+ return e
+ }
+ private spawnDue(){
+ while(this.cursor<this.schedule.length&&this.schedule[this.cursor].at<=this.waveTime){
+ const s=this.schedule[this.cursor++];this.spawn(s.id,s.row,s.x)
+ if(monsters[s.id].boss)this.notify('首领现身 · '+monsters[s.id].name)
+ }
+ }
+ private heal(u:Actor,value:number){
+ if(!alive(u)||u.hp>=u.max)return
+ u.hp=Math.min(u.hp+value,u.max)
+ if(value>10)this.fx('heal',u.x,u.y,0)
+ }
+ private hurt(e:Enemy,value:number,el:number,pierce=false){
+ if(!alive(e))return
+ const m=monsters[e.id]
+ let damage=value
+ if(!pierce){
+ if(m.family===2)damage*=.72
+ const shield=Math.min(damage,e.shield);e.shield-=shield;damage-=shield
+ }
+ e.hp-=damage;e.hit=.12
+ if(value>=6)this.fx('hit',e.x,e.y,el)
+ if(e.hp<=0){
+ this.kills++
+ this.energy+=this.level.weather===5?9:5
+ this.fx('down',e.x,e.y,m.el)
+ if(!e.child&&(m.family===6||m.rank===2&&this.level.mod===10))
+ for(let j=0;j<2;j++)this.spawn(mobId(0,m.el),e.y,e.x+.35*j,true)
+ }
+ }
+ strike(u:Unit,e:Enemy,damage=u.atk){
+ if(!alive(e))return
+ const g=guards[u.id],el=g.el,m=monsters[e.id],tile=this.tile(Math.floor(u.x),u.y)
+ const mul=counters(el,m.el)
+ damage*=mul*(this.level.mod===5&&mul>1?1.5:1)*(tile===4?1.45:1)*this.boost*(this.level.weather===1&&el===1?1.4:1)
+ const combo=react(e.mark,el)
+ if(combo===0)damage*=1.28
+ if(combo===1)e.root=Math.max(e.root,1.6)
+ if(combo>=2||g.role==='fire'||g.role==='mine'||g.role==='wind'){
+ const area=combo>=2?1.85:1.48
+ for(const a of this.enemies.slice()){
+ if(!alive(a)||distance(a,e)>area)continue
+ if(g.role==='mine')a.root=2
+ if(g.role==='wind')a.x=Math.min(9.7,a.x+(monsters[a.id].boss?.15:.88))
+ if(a!==e)this.hurt(a,damage*(combo===3?.95:.62),el)
+ }
+ this.fx('boom',e.x,e.y,el)
+ }
+ if(combo>=1)this.fx('gain',e.x,e.y,el,['','缠绕','传导','震爆'][combo])
+ if(g.role==='fire')e.burn=3
+ if(g.role==='ice'){if(e.slow>0&&u.casts%3===0)e.root=1;e.slow=2.6}
+ if(g.role==='blade')this.heal(u,8)
+ e.mark=el;e.markTime=3
+ this.hurt(e,damage,el,g.role==='pierce')
+ }
+ private act(u:Unit,dt:number){
+ if(!alive(u))return
+ const {role,el}=guards[u.id],tile=this.tile(Math.floor(u.x),u.y)
+ u.hit-=dt;u.action-=dt;u.jam-=dt;u.poison-=dt
+ if(u.poison>0)u.hp-=10*dt
+ this.heal(u,dt*((role==='wall'?6:0)+(tile===1?18:0)+(this.level.weather===2?3:0)))
+ const aura=this.units.some(a=>a!==u&&a.id===10&&near(a,u))
+ u.timer-=dt*(this.level.weather===3?.88:1)*(tile===3?1.32:1)*(aura?1.3:1)*(u.jam>0?.5:1)
+ if(u.timer>0)return
+ if(role==='sun'){
+ u.timer=u.cd;u.action=.45
+ this.energy+=24;this.fx('gain',u.x,u.y,0,'+24')
+ this.units.filter(a=>near(a,u)).forEach(a=>this.heal(a,16))
+ return
+ }
+ if(role==='heal'){
+ const target=this.units.filter(a=>distance(u,a)<=2.4&&a.hp<a.max).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
+ if(target){this.heal(target,52);u.timer=u.cd;u.action=.3}
+ }
+ const close=['blade','wall','mine','aura'].includes(role)
+ const targets=this.enemies.filter(e=>alive(e)&&!e.hidden&&e.x<9.55&&(
+ close?(role==='aura'||role==='blade'?near(e,u):e.y===u.y&&Math.abs(e.x-u.x)<.95):
+ (e.y===u.y||role==='bolt'&&Math.abs(e.y-u.y)<=1)&&e.x>=u.x-.4))
+ if(!targets.length)return
+ targets.sort((a,b)=>a.x-b.x)
+ const t=targets[0];u.timer=u.cd;u.casts++;u.action=.3
+ this.fx('cast',u.x,u.y,el)
+ if(role==='mine'){this.strike(u,t);u.hp=0;return}
+ if(close||role==='pierce'){
+ for(const a of targets){this.strike(u,a);this.fx('ray',u.x,u.y,el,undefined,a)}
+ }else if(role==='bolt'){
+ const chain=[t,...this.enemies.filter(a=>a!==t&&alive(a)&&!a.hidden&&distance(a,t)<2.6).slice(0,2)]
+ chain.forEach((a,i)=>{
+ const last=i?chain[i-1]:u
+ this.fx('ray',last.x,last.y,el,undefined,a);this.strike(u,a,u.atk*(1-i*.16))
+ })
+ }else{
+ for(let i=0;i<(role==='bow'&&u.casts%3===0?2:1);i++)
+ if(this.shots.length<MAX_SHOTS)this.shots.push({id:u.id,x:u.x+.2-i*.5,y:u.y,from:u,to:t,speed:6*(this.level.mod===8?.75:1),atk:u.atk})
+ }
+ }
+ private damageUnit(u:Unit,value:number){
+ if(!alive(u))return
+ u.hp-=value;u.hit=.16
+ if(u.hp<=0)this.fx('down',u.x,u.y,0)
+ }
+ private advanceEnemy(e:Enemy,dt:number){
+ if(!alive(e))return
+ const m=monsters[e.id],f=m.family
+ e.age+=dt;e.hit-=dt;e.action-=dt;e.slow-=dt;e.burn-=dt;e.markTime-=dt;e.root-=dt
+ if(e.markTime<0)e.mark=-1
+ if(e.burn>0)this.hurt(e,10*dt,2)
+ if(this.tile(Math.floor(e.x),e.y)===5)this.hurt(e,dt*24,0)
+ // Keep regeneration relevant without letting it outpace the starting
+ // roster on late chapter waves.
+ if(this.level.mod===9)this.heal(e,dt*2)
+ if(!alive(e))return
+ if(m.boss&&e.stage<2&&e.hp/e.max<=.68-e.stage*.34){
+ e.stage++;e.speed*=1.12;e.attack*=1.2
+ this.notify(m.name+' · 阶段 '+(e.stage+1))
+ this.fx('warning',e.x,e.y,m.el)
+ for(const y of [1,3])this.spawn(mobId((f+e.stage)%16,m.el),y,Math.min(9.5,e.x+1.25),true)
+ switch(f%4){case 0:e.shield+=e.max*.16;break
+ case 1:for(const a of this.units)this.damageUnit(a,30);break
+ case 2:e.speed*=1.35;break
+ case 3:for(const a of this.units)a.jam=3;break}
+ }
+ if(e.root>0)return
+ e.timer-=dt;e.skill-=dt
+ if(f===10&&e.x<=4.9)e.hidden=false
+ if(f===8&&e.x<5.7&&!e.shifted){e.shifted=true;e.y+=e.y===4||e.y>0&&this.random()<.5?-1:1}
+ if(e.skill<=0){
+ e.skill=5
+ if(f===9||f===13)for(const a of this.enemies)if(distance(e,a)<2){
+ if(f===9)this.heal(a,35);else a.shield=Math.max(a.shield,35)
+ }
+ if(f===11&&this.enemies.length<70)this.spawn(mobId(0,m.el),e.y,e.x+.32,true)
+ if(f===15)for(const a of this.units)if(distance(e,a)<2.8)a.jam=3.5
+ }
+ const reach=f===5?2.8:f===4?2.3:.64
+ const target=f===3||e.hidden?undefined:this.units.find(a=>a.y===e.y&&alive(a)&&e.x-a.x>=-.23&&e.x-a.x<=reach)
+ if(target&&f===12&&!e.shifted){e.shifted=true;e.x-=1.2}
+ else if(target){
+ if(e.timer<=0){
+ e.timer=f===5?2:1;e.action=.3
+ this.damageUnit(target,e.attack)
+ this.fx('ray',e.x,e.y,m.el,undefined,target)
+ if(target.id===2)this.hurt(e,e.attack*.35,0)
+ if(f===7)target.poison=3
+ if(f===14)this.heal(e,e.attack*.65)
+ if(f===5)for(const a of this.units)if(a!==target&&near(a,target))this.damageUnit(a,e.attack*.55)
+ }
+ }else e.x-=dt*e.speed*(e.slow>0?.52:1)*(this.dark?1.12:1)*(this.level.weather===3?.88:1)*(f===1&&e.age%4<1?1.65:1)
+ if(e.x<=-.05){
+ e.hp=0
+ this.fx('block',0,e.y,m.el)
+ if(this.ward[e.y])this.ward[e.y]=false
+ else{this.hp=Math.max(0,this.hp-(m.boss?3:1));this.escaped++}
+ }
+ }
+ private step(){
+ this.time+=STEP;this.messageTime-=STEP;this.starCD=Math.max(0,this.starCD-STEP)
+ this.energy=Math.min(9999,this.energy+this.rate*STEP)
+ if(this.breakTime>0){
+ this.breakTime-=STEP
+ if(this.breakTime<=0)this.nextWave()
+ }else{this.waveTime+=STEP;this.spawnDue()}
+ if(this.level.weather===4&&this.time%7<STEP){
+ const t=this.enemies.filter(alive).sort((a,b)=>a.x-b.x)[0]
+ if(t){this.fx('rain',t.x,t.y,4);this.hurt(t,120,4)}
+ }
+ if(this.level.mod===6&&this.time%10<STEP)for(const u of this.units)this.heal(u,35)
+ for(const u of this.units)this.act(u,STEP)
+ for(let i=this.shots.length-1;i>=0;i--){
+ const s=this.shots[i],d=distance(s,s.to)
+ if(!alive(s.to)||d<s.speed*STEP){if(alive(s.to))this.strike(s.from,s.to,s.atk);this.shots.splice(i,1)}
+ else{s.x+=(s.to.x-s.x)/d*s.speed*STEP;s.y+=(s.to.y-s.y)/d*s.speed*STEP}
+ }
+ for(const e of this.enemies)this.advanceEnemy(e,STEP)
+ this.enemies=this.enemies.filter(alive);this.units=this.units.filter(alive)
+ const g=this.level.goal
+ if(this.hp<=0||g===1&&this.hp<3||g===2&&!this.units.some(u=>u.tree)||g===4&&this.escaped){
+ this.phase='lost'
+ this.reason=this.hp<=0?'树心的光熄灭了':g===1?'树心剩余不足 3 颗':g===2?'古树倒下了':'有敌军突破了战线'
+ }else if(this.breakTime<=0&&this.cursor>=this.schedule.length&&!this.enemies.length){
+ if(this.wave+1>=this.total)this.phase='won'
+ else{
+ this.breakTime=4
+ this.blessing=Math.floor(this.random()*4)
+ this.notify('潮间赐福 · '+blessings[this.blessing])
+ if(this.blessing===0)this.energy+=85
+ if(this.blessing===1)for(const u of this.units)this.heal(u,u.max*.4)
+ if(this.blessing===2)this.starCD=0
+ if(this.blessing===3)this.boost+=.08
+ this.fx('wave',4,2)
+ }
+ }
+ }
+ nextWave(){
+ if(!this.active||this.breakTime<=0&&this.cursor<this.schedule.length||this.enemies.length)return
+ this.wave++;this.breakTime=0;this.waveTime=0;this.cursor=0
+ this.schedule=this.level.waves[this.wave]??waveFor(this.level,this.wave)
+ this.notify('第 '+(this.wave+1)+' 波来袭')
+ this.spawnDue()
+ }
+ retreat(){if(this.level.mode==='endless'&&!this.finished&&this.phase!=='ready'){this.phase='lost';this.reason='已安全撤离'}}
+ advance(seconds:number){
+ if(!this.active)return
+ this.pending+=seconds
+ while(this.pending+1e-10>=STEP&&this.active){this.step();this.pending-=STEP}
+ }
+ result():Result{return {run:this.run,level:this.level,won:this.phase==='won',wave:this.wave+1,kills:this.kills,placed:this.placed,hp:this.hp,seen:Array.from(this.seen),time:this.time,escaped:this.escaped}}
+}
+

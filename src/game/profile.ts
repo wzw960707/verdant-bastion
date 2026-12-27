@@ -1,0 +1,160 @@
+import {clamp,goods,guards,relics} from './content'
+import {calendar,type Level} from './levels'
+export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
+// Calibrated against an active three-plot, 30-day simulation. The former
+// short loops allowed runaway currency generation through immediate harvests.
+export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
+export interface Plant{crop:number;time:number}
+const addSeasonXp=(p:Profile,value:number)=>{p.xp=Math.min(2000,p.xp+Math.max(0,value))}
+export function fresh(){
+ return {v:2,coins:420,gems:35,team:[0,1,2,3,4,5],
+ levels:guards.map((_,i):number=>i<6?1:0),talents:guards.map(()=>0),equipment:guards.map(()=>-1),
+ bag:[2,1,2],relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
+ seen:[] as number[],skins:[] as number[],skin:0,claims:[] as string[],cleared:[] as string[],
+ records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
+ kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
+ season:'',xp:0,pass:false,day:'',daily:[0,0,0],week:0,weekly:[0,0,0],
+ settings:{music:.28,sound:.62,effects:true,guide:true}}
+}
+export type Profile=ReturnType<typeof fresh>
+export function rollover(p:Profile,date=new Date()){
+ const c=calendar(date)
+ if(p.day!==c.day){p.day=c.day;p.daily=[0,0,0]}
+ if(p.week!==c.week){p.week=c.week;p.weekly=[0,0,0]}
+ if(p.season!==c.season){p.season=c.season;p.xp=0;p.pass=false}
+ return p
+}
+function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
+export function decode(raw:string){
+ const x=JSON.parse(raw)
+ if(!x||![1,2].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ const p=fresh()
+ const invalid=()=>{throw Error('存档数据不完整或已损坏')}
+ for(const key of Object.keys(p) as (keyof Profile)[]){
+ if(x.v===1&&x[key]===undefined)continue
+ const value=x[key], def=p[key]
+ if(typeof value!==typeof def||value===null)invalid()
+ if(typeof def==='number'&&!validInt(value))invalid()
+ if(typeof def==='string'&&value.length>160)invalid()
+ if(Array.isArray(def)&&(!Array.isArray(value)||value.length>100000||def.length&&value.length!==def.length))invalid()
+ Object.assign(p,{[key]:value})
+ }
+ p.v=2
+ const arrays:[number[],number,number?][]=[[p.team,11],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,299],[p.skins,3,1],[p.stars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
+ for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
+ if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i])||p.skin&&!p.skins.includes(p.skin))invalid()
+ if(p.plots.some(v=>v!==null&&(!validInt(v.crop,2)||!validInt(v.time,1e14))))invalid()
+ if([...p.claims,...p.cleared,...p.runs].some(t=>typeof t!=='string'||t.length>160))invalid()
+ const s=p.settings
+ if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
+ if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!(/^(story|daily|weekly|season|endless)-[\w-]+$/.test(k))||!validInt(v)))invalid()
+ return p
+}
+export function save(p:Profile,storage:Storage=localStorage){
+ const data=JSON.stringify(p)
+ const old=storage.getItem(KEY)
+ if(old&&data!==old){
+ let valid=true
+ try{decode(old)}catch{valid=false}
+ if(valid)storage.setItem(BACKUP,old)
+ }
+ storage.setItem(KEY,data)
+}
+export function load(storage?:Storage){
+ let warning=''
+ for(const key of [KEY,BACKUP]){
+ try{
+ const raw=(storage||localStorage).getItem(key)
+ if(raw)return {profile:rollover(decode(raw)),warning:key===BACKUP?'已从上一份备份恢复进度':''}
+ }catch{warning='无法读取记录，暂用新档，请检查浏览器存储'}
+ }
+ return {profile:rollover(fresh()),warning}
+}
+export type Result={run:string;level:Level;won:boolean;wave:number;kills:number;placed:number;hp:number;seen:number[];time:number;escaped:number}
+export function settle(p:Profile,r:Result){
+ if(p.runs.includes(r.run))return null
+ p.lastRun=r.run;p.runs.push(r.run)
+ const {level:l,won,kills,wave}=r
+ const endless=l.mode==='endless'
+ const first=won&&!p.cleared.includes(l.key)
+ const stars=won?1+Number(r.hp>=4)+Number(!r.escaped):0
+ const score=Math.max(0,Math.floor(kills*50+wave*250+r.hp*150+(won?Math.max(0,5000-r.time*10):0)))
+ const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120),xp=(won?65:0)+kills
+ if(first)p.cleared.push(l.key)
+ if(l.mode==='story')p.stars[l.index]=Math.max(stars,p.stars[l.index])
+ if(endless)p.best=Math.max(p.best,wave)
+ if(won||endless)p.records[l.key]=Math.max(score,p.records[l.key]||0)
+ p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems;addSeasonXp(p,xp)
+ p.seen=[...new Set([...p.seen,...r.seen])];p.tutorial=false
+ for(const period of [p.daily,p.weekly]){period[0]+=kills;period[1]+=+won;period[2]+=r.placed}
+ return {coins,gems,xp,stars,score,first}
+}
+export type Reward=NonNullable<ReturnType<typeof settle>>
+export type Task={id:string;name:string;value:number;need:number;coins:number;gems:number}
+export function tasks(p:Profile,type:number):Task[]{
+ const mk=(name:string,value:number,need:number,coins:number,gems:number,i:number)=>({name,value,need,coins,gems,id:['day'+p.day,'week'+p.week,'award'][type]+'-'+i})
+ if(type<2)return ['击退潮群','战斗胜利','部署守卫'].map((name,i)=>mk(name,(type?p.weekly:p.daily)[i],(type?[250,6,42]:[30,1,6])[i],type?180:55,type?12:3,i))
+ const entries:[string,number,number[]][]=[['累计击退',p.kills,[10,200,1000,5000,20000]],['星章收集',p.stars.reduce((a,b)=>a+b),[1,12,36,72,144]],['物种发现',p.seen.length,[5,50,150,240,300]],['温室收获',p.harvest,[1,10,50,150,365]],['深渊波次',p.best,[3,5,10,20,40]],['守卫集结',p.levels.filter(Boolean).length,[7,8,9,10,12]]]
+ return entries.flatMap(([name,value,tiers],i)=>tiers.map((need,j)=>mk(name+' · '+['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][j],value,need,80+j*50,5+j*3,i*5+j)))
+}
+export function claim(p:Profile,type:number,id:string){
+ const t=tasks(p,type).find(t=>t.id===id)
+ if(!t||t.value<t.need||p.claims.includes(id))return false
+ p.coins+=t.coins;p.gems+=t.gems;p.claims.push(id);addSeasonXp(p,30);return true
+}
+export function claimPass(p:Profile,tier:number){
+ const id='pass'+p.season+'-'+tier
+ if(!validInt(tier,20,1)||p.xp<tier*100||p.claims.includes(id))return false
+ p.coins+=100;p.gems+=5;p.claims.push(id);return true
+}
+export const skinNames=['原初绿境','秋枫琉璃','月下幽蓝','暮光绯樱']
+export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
+ if(type==='skin'){
+ if(!validInt(i,3,1)||p.skins.includes(i)||p.gems<35)return false
+ p.skins.push(i);p.gems-=35;p.skin=i;return true
+ }
+ const cost=(type==='item'?goods:relics)[i]?.price
+ if(!cost||p.coins<cost)return false
+ p.coins-=cost;(type==='item'?p.bag:p.relics)[i]++;return true
+}
+export function equip(p:Profile,g:number,i:number){
+ if(!p.levels[g]||!validInt(i,3,-1)||i>=0&&!p.relics[i])return false
+ const old=p.equipment[g]
+ if(old>=0)p.relics[old]++
+ if(i>=0)p.relics[i]--
+ p.equipment[g]=i;return true
+}
+export function upgradeCost(lv:number){return lv===0?300:70*lv}
+export function upgrade(p:Profile,g:number){
+ const lv=p.levels[g],cost=upgradeCost(lv)
+ if(!validInt(lv,9)||p.coins<cost)return false
+ p.coins-=cost;p.levels[g]++;return true
+}
+export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=false){
+ if(!validInt(slot,2)||!validInt(crop,2))return false
+ const plant=p.plots[slot]
+ if(!plant){p.plots[slot]={crop,time:now};return true}
+ const c=crops[plant.crop]
+ if(now-plant.time<c.time*1000){
+ if(!fertilize||!p.bag[2])return false
+ p.bag[2]--
+ }
+ if(plant.crop===0)p.coins+=c.amount
+ else if(plant.crop===1)p.gems+=c.amount
+ else p.bag[0]+=c.amount
+ p.plots[slot]=null;p.harvest++;addSeasonXp(p,3);return true
+}
+export function stats(p:Profile,i:number){
+ const g=guards[i],r=p.equipment[i],t=p.talents[i],lv=clamp(p.levels[i]-1,0,9)
+ return {hp:Math.round(g.hp*(1+lv*.085)*(r===2?1.55:1)*(t===2?1.4:1)),
+ atk:Math.round(g.atk*(1+lv*.075)*(r===0?1.22:1)*(t===1?1.15:1)),
+ cd:g.cd/(r===1?1.18:1)/(t===1?1.08:1),
+ cost:Math.ceil(g.cost*(r===3?.8:1))}
+}
+
+export function claimBonus(p:Profile,tier:number){
+ const id='bonus'+p.season+'-'+tier
+ if(!p.pass||!validInt(tier,20,1)||p.xp<tier*100||p.claims.includes(id))return false
+ p.bag[(tier-1)%3]++;p.claims.push(id);return true
+}
+
