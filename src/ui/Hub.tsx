@@ -1,22 +1,22 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
-import {chapters,monsters,seasons,weathers,mods,rng} from '../game/content'
+import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions} from '../game/content'
 import {campaign,calendar,makeLevel,modeNames,label,type Mode} from '../game/levels'
 import {tasks} from '../game/profile'
 import {havenArt} from '../art/haven'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
-import {Garden,Store,Quests,Season} from './Economy'
+import {Garden,Store,Quests,Season,EventCenter} from './Economy'
 import {audio} from '../audio/sound'
-const pages:Record<Page,string>={home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',quests:'任务与成就',rank:'排行榜',season:'主题赛季'}
+const pages:Record<Page,string>={home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心'}
 const menu:[Page,IconName][]=[['team','shield'],['book','book'],['garden','seed'],['quests','flag'],['bag','bag'],['shop','chest'],['rank','crown']]
-const modes:[Page,IconName,string][]=[['daily','sun','每日秘境'],['weekly','moon','周常试炼'],['endless','skull','无尽深渊'],['season','crown','主题赛季']]
+const modes:[Page,IconName,string][]=[['events','flag','节日活动'],['daily','sun','每日秘境'],['weekly','moon','周常试炼'],['endless','skull','无尽深渊'],['season','crown','主题赛季']]
 export function Hub(a:Actions){
  const [page,go]=useState<Page>('home')
  const bg=useRef<HTMLCanvasElement>(null)
  const {p}=a,home=page==='home'
- useEffect(()=>{audio.setScene('hub',.58)},[])
+ useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
  const next=Math.min(47,p.stars.filter(Boolean).length)
  const unclaimed=[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))
@@ -26,7 +26,7 @@ export function Hub(a:Actions){
  <div className="top"><Icon name="tower" size={95}/><div><h1>翠境守望</h1><small>VERDANT BASTION</small></div><Currencies p={p}/>
  <button className="round" onClick={a.help} aria-label="战斗指南"><BookOpen/></button><button aria-label="设置" className="round" onClick={a.settings}><Settings/></button></div>
  <div className="modeNav">{modes.map(([k,icon,name])=><button className="modeLink" key={k} onClick={()=>go(k)}>
- <Icon name={icon} size={84}/><div>{name}<small>{k==='daily'?calendar().day:k==='weekly'?'周一轮换':k==='season'?seasons[calendar().month]:'最高 '+p.best+' 波'}</small></div><ChevronRight/></button>)}</div>
+ <Icon name={icon} size={84}/><div>{name}<small>{k==='events'?'推荐 · '+(eventDefinitions.find(e=>e.featuredMonth===calendar().month)?.season||'全年档案'):k==='daily'?calendar().day:k==='weekly'?'周一轮换':k==='season'?seasons[calendar().month]:'最高 '+p.best+' 波'}</small></div><ChevronRight/></button>)}</div>
  <div className="welcome"><div className="party">{[p.team[4],p.team[0],p.team[3]].map((i,j)=><Portrait key={j} id={i} size={j===1?238:180}/>)}</div>
  <button className="gold" onClick={()=>go('story')}><Icon name="swords" size={64}/>主线战役<ChevronRight/></button>
  <p>{label(campaign[next])}　{campaign[next].name}</p></div>
@@ -36,7 +36,7 @@ export function Hub(a:Actions){
  </div>:<>
  <Top p={p} title={pages[page]} back={()=>go('home')}/>
  <div className="page" key={page}>
- {page==='story'?<Story {...a} next={next}/>:page==='daily'||page==='weekly'||page==='endless'?<Challenge {...a} mode={page}/>:page==='team'?<Roster {...a}/>:page==='book'?<Bestiary {...a}/>:page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:page==='season'?<Season {...a}/>:<Store {...a} shop={page==='shop'} go={go}/>}
+ {page==='story'?<Story {...a} next={next}/>:page==='daily'||page==='weekly'||page==='endless'?<Challenge {...a} mode={page}/>:page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a}/>:page==='book'?<Bestiary {...a}/>:page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:page==='season'?<Season {...a}/>:<Store {...a} shop={page==='shop'} go={go}/>}
  </div></>}
  </div>
 }

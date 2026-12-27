@@ -1,8 +1,8 @@
-import {bossId,chapters,clamp,mobId,rng,seasons,terrains,weathers} from './content'
-export type Mode='story'|'daily'|'weekly'|'season'|'endless'
+import {bossId,chapters,clamp,mobId,rng,seasons,terrains,weathers,eventDefinitions,eventById,type EventId} from './content'
+export type Mode='story'|'daily'|'weekly'|'season'|'endless'|'event'
 export type Spawn={id:number;row:number;at:number;x?:number}
-export type Level={mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string}
-export const modeNames={story:'主线战役',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊'}
+export type Level={mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
+export const modeNames={story:'主线战役',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
 const dayMs=86400000
 const pad=(n:number)=>String(n).padStart(2,'0')
 export function calendar(date=new Date()){
@@ -11,8 +11,14 @@ export function calendar(date=new Date()){
  return {day,serial,week,month:m,season:day.slice(0,7),ordinal:serial-Date.UTC(y,0,1)/dayMs+1}
 }
 export function waveFor(level:Level,n:number){
- const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap)
+ const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap),event=level.event&&eventById(level.event)
  const story=mode==='story', first=story&&index===0, endless=mode==='endless'
+ if(mode==='event'&&event){
+  const count=Math.min(22,7+n*3), wave:Spawn[]=[]
+  for(let i=0;i<count;i++)wave.push({id:event.enemyIds[int(event.enemyIds.length)],row:(i+int(5))%5,at:i*Math.max(.62,1.2-n*.06)})
+  if(n===4)wave.push({id:event.boss,row:2,at:Math.min(6,count*.62)})
+  return wave.sort((a,b)=>a.at-b.at)
+ }
  const cap=story?Math.min(16,2+index):16
  const count=first?[4,5,6,7,9][n]:Math.min(30,(story?5+Math.floor(index/5):endless?6:9)+n*2)
  const wave:Spawn[]=[]
@@ -35,27 +41,29 @@ export function waveFor(level:Level,n:number){
 }
 export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
  const {day,serial,week,season,month}=calendar(date)
- const story=mode==='story',daily=mode==='daily',event=mode==='season',endless=mode==='endless'
+ const story=mode==='story',daily=mode==='daily',seasonMode=mode==='season',eventMode=mode==='event',endless=mode==='endless'
  index=story?clamp(Math.floor(index),0,47):0
- const id=story?index:daily?serial:event?date.getFullYear()*12+month:endless?17:week
- const seed=(id+13)*7919+(['story','daily','weekly','season','endless'].indexOf(mode)+1)*27457
+ if(eventMode)index=clamp(Math.floor(arguments[1]??0),0,eventDefinitions.length-1)
+ const event=eventMode?eventDefinitions[index]:undefined
+ const id=story?index:daily?serial:seasonMode?date.getFullYear()*12+month:eventMode?index:endless?17:week
+ const seed=(id+13)*7919+(['story','daily','weekly','season','endless','event'].indexOf(mode)+1)*27457
  const rand=rng(seed), int=(n:number)=>Math.floor(rand()*n)
- const chapter=story?Math.floor(index/8):event?month%6:int(6)
- const terrain=story?index%7:daily?1+(serial%6):1+int(6)
- const weather=story?(chapter+index)%6:daily?(serial+Math.floor(serial/6)*2)%6:event?month%6:int(6)
- const mod=story?index%12:daily?(serial*5+Math.floor(serial/12)*2)%12:event?month:int(12)
- const goal=story?(index<3?0:[0,1,2,0,3,0,4,0][index%8]):endless?0:int(5)
- const boss=story?bossId(index%8===7?chapter:(index+6)%12,chapter%5):daily?bossId(serial%12,Math.floor(serial/12)%5):bossId(int(12),int(5))
+ const chapter=story?Math.floor(index/8):eventMode?event!.featuredMonth%6:seasonMode?month%6:int(6)
+ const terrain=story?index%7:daily?1+(serial%6):eventMode?(index%6)+1:1+int(6)
+ const weather=story?(chapter+index)%6:daily?(serial+Math.floor(serial/6)*2)%6:eventMode?event!.weather:season?month%6:int(6)
+ const mod=story?index%12:daily?(serial*5+Math.floor(serial/12)*2)%12:eventMode?event!.mod:season?month:int(12)
+ const goal=story?(index<3?0:[0,1,2,0,3,0,4,0][index%8]):endless?0:eventMode?0:int(5)
+ const boss=story?bossId(index%8===7?chapter:(index+6)%12,chapter%5):daily?bossId(serial%12,Math.floor(serial/12)%5):eventMode?event!.boss:bossId(int(12),int(5))
  const tiles:number[]=[]
  if(terrain)while(tiles.length<6){const t=int(5)*9+2+int(6);if(!tiles.includes(t)&&t!==20)tiles.push(t)}
- const key=mode+'-'+(story?index:daily?day:event?season:endless?'best':week)
- const name=story?chapters[chapter][index%8+2]:event?seasons[month]:endless?'无尽深渊':weathers[weather]+' · '+terrains[terrain]+(daily?'秘境':'试炼')
+ const key=mode+'-'+(story?index:daily?day:eventMode?event!.id:seasonMode?season:endless?'best':week)
+ const name=story?chapters[chapter][index%8+2]:eventMode?event!.name:seasonMode?seasons[month]:endless?'无尽深渊':weathers[weather]+' · '+terrains[terrain]+(daily?'秘境':'试炼')
  const level:Level={mode,key,day,index,chapter,seed,terrain,weather,mod,tiles,name,boss,goal,
  // The campaign slope and finale bump are calibrated against the automated
  // fresh-roster simulation so chapter transitions do not create avoidable
  // difficulty spikes.
- scale:story?(index===0?.72:.88+index*.024+(index%8===7?.08:0)):endless?.92:daily?1.06:event?1.27:1.43,
- waves:new Array(endless?1:story?5+Math.floor(index/16):6)}
+ scale:story?(index===0?.72:.88+index*.024+(index%8===7?.08:0)):endless?.92:daily?1.06:eventMode?1.14:season?1.27:1.43,
+ waves:new Array(endless?1:story?5+Math.floor(index/16):eventMode?5:6),event:event?.id}
  level.waves=Array.from(level.waves,(_,i)=>waveFor(level,i))
  return level
 }

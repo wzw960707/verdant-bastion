@@ -1,5 +1,5 @@
 import {type Battle,type Effect} from '../game/battle'
-import {clamp,colors,monsters,rng} from '../game/content'
+import {clamp,colors,monsterFor,rng,eventById} from '../game/content'
 import {iconCanvas} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
@@ -112,7 +112,7 @@ export class Renderer{
  for(let row=0;row<5;row++){
  for(const a of [...b.units,...b.enemies]){
  if(a.y!==row)continue
- const enemy='stage' in a,m=enemy?monsters[a.id]:null
+ const enemy='stage' in a,m=enemy?monsterFor(a.id):null
  const seed=a.uid*4.62
  const flying=m?.family===3||m?.family===14
  const size=m?m.boss?168:'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:119
@@ -158,6 +158,24 @@ export class Renderer{
  else if(w===2||w===3)oval(x,y,w===2?7:3,3,w===2?'#ffbec9':'#f5ffff','',0,t+i)
  else{glow(x,y,11,'#fcff9764');star(x,y,2+i%5,'#ffffce')}
  }
+  if(b.level.mode==='event'&&b.level.event){
+   const theme=['#ffcf58','#50e1c1','#f7e6a2','#ffb33e','#d9ffff','#7af8ee','#bafff0','#ffe28a'][b.level.index]||'#fff1a4'
+   const {box,star,glow,line}=painter(c)
+   c.globalAlpha=.9
+   box(1110,112,430,48,19,'#062a2bd9',theme,2)
+   c.font='900 21px sans-serif';c.textAlign='center';c.fillStyle='#fff8cf';c.fillText(b.eventText,1325,144)
+   const mechanic=eventById(b.level.event)?.mechanic
+   if(mechanic==='starpath'){
+    for(let i=0;i<3;i++){const x=350+i*450,y=164+Math.sin(t+i)*13;glow(x,y,28,theme+'55');star(x,y,12,theme);line(`M${x-92} ${y+6}L${x+92} ${y-6}`,theme+'99',3)}
+   }else if(mechanic==='lantern'){
+    for(let i=0;i<5;i++){const x=worldX(i*2+.5),y=worldY(0)-57+Math.sin(t*2+i)*5;glow(x,y,23,theme+'47');star(x,y,8,theme)}
+   }else if(mechanic==='moonphase'){
+    const r=32+b.eventPhase*7;glow(1510,145,r,theme+'44');c.beginPath();c.arc(1510,145,r,0,Math.PI*2);c.strokeStyle=theme;c.lineWidth=2;c.stroke()
+   }else if(mechanic==='ice'){
+    for(let i=0;i<16;i++){const x=(i*113+t*22)%W,y=(i*67+t*58)%660;line(`M${x} ${y}l-5 11`,theme+'88',2)}
+   }
+   c.globalAlpha=1
+  }
  c.globalAlpha=1
  }
  return fx

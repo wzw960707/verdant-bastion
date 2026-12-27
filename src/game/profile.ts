@@ -1,9 +1,12 @@
-import {clamp,goods,guards,relics} from './content'
+import {clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
 import {calendar,type Level} from './levels'
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
 export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
+const eventTokens=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
+const eventItems=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,[0,0,0]])) as Record<EventId,number[]>
+const eventProgress=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 export interface Plant{crop:number;time:number}
 const addSeasonXp=(p:Profile,value:number)=>{p.xp=Math.min(2000,p.xp+Math.max(0,value))}
 export function fresh(){
@@ -14,6 +17,7 @@ export function fresh(){
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
  season:'',xp:0,pass:false,day:'',daily:[0,0,0],week:0,weekly:[0,0,0],
+ eventTokens:eventTokens(),eventItems:eventItems(),eventBadges:[] as string[],eventGuards:[] as number[],eventProgress:eventProgress(),activeEvent:'' as EventId|'',
  settings:{music:.28,sound:.62,effects:true,guide:true}}
 }
 export type Profile=ReturnType<typeof fresh>
@@ -30,8 +34,9 @@ export function decode(raw:string){
  if(!x||![1,2].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
+ const activityFields=new Set(['eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent'])
  for(const key of Object.keys(p) as (keyof Profile)[]){
- if(x.v===1&&x[key]===undefined)continue
+ if(x[key]===undefined&&(x.v===1||activityFields.has(key)))continue
  const value=x[key], def=p[key]
  if(typeof value!==typeof def||value===null)invalid()
  if(typeof def==='number'&&!validInt(value))invalid()
@@ -45,9 +50,15 @@ export function decode(raw:string){
  if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i])||p.skin&&!p.skins.includes(p.skin))invalid()
  if(p.plots.some(v=>v!==null&&(!validInt(v.crop,2)||!validInt(v.time,1e14))))invalid()
  if([...p.claims,...p.cleared,...p.runs].some(t=>typeof t!=='string'||t.length>160))invalid()
+ if(!p.eventTokens||eventDefinitions.some(e=>!validInt(p.eventTokens[e.id],1e8)))invalid()
+ if(!p.eventItems||eventDefinitions.some(e=>!Array.isArray(p.eventItems[e.id])||p.eventItems[e.id].length!==3||p.eventItems[e.id].some(v=>!validInt(v,1e8))))invalid()
+ if(!Array.isArray(p.eventBadges)||p.eventBadges.some(v=>typeof v!=='string'||!eventDefinitions.some(e=>e.badge===v)))invalid()
+ if(!Array.isArray(p.eventGuards)||p.eventGuards.some(v=>!validInt(v,guards.length-1)))invalid()
+ if(!p.eventProgress||eventDefinitions.some(e=>!validInt(p.eventProgress[e.id],1e8)))invalid()
+ if(p.activeEvent!==''&&!eventDefinitions.some(e=>e.id===p.activeEvent))invalid()
  const s=p.settings
  if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
- if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!(/^(story|daily|weekly|season|endless)-[\w-]+$/.test(k))||!validInt(v)))invalid()
+ if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!(/^(story|daily|weekly|season|endless|event)-[\w-]+$/.test(k))||!validInt(v)))invalid()
  return p
 }
 export function save(p:Profile,storage:Storage=localStorage){
@@ -84,12 +95,37 @@ export function settle(p:Profile,r:Result){
  if(l.mode==='story')p.stars[l.index]=Math.max(stars,p.stars[l.index])
  if(endless)p.best=Math.max(p.best,wave)
  if(won||endless)p.records[l.key]=Math.max(score,p.records[l.key]||0)
+ let eventReward:EventDefinition|undefined
+ if(l.mode==='event'&&l.event){
+  eventReward=eventDefinitions.find(e=>e.id===l.event)
+  if(eventReward&&won){
+   p.eventProgress[eventReward.id]=Math.max(p.eventProgress[eventReward.id],stars)
+   p.eventTokens[eventReward.id]+=(first?80:12)+Math.floor(kills/10)
+   p.eventItems[eventReward.id][0]+=first?1:0
+   if(first&&!p.eventBadges.includes(eventReward.badge))p.eventBadges.push(eventReward.badge)
+   if(first&&!p.eventGuards.includes(eventReward.guard)){p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard])}
+  }
+ }
  p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems;addSeasonXp(p,xp)
  p.seen=[...new Set([...p.seen,...r.seen])];p.tutorial=false
  for(const period of [p.daily,p.weekly]){period[0]+=kills;period[1]+=+won;period[2]+=r.placed}
- return {coins,gems,xp,stars,score,first}
+ return {coins,gems,xp,stars,score,first,event:eventReward?.id}
 }
 export type Reward=NonNullable<ReturnType<typeof settle>>
+export type EventTask={id:string;event:EventId;name:string;value:number;need:number;tokens:number;item:number}
+export function eventTasks(p:Profile,event:EventDefinition):EventTask[]{
+ const progress=p.eventProgress[event.id]||0, token=p.eventTokens[event.id]||0
+ return [
+  {id:'event/'+event.id+'/play',event:event.id,name:'完成活动战场',value:progress,need:1,tokens:25,item:0},
+  {id:'event/'+event.id+'/stars',event:event.id,name:'取得活动星章',value:progress,need:3,tokens:40,item:1},
+  {id:'event/'+event.id+'/token',event:event.id,name:'收集主题货币',value:token,need:100,tokens:60,item:2}
+ ]
+}
+export function claimEventTask(p:Profile,event:EventDefinition,id:string){
+ const t=eventTasks(p,event).find(x=>x.id===id)
+ if(!t||t.value<t.need||p.claims.includes(id))return false
+ p.eventTokens[event.id]+=t.tokens;p.eventItems[event.id][t.item]++;p.claims.push(id);return true
+}
 export type Task={id:string;name:string;value:number;need:number;coins:number;gems:number}
 export function tasks(p:Profile,type:number):Task[]{
  const mk=(name:string,value:number,need:number,coins:number,gems:number,i:number)=>({name,value,need,coins,gems,id:['day'+p.day,'week'+p.week,'award'][type]+'-'+i})
@@ -116,6 +152,12 @@ export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
  const cost=(type==='item'?goods:relics)[i]?.price
  if(!cost||p.coins<cost)return false
  p.coins-=cost;(type==='item'?p.bag:p.relics)[i]++;return true
+}
+export function buyEvent(p:Profile,event:EventDefinition,i:number){
+ if(!validInt(i,2)||!eventDefinitions.some(e=>e.id===event.id))return false
+ const prices=[60,90,120],price=prices[i]
+ if((p.eventTokens[event.id]||0)<price)return false
+ p.eventTokens[event.id]-=price;p.eventItems[event.id][i]++;return true
 }
 export function equip(p:Profile,g:number,i:number){
  if(!p.levels[g]||!validInt(i,3,-1)||i>=0&&!p.relics[i])return false

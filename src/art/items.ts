@@ -1,7 +1,8 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from './paint'
-export const icons=['dew','coin','crystal','heart','tower','shield','meteor','shovel','sun','moon','book','chest','fire','leaf','frost','bolt','skull','swords','star','potion','bag','flag','crown','seed'] as const
+export const icons=['dew','coin','crystal','heart','tower','shield','meteor','shovel','sun','moon','book','chest','fire','leaf','frost','bolt','skull','swords','star','potion','bag','flag','crown','seed','lantern','rice','mooncake','pumpkin','cocoa','float','firefly','grain','mask','boat','ticket'] as const
 export type IconName=typeof icons[number]
 export const elementIcons:IconName[]=['leaf','dew','fire','frost','bolt']
+export const eventItemIcons:IconName[]=['lantern','boat','mooncake','pumpkin','cocoa','float','firefly','grain']
 export function item(c:Ink,key:IconName){
  const {oval,dot,path,line,star,glow,gem,move,leaf,shade,grad,box}=painter(c)
  const g=shade(-44,45,...gold),k='#60361c',a=shade(-40,40,...jade)
@@ -11,6 +12,27 @@ export function item(c:Ink,key:IconName){
  path('M-20 10L0 14L20 10L18 19L0 23L-18 19Z',g,k,3)
  gem(0,17,6,jade);dot(0,41,5,g,k,2)}
  switch(key){
+ case 'lantern':
+  glow(0,0,48,'#ffb24c70');box(-22,-36,44,58,8,'#e64645',k,3);line('M-18 -17L18 -17M0 -29V-5',g,4);line('M0 22V43',g,3);star(0,-2,8,'#fff7a9');break
+ case 'rice':case 'mooncake':
+  oval(0,7,42,29,shade(-17,30,'#fff9c7','#e9a74d','#a85a2d'),k,3);oval(0,0,32,18,'#ffeaa0',g,2);for(let i=0;i<5;i++)star(-18+i*9,-2,3,'#fff7c4');break
+ case 'pumpkin':
+  for(let i=-2;i<=2;i++)oval(i*12,5,18,34,shade(-29,29,'#fff197','#ff9b32','#d84c2e'),k,3)
+  box(-7,-40,14,17,3,wood[1],k,2);line('M-27 14L27 14',g,2);break
+ case 'cocoa':
+  box(-28,-20,56,45,8,shade(-20,29,'#fff2b0','#b96942','#70333a'),k,3);oval(0,-18,27,9,'#7d3f34',g,2);for(let i=0;i<3;i++)line(`M${-12+i*12} -33q-6 -15 2 -25`,g,2);star(17,12,6,'#fff7bd');break
+ case 'float':
+  oval(0,0,43,32,'#ff9fc2',g,4);oval(0,0,20,14,'#4bbdd1',g,3);star(-23,-12,6,'#fff8bd');break
+ case 'firefly':
+  glow(0,4,38,'#b7ffc275');box(-18,-12,36,48,8,'#5dd6b2',k,3);box(-12,-27,24,17,4,g,k,2);star(-2,8,13,'#fff7a3');for(let i=0;i<3;i++)star(32-i*12,-35+i*9,4,'#fff7a3');break
+ case 'grain':
+  for(let i=-2;i<=2;i++)move(i*10,0,.12*i,()=>{line('M0 41L0 -29',wood[2],4);for(let j=0;j<4;j++)oval(i?0:0,-13+j*10,7,14,g,'#8b5a2a',2,.35)});line('M-27 42Q0 55 27 42',g,4);break
+ case 'mask':
+  path('M-43 -7Q0 -36 43 -7L32 27Q0 44 -32 27Z',shade(-26,29,'#ffdb9a','#9c5bd4','#3f286e'),k,3);oval(-15,2,9,7,k);oval(15,2,9,7,k);star(0,-17,6,'#fff2a7');break
+ case 'boat':
+  path('M-48 4Q0 22 48 4L28 36Q0 49 -28 36Z',shade(4,40,'#d8ffff','#3ac3b9','#166b83'),k,3);line('M0 4V-40',g,4);path('M2 -39L38 -23L2 -11Z',g,k,2);break
+ case 'ticket':
+  box(-42,-27,84,54,9,g,k,3);for(let i=-2;i<=2;i++)star(i*16,0,4,'#fff2a4');break
  case 'dew':
  leaf(-4,35,39,-1.3);leaf(4,34,38,1.2)
  path('M-2 -46C-10 -25 -35 -10 -34 10A34 32 0 1 0 34 10C34 -8 8 -34 -2 -46',grad(-9,-8,50,'#eeffff','#60fff2','#0dcdb5','#06839b','#035076'),'#113e4e',3)

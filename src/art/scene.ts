@@ -1,4 +1,4 @@
-import {rng} from '../game/content'
+import {rng,eventById,type EventId} from '../game/content'
 import type {Level} from '../game/levels'
 import {canvas,painter,stops,tau,wood,jade,violet,gold,ice,type Ink} from './paint'
 import {iconCanvas} from './items'
@@ -210,6 +210,7 @@ export function landscape(level:Level,scale:number){
  }
  box(0,0,W,139,0,shade(0,139,'#041c29ab','#041c2938','#0a382000'))
  box(0,719,W,215,0,shade(719,934,'#0b261700','#061f1cb8','#051e1a'))
+ if(level.event)drawEventBackdrop(c,level.event,0)
  return pic
 }
 export function drawPortal(c:Ink,x:number,y:number,t:number){
@@ -220,5 +221,52 @@ export function drawPortal(c:Ink,x:number,y:number,t:number){
  oval(0,0,11,34,'#2a175bb7','#dc84ff',1.7)
  for(let i=0;i<5;i++)star(Math.sin(i+t)*16,Math.cos(t+i)*29,3+i*.4,'#ffc7ff')
  })
+}
+
+/** Theme dressing is layered over the reusable battlefield. It is deliberately
+ * composed of translucent gradients, silhouettes and particles so every event
+ * keeps a readable nine-by-five playfield while still feeling like a new place. */
+export function drawEventBackdrop(c:Ink,id:EventId,t=0){
+ const event=eventById(id);if(!event)return
+ const {box,oval,path,line,star,glow,gem,move}=painter(c),[sun,mid,deep]=event.colors
+ c.save();c.globalAlpha=.82
+ box(0,0,W,940,0,stops(c.createLinearGradient(0,0,0,940),[deep+'38',mid+'12',sun+'1c']))
+ c.globalAlpha=.9
+ if(event.mechanic==='lantern'){
+  for(let i=0;i<12;i++){const x=90+i*138,y=114+(i%3)*23;glow(x,y,34,sun+'40');move(x,y,Math.sin(i)*.05,()=>{oval(0,0,22,31,'#e9463d',sun,3);line('M-15 -7Q0 -24 15 -7M-13 7Q0 -3 13 7',sun,3);line('M0 31V49',sun,3);star(0,-2,7,'#fff7b1')})}
+  for(let i=0;i<20;i++){const x=(i*179+Math.sin(t+i)*18)%W;star(x,175+(i*47)%500,4+(i%3)*2,sun,.2)}
+ }else if(event.mechanic==='river'){
+  c.globalAlpha=.55
+  for(let i=0;i<7;i++){const y=142+i*105;path(`M0 ${y}Q210 ${y-32} 420 ${y}T840 ${y}T1260 ${y}T1680 ${y}`,''+mid+'40',sun+'70',5);path(`M0 ${y+18}Q210 ${y-14} 420 ${y+18}T840 ${y+18}T1260 ${y+18}T1680 ${y+18}`,''+deep+'20',sun+'46',3)}
+  for(let i=0;i<9;i++){const x=130+i*170,y=120+(i%4)*185;move(x,y,-.12,()=>{path('M-34 13L0 -29L34 13L0 28Z',mid,sun,3);line('M-24 8L24 8',sun,3);oval(0,-5,10,6,'#fff7b1',sun,2)})}
+ }else if(event.mechanic==='moonphase'){
+  glow(1320,142,122,sun+'48');oval(1320,142,73,73,sun+'c9',sun,4);oval(1350,130,73,73,deep+'ee','',0)
+  for(let i=0;i<34;i++){const x=(i*83)%W,y=90+(i*67)%520;star(x,y,2+i%4,sun,.2)}
+  for(let i=0;i<8;i++){const x=80+i*205,y=760-(i%2)*26;move(x,y,-.25,()=>{path('M0 0Q-47 -20 -66 -62Q-29 -46 0 -73Q28 -46 66 -62Q46 -18 0 0Z',mid,sun,2);star(0,-42,6,sun)})}
+ }else if(event.mechanic==='disguise'){
+  for(let i=0;i<11;i++){const x=42+i*151,y=110+(i%3)*18;glow(x,y,42,mid+'3d');move(x,y,0,()=>{path('M-29 -5Q0 -29 29 -5L21 22Q0 38 -21 22Z',mid,sun,3);oval(-10,4,5,8,'#fff2a1');oval(10,4,5,8,'#fff2a1');line('M-13 24Q0 32 13 24',sun,3);line('M0 -30V-49',sun,2);star(0,-53,5,sun)})}
+  for(let i=0;i<22;i++)star((i*97)%W,210+(i*53)%455,3+i%4,sun,.4)
+ }else if(event.mechanic==='ice'){
+  c.globalAlpha=.52
+  box(0,0,W,940,0,stops(c.createLinearGradient(0,0,0,940),['#eaffff20','#8adfff12','#173b7b54']))
+  for(let i=0;i<19;i++){const x=(i*113)%W,y=104+(i*61)%610;path(`M${x} ${y-22}L${x+7} ${y}L${x-2} ${y+28}L${x-13} ${y+3}Z`,'#dfffff30','#c7ffff90',2)}
+  for(let i=0;i<7;i++){const x=150+i*230;path(`M${x} 805Q${x+70} 726 ${x+160} 805`,''+mid+'28','#dfffff90',7)}
+ }else if(event.mechanic==='waterpark'){
+  c.globalAlpha=.55
+  for(let i=0;i<8;i++){const y=112+i*94;path(`M0 ${y}Q95 ${y-35} 190 ${y}T380 ${y}T570 ${y}T760 ${y}T950 ${y}T1140 ${y}T1330 ${y}T1520 ${y}T1710 ${y}`,'#ffffff08',sun+'88',4)}
+  for(let i=0;i<15;i++){const x=(i*131)%W,y=150+(i*73)%510;oval(x,y,15,7,'#ffffff22',sun+'88',2);star(x+17,y-7,4,sun)}
+  move(1370,735,-.2,()=>{oval(0,0,92,30,'#ff8fc966',sun,4);oval(0,0,47,16,deep+'55',sun,3);star(0,-6,10,sun)},1,1)
+ }else if(event.mechanic==='starpath'){
+  c.globalAlpha=.65
+  const nodes=[[115,190],[390,122],[675,206],[930,115],[1210,205],[1490,130]]
+  path(nodes.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(''),'',mid+'aa',5)
+  nodes.forEach(([x,y])=>{glow(x,y,36,mid+'58');gem(x,y,18,[sun,mid,'#ffffff'],sun);star(x,y,5,'#ffffff')})
+  for(let i=0;i<46;i++){const x=(i*37+Math.sin(t+i)*8)%W,y=96+(i*97)%610;star(x,y,2+i%3,sun,.2)}
+ }else{
+  c.globalAlpha=.55
+  for(let i=0;i<13;i++){const x=45+i*129,y=745-(i%3)*37;move(x,y,-.14,()=>{path('M0 0Q-38 -21 -59 -59Q-22 -43 0 -80Q25 -43 59 -59Q38 -20 0 0Z',mid,sun,3);line('M0 -4V-70',sun,2)})}
+  for(let i=0;i<25;i++){const x=(i*71)%W,y=106+(i*53)%590;oval(x,y,4,10,sun+'9a','',0,.3);star(x+5,y-6,3,sun)}
+ }
+ c.restore()
 }
 

@@ -1,6 +1,7 @@
 import type {Effect} from '../game/battle'
 import type {Level} from '../game/levels'
 import type {Profile} from '../game/profile'
+import type {EventId} from '../game/content'
 
 /** Musical states exposed to the UI. Each state has its own motif, harmony and groove. */
 export type MusicScene='hub'|'prep'|'day'|'night'|'boss'|'victory'|'defeat'
@@ -80,6 +81,16 @@ const THEMES:Record<MusicScene,Theme>={
   lead:'harpsichord',groove:'ceremony'
  }
 }
+const EVENT_THEMES:Record<EventId,Partial<Theme>>={
+ 'spring-festival':{bpm:126,root:62,lead:'mallet',groove:'ceremony',chords:[[0,4,7],[5,9,12],[7,11,14],[0,4,7]],melody:[0,4,7,12,9,7,4,2,0,4,9,12,14,12,9,7],counter:[null,12,null,9,null,7,null,4],bass:[0,null,0,7,5,null,5,null]},
+ 'dragon-boat':{bpm:116,root:57,lead:'flute',groove:'driving',chords:[[0,4,7],[3,7,10],[5,9,12],[0,4,7]],melody:[0,2,4,7,9,7,4,2,0,4,7,12,9,7,4,null],counter:[null,7,null,9,null,12,null,7],bass:[0,null,0,7,3,null,5,null]},
+ 'moon-tide':{bpm:78,root:54,lead:'harpsichord',groove:'sparse',chords:[[0,3,7],[5,8,12],[8,12,15],[0,3,7]],melody:[0,null,3,7,null,10,7,null,12,null,10,7,null,3,0,null],counter:[null,12,null,null,10,null,8,null],bass:[0,null,null,7,5,null,null,12]},
+ halloween:{bpm:108,root:51,lead:'harpsichord',groove:'driving',chords:[[0,3,7],[1,5,8],[8,12,15],[0,3,7]],melody:[0,0,3,7,8,7,3,0,0,3,5,8,10,8,5,3],counter:[null,7,null,10,null,8,null,12],bass:[0,0,0,7,0,0,5,8]},
+ 'ice-festival':{bpm:70,root:59,lead:'flute',groove:'soft',chords:[[0,4,7],[5,9,12],[3,7,10],[0,4,7]],melody:[0,null,4,7,null,9,7,null,12,null,9,7,null,4,2,null],counter:[null,null,12,null,null,9,null,7],bass:[0,null,null,null,5,null,null,null]},
+ 'pool-party':{bpm:132,root:64,lead:'pluck',groove:'driving',chords:[[0,4,7],[5,9,12],[3,7,10],[0,4,7]],melody:[0,4,7,9,12,9,7,4,2,4,7,12,14,12,9,7],counter:[null,12,null,14,null,9,null,7],bass:[0,null,0,7,5,null,5,12]},
+ 'firefly-festival':{bpm:88,root:65,lead:'mallet',groove:'soft',chords:[[0,4,7],[2,5,9],[5,9,12],[0,4,7]],melody:[0,null,4,7,12,null,9,7,5,null,7,9,14,null,12,9],counter:[null,null,14,null,null,12,null,9],bass:[0,null,null,null,5,null,null,null]},
+ 'harvest-night':{bpm:104,root:55,lead:'pluck',groove:'ceremony',chords:[[0,4,7],[5,9,12],[3,7,10],[0,4,7]],melody:[0,2,4,7,9,7,4,2,0,4,7,9,12,9,7,4],counter:[null,9,null,12,null,7,null,4],bass:[0,null,0,7,5,null,5,null]}
+}
 
 const LAYERS:LayerName[]=['bass','harmony','melody','drums','pulse','ambient']
 const MASTER_LEVEL:Record<MusicScene,Record<LayerName,number>>={
@@ -120,6 +131,7 @@ export class Soundscape{
  private bar=0
  private stepLength=.18
  private currentScene:MusicScene='hub'
+ private currentEvent:EventId|undefined
  private pendingScene:MusicScene|null=null
  private sceneIntensity=.65
  private clock?:number
@@ -221,6 +233,10 @@ export class Soundscape{
   this.pendingScene=scene
  }
 
+ setEventTheme(id:EventId|undefined){
+  this.currentEvent=id
+ }
+
  // Kept as a compatibility shim for callers from older screens.
  fighting(value:boolean){
   if(value&&this.currentScene==='hub')this.setScene('day',.65)
@@ -266,7 +282,7 @@ export class Soundscape{
  }
 
  private scheduleStep(t:number){
-  const theme=THEMES[this.currentScene],s=this.step,bar=this.bar
+  const theme=this.currentEvent?{...THEMES[this.currentScene],...EVENT_THEMES[this.currentEvent]}:THEMES[this.currentScene],s=this.step,bar=this.bar
   const chord=theme.chords[bar%theme.chords.length]
   const root=theme.root
   const motif=theme.melody[(bar*16+s)%theme.melody.length]
@@ -407,6 +423,15 @@ export class Soundscape{
     notes.forEach((n,i)=>this.pluck(midi(60+n),.5,.11,t+i*.10,'sfx'))
    }
   }
+ }
+
+ playEvent(id:EventId,cue:'open'|'reward'|'boss'='open'){
+  const a=this.ac;if(!a||a.state!=='running'||this.hidden)return
+  const t=a.currentTime,roots:{open:number[];reward:number[];boss:number[]}={open:[0,4,7],reward:[7,12,16],boss:[0,3,8]}
+  const base={
+   'spring-festival':62,'dragon-boat':57,'moon-tide':54,'halloween':51,'ice-festival':59,'pool-party':64,'firefly-festival':65,'harvest-night':55
+  }[id]
+  roots[cue].forEach((n,i)=>this.mallet(midi(base+n),.28,.08,t+i*.07))
  }
 
  dispose(){

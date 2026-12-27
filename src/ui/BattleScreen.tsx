@@ -5,7 +5,7 @@ import {type Reward,settle} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {worldX,worldY,H,W} from '../art/scene'
 import {label,makeLevel} from '../game/levels'
-import {guards,goods,weathers,weatherInfo,goals,monsters} from '../game/content'
+import {guards,goods,weathers,weatherInfo,goals,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
 import {Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
 type Dialog='pause'|'bag'|'exit'|'level'|'weather'|null
@@ -33,8 +33,8 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  if(!d&&wasActive.current&&b.paused){b.pause();wasActive.current=false}
  setDialog(d)
  }
- function openSettings(){if(b.active)modal('pause');settings()}
- function openHelp(){if(b.active)modal('pause');help()}
+ function openSettings(){if(b.active){modal('pause');setDialog(null)}settings()}
+ function openHelp(){if(b.active){modal('pause');setDialog(null)}help()}
  function pause(){
  if(b.finished)return
  if(dialog==='pause'){modal(null);return}
@@ -70,7 +70,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  const u=b.at(col,row)
  const e=b.enemies.find(v=>v.y===row&&Math.abs(v.x-col-.5)<.65)
  if(u){const g=guards[u.id];toast(g.name+' · '+Math.ceil(u.hp)+'/'+u.max+'　'+g.desc)}
- else if(e){const m=monsters[e.id];toast(m.name+' · '+Math.ceil(e.hp)+'/'+e.max+'　'+m.desc)}
+ else if(e){const m=monsterFor(e.id);toast(m.name+' · '+Math.ceil(e.hp)+'/'+e.max+'　'+m.desc)}
  else toast('先在下方选择一名守卫')
  return
  }
@@ -145,6 +145,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  const musicScene=sceneForLevel(l,b.phase==='pause'?'playing':b.phase,climax)
  const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
+ useEffect(()=>{audio.setEventTheme(l.mode==='event'?l.event:undefined)},[l.mode,l.event])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
  const win=b.phase==='won'
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
@@ -200,7 +201,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  <p>{label(l)}　{l.name}　·　第 {b.wave+1} 波</p>
  <button className="gold" onClick={()=>modal(null)}><Play fill="currentColor"/>继续游戏</button>
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>重新挑战</button>
- <button className="btn" onClick={settings}><Settings/>游戏设置</button>
+ <button className="btn" onClick={()=>{setDialog(null);settings()}}><Settings/>游戏设置</button>
  {endless&&!ready&&<button className="btn" onClick={()=>b.retreat()}>撤离结算</button>}
  <button className="btn" onClick={leave}><LogOut/>返回家园</button>
  </div></Pop>}

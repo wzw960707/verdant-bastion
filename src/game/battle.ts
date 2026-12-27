@@ -1,4 +1,4 @@
-import {blessings,counters,guards,mobId,monsters,react,rng} from './content'
+import {blessings,counters,guards,mobId,monsterFor,rng,eventById,react} from './content'
 import {waveFor,type Level} from './levels'
 import {stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'pause'|'won'|'lost'
@@ -27,6 +27,7 @@ export class Battle {
  energy=175; hp=5;time=0;wave=0;kills=0;escaped=0;placed=0;starCD=0
  cursor=0;waveTime=0;breakTime=0;nextId=0;boost=1
  message='';messageTime=0;reason=''
+ eventPhase=0;eventCharge=0;private eventPulse=-1
  private random:()=>number
  private pending=0
  private blessing=-1
@@ -51,14 +52,28 @@ export class Battle {
  this.effects=[]
  }
  get total(){return this.level.mode==='endless'?Infinity:this.level.waves.length}
- get rate(){return 5*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)}
+ get rate(){return 5*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)*(this.level.mode==='event'&&this.level.event==='moon-tide'&&this.eventPhase===2?1.65:1)}
+ get event(){return this.level.event?eventById(this.level.event):undefined}
+ get eventText(){
+  const e=this.event
+  if(!e)return ''
+  const phases=['朔月','上弦','满月','月蚀']
+  if(e.mechanic==='moonphase')return phases[this.eventPhase%4]+' · 桂花灵露 '+(this.eventPhase===2?'暴增':'稳定')
+  if(e.mechanic==='lantern')return '暖光区 · 爆竹链 '+Math.min(3,this.eventCharge)+'/3'
+  if(e.mechanic==='river')return '江潮 '+(this.eventPhase%2?'逆流':'顺流')+' · 艾草驱邪可用'
+  if(e.mechanic==='disguise')return '南瓜灯视野 · 糖衣伪装 '+(this.eventCharge?'已充能':'充能中')
+  if(e.mechanic==='ice')return '冰面滑行 · 寒霜护盾 '+this.eventCharge+'/3'
+  if(e.mechanic==='waterpark')return '夏日浪潮 '+(this.eventPhase%2?'即将推移':'平静')
+  if(e.mechanic==='starpath')return '星轨节点 '+this.eventCharge+'/3 · '+(this.eventCharge>=3?'星雨已充能':'连线中')
+  return '丰收成熟度 '+this.eventCharge+'/3 · 连守三波可爆仓'
+ }
  get dark(){return this.level.weather===5||this.level.mod===3&&Math.floor(this.time/20)%2===1}
  get progress(){return this.breakTime?1:Math.min(.98,this.cursor/this.schedule.length*.6+.4*(1-this.enemies.length/this.schedule.length))}
  get finished(){return this.phase==='won'||this.phase==='lost'}
  get paused(){return this.phase==='pause'}
  get active(){return this.phase==='playing'}
  get playable(){return this.active||this.phase==='ready'}
- get boss(){return this.enemies.find(e=>monsters[e.id].boss)}
+ get boss(){return this.enemies.find(e=>monsterFor(e.id).boss)}
  get upcoming(){return this.schedule.slice(this.cursor,this.cursor+3)}
  start(){if(this.phase==='ready'){this.phase='playing';this.notify('第 1 波 · 守住树心');this.fx('wave',4,2)}}
  pause(){if(this.active)this.phase='pause';else if(this.paused)this.phase='playing'}
@@ -119,18 +134,18 @@ export class Battle {
  return true
  }
  spawn(id:number,y:number,x=9.4,child=false){
- const m=monsters[id]
+ const m=monsterFor(id)
  const factor=this.level.scale*(this.level.mode==='endless'?1+this.wave*.095:1)*(this.level.mod===4?1.2:1)
  const max=Math.round(m.hp*factor*(child?.45:1))
  const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1),
- age:0,shield:this.level.mod===2||m.rank===2?.23*max:0,slow:0,root:0,burn:0,mark:-1,markTime:0,shifted:false,stage:0,skill:3,child,hidden:m.family===10}
+ age:0,shield:this.level.mod===2||m.rank===2?.23*max:0,slow:0,root:0,burn:0,mark:-1,markTime:0,shifted:false,stage:0,skill:3,child,hidden:m.family===10||m.eventRole==='disguise'}
  this.enemies.push(e);this.seen.add(id)
  return e
  }
  private spawnDue(){
  while(this.cursor<this.schedule.length&&this.schedule[this.cursor].at<=this.waveTime){
  const s=this.schedule[this.cursor++];this.spawn(s.id,s.row,s.x)
- if(monsters[s.id].boss)this.notify('首领现身 · '+monsters[s.id].name)
+ if(monsterFor(s.id).boss)this.notify('首领现身 · '+monsterFor(s.id).name)
  }
  }
  private heal(u:Actor,value:number){
@@ -140,7 +155,7 @@ export class Battle {
  }
  private hurt(e:Enemy,value:number,el:number,pierce=false){
  if(!alive(e))return
- const m=monsters[e.id]
+ const m=monsterFor(e.id)
  let damage=value
  if(!pierce){
  if(m.family===2)damage*=.72
@@ -158,7 +173,7 @@ export class Battle {
  }
  strike(u:Unit,e:Enemy,damage=u.atk){
  if(!alive(e))return
- const g=guards[u.id],el=g.el,m=monsters[e.id],tile=this.tile(Math.floor(u.x),u.y)
+ const g=guards[u.id],el=g.el,m=monsterFor(e.id),tile=this.tile(Math.floor(u.x),u.y)
  const mul=counters(el,m.el)
  damage*=mul*(this.level.mod===5&&mul>1?1.5:1)*(tile===4?1.45:1)*this.boost*(this.level.weather===1&&el===1?1.4:1)
  const combo=react(e.mark,el)
@@ -169,7 +184,7 @@ export class Battle {
  for(const a of this.enemies.slice()){
  if(!alive(a)||distance(a,e)>area)continue
  if(g.role==='mine')a.root=2
- if(g.role==='wind')a.x=Math.min(9.7,a.x+(monsters[a.id].boss?.15:.88))
+ if(g.role==='wind')a.x=Math.min(9.7,a.x+(monsterFor(a.id).boss?.15:.88))
  if(a!==e)this.hurt(a,damage*(combo===3?.95:.62),el)
  }
  this.fx('boom',e.x,e.y,el)
@@ -229,7 +244,7 @@ export class Battle {
  }
  private advanceEnemy(e:Enemy,dt:number){
  if(!alive(e))return
- const m=monsters[e.id],f=m.family
+ const m=monsterFor(e.id),f=m.family
  e.age+=dt;e.hit-=dt;e.action-=dt;e.slow-=dt;e.burn-=dt;e.markTime-=dt;e.root-=dt
  if(e.markTime<0)e.mark=-1
  if(e.burn>0)this.hurt(e,10*dt,2)
@@ -260,7 +275,10 @@ export class Battle {
  if(f===11&&this.enemies.length<70)this.spawn(mobId(0,m.el),e.y,e.x+.32,true)
  if(f===15)for(const a of this.units)if(distance(e,a)<2.8)a.jam=3.5
  }
- const reach=f===5?2.8:f===4?2.3:.64
+ const mechanic=m.event&&eventById(m.event)?.mechanic
+ if(mechanic==='river'&&e.age>2&&!e.shifted&&Math.floor(e.age)%7===0){e.y=(e.y+1)%5;e.shifted=true}
+ if(mechanic==='waterpark'&&e.age>3&&!e.shifted&&Math.floor(e.age)%8===0){e.x=Math.min(9.6,e.x+.42);e.shifted=true}
+ const reach=f===5?2.8:f===4?2.3:mechanic==='ice'? .72:.64
  const target=f===3||e.hidden?undefined:this.units.find(a=>a.y===e.y&&alive(a)&&e.x-a.x>=-.23&&e.x-a.x<=reach)
  if(target&&f===12&&!e.shifted){e.shifted=true;e.x-=1.2}
  else if(target){
@@ -284,40 +302,58 @@ export class Battle {
  private step(){
  this.time+=STEP;this.messageTime-=STEP;this.starCD=Math.max(0,this.starCD-STEP)
  this.energy=Math.min(9999,this.energy+this.rate*STEP)
+ this.advanceEvent()
  if(this.breakTime>0){
- this.breakTime-=STEP
- if(this.breakTime<=0)this.nextWave()
+  this.breakTime-=STEP
+  if(this.breakTime<=0)this.nextWave()
  }else{this.waveTime+=STEP;this.spawnDue()}
  if(this.level.weather===4&&this.time%7<STEP){
- const t=this.enemies.filter(alive).sort((a,b)=>a.x-b.x)[0]
- if(t){this.fx('rain',t.x,t.y,4);this.hurt(t,120,4)}
+  const t=this.enemies.filter(alive).sort((a,b)=>a.x-b.x)[0]
+  if(t){this.fx('rain',t.x,t.y,4);this.hurt(t,120,4)}
  }
  if(this.level.mod===6&&this.time%10<STEP)for(const u of this.units)this.heal(u,35)
  for(const u of this.units)this.act(u,STEP)
  for(let i=this.shots.length-1;i>=0;i--){
- const s=this.shots[i],d=distance(s,s.to)
- if(!alive(s.to)||d<s.speed*STEP){if(alive(s.to))this.strike(s.from,s.to,s.atk);this.shots.splice(i,1)}
- else{s.x+=(s.to.x-s.x)/d*s.speed*STEP;s.y+=(s.to.y-s.y)/d*s.speed*STEP}
+  const s=this.shots[i],d=distance(s,s.to)
+  if(!alive(s.to)||d<s.speed*STEP){if(alive(s.to))this.strike(s.from,s.to,s.atk);this.shots.splice(i,1)}
+  else{s.x+=(s.to.x-s.x)/d*s.speed*STEP;s.y+=(s.to.y-s.y)/d*s.speed*STEP}
  }
  for(const e of this.enemies)this.advanceEnemy(e,STEP)
  this.enemies=this.enemies.filter(alive);this.units=this.units.filter(alive)
  const g=this.level.goal
  if(this.hp<=0||g===1&&this.hp<3||g===2&&!this.units.some(u=>u.tree)||g===4&&this.escaped){
- this.phase='lost'
- this.reason=this.hp<=0?'树心的光熄灭了':g===1?'树心剩余不足 3 颗':g===2?'古树倒下了':'有敌军突破了战线'
+  this.phase='lost'
+  this.reason=this.hp<=0?'树心的光熄灭了':g===1?'树心剩余不足 3 颗':g===2?'古树倒下了':'有敌军突破了战线'
  }else if(this.breakTime<=0&&this.cursor>=this.schedule.length&&!this.enemies.length){
- if(this.wave+1>=this.total)this.phase='won'
- else{
- this.breakTime=4
- this.blessing=Math.floor(this.random()*4)
- this.notify('潮间赐福 · '+blessings[this.blessing])
- if(this.blessing===0)this.energy+=85
- if(this.blessing===1)for(const u of this.units)this.heal(u,u.max*.4)
- if(this.blessing===2)this.starCD=0
- if(this.blessing===3)this.boost+=.08
- this.fx('wave',4,2)
+  if(this.wave+1>=this.total)this.phase='won'
+  else{
+   this.breakTime=4
+   this.blessing=Math.floor(this.random()*4)
+   this.notify('潮间赐福 · '+blessings[this.blessing])
+   if(this.blessing===0)this.energy+=85
+   if(this.blessing===1)for(const u of this.units)this.heal(u,u.max*.4)
+   if(this.blessing===2)this.starCD=0
+   if(this.blessing===3)this.boost+=.08
+   this.fx('wave',4,2)
+  }
  }
  }
+ private advanceEvent(){
+  const event=this.event
+  if(!event)return
+  const pulse=Math.floor(this.time/8)
+  if(pulse===this.eventPulse)return
+  this.eventPulse=pulse;this.eventPhase=pulse%4
+  switch(event.mechanic){
+   case 'lantern':this.eventCharge=Math.min(3,this.eventCharge+1);this.energy+=8;for(const u of this.units)this.heal(u,18);this.fx('gain',4,2,2,'暖灯 +8');break
+   case 'river':for(const e of this.enemies)e.y=(e.y+(this.eventPhase===1?1:4))%5;this.eventCharge=1;this.fx('wave',4,2,1,'逆潮换线');break
+   case 'moonphase':if(this.eventPhase===2){this.energy+=35;this.boost+=.05;this.fx('gain',4,2,4,'桂花灵露暴增')}break
+   case 'disguise':this.eventCharge=1;for(const e of this.enemies)e.hidden=false;this.fx('gain',4,2,2,'南瓜灯照明');break
+   case 'ice':this.eventCharge=Math.min(3,this.eventCharge+1);for(const u of this.units)this.heal(u,12);for(const e of this.enemies)e.slow=0;this.fx('gain',4,2,3,'炉火融霜');break
+   case 'waterpark':this.eventPhase++;for(const e of this.enemies)e.x=Math.min(9.7,e.x+.28);this.fx('wave',4,2,1,'夏日浪潮');break
+   case 'starpath':this.eventCharge=(this.eventCharge+1)%4;if(this.eventCharge===3){this.starCD=0;this.fx('rain',4,2,4,'星轨连线完成')}break
+   case 'harvest':this.eventCharge=(this.eventCharge+1)%4;if(this.eventCharge===3){this.boost+=.1;this.energy+=45;this.fx('gain',4,2,0,'丰收爆仓')}break
+  }
  }
  nextWave(){
  if(!this.active||this.breakTime<=0&&this.cursor<this.schedule.length||this.enemies.length)return

@@ -1,11 +1,11 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Check,Clock,Gift,Lock,Sparkles} from 'lucide-react'
 import {audio} from '../audio/sound'
-import {claim,claimPass,claimBonus,buy,skinNames,tasks,crops,grow} from '../game/profile'
-import {goods,relics,seasons,mods,modInfo} from '../game/content'
+import {claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,skinNames,tasks,crops,grow} from '../game/profile'
+import {goods,relics,seasons,mods,modInfo,eventDefinitions} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
 import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop} from './common'
-import type {IconName} from '../art/items'
+import {eventItemIcons,type IconName} from '../art/items'
 export function Quests({p,update}:Actions){
  const [type,pick]=useState(0)
  const list=tasks(p,type)
@@ -97,5 +97,36 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  </div>})}
  </div>
  </section>
+}
+
+export function EventCenter({p,play,update}:Actions){
+ const recommended=eventDefinitions.findIndex(e=>e.featuredMonth===calendar().month)
+ const [selected,setSelected]=useState(Math.max(0,recommended))
+ const detailRef=useRef<HTMLElement>(null)
+ const event=eventDefinitions[selected]||eventDefinitions[0]
+ const level=makeLevel('event',selected),progress=p.eventProgress[event.id]||0,tokens=p.eventTokens[event.id]||0
+ const list=eventTasks(p,event)
+ const completed=p.eventBadges.includes(event.badge)
+ useEffect(()=>{detailRef.current?.scrollTo({top:0})},[selected])
+ return <div className="eventCenter" style={{'--event-a':event.colors[0],'--event-b':event.colors[1],'--event-c':event.colors[2]} as React.CSSProperties}>
+  <section className="panel eventArchive">
+   <div className="row between"><div><h2>节日与主题活动</h2><p>当期推荐与往期档案全年开放，活动资产永久保留。</p></div><div className="eventCurrency"><Icon name="crystal" size={34}/>{tokens} {event.currency}</div></div>
+   <div className="eventCards">{eventDefinitions.map((e,i)=>{
+    const owned=p.eventBadges.includes(e.badge),active=i===selected
+    return <button key={e.id} className={'eventCard '+(active?'active':'')} onClick={()=>setSelected(i)} style={{'--event-a':e.colors[0],'--event-b':e.colors[1],'--event-c':e.colors[2]} as React.CSSProperties}>
+     <span className="eventRibbon">{e.featuredMonth===calendar().month?'当期推荐':owned?'已收藏':'档案'}</span><Icon name={i===0?'sun':i===1?'swords':i===2?'moon':i===3?'skull':i===4?'frost':i===5?'dew':i===6?'star':'leaf'} size={66}/><b>{e.name.split(' · ')[0]}</b><small>{e.tagline}</small>
+    </button>
+   })}</div>
+  </section>
+  <section ref={detailRef} className="panel eventDetail">
+   <div className="eventPoster"><div className="eventOrb"><Icon name="crown" size={102}/></div><div><span className="eyebrow">{event.season} · {event.featuredMonth===calendar().month?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
+   <p>{event.story}</p>
+   <div className="eventMechanic"><Icon name="flag" size={48}/><div><b>{event.mechanicName}</b><p>{event.mechanicDesc}</p></div></div>
+   <div className="eventFacts"><span><b>专属守卫</b>{p.eventGuards.includes(event.guard)?'已解锁':'首通解锁'}</span><span><b>特色敌人</b>{event.enemyIds.length} 种 + Boss</span><span><b>收藏状态</b>{completed?'已获得徽章':'未完成首通'}</span></div>
+   <div className="eventEnemies"><b>活动敌潮</b>{[...event.enemyIds,event.boss].map((id,i)=><Portrait key={id} id={id} enemy size={i===3?104:82}/>)}</div>
+   <div className="row eventActions"><button className="gold" onClick={()=>play(level)}><Icon name="swords"/>进入活动战场</button><span className="eventProgress">星章 {progress} / 3 · {tokens} {event.currency}</span></div>
+  <div className="eventSubgrid"><div><h3>专属委托</h3>{list.map(t=><div className="eventTask" key={t.id}><span className="grow"><b>{t.name}</b><small>{Math.min(t.value,t.need)} / {t.need}</small></span><button className="btn" disabled={p.claims.includes(t.id)||t.value<t.need} onClick={()=>update(s=>claimEventTask(s,event,t.id),'活动奖励已领取')}>{p.claims.includes(t.id)?'已领取':'领取'}</button></div>)}</div><div><h3>档案商店</h3>{event.items.map((name,i)=><div className="eventShop" key={name}><Icon name={eventItemIcons[(selected*3+i)%eventItemIcons.length]} size={43}/><span className="grow"><b>{name}</b><small>库存 × {p.eventItems[event.id][i]}　{[60,90,120][i]} {event.currency}</small></span><button className="btn" disabled={tokens<[60,90,120][i]} onClick={()=>update(s=>buyEvent(s,event,i),name+' 已兑换')}>兑换</button></div>)}</div></div>
+  </section>
+ </div>
 }
 

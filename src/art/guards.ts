@@ -3,6 +3,7 @@ import {item} from './items'
 
 // All rigs share a 160-unit stage. The root joint is on the ground at (80,145).
 export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
+ if(id>=12){drawEventGuard(c,id,pose,wing,blink);return}
  const {path,line,dot,oval,shade,grad,leaf,gem,move,star,glow}=painter(c)
  const pal=[lime,gold,wood,flame,ice,violet,jade,flame,gold,ice,violet,lime][id]
  const color=shade(30,128,...pal),cloth=shade(94,142,...pal)
@@ -203,5 +204,49 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
  for(const i of [-1,1])move(80+i*31,118,i*.8+pose*.6,()=>{
  path('M0 9Q-16 -19 6 -53L11 -64L22 -26L4 8Z',shade(-56,12,...lime),ink,3);line('M13 -42L1 4','#ffffd0',2);paw(0,6)})
  }
+}
+
+function drawEventGuard(c:Ink,id:number,pose:number,wing:number,blink:boolean){
+ const {path,line,oval,dot,gem,glow,star,move,box,leaf}=painter(c)
+ const index=id-12,palettes=[['#fff4b0','#ed5941','#8a243b'],['#d5ffff','#2faec0','#18527c'],['#fff7ce','#b895ff','#4d3e9e'],['#ffe1a1','#c46be8','#41205f'],['#f4ffff','#e7a85c','#397caa'],['#eaffff','#38d5ec','#18699e'],['#eaffc6','#a77cff','#283d9d'],['#fff3ae','#e4b94e','#83452d']]
+ const [light,main,deep]=palettes[index%palettes.length],ink='#202337',bounce=Math.sin(pose*2)*3
+ const face=(y=54)=>{oval(80,y,30,26,light,ink,3);oval(69,y-2,6,9,deep,ink,2);oval(91,y-2,6,9,deep,ink,2);dot(67,y-4,2,'#fff');dot(89,y-4,2,'#fff');line(`M70 ${y+12}Q80 ${y+19} 90 ${y+12}`,ink,2)}
+ const feet=()=>{oval(60,139,17,9,deep,ink,3,-.15);oval(102,139,17,9,deep,ink,3,.15)}
+ feet();glow(80,69,42,main+'42')
+ if(index===0){
+  path('M38 103Q34 70 58 53Q80 42 104 54Q128 72 121 108L104 133L53 133Z',main,ink,4);face(67)
+  for(const x of [34,126])move(x,70,0,()=>{box(-13,-39,26,54,6,'#e94743',ink,3);line('M-9 -20L9 -20M0 -29V-7',light,3);line('M0 15V38',light,2)})
+  star(80,30,9,light)
+ }else if(index===1){
+  path('M36 111Q23 81 44 59Q79 36 116 60Q137 82 123 112L105 135L54 135Z',main,ink,4);face(68)
+  path('M35 112Q80 91 125 112L113 126Q80 112 47 127Z',light,ink,2);line('M48 118L112 118',main,3)
+  move(80,26,.1,()=>{path('M-33 10Q0 -27 33 10Q0 29 -33 10Z',light,ink,3);line('M-20 9L20 9',main,2)})
+ }else if(index===2){
+  path('M35 113Q37 55 80 44Q123 55 125 113L106 135L53 135Z',deep,ink,4);face(63)
+  oval(80,28,28,28,light,ink,3);oval(80,28,22,22,'#fff5c9',main,2);oval(80,28,8,22,deep,'',0)
+  for(let i=0;i<6;i++)star(35+i*18,21+(i%2)*13,4,light)
+ }else if(index===3){
+  path('M33 109Q30 73 55 48Q80 38 108 52Q135 76 125 112L107 136L49 136Z',deep,ink,4);face(66)
+  path('M47 51L60 20L77 45L98 17L111 53',main,ink,4);oval(80,101,30,20,light,ink,3);path('M59 103Q80 82 101 103Q80 127 59 103Z',main,ink,2);star(80,21,8,light)
+ }else if(index===4){
+  path('M36 110Q30 66 56 49Q83 34 111 54Q133 76 124 113L106 136L53 136Z',main,ink,4);face(67)
+  path('M50 48L56 16L73 42L87 9L99 43L117 19L113 56',light,ink,3)
+  box(59,88,42,32,12,deep,ink,3);line('M67 99h26M67 108h26',light,3);glow(80,89,18,light+'45')
+ }else if(index===5){
+  path('M33 113Q33 68 80 47Q127 68 127 113L106 136L53 136Z',main,ink,4);face(68)
+  for(const s of [-1,1])move(80+s*38,87,.18*s,()=>{path('M0 0Q-42 -22 -53 4Q-28 8 -8 24L12 13Z',light,ink,3);line('M-39 2L5 12',deep,2)})
+  gem(80,39,10,[light,main,deep],ink);star(80,20,7,light)
+ }else if(index===6){
+  path('M35 114Q31 66 80 43Q129 66 125 114L105 136L54 136Z',deep,ink,4);face(66)
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;move(80,51,a,()=>leaf(0,-35,34,0,[light,main,deep],ink))}
+  gem(80,69,10,[light,main,deep],ink);for(let i=0;i<5;i++)star(30+i*25,27+(i%2)*12,4,light)
+ }else{
+  path('M33 112Q36 64 80 45Q124 64 127 112L105 136L53 136Z',deep,ink,4);face(67)
+  path('M41 59Q80 24 119 59L108 71Q80 47 52 72Z',main,ink,3);line('M50 59Q80 43 110 59',light,3)
+  for(let i=0;i<5;i++)leaf(40+i*20,119,31,-1.2+(i%2)*2.4,[light,main,deep],ink)
+  gem(80,45,11,[light,main,deep],ink)
+ }
+ if(wing||pose){c.save();c.globalAlpha=.75;line(`M80 140L${72+pose*10} ${122+bounce}`,light,2);c.restore()}
+ if(blink){c.fillStyle='#ffffff22';c.fillRect(53,60,54,5)}
 }
 

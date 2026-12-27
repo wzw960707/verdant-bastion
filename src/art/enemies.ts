@@ -1,12 +1,13 @@
-import {monsters} from '../game/content'
+import {monsterFor} from '../game/content'
 import {painter,gold,wood,violet,flame,jade,lime,ice,type Ink,tau} from './paint'
 import {item} from './items'
 
 const ink='#20182e',horn=['#fffcea','#efdcb7','#a77a75'],steel=['#cee2ff','#8487ad','#45416a','#26213e'],dark=['#9268b7','#55387e','#39275b','#241b3d']
 const palettes=[lime,jade,flame,ice,violet]
 export function drawEnemy(c:Ink,id:number,pose:number,wing:number){
- const m=monsters[id],f=m.family,b=m.boss,pal=palettes[m.el]
+ const m=monsterFor(id),f=m.family,b=m.boss,pal=palettes[m.el]
  const {path,line,shade,move,oval,dot,star,gem,glow,box,grad}=painter(c)
+ if(m.event){drawEventEnemy(c,m,pose,wing);return}
  const color=shade(32,124,...pal),fur=shade(41,140,...dark),armor=shade(40,128,...steel)
  const bone=shade(34,94,...horn)
  function spike(x:number,y:number,a:number,s=1,metal=false){
@@ -178,5 +179,44 @@ export function drawEnemy(c:Ink,id:number,pose:number,wing:number){
  for(let i=0;i<5;i++)move(82,42,tau*i/8-.5*Math.PI,()=>gem(0,-23,7,gold))
  move(80,37,0,()=>item(c,'crown'),.54)
  }
+}
+
+function drawEventEnemy(c:Ink,m:ReturnType<typeof monsterFor>,pose:number,wing:number){
+ const {path,line,oval,dot,star,gem,glow,move,box,leaf}=painter(c)
+ const eventIndex=Math.floor((m.id-300)/4),slot=(m.id-300)%4
+ const palettes=[['#ffef9a','#ef5c43','#6f2241'],['#d4ffff','#39c9c4','#18547e'],['#fff4ba','#b48bff','#4c3d9b'],['#ffe3a1','#b64fdb','#301c57'],['#edffff','#7ccdf0','#31559d'],['#cfffff','#39d5e4','#1c6596'],['#e7ddff','#8e75ff','#222765'],['#fff0ad','#d38b37','#6b3236']]
+ const [light,main,deep]=palettes[eventIndex]||palettes[0],ink='#21162d',boss=m.boss
+ const face=(x=76,y=73)=>{oval(x,y,24,20,main,ink,3);oval(x-9,y-2,5,7,light,ink,2);oval(x+9,y-2,5,7,light,ink,2);dot(x-8,y-3,2,'#fff');dot(x+8,y-3,2,'#fff');path(`M${x-10} ${y+9}Q${x} ${y+16} ${x+10} ${y+9}`,ink,'',0)}
+ if(boss){
+  glow(79,72,60,main+'60');path('M32 111Q25 55 79 29Q135 55 126 111L103 142L52 142Z',deep,ink,5)
+  for(const s of [-1,1])move(79,67,.2*s,()=>{path('M-15 0L-53 -13L-71 13L-46 22L-55 48L-11 34Z',main,ink,4);gem(-44,10,10,[light,main,deep],ink)},s,1)
+  path('M40 65L79 78L118 65L104 94L79 105L52 93Z',ink);face(79,67);gem(79,40,16,[light,main,deep],ink)
+  for(let i=0;i<7;i++)star(26+i*18,26+(i%2)*9,5,light,.3)
+  move(120,100,.16-pose*.4,()=>{line('M0 -42V48',ink,11);line('M0 -42V48',light,5);gem(0,-46,13,[light,main,deep],ink)})
+  return
+ }
+ if(slot===0){
+  oval(76,107,34,29,main,ink,4);face(76,67)
+  if(eventIndex===0){for(const x of [40,112]){box(x-13,50,26,51,7,main,ink,3);line(`M${x-8} 74L${x+8} 74M${x} 63V85`,light,3)}star(76,29,8,light)}
+  else if(eventIndex===1){path('M35 112Q76 91 117 112L104 132L50 132Z',light,ink,2);line('M52 118L103 118',main,3);path('M41 58Q76 28 111 58Q76 79 41 58Z',light,ink,3)}
+  else if(eventIndex===2){oval(76,30,27,27,light,ink,3);oval(76,30,21,21,deep,main,2);star(76,30,8,light)}
+  else if(eventIndex===3){path('M46 55L59 23L77 45L96 20L110 58',main,ink,3);path('M51 98Q76 77 101 98Q76 121 51 98Z',light,ink,2)}
+  else if(eventIndex===4){path('M48 58L57 22L75 45L89 13L104 44L115 22',light,ink,3);box(53,92,46,26,8,deep,ink,3);line('M61 102h30M61 110h30',light,2)}
+  else if(eventIndex===5){for(const s of [-1,1])move(76+s*29,86,.2*s,()=>{path('M0 0Q-33 -22 -49 0Q-22 7 -5 19L13 10Z',light,ink,3)})}
+  else if(eventIndex===6){for(let i=0;i<5;i++)star(42+i*17,35+(i%2)*10,5,light);gem(76,42,10,[light,main,deep],ink)}
+  else{path('M38 70Q76 32 114 70L104 82Q76 58 48 82Z',main,ink,3);for(let i=0;i<4;i++)leaf(46+i*20,117,25,-1.1+(i%2)*2.2,[light,main,deep],ink)}
+ }else if(slot===1){
+  path('M29 118Q27 75 56 48Q78 38 104 51Q133 78 124 118L103 138L51 138Z',deep,ink,4);face(76,72);gem(76,42,9,[light,main,deep],ink)
+  for(let i=0;i<4;i++){const x=39+i*25;path(`M${x} 57L${x+11} 35L${x+20} 59`,main,ink,2)}
+  if(eventIndex===0){for(let i=0;i<4;i++)star(46+i*20,103,6,light)}
+  if(eventIndex===3){oval(76,111,34,13,light,ink,2);dot(63,111,3,deep);dot(89,111,3,deep)}
+  if(eventIndex===5){oval(76,78,47,29,'#ffffff28',light,3);line('M40 78h72',light,2)}
+ }else{
+  path('M27 118Q25 66 76 43Q127 66 125 118L103 140L51 140Z',main,ink,4);face(76,70)
+  for(let i=0;i<6;i++)gem(40+i*15,103-(i%2)*11,8,[light,main,deep],ink)
+  if(eventIndex===4||eventIndex===6){for(let i=0;i<8;i++)star(40+i*11,30+(i%3)*9,4,light)}
+  if(eventIndex===7){for(let i=0;i<5;i++)leaf(43+i*17,113,25,-1.2+(i%2)*2.4,[light,main,deep],ink)}
+ }
+ if(wing||pose){line('M76 141L'+(72+pose*12)+' '+(125+Math.sin(pose)*4),light,2)}
 }
 
