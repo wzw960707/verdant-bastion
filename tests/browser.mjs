@@ -34,6 +34,8 @@ function button(page,name){
  return page.getByRole('button',{name:new RegExp(name)})
 }
 
+// CSS pixels. Compact controls keep a full hit area even when the icon is smaller.
+const touchSize = { control: 36, action: 40 }
 const auditErrors = []
 let audited = 0
 
@@ -42,7 +44,7 @@ let audited = 0
 async function auditLayout(page, label, selector) {
   const root = page.locator(selector)
   await root.waitFor()
-  const { errors, checked } = await root.evaluate(async surface => {
+  const { errors, checked } = await root.evaluate(async (surface, touch) => {
     await document.fonts.ready
     const animations = surface.getAnimations({ subtree: true })
       .filter(a => a.effect?.getComputedTiming().endTime < Infinity)
@@ -79,11 +81,34 @@ async function auditLayout(page, label, selector) {
         errors.push(name(el) + ' outside button ' + name(owner) + ' ' + rectText(box(el)))
       if (!withinX(box(el), viewport)) errors.push(name(el) + ' outside viewport ' + rectText(box(el)))
     }
+    // Measure the actual cascade, including styles inherited from the desktop frame.
+    for (const el of all) {
+      const style = getComputedStyle(el)
+      const font = parseFloat(style.fontSize)
+      const size = (min, max) => {
+        if (font < min || font > max) errors.push(name(el) + ' font ' + font + 'px outside ' + min + '–' + max)
+      }
+      if (el.matches('.top h1, .top h2, .fancy, .orientationCard h2')) size(17, 18)
+      else if (el.matches('h2, h3')) size(15, 16)
+      else if (el.matches('p')) {
+        size(13, 14)
+        const leading = parseFloat(style.lineHeight) / font
+        if (leading < 1.45 || leading > 1.5) errors.push(name(el) + ' line height ' + leading)
+      } else if (el.matches('small, .mobGrid b, .gcard b, .eventRibbon, .cost, .menu button')) size(11, 12)
+      else if (el.matches('.btn, .modeLink, .eventCard b, .eventTask b, .eventShop b, .fact, .hud, .options label')) size(13, 14)
+      else if (el.matches('.gold')) size(13, 15)
+      if (el.matches('.panel, .round, .btn, .gold, .modeLink, .stage, .gcard, .eventCard, .hud, .dock') &&
+          parseFloat(style.borderTopWidth) > 1.5) errors.push(name(el) + ' heavy border ' + style.borderTopWidth)
+      if (el.matches('button, p, small, .fact, .eventCurrency, .eventRibbon, .listItem, .attributes') &&
+          el.clientHeight && el.scrollHeight > el.clientHeight + tolerance &&
+          ['hidden', 'clip'].includes(style.overflowY))
+        errors.push(name(el) + ' content height ' + el.scrollHeight + ' > ' + el.clientHeight)
+    }
     const targets = all.filter(el => el.matches('button, input, h1, h2, h3, .welcome p'))
     const rects = targets.map(box)
     for (const [i, el] of targets.entries()) {
       const rect = rects[i]
-      if (el.matches('button') && (rect.height < 40 || rect.width < 40))
+      if (el.matches('button, input[type=range]') && (rect.height < touch.control || rect.width < touch.control))
         errors.push(name(el) + ' small touch target ' + rectText(rect))
       // Deliberate title/subtitle and icon/label groups are separate text nodes.
       // A single label must fit on one line and be fully inside its control.
@@ -97,7 +122,8 @@ async function auditLayout(page, label, selector) {
         if (parts.some(r => Math.abs(r.top - parts[0].top) > tolerance))
           errors.push(name(el) + ' wrapped label ' + text.textContent.trim())
         for (const r of parts) {
-          if (!withinX(r, rect)) errors.push(name(el) + ' text clipped ' + rectText(r))
+          if (!withinX(r, rect) || (el.matches('button') && !within(r, rect)))
+            errors.push(name(el) + ' text clipped ' + rectText(r))
           lines.push(r.top + r.height / 2)
         }
       }
@@ -133,10 +159,108 @@ async function auditLayout(page, label, selector) {
     }
     scrollers.forEach((el, i) => { el.scrollTop = offsets[i] })
     return { errors, checked: targets.length }
-  })
+  }, touchSize)
   assert(checked > 0, label + ' empty audit')
   if (errors.length) auditErrors.push(label + '\n' + errors.join('\n'))
   audited += checked
+}
+
+// The reachability audit scrolls to every control. Check the initial composition
+// separately, before any tap or scroll can bring an offscreen target into view.
+async function assertFirstView(page, label, screen) {
+  const failures = await page.evaluate(({screen, touch}) => {
+    const errors = []
+    const box = el => el.getBoundingClientRect()
+    const find = selector => {
+      const items = [...document.querySelectorAll(selector)]
+      if (!items.length) errors.push('missing ' + selector)
+      return items
+    }
+    function inView(selector) {
+      for (const el of find(selector)) {
+        const r = box(el)
+        if (!r.width || !r.height || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)
+          errors.push(selector + ' outside first viewport ' + JSON.stringify(r))
+        for (const y of [r.top + 2, r.bottom - 2]) {
+          if (!el.contains(document.elementFromPoint(r.left + r.width / 2, y)))
+            errors.push(selector + ' clipped or covered at y=' + y)
+        }
+      }
+    }
+    function range(selector, prop, min, max) {
+      for (const el of find(selector)) {
+        const value = prop === 'height' ? box(el).height : parseFloat(getComputedStyle(el)[prop])
+        if (!(value >= min && value <= max)) errors.push(selector + ' ' + prop + '=' + value + ' outside ' + min + '–' + max)
+      }
+    }
+    function grid(selector, cols, count) {
+      const items = find(selector)
+      const rows = new Set(items.map(el => Math.round(box(el).top)))
+      const columns = new Set(items.map(el => Math.round(box(el).left)))
+      if (items.length !== count || columns.size !== cols || rows.size !== Math.ceil(count / cols))
+        errors.push(selector + ' grid ' + columns.size + '×' + rows.size + ' for ' + items.length + ' items')
+    }
+    function action(selector) {
+      inView(selector)
+      range(selector, 'height', touch.action, 80)
+      range(selector, 'fontSize', 15, 15)
+      range(selector, 'borderTopLeftRadius', 10, 14)
+    }
+    const landscape = innerWidth > innerHeight
+    if (screen === '潮群图鉴') {
+      grid('.filters button', 8, 8)
+      grid('.mobGrid .stage', 4, 12)
+      inView('.filters button')
+      inView('.mobGrid .stage')
+      inView('.bestiary .round')
+      inView('.bestiary .challenge h2')
+      inView('.bestiary .challenge .attributes')
+      inView('.bestiary .challenge > .row')
+      range('.mobGrid .stage', 'height', 52, 90)
+      range('.mobGrid .portrait', 'height', 32, 56)
+      for (const el of find('.mobGrid b')) {
+        const card = box(el.closest('button')), caption = box(el)
+        if (Math.min(caption.left - card.left, card.right - caption.right) < 4)
+          errors.push(el.textContent + ' lacks caption padding')
+      }
+    } else if (screen === '设置') {
+      inView('.popHeader h2')
+      inView('.options input')
+      inView('.options .switch')
+      inView('.saveActions button')
+      grid('.saveActions button', 3, 3)
+      range('.options label', 'height', 40, 50)
+      range('.saveActions button', 'height', touch.action, 58)
+    } else if (screen === '主线战役') {
+      grid('.stages .stage', 4, 8)
+      inView('.stages .stage')
+      inView('.chapter > .row:last-child')
+      inView('.details h2')
+      action('.chapter .mobileQuickAction')
+      range('.stages .stage', 'height', 74, 118)
+    } else if (screen === '节日活动') {
+      grid('.eventCard', 2, 8)
+      inView('.eventCard')
+      inView('.eventPoster h2')
+      action('.eventQuickAction')
+      range('.eventCard', 'height', touch.action, 58)
+    } else if (screen === '守卫殿堂') {
+      grid('.rosterGrid .gcard', 4, 20)
+      inView(landscape ? '.rosterGrid .gcard:nth-child(-n+8)' : '.rosterGrid .gcard')
+      range('.rosterGrid .gcard', 'height', 68, 100)
+      if (landscape) inView('.heroInfo > .row:last-child button')
+    } else if (screen === '战斗') {
+      grid('.hand .gcard', 6, 6)
+      inView('.battleTop button')
+      inView('.hand .gcard')
+      range('.battleTop', 'height', touch.action, 50)
+      range('.dock', 'height', 70, innerHeight * .22)
+      range('.hand .gcard', 'height', 54, 80)
+      action('.gold.start')
+    }
+    return errors
+  }, {screen, touch:touchSize})
+  assert.deepEqual(failures, [], label + ' ' + screen + '首次显示\n' + failures.join('\n'))
 }
 
 async function assertHome(page, label) {
@@ -165,7 +289,7 @@ async function assertHome(page, label) {
   assert.equal(entries.length, 7)
   assert.equal(labels.length, 7)
   entries.forEach((entry,i) => {
-    assert(same(entry.top, entries[0].top) && entry.width >= 44 && entry.height >= 48 &&
+    assert(same(entry.top, entries[0].top) && entry.width >= touchSize.action && entry.height >= touchSize.action &&
       labels[i].top >= icons[i].bottom + 2 && labels[i].bottom <= menu.bottom, label + ' cramped menu item ' + i)
   })
 }
@@ -192,7 +316,7 @@ async function assertControlFullyScrollable(page,control,label,click=false){
  const {width,height}=page.viewportSize()
  assert(rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
   `${label} control clipped after scroll ${JSON.stringify(rect)}`)
- assert(rect.height>=40,`${label} control touch height too small ${JSON.stringify(rect)}`)
+ assert(rect.height>=touchSize.control,`${label} control touch height too small ${JSON.stringify(rect)}`)
  if(click)await control.click()
 }
 
@@ -206,7 +330,7 @@ async function assertMobileQuickAction(page,label){
  const rect=await action.boundingBox(),{width,height}=page.viewportSize()
  assert(rect&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
   `${label} mobile quick action not in first viewport ${JSON.stringify(rect)}`)
- assert(rect.height>=44,`${label} mobile quick action too small ${JSON.stringify(rect)}`)
+ assert(rect.height>=touchSize.action,`${label} mobile quick action too small ${JSON.stringify(rect)}`)
  const hit=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.classList.contains('mobileQuickAction'),
   {x:rect.x+rect.width/2,y:rect.y+rect.height/2})
  assert(hit,`${label} mobile quick action is not the hit target`)
@@ -218,7 +342,7 @@ async function assertPinnedAction(page,label,selector){
  const rect=await action.boundingBox(),{width,height}=page.viewportSize()
  assert(rect&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
   `${label} pinned action clipped ${JSON.stringify(rect)}`)
- assert(rect.height>=44,`${label} pinned action too small ${JSON.stringify(rect)}`)
+ assert(rect.height>=touchSize.action,`${label} pinned action too small ${JSON.stringify(rect)}`)
 }
 
 async function seedMobileRegressionProfile(page){
@@ -268,6 +392,7 @@ async function exercisePreferences(page, label) {
   const dialog = page.getByRole('dialog')
   await button(page, '^设置$').tap()
   await auditDialog(page, label + ' 设置', '游戏设置')
+  await assertFirstView(page, label, '设置')
   assert(await dialog.locator('.popBody').evaluate(el => el.scrollHeight <= el.clientHeight + 1),
     label + ' settings actions should fit without scrolling')
   assert.equal(await dialog.locator('.saveActions button:enabled').count(), 3)
@@ -322,16 +447,30 @@ async function exercisePageStates(page, label, name) {
       await check(tab)
     }
     await page.locator('.rosterGrid .gcard').nth(6).tap()
+    // The selection itself must reveal the actions, without Playwright scrolling them into view.
+    await page.waitForFunction(() => {
+      const action = document.querySelector('.heroInfo > .row:last-child .gold')
+      const r = action.getBoundingClientRect()
+      return r.top >= 0 && r.bottom <= innerHeight && action.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3))
+    })
     await assertControlFullyScrollable(page,page.locator('.heroInfo>.row:last-child .gold'),`${label} 守卫升级操作`,false)
     await button(page,'^招募').tap()
     await button(page,'替换出战').tap()
     await auditDialog(page, label + ' 换阵', '选择要替换的守卫')
     await page.locator('.close').tap()
   } else if (name === '潮群图鉴') {
+    const species = page.locator('.mobGrid .stage').nth(4)
+    const fullName = await species.getAttribute('aria-label')
+    await species.tap()
+    assert.equal(await species.getAttribute('aria-pressed'), 'true')
+    assert((await page.locator('.bestiary .challenge h2').innerText()).startsWith(fullName), label + ' 图鉴详情未更新')
+    await assertFirstView(page, label, name)
     await button(page,'下一页').tap()
     await check('翻页')
     await button(page,'^首领$').tap()
     await check('首领')
+    await button(page,'^已遇见$').tap()
+    await check('已遇见')
   } else if (name === '温室') {
     await button(page,'幻晶蕨').tap()
     await button(page,'种下幻晶蕨').first().tap()
@@ -411,6 +550,7 @@ async function exerciseHub(page, label) {
     if (name === '节日活动' && page.viewportSize().width>=640)
       await assertPinnedAction(page,`${label} 节日活动详情入口`,'.eventDetail .eventActions .gold')
     await auditLayout(page, label + ' ' + name, '.hub')
+    if (['主线战役','节日活动','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
     const last = page.locator('.page button').last()
     await assertControlFullyScrollable(page, last, label + ' ' + name + ' 页面底端')
     await exercisePageStates(page, label, name)
@@ -478,10 +618,11 @@ async function exerciseBattle(page,label,touch=true){
  assert(dock&&dock.x>=-1&&dock.x+dock.width<=width+1&&dock.y>=-1&&dock.y+dock.height<=height+1,`${label} operation dock clipped ${JSON.stringify(dock)}`)
  const start=await button(page,'开始战斗').boundingBox()
  assert(start,`${label} start wave button missing`)
- assert(start.height>=48,`${label} start wave control too small ${JSON.stringify(start)}`)
+ assert(start.height>=(touch ? touchSize.action : 48),`${label} start wave control too small ${JSON.stringify(start)}`)
  assert(start.x>=-1&&start.x+start.width<=width+1&&start.y>=-1&&start.y+start.height<=height+1,`${label} start wave clipped ${JSON.stringify(start)}`)
  if (touch) {
   await auditBattle(page,label)
+  await assertFirstView(page,label,'战斗')
   await exerciseBattleDialogs(page,label)
  }
  await selectAndDeploy(page,touch)

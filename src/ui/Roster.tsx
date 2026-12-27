@@ -1,17 +1,29 @@
 import {useRef,useState} from 'react'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords} from 'lucide-react'
-import {elements,guards,relics,allMonsters,behaviors,eventById} from '../game/content'
+import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
 import {equip,stats,upgrade,upgradeCost} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
-// Reveal the selected entry when the detail panel is below the card grid.
+// Measure after selection. A short entry can already be fully in view.
 function useDetailPanel(){
  const ref=useRef<HTMLElement>(null)
  function reveal(){
-  const panel=ref.current
-  if(panel && panel.getBoundingClientRect().top>window.innerHeight/2)
-   panel.scrollIntoView({block:'start'})
+  requestAnimationFrame(()=>{
+   const panel=ref.current
+   if(!panel)return
+   const page=panel.closest('.page')
+   if(!page||getComputedStyle(page).overflowY!=='auto') {
+    if(getComputedStyle(panel).overflowY==='auto')panel.scrollTop=0
+    return
+   }
+   const bounds=page.getBoundingClientRect(),entry=panel.getBoundingClientRect()
+   if(entry.bottom<=bounds.bottom-8&&entry.top>=bounds.top)return
+   panel.scrollIntoView({
+    block:entry.height>bounds.height?'start':'nearest',
+    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+   })
+  })
  }
  return {ref,reveal}
 }
@@ -58,15 +70,22 @@ export function Bestiary({p}:Actions){
  }
  return <div className="split bestiary">
  <section className="panel">
- <div className="tabs filters">{['全部','已遇见','首领',...elements].map((v,i)=><button key={i} className={i===filter?'active':''} onClick={()=>{change(i);turn(0);select(-1)}}>{v}</button>)}</div>
+ <div className="tabs filters" role="group" aria-label="筛选潮群">{['全部','已遇见','首领',...elements].map((v,i)=><button key={i} className={i===filter?'active':''} aria-pressed={i===filter} onClick={()=>{change(i);turn(0);select(-1)}}>{v}</button>)}</div>
  <div className="mobGrid">
- {slice.map(a=><button key={a.id} className={'stage '+(a.id===m?.id?'active':'')} onClick={()=>{select(a.id);info.reveal()}}>
- {p.seen.includes(a.id)&&<Checked/>}<Portrait enemy id={a.id} size={117}/><b>{a.name}</b></button>)}
+ {slice.map(a=>{
+  const rank=a.boss||a.event?'':ranks[a.rank]
+  const name=a.name.slice(rank.length)
+  return <button key={a.id} className={'stage '+(a.id===m?.id?'active':'')} aria-label={a.name} aria-pressed={a.id===m?.id} onClick={()=>{select(a.id);info.reveal()}}>
+   {p.seen.includes(a.id)&&<Checked/>}<Portrait enemy id={a.id} size={117}/>
+   <b className={name.length>5?'longName':undefined}>{rank?<><span className="fullSpecies">{a.name}</span>
+    <span className="compactSpecies" hidden><span className="mobRank">{rank}</span>{name}</span></>:name}</b>
+  </button>
+ })}
  {!slice.length&&<p>完成一次战斗后，遇见的物种将在这里记录。</p>}
  </div>
  <div className="row between"><strong>已遇见 {p.seen.length} / {allMonsters.length}</strong><div className="row"><button aria-label="上一页" className="round" disabled={!page} onClick={()=>jump(page-1)}><ChevronLeft/></button>{page+1} / {pages}<button aria-label="下一页" className="round" disabled={page===pages-1} onClick={()=>jump(page+1)}> <ChevronRight/></button></div></div>
  </section>
- <section ref={info.ref} className="panel challenge">
+ <section ref={info.ref} className="panel challenge" aria-live="polite" aria-atomic="true">
  {m?<><Portrait id={m.id} size={266} enemy/><h2>{m.name} <El el={m.el}/></h2>
  <strong>No. {String(m.id+1).padStart(3,'0')}　{m.boss?'三阶段首领':m.event?eventById(m.event)?.mechanicName:behaviors[m.family]}　{p.seen.includes(m.id)?'已遇见':'未遇见'}</strong>
  <p>{m.desc}</p><div className="attributes"><span><Heart/>{m.hp}</span><span><Swords/>{m.atk}</span><span>{m.speed.toFixed(2)} 格/秒</span></div>
