@@ -57,18 +57,21 @@ export function Hub(a:Actions){
 }
 function Story({p,play,next}:Actions&{next:number}){
  const [idx,setIdx]=useState(next),[ch,setCh]=useState(Math.floor(next/8))
+ const details=useRef<HTMLElement>(null)
  const l=campaign[idx]
  function change(n:number){setCh(n);setIdx(n*8)}
- return <div className="split">
+ function chooseStage(index:number){setIdx(index);requestAnimationFrame(()=>details.current?.scrollIntoView({block:'start',behavior:'smooth'}))}
+ return <div className="split storyPage">
  <section className="panel chapter">
  <div className="row between"><button className="round" aria-label="上一章" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button><h2>第 {ch+1} 章 · {chapters[ch][0]}</h2><button className="round" aria-label="下一章" disabled={ch===5} onClick={()=>change(ch+1)}><ArrowRight/></button></div>
+ <button className="gold mobileQuickAction" onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
  <div className="stages">{campaign.slice(ch*8,ch*8+8).map((s,i)=>{
  const locked=s.index>next,stars=p.stars[s.index]
- return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>setIdx(s.index)}>
+ return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>chooseStage(s.index)}>
  <span>{label(s)}</span>{i===7?<Portrait enemy id={s.boss} size={118}/>:<Icon name={(['seed','dew','sun','shield','moon','crystal','flag'] as const)[i]} size={94}/>}
  <b>{s.name}</b>{locked?<Lock size={26}/>:<div>{[0,1,2].map(n=><Icon key={n} size={29} name="star" className={n>=stars?'spent':''}/>)}</div>}</button>})}</div>
  <div className="row between"><span>战役进度　{p.stars.filter(Boolean).length} / 48</span><span className="row"><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / 144</span></div></section>
- <section className="panel details"><h2>{label(l)}　{l.name}</h2><LevelInfo level={l}/>
+ <section ref={details} className="panel details"><h2>{label(l)}　{l.name}</h2><LevelInfo level={l}/>
  <div className="row center"><Icon name="flag"/> {l.waves.length} 波　{l.waves.flat().length} 名敌军</div>
  <button className="gold" disabled={idx>next} onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
  </section>
@@ -76,9 +79,9 @@ function Story({p,play,next}:Actions&{next:number}){
 }
 function Challenge({mode,p,play}:Actions&{mode:Mode}){
  const l=makeLevel(mode),end=mode==='endless',daily=mode==='daily'
- return <div className="split equal">
+ return <div className="split equal challengePage">
  <section className="panel challenge">
- <h2>{l.name}</h2><div className="row center"><CalendarDays/>{daily?p.day+'　·　第 '+calendar().ordinal+' 天':end?'无限波次，随时撤离':'每周一更新挑战'}</div>
+ <h2>{l.name}</h2><button className="gold mobileQuickAction" onClick={()=>play(l)}><Icon name="swords"/>开始挑战</button><div className="row center"><CalendarDays/>{daily?p.day+'　·　第 '+calendar().ordinal+' 天':end?'无限波次，随时撤离':'每周一更新挑战'}</div>
  <div className="previewMob">{l.waves[0].slice(0,3).map((s,i)=><Portrait key={i} id={s.id} size={146} enemy/>)}</div>
  <p>{daily?'树心记录了整年的潮汐。每天都会遇见全新的天气、地形与敌军组合。':end?'每五波出现一位首领。潮群的生命和攻势会逐波增强，暂停时可撤离并结算收益。':'守种人试炼每周轮换。挑战更强的敌军，争取无伤守护。'}</p>
  <h3>{end?'个人最高　'+p.best+' 波':'本期最高分　'+(p.records[l.key]||0)}</h3>

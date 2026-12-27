@@ -196,6 +196,31 @@ async function assertControlFullyScrollable(page,control,label,click=false){
  if(click)await control.click()
 }
 
+async function assertMobileQuickAction(page,label){
+ const action=page.locator('.mobileQuickAction').first()
+ assert.equal(await action.count(),1,`${label} mobile quick action missing`)
+ assert(await action.isVisible(),`${label} mobile quick action hidden`)
+ assert.equal(await action.getAttribute('aria-hidden'),null,`${label} mobile quick action must remain accessible`)
+ const tabIndex=await action.getAttribute('tabindex')
+ assert(tabIndex===null||Number(tabIndex)>=0,`${label} mobile quick action removed from keyboard order`)
+ const rect=await action.boundingBox(),{width,height}=page.viewportSize()
+ assert(rect&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
+  `${label} mobile quick action not in first viewport ${JSON.stringify(rect)}`)
+ assert(rect.height>=44,`${label} mobile quick action too small ${JSON.stringify(rect)}`)
+ const hit=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.classList.contains('mobileQuickAction'),
+  {x:rect.x+rect.width/2,y:rect.y+rect.height/2})
+ assert(hit,`${label} mobile quick action is not the hit target`)
+}
+
+async function assertPinnedAction(page,label,selector){
+ const action=page.locator(selector).first()
+ assert.equal(await action.count(),1,`${label} pinned action missing`)
+ const rect=await action.boundingBox(),{width,height}=page.viewportSize()
+ assert(rect&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
+  `${label} pinned action clipped ${JSON.stringify(rect)}`)
+ assert(rect.height>=44,`${label} pinned action too small ${JSON.stringify(rect)}`)
+}
+
 async function seedMobileRegressionProfile(page){
  if(!await page.evaluate(()=>localStorage.getItem('verdant-bastion.v2'))){
   await button(page,'设置').first().click()
@@ -297,6 +322,7 @@ async function exercisePageStates(page, label, name) {
       await check(tab)
     }
     await page.locator('.rosterGrid .gcard').nth(6).tap()
+    await assertControlFullyScrollable(page,page.locator('.heroInfo>.row:last-child .gold'),`${label} 守卫升级操作`,false)
     await button(page,'^招募').tap()
     await button(page,'替换出战').tap()
     await auditDialog(page, label + ' 换阵', '选择要替换的守卫')
@@ -349,7 +375,7 @@ async function exerciseSpecialBattles(page, label) {
   await button(page,'放弃对局').tap()
   await button(page,'节日活动').tap()
   await page.locator('.eventCard').last().tap()
-  await button(page,'进入活动战场').tap()
+  await page.locator('.eventDetail .eventActions .gold').tap()
   await auditBattle(page, label + ' 长活动名')
   await page.locator('.stageTag').tap()
   await auditDialog(page, label + ' 活动战斗详情')
@@ -357,7 +383,7 @@ async function exerciseSpecialBattles(page, label) {
   await button(page,'返回家园').tap()
 
   await button(page,'无尽深渊').tap()
-  await button(page,'开始挑战').tap()
+  await page.locator('.challengePage .details .gold').tap()
   await button(page,'开始战斗').tap()
   await button(page,'暂停').tap()
   await auditDialog(page,label + ' 无尽暂停','战斗暂停')
@@ -376,6 +402,14 @@ async function exerciseHub(page, label) {
   for (const name of hubPages) {
     await button(page, '^' + name).first().tap()
     await page.locator('.page').waitFor()
+    if (['主线战役','节日活动','每日秘境','周常试炼','无尽深渊'].includes(name))
+      await assertMobileQuickAction(page,`${label} ${name}`)
+    if (name === '主题赛季')
+      await assertPinnedAction(page,`${label} 主题赛季远征`,'.season .challenge>.gold')
+    if (['主线战役','每日秘境','周常试炼','无尽深渊'].includes(name) && page.viewportSize().width>=640)
+      await assertPinnedAction(page,`${label} ${name} 详情入口`,'.details>.gold')
+    if (name === '节日活动' && page.viewportSize().width>=640)
+      await assertPinnedAction(page,`${label} 节日活动详情入口`,'.eventDetail .eventActions .gold')
     await auditLayout(page, label + ' ' + name, '.hub')
     const last = page.locator('.page button').last()
     await assertControlFullyScrollable(page, last, label + ' ' + name + ' 页面底端')
@@ -468,7 +502,7 @@ async function exerciseBattle(page,label,touch=true){
 
 async function enterBattle(page){
  await button(page,'主线战役').first().click()
- await button(page,'进入战场').click()
+ await page.locator('.storyPage .details .gold').click()
  await page.locator('canvas.world').waitFor()
 }
 

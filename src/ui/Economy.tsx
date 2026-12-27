@@ -112,6 +112,7 @@ export function EventCenter({p,play,update}:Actions){
  return <div className="eventCenter" style={{'--event-a':event.colors[0],'--event-b':event.colors[1],'--event-c':event.colors[2]} as React.CSSProperties}>
   <section className="panel eventArchive">
    <div className="row between"><div><h2>节日与主题活动</h2><p>当期推荐与往期档案全年开放，活动资产永久保留。</p></div><div className="eventCurrency"><Icon name="crystal" size={34}/>{tokens} {event.currency}</div></div>
+   <button className="gold mobileQuickAction eventQuickAction" onClick={()=>play(level)}><Icon name="swords"/>进入活动战场</button>
    <div className="eventCards">{eventDefinitions.map((e,i)=>{
     const owned=p.eventBadges.includes(e.badge),active=i===selected
     return <button key={e.id} className={'eventCard '+(active?'active':'')} onClick={()=>setSelected(i)} style={{'--event-a':e.colors[0],'--event-b':e.colors[1],'--event-c':e.colors[2]} as React.CSSProperties}>

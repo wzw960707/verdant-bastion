@@ -293,6 +293,20 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   .row,.prizes,.attributes { flex-wrap:wrap; min-width:0; gap:8px }
   .row>*,.prizes>* { max-width:100% }
   .row>button { flex-shrink:0 }
+  /* A mobile-first action is kept beside the selection surface. The detail
+     action remains available as a sticky footer for users who want to inspect
+     every rule before launching. */
+  .mobileQuickAction {
+    display:flex;
+    width:100%;
+    min-height:48px;
+    margin:10px 0 2px;
+    border-radius:14px;
+    position:sticky;
+    top:6px;
+    z-index:6;
+  }
+  .eventQuickAction { margin-top:8px; margin-bottom:2px }
   .row svg,.btn svg,.gold svg,.options svg { width:20px; height:20px }
   .round,.btn,.hud,.modeLink,.menu { border-width:2px; box-shadow:var(--raised) }
   .round,.chapter .round,.bestiary .round { width:44px; height:44px }
@@ -498,6 +512,127 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
     .menuLabel { display:inline }
     .menuShort { display:none }
     .menu i { right:calc(50% - 21px) }
+  }
+
+  /* Short landscape phones need two independent reading surfaces. Keeping
+     each column scrollable leaves the launch, upgrade, and exchange controls
+     attached to the selected item instead of pushing them below the fold. */
+  @media (orientation:landscape) and (max-height:620px) {
+    .page {
+      height:100%;
+      min-height:0;
+      overflow:hidden;
+      padding-top:8px;
+      padding-bottom:calc(8px + var(--safe-bottom));
+    }
+    .page>.panel,
+    .page>.split,
+    .page>.split.equal,
+    .page>.eventCenter {
+      height:100%;
+      min-height:0;
+      max-height:100%;
+    }
+    .page>.split,
+    .page>.split.equal,
+    .page>.eventCenter {
+      grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+      align-items:stretch;
+      gap:12px;
+    }
+    .page>.split>section,
+    .page>.eventCenter>section,
+    .page>.panel {
+      min-height:0;
+      max-height:100%;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      scrollbar-width:thin;
+    }
+    .page>.split>section { gap:9px }
+    .page>.panel,.page>.split>section,.page>.eventCenter>section {
+      padding:12px 13px;
+      border-radius:18px;
+    }
+    .page .mobileQuickAction { margin-top:6px; margin-bottom:0 }
+    .chapter .stages { gap:7px }
+    .chapter .stages .stage { padding-block:3px 6px }
+    .chapter .stages .stage>.icon,.chapter .stages .stage>.portrait { --art:clamp(36px,11cqi,55px) }
+    .chapter .stage b { font-size:13px }
+    .details>.gold { min-height:48px; margin-top:4px }
+    .details>.gold,
+    .eventActions,
+    .heroInfo>.row:last-child,
+    .season .challenge>.gold {
+      position:sticky;
+      bottom:calc(6px + var(--safe-bottom));
+      z-index:7;
+      padding:6px;
+      margin-inline:-6px;
+      border-radius:16px;
+      background:linear-gradient(180deg,#103c35e8,#082a27f4);
+      box-shadow:0 -8px 16px #06251f8a;
+    }
+    .details>.gold { align-self:stretch; width:auto }
+    .eventActions .gold { flex:1 1 190px; width:auto; margin:0 }
+    .heroInfo>.row:last-child { margin-bottom:-6px }
+    .heroInfo>.row:last-child .gold { flex:1 1 150px }
+    .challenge { justify-content:flex-start }
+    .challenge .previewMob { margin-block:2px }
+    .challenge .previewMob .portrait { --art:min(18cqi,86px) }
+    .eventArchive .eventCards { margin-top:8px }
+    .eventDetail .eventPoster { padding:8px }
+    .eventDetail .eventMechanic { margin-block:7px }
+    .eventDetail .eventEnemies { min-height:0 }
+    .eventDetail .eventActions { margin-block:7px }
+    .eventSubgrid { gap:10px; margin-top:10px }
+    .rosterGrid { gap:7px }
+    .rosterGrid .gcard { max-height:112px }
+    .heroInfo .heroHead .portrait { --art:min(20cqi,88px) }
+    .heroInfo .heroHead {
+      flex-direction:row;
+      text-align:left;
+      align-items:center;
+    }
+    .heroInfo .heroHead>.portrait { flex:none; --art:56px }
+    .heroInfo .heroHead>div { min-width:0 }
+    .heroInfo .heroHead h2 { font-size:17px }
+    .heroInfo .heroHead strong { margin:2px 0; font-size:12px }
+    .heroInfo .heroHead p { display:none }
+    .heroInfo .listItem small {
+      font-size:10px;
+      letter-spacing:-.15px;
+      line-height:1.25;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .heroInfo .attributes { padding:6px }
+    .heroInfo .scroll { max-height:none; margin-bottom:0; overflow:visible }
+    .heroInfo>.row:last-child {
+      position:static;
+      order:-1;
+      margin:0 0 4px;
+      padding:0;
+      background:none;
+      box-shadow:none;
+      bottom:auto;
+    }
+    .mobGrid .stage .portrait { --art:min(15cqi,63px) }
+    .ranking .listItem { padding-block:7px; margin-bottom:6px }
+    .garden .plots,.store .wares { margin-top:8px }
+    .plot,.ware { padding-block:8px }
+    .garden>p,.store>p { font-size:12px; line-height:1.3; margin-block:4px }
+    .garden .tabs button { min-height:38px; padding-block:4px; font-size:12px }
+    .garden .tabs .icon { --art:18px }
+    .garden .plots,.store .wares { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+    .plot,.ware { gap:4px; min-height:0; padding:7px 5px }
+    .plot .plant { height:auto }
+    .plot .icon,.ware>.icon { --art:48px }
+    .ware .portrait { --art:58px }
+    .plot h3,.ware h3 { font-size:14px; line-height:1.25 }
+    .plot span,.ware p { font-size:11px; line-height:1.3; min-height:0; max-height:30px; overflow:hidden }
+    .plot button,.ware button { min-height:40px; font-size:12px; padding-block:5px }
   }
 
 
