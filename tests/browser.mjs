@@ -11,6 +11,7 @@ server.stdout.on('data',chunk=>{serverLog+=chunk})
 server.stderr.on('data',chunk=>{serverLog+=chunk})
 
 const viewports=[
+ {name:'390x700-short-portrait',width:390,height:700,touch:true},
  {name:'390x844-portrait',width:390,height:844,touch:true},
  {name:'667x375-landscape',width:667,height:375,touch:true},
  {name:'844x390-landscape',width:844,height:390,touch:true},
@@ -62,6 +63,61 @@ async function assertDialogFits(page,label){
  assert(rect.x>=-1&&rect.x+rect.width<=width+1,`${label} dialog clipped horizontally ${JSON.stringify(rect)}`)
 }
 
+async function assertControlFullyScrollable(page,control,label,click=false){
+ await control.scrollIntoViewIfNeeded()
+ await page.waitForTimeout(60)
+ const rect=await control.boundingBox()
+ assert(rect,`${label} control missing after scroll`)
+ const {width,height}=page.viewportSize()
+ assert(rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
+  `${label} control clipped after scroll ${JSON.stringify(rect)}`)
+ assert(rect.height>=40,`${label} control touch height too small ${JSON.stringify(rect)}`)
+ if(click)await control.click()
+}
+
+async function seedMobileRegressionProfile(page){
+ if(!await page.evaluate(()=>localStorage.getItem('verdant-bastion.v2'))){
+  await button(page,'设置').first().click()
+  await page.getByRole('switch').first().click()
+  await page.getByRole('button',{name:'关闭',exact:true}).click()
+ }
+ await page.evaluate(()=>{
+  const key='verdant-bastion.v2'
+  const p=JSON.parse(localStorage.getItem(key)||'{}')
+  p.xp=2000
+  p.gems=Math.max(35,p.gems||0)
+  p.pass=false
+  p.claims=(p.claims||[]).filter(id=>!String(id).startsWith('pass'))
+  for(const id of Object.keys(p.eventProgress||{}))p.eventProgress[id]=3
+  for(const id of Object.keys(p.eventTokens||{}))p.eventTokens[id]=1000
+  localStorage.setItem(key,JSON.stringify(p))
+ })
+ await page.reload({waitUntil:'networkidle'})
+}
+
+async function exerciseMobileBottomActions(page,label){
+ await button(page,'主题赛季').first().click()
+ await page.locator('.page').waitFor()
+ const passHeader=page.locator('.season .taskList > .row button').first()
+ await assertControlFullyScrollable(page,passHeader,`${label} 赛季开启星辉`,true)
+ assert(await button(page,'星辉已开启').count(),`${label} 赛季星辉开启后状态未更新`)
+ const passBottom=page.locator('.season .taskList .listItem').last().locator('button').first()
+ await assertControlFullyScrollable(page,passBottom,`${label} 通行证底端免费按钮`,true)
+ assert((await passBottom.innerText()).includes('已领取'),`${label} 通行证底端按钮点击后未完成`)
+ await page.getByRole('button',{name:'返回',exact:true}).first().click()
+ await page.locator('.homeView').waitFor()
+ await page.locator('.game').evaluate(e=>e.scrollTop=0)
+
+ await button(page,'节日活动').first().click()
+ await page.locator('.page').waitFor()
+ const eventBottom=page.locator('.eventShop .btn').last()
+ await assertControlFullyScrollable(page,eventBottom,`${label} 活动商店底端兑换按钮`,true)
+ assert(await eventBottom.isVisible(),`${label} 活动商店底端兑换按钮点击后不可见`)
+ await page.getByRole('button',{name:'返回',exact:true}).first().click()
+ await page.locator('.homeView').waitFor()
+ await page.locator('.game').evaluate(e=>e.scrollTop=0)
+}
+
 async function exerciseHub(page,label){
  await assertNoHorizontalOverflow(page,`${label} home`)
  for(const popup of ['设置','战斗指南']){
@@ -74,8 +130,11 @@ async function exerciseHub(page,label){
   await button(page,pageName).first().click()
   await page.locator('.page').waitFor()
   await assertNoHorizontalOverflow(page,`${label} ${pageName}`)
+  const bottomControl=page.locator('.page button').last()
+  if(await bottomControl.count())await assertControlFullyScrollable(page,bottomControl,`${label} ${pageName} 页面底端`)
   await page.getByRole('button',{name:'返回',exact:true}).first().click()
   await page.locator('.homeView').waitFor()
+  await page.locator('.game').evaluate(e=>e.scrollTop=0)
  }
 }
 
@@ -138,7 +197,9 @@ try{
    page.on('pageerror',error=>errors.push(`pageerror: ${error.message}`))
    page.on('console',message=>{if(message.type()==='error')errors.push(`console: ${message.text()}`)})
    await page.goto(url,{waitUntil:'networkidle'})
+   if(viewport.height>viewport.width)await seedMobileRegressionProfile(page)
    await exerciseHub(page,viewport.name)
+   if(viewport.height>viewport.width)await exerciseMobileBottomActions(page,viewport.name)
 
    await enterBattle(page)
    if(viewport.height>viewport.width){

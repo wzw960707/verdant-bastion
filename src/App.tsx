@@ -7,9 +7,13 @@ import {Hub} from './ui/Hub'
 import {Guide,Preferences} from './ui/Options'
 import type {Actions} from './ui/common'
 import {audio} from './audio/sound'
+function viewportSize(){
+ const viewport=window.visualViewport
+ return {w:viewport?.width||window.innerWidth,h:viewport?.height||window.innerHeight}
+}
 function dimensions(battle=false):CSSProperties{
- const {innerWidth:w,innerHeight:h}=window
- if(!battle&&(Math.max(w,h)<1100||Math.min(w,h)<650))return {left:0,top:0,width:'100vw',height:'100dvh',transform:'none'}
+ const {w,h}=viewportSize()
+ if(!battle&&(Math.max(w,h)<1100||Math.min(w,h)<650))return {left:0,top:0,width:'100vw',height:'100vh',transform:'none'}
  const s=Math.min(Math.max(w,h)/1600,Math.min(w,h)/940)
  return {transform:`translate(-50%, -50%) rotate(${h>w?90:0}deg) scale(${s})`}
 }
@@ -50,8 +54,14 @@ export default function App(){
  useEffect(()=>{
  const layout=()=>resize(dimensions(!!battle))
  layout()
- window.addEventListener('resize',layout)
- return ()=>window.removeEventListener('resize',layout)
+  window.addEventListener('resize',layout)
+  window.addEventListener('orientationchange',layout)
+  window.visualViewport?.addEventListener('resize',layout)
+  return ()=>{
+   window.removeEventListener('resize',layout)
+   window.removeEventListener('orientationchange',layout)
+   window.visualViewport?.removeEventListener('resize',layout)
+  }
  },[battle])
  useEffect(()=>{
  const focus=()=>audio.focus(!document.hidden)

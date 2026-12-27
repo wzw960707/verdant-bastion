@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{font-family:"Noto Sans CJK SC","Microsoft Yahei","PingFang SC",sans-serif;color:#fff5d7;font-weight:650;font-size:23px;line-height:1.48;--gold:#ffdf84;--gold2:#f2b955;--mint:#a7f0bc;--edge:#0c2926;--panel:linear-gradient(162deg,#295c4c,#103934 69%,#0d332f);--deep:linear-gradient(#28574c,#133b34 63%,#143830);font-synthesis:weight}
-html,body,#root{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body,#root{width:100%;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #root{background:radial-gradient(ellipse at 50% 45%,#55865a,#0b352d 70%,#071f1f)}
 button{background:none;color:inherit;border:none;outline:none;padding:0;margin:0;font:inherit;text-shadow:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;position:relative;transition:filter .15s,transform .14s,box-shadow .16s;white-space:nowrap;touch-action:manipulation}
 button:disabled{cursor:default;filter:saturate(.44) brightness(.78)}
@@ -16,7 +16,7 @@ strong{color:var(--gold);font-weight:900}
 small{font-size:19px;font-weight:600}
 p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .game{position:absolute;left:50%;top:50%;width:1600px;height:940px;overflow:hidden;isolation:isolate;box-shadow:0 0 130px #122b24;transform-origin:center}
-.orientationGuard{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:clamp(16px,4vw,28px);background:radial-gradient(ellipse at 50% 40%,#28594d,#082a29 72%,#041b20);color:#fff5d7;text-align:center}
+.orientationGuard{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at 50% 40%,#28594d,#082a29 72%,#041b20);color:#fff5d7;text-align:center}
 .orientationCard{width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:34px 28px 38px;border:3px solid #e5c878;border-radius:30px;background:linear-gradient(155deg,#295c4c,#103934 72%,#0d302e);box-shadow:inset 0 2px 1px #ffffff35,0 12px 32px #031517a8}
 .orientationCard svg{margin:0 auto 12px;color:#ffdf84;transform:rotate(90deg)}
 .orientationCard h2{font-size:38px;margin-bottom:12px}
@@ -451,7 +451,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
    controls gain physical touch area without changing the renderer's 1600 × 940
    coordinate system, so pointer-to-cell conversion stays exact. */
 @media (max-width:1099px) and (orientation:landscape) and (max-height:620px){
- .game.battleMode .battleTop{left:20px;right:20px;top:12px;height:108px;gap:12px}
+ .game.battleMode .battleTop{left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));height:108px;gap:12px}
  .game.battleMode .battleTop>.round,.game.battleMode .topright>.round{width:105px;height:105px}
  .game.battleMode .stageTag{height:108px;min-width:300px;padding-inline:18px;font-size:24px}
  .game.battleMode .stageTag span{font-size:26px}
@@ -459,7 +459,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
  .game.battleMode .wave{left:548px;width:390px;height:94px;padding-inline:42px}
  .game.battleMode .weather,.game.battleMode .speed{height:82px;padding-inline:13px;font-size:21px}
  .game.battleMode .topright{gap:10px}
- .game.battleMode .dock{left:22px;right:22px;bottom:10px;height:220px;padding-inline:16px;gap:10px;border-radius:38px}
+ .game.battleMode .dock{left:max(22px,env(safe-area-inset-left,0px));right:max(22px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));height:220px;padding-inline:16px;gap:10px;border-radius:38px}
  .game.battleMode .energy{width:142px;height:210px}
  .game.battleMode .energy .halo{width:112px;height:112px}
  .game.battleMode .energy .icon{width:84px!important;height:84px!important}
@@ -478,5 +478,94 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
  .game.battleMode .gold.start .icon{width:52px!important;height:52px!important}
  .game.battleMode .guideLink{font-size:18px}
  .game.battleMode .fieldTip{top:678px;font-size:19px}
+}
+
+/* Dynamic mobile viewport and safe-area pass. The hub is a document on a
+   phone, so its outer scroller owns the page scroll and panels are allowed to
+   grow with their content. This avoids a second fixed-height clipping box
+   when browser chrome expands or collapses. */
+@media (max-width:1099px){
+ html,body,#root{width:100%;min-width:0;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;overflow:hidden}
+ .game.hubMode{
+  position:fixed;inset:0;width:100%;height:100vh!important;height:100dvh!important;
+  min-height:100vh;min-height:100dvh;max-height:none;
+  overflow-x:clip;overflow-y:auto;overscroll-behavior-y:auto;
+  -webkit-overflow-scrolling:touch;scroll-padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+ }
+ .game.hubMode .hub{
+  min-height:100vh;min-height:100dvh;height:auto;overflow:visible;
+  padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));
+ }
+ .game.hubMode .haven{min-height:100vh;min-height:100dvh;height:100%;pointer-events:none}
+ .homeView{
+  min-height:100vh;min-height:100dvh;height:auto;
+  padding:calc(14px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(122px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px));
+ }
+ .homeView>.top{padding-top:0}
+ .menu{
+  bottom:0;padding-left:calc(4px + env(safe-area-inset-left,0px));padding-right:calc(4px + env(safe-area-inset-right,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));
+  min-height:calc(104px + env(safe-area-inset-bottom,0px));height:auto;overflow:visible;
+ }
+ .hub.inside{min-height:100vh;min-height:100dvh;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+ .hub.inside .top{
+  top:0;min-height:calc(66px + env(safe-area-inset-top,0px));
+  padding:calc(9px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 9px calc(12px + env(safe-area-inset-left,0px));
+ }
+ .hub.inside .page{
+  height:auto;min-height:0;overflow:visible;
+  margin-left:calc(10px + env(safe-area-inset-left,0px));margin-right:calc(10px + env(safe-area-inset-right,0px));
+  margin-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+ }
+ .hub.inside .page>.split,.hub.inside .split{
+  height:auto;min-height:0;overflow:visible;align-items:stretch;
+ }
+ .hub.inside .split>section{height:auto;min-height:0;overflow:visible}
+ .hub.inside .chapter,.hub.inside .details,.hub.inside .challenge,.hub.inside .heroInfo{justify-content:flex-start;gap:12px}
+ .hub.inside .panel{overflow:visible}
+ .hub.inside .scroll{max-height:none;height:auto;overflow:visible;overscroll-behavior:auto}
+ .hub.inside .eventArchive,.hub.inside .eventDetail{height:auto;max-height:none;overflow:visible}
+ .hub.inside .eventCards{max-height:330px;overflow-y:auto;overflow-x:visible;-webkit-overflow-scrolling:touch}
+ .hub.inside .eventDetail{min-height:0}
+ .hub.inside .challenge>.icon,
+ .hub.inside .season .challenge>.row.center>.icon{
+  width:clamp(70px,19vw,100px)!important;height:clamp(70px,19vw,100px)!important;
+ }
+ .hub.inside .season .challenge{padding:14px 12px;gap:6px}
+ .hub.inside .season .challenge>.row{gap:7px}
+ .hub.inside .season .challenge>.row.center>.icon{width:clamp(70px,19vw,92px)!important;height:clamp(70px,19vw,92px)!important}
+ .hub.inside .season .challenge p{font-size:14px;line-height:1.35}
+ .hub.inside .season .challenge .progress{margin:5px 0}
+ .hub.inside .season .challenge>.gold{min-height:52px;padding:5px 12px;font-size:18px}
+ .hub.inside .season .challenge>.row.center{gap:12px}
+ .hub.inside .season .challenge>.row.center h2{font-size:clamp(24px,7vw,30px)}
+ .hub.inside .eventPoster h2{overflow-wrap:anywhere}
+ .hub.inside .eventActions{flex-wrap:wrap;gap:8px}
+ .hub.inside .eventActions .eventProgress{margin-left:0;width:100%;text-align:center}
+ .scrim{
+  position:fixed;inset:0;min-height:100vh;min-height:100dvh;
+  display:flex;align-items:flex-start;justify-content:center;place-items:unset;
+  padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));
+  overflow-y:auto;overflow-x:clip;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ }
+ .pop,.pop.wide{
+  width:min(680px,calc(100% - 20px));max-width:100%;
+  max-height:calc(100vh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto;flex:none;margin:0;animation:appear .2s;
+  padding:25px 16px calc(20px + env(safe-area-inset-bottom,0px));
+ }
+}
+
+/* Short landscape phones have little vertical room. Keep every operation in
+   the battle dock at a physical touch size while preserving the 1600 × 940
+   renderer coordinate system. */
+@media (max-width:1099px) and (orientation:landscape) and (max-height:620px){
+ .game.battleMode .dock{padding-inline:12px;gap:7px}
+ .game.battleMode .energy{width:138px}
+ .game.battleMode .hand{gap:6px}
+ .game.battleMode .gcard{width:126px;min-width:126px;height:204px}
+ .game.battleMode .tools{gap:6px;margin-left:4px}
+ .game.battleMode .begin{width:224px}
+ .game.battleMode .gold.start{width:224px}
 }
 

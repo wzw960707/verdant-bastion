@@ -221,7 +221,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
  {win&&l.mode==='story'&&l.index<47&&<button className="gold" onClick={()=>play(makeLevel('story',l.index+1))}>下一关<ChevronRight/></button>}</div></div>
  </Pop>}
- {window.innerHeight>window.innerWidth&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
+ {(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
  <div className="orientationCard"><Smartphone size={76} aria-hidden="true"/><h2>请横屏游玩</h2><p>战斗需要横屏来完整展示五行战线和触控操作。旋转设备后即可继续守护树心。</p><button className="gold" onClick={home}><House/>返回家园</button></div>
  </div>}
  </div>
