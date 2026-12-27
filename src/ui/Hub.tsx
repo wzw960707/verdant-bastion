@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng} from '../game/content'
 import {campaign,calendar,makeLevel,modeNames,label,type Mode} from '../game/levels'
@@ -8,6 +8,7 @@ import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
 import {Garden,Store,Quests,Season} from './Economy'
+import {audio} from '../audio/sound'
 const pages:Record<Page,string>={home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',quests:'任务与成就',rank:'排行榜',season:'主题赛季'}
 const menu:[Page,IconName][]=[['team','shield'],['book','book'],['garden','seed'],['quests','flag'],['bag','bag'],['shop','chest'],['rank','crown']]
 const modes:[Page,IconName,string][]=[['daily','sun','每日秘境'],['weekly','moon','周常试炼'],['endless','skull','无尽深渊'],['season','crown','主题赛季']]
@@ -15,6 +16,7 @@ export function Hub(a:Actions){
  const [page,go]=useState<Page>('home')
  const bg=useRef<HTMLCanvasElement>(null)
  const {p}=a,home=page==='home'
+ useEffect(()=>{audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
  const next=Math.min(47,p.stars.filter(Boolean).length)
  const unclaimed=[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))

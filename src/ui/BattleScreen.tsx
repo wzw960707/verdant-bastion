@@ -6,7 +6,7 @@ import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {worldX,worldY,H,W} from '../art/scene'
 import {label,makeLevel} from '../game/levels'
 import {guards,goods,weathers,weatherInfo,goals,monsters} from '../game/content'
-import {audio} from '../audio/sound'
+import {audio,sceneForLevel} from '../audio/sound'
 import {Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
 type Dialog='pause'|'bag'|'exit'|'level'|'weather'|null
 type Props=Actions&{battle:Battle;home:()=>void;covered:boolean}
@@ -43,7 +43,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  function leave(){if(ready||b.finished)home();else modal('exit')}
  function begin(){
  select(null);setHoverCard(-1)
- if(ready){b.start();audio.fighting(true);redraw(n=>n+1)}
+ if(ready){b.start();redraw(n=>n+1)}
  else if(b.breakTime>0)b.nextWave()
  }
  function cycle(){
@@ -103,7 +103,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  settled.current=true
  let prize:Reward|null=null
  update(s=>{prize=settle(s,b.result())})
- setReward(prize);setDialog(null);audio.fighting(false)
+ setReward(prize);setDialog(null)
  audio.play(b.phase==='won'?'win':'lost')
  }
  }
@@ -124,7 +124,7 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  raf=requestAnimationFrame(frame)
  }
  raf=requestAnimationFrame(frame)
- return ()=>{cancelAnimationFrame(raf);audio.fighting(false)}
+ return ()=>{cancelAnimationFrame(raf)}
  },[b,p])
  useEffect(()=>{
  function key(e:KeyboardEvent){
@@ -141,6 +141,10 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
  })
+ const climax=!!b.boss||(Number.isFinite(b.total)&&b.wave>=b.total-1)||(l.mode==='endless'&&b.wave%5===4)
+ const musicScene=sceneForLevel(l,b.phase==='pause'?'playing':b.phase,climax)
+ const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
+ useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
  const win=b.phase==='won'
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
