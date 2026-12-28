@@ -96,3 +96,15 @@ describe('fixed-step engine',()=>{
  })
 })
 
+
+test('a stalled summoner can replace losses without stacking an invisible wave',()=>{
+ const b=empty()
+ b.start()
+ const caller=b.spawn(mobId(11,3,2),3,7)
+ const children=()=>b.enemies.filter(e=>e.summoner===caller.uid&&e.hp>0)
+ for(let i=0;i<7;i++){caller.skill=0;b.advance(STEP)}
+ expect(children()).toHaveLength(3)
+ children()[0].hp=0
+ caller.skill=0;b.advance(STEP)
+ expect(children()).toHaveLength(3)
+})

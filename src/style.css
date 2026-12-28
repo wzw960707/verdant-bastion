@@ -59,6 +59,21 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .weather{gap:8px;font-size:22px;padding-left:11px}
 .speed{font-size:27px;color:#ffedb6;gap:8px;font-family:Arial,sans-serif;font-weight:850}
 .fieldTip,.toast{position:absolute;top:691px;left:50%;transform:translateX(-50%);padding:8px 26px;border:2px solid #edd28c;border-radius:30px;background:linear-gradient(#194f3dee,#0a322ef5);box-shadow:0 4px 8px #10331866;color:#fff7cf;display:flex;align-items:center;gap:12px;white-space:nowrap;pointer-events:none;font-size:21px;letter-spacing:1px;z-index:3;animation:appear .2s}
+.festivalArena .modeName{display:none}
+.festivalSkill span{background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--theme-light) 42%,var(--theme-base)),var(--theme-base) 80%);border-color:var(--theme-light)}
+.eventMastery{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-block:12px;background:#082724b8;border-left:3px solid var(--event-a);border-radius:10px;font-size:.92em}
+.eventMastery strong{color:var(--event-a)}
+.eventMastery p{font-size:18px}
+.festivalReward{text-align:center;color:var(--gold)}
+@media (min-width:1100px) and (min-height:650px) and (orientation:landscape){
+ .fieldTip{top:121px;height:29px;padding:0 18px;font-size:19px;line-height:1.2;border-width:1px}
+ .festivalArena .dock:after{left:1285px}
+ .festivalArena .tools{margin-left:8px;gap:9px}
+ .festivalArena .skill span,.festivalArena .skill i{width:78px;height:78px}
+ .festivalArena .begin{width:216px}
+ .festivalArena .gold.start{width:210px;font-size:29px}
+ .festivalArena .kills{padding-inline:14px}
+}
 .fieldTip.notice{color:#fff5a9;border-color:#fff59a}.fieldTip svg{transform:rotate(14deg);color:#fff69d}
 .toast{position:absolute;z-index:20;top:115px;font-size:24px;border-radius:18px;white-space:normal;max-width:1200px;text-align:center;width:max-content}
 .incoming{position:absolute;border-radius:50%;height:43px;width:43px;background:#ba3528;text-align:center;border:2px solid #fff998;line-height:39px;color:white;font-size:29px;animation:pulse .6s infinite alternate;pointer-events:none}
@@ -293,7 +308,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   h1,h2,h3 { letter-spacing:.35px; text-shadow:0 1px 1px #112e24; font-weight:750 }
   h2,.challenge h2,.eventArchive h2 { font-size:var(--heading-size) }
   h3,.eventSubgrid h3 { font-size:15px }
-  p,.roster p,.bossInfo p,.listItem p,.eventArchive p,.eventMechanic p,.ware p {
+  p,.roster p,.bossInfo p,.listItem p,.eventArchive p,.eventMechanic p,.eventMastery p,.ware p {
     font-size:var(--body-size);
     line-height:1.48;
     font-weight:450;
@@ -1258,7 +1273,18 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
     .dock { grid-template-columns:52px minmax(0,1fr) 88px 78px }
     .gold.start { flex-direction:column; gap:3px; font-size:14px }
   }
-  .arena[inert] > :not(.scene) { display:none }
+  .festivalArena .dock {
+    grid-template-columns:clamp(53px,8cqw,94px) minmax(0,1fr) clamp(123px,19cqw,178px) clamp(86px,14cqw,144px);
+  }
+  .festivalArena .tools { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .festivalSkill span { border-color:var(--theme-light) }
+  .festivalArena .hand .gcard b { font-size:clamp(10px,18cqi,12px) }
+  @container (max-width:700px) {
+    .festivalArena .gold.start { flex-direction:column; gap:2px }
+    .festivalArena .tools { gap:3px }
+    .festivalArena .hand .gcard b { font-size:11px }
+  }
+  @media (orientation:portrait) { .arena[inert] > :not(.scene) { display:none } }
   .orientationCard { width:min(100%,354px); max-height:100%; padding:20px 16px; border-width:var(--stroke); border-radius:15px }
   .orientationCard>svg { width:44px; height:44px; margin-bottom:9px }
   .orientationCard h2 { font-size:var(--title-size); margin-bottom:8px }

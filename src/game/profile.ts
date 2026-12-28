@@ -1,9 +1,11 @@
-import {clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
+import {allMonsters,clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
 import {calendar,type Level} from './levels'
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
 export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
+export const eventPrices=[60,90,120] as const
+export const harvestXp=3
 const eventTokens=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 const eventItems=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,[0,0,0]])) as Record<EventId,number[]>
 const eventProgress=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
@@ -17,7 +19,7 @@ export function fresh(){
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
  season:'',xp:0,pass:false,day:'',daily:[0,0,0],week:0,weekly:[0,0,0],
- eventTokens:eventTokens(),eventItems:eventItems(),eventBadges:[] as string[],eventGuards:[] as number[],eventProgress:eventProgress(),activeEvent:'' as EventId|'',
+ eventTokens:eventTokens(),eventEarned:eventTokens(),eventItems:eventItems(),eventBadges:[] as string[],eventGuards:[] as number[],eventProgress:eventProgress(),activeEvent:'' as EventId|'',
  settings:{music:.28,sound:.62,effects:true,guide:true}}
 }
 export type Profile=ReturnType<typeof fresh>
@@ -34,7 +36,17 @@ export function decode(raw:string){
  if(!x||![1,2].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
- const activityFields=new Set(['eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent'])
+ // v1 and early v2 saves predate the eight festival guards. Only extend
+ // the known legacy shape. Arbitrary truncations must still fail validation.
+ const legacySize=guards.findIndex(g=>g.event)
+ if(x.levels.length===legacySize){
+  for(const key of ['levels','talents','equipment'] as const){
+   if(x[key]===undefined&&x.v===1)continue
+   if(!Array.isArray(x[key])||x[key].length!==legacySize)invalid()
+   x[key]=x[key].concat(p[key].slice(legacySize))
+  }
+ }
+ const activityFields=new Set(['eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent'])
  for(const key of Object.keys(p) as (keyof Profile)[]){
  if(x[key]===undefined&&(x.v===1||activityFields.has(key)))continue
  const value=x[key], def=p[key]
@@ -45,31 +57,53 @@ export function decode(raw:string){
  Object.assign(p,{[key]:value})
  }
  p.v=2
- const arrays:[number[],number,number?][]=[[p.team,11],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,299],[p.skins,3,1],[p.stars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
+ const arrays:[number[],number,number?][]=[[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
+ if(p.seen.some(id=>allMonsters[id]?.id!==id))invalid()
+ p.seen=[...new Set(p.seen)]
  if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i])||p.skin&&!p.skins.includes(p.skin))invalid()
  if(p.plots.some(v=>v!==null&&(!validInt(v.crop,2)||!validInt(v.time,1e14))))invalid()
  if([...p.claims,...p.cleared,...p.runs].some(t=>typeof t!=='string'||t.length>160))invalid()
  if(!p.eventTokens||eventDefinitions.some(e=>!validInt(p.eventTokens[e.id],1e8)))invalid()
  if(!p.eventItems||eventDefinitions.some(e=>!Array.isArray(p.eventItems[e.id])||p.eventItems[e.id].length!==3||p.eventItems[e.id].some(v=>!validInt(v,1e8))))invalid()
  if(!Array.isArray(p.eventBadges)||p.eventBadges.some(v=>typeof v!=='string'||!eventDefinitions.some(e=>e.badge===v)))invalid()
- if(!Array.isArray(p.eventGuards)||p.eventGuards.some(v=>!validInt(v,guards.length-1)))invalid()
+ if(!Array.isArray(p.eventGuards)||p.eventGuards.some(v=>!validInt(v,guards.length-1)||!guards[v].event))invalid()
  if(!p.eventProgress||eventDefinitions.some(e=>!validInt(p.eventProgress[e.id],1e8)))invalid()
  if(p.activeEvent!==''&&!eventDefinitions.some(e=>e.id===p.activeEvent))invalid()
+ for(const e of eventDefinitions){
+  // Grandfather guards bought with coins before recruitment was gated.
+  if(p.levels[e.guard]&&!p.eventGuards.includes(e.guard))p.eventGuards.push(e.guard)
+  if(p.eventGuards.includes(e.guard))p.levels[e.guard]=Math.max(1,p.levels[e.guard])
+  if(x.eventEarned===undefined){
+   // Old inventories contain one free first-clear item and one per task.
+   const spent=eventTasks(p,e).reduce((sum,t,i)=>{
+    const free=Number(i===0&&p.cleared.includes('event-'+e.id))+Number(p.claims.includes(t.id))
+    return sum+eventPrices[i]*Math.max(0,p.eventItems[e.id][i]-free)
+   },0)
+   p.eventEarned[e.id]=Math.min(1e8,p.eventTokens[e.id]+spent)
+  }
+  if(!validInt(p.eventEarned[e.id]))invalid()
+  p.eventEarned[e.id]=Math.max(p.eventEarned[e.id],p.eventTokens[e.id])
+ }
  const s=p.settings
  if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
  if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!(/^(story|daily|weekly|season|endless|event)-[\w-]+$/.test(k))||!validInt(v)))invalid()
  return p
 }
-export function save(p:Profile,storage:Storage=localStorage){
+export class SaveConflict extends Error {}
+export function save(p:Profile,storage:Storage=localStorage,expected?:string|null){
  const data=JSON.stringify(p)
+ decode(data) // Never rotate a known-good backup for an unreadable new record.
  const old=storage.getItem(KEY)
- if(old&&data!==old){
+ if(data===old)return data
+ if(expected!==undefined&&expected!==old)throw new SaveConflict('另一页面已更改存档')
+ if(old){
  let valid=true
  try{decode(old)}catch{valid=false}
  if(valid)storage.setItem(BACKUP,old)
  }
  storage.setItem(KEY,data)
+ return data
 }
 export function load(storage?:Storage){
  let warning=''
@@ -81,7 +115,21 @@ export function load(storage?:Storage){
  }
  return {profile:rollover(fresh()),warning}
 }
-export type Result={run:string;level:Level;won:boolean;wave:number;kills:number;placed:number;hp:number;seen:number[];time:number;escaped:number}
+// Keep the exact record we opened, including a corrupt primary when we
+// recovered from backup. Reject a stale writer before rotating either copy.
+export function openProfile(storage?:Storage){
+ let snapshot:string|null=null
+ try{snapshot=(storage??localStorage).getItem(KEY)}catch{ /* load reports the error */ }
+ return {...load(storage),write(p:Profile){snapshot=save(p,storage,snapshot)}}
+}
+
+export type Result={run:string;level:Level;won:boolean;wave:number;kills:number;placed:number;hp:number;seen:number[];time:number;escaped:number;mastered?:boolean}
+export const masteryBonus=20
+export const masteryKey=(id:EventId)=>'event/'+id+'/mastery'
+function earnTokens(p:Profile,id:EventId,amount:number){
+ p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
+ p.eventTokens[id]+=amount
+}
 export function settle(p:Profile,r:Result){
  if(p.runs.includes(r.run))return null
  p.lastRun=r.run;p.runs.push(r.run)
@@ -90,33 +138,39 @@ export function settle(p:Profile,r:Result){
  const first=won&&!p.cleared.includes(l.key)
  const stars=won?1+Number(r.hp>=4)+Number(!r.escaped):0
  const score=Math.max(0,Math.floor(kills*50+wave*250+r.hp*150+(won?Math.max(0,5000-r.time*10):0)))
- const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120),xp=(won?65:0)+kills
+ const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120),xp=Math.min(Math.max(0,2000-p.xp),(won?65:0)+kills)
  if(first)p.cleared.push(l.key)
  if(l.mode==='story')p.stars[l.index]=Math.max(stars,p.stars[l.index])
  if(endless)p.best=Math.max(p.best,wave)
  if(won||endless)p.records[l.key]=Math.max(score,p.records[l.key]||0)
+ let tokens=0,unlocked=false,mastery=false
  let eventReward:EventDefinition|undefined
  if(l.mode==='event'&&l.event){
   eventReward=eventDefinitions.find(e=>e.id===l.event)
   if(eventReward&&won){
    p.eventProgress[eventReward.id]=Math.max(p.eventProgress[eventReward.id],stars)
-   p.eventTokens[eventReward.id]+=(first?80:12)+Math.floor(kills/10)
+   tokens=(first?80:12)+Math.floor(kills/10)
+   const key=masteryKey(eventReward.id)
+   if(r.mastered&&!p.claims.includes(key)){
+    mastery=true;tokens+=masteryBonus;p.claims.push(key)
+   }
+   earnTokens(p,eventReward.id,tokens)
    p.eventItems[eventReward.id][0]+=first?1:0
    if(first&&!p.eventBadges.includes(eventReward.badge))p.eventBadges.push(eventReward.badge)
-   if(first&&!p.eventGuards.includes(eventReward.guard)){p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard])}
+   if(first&&!p.eventGuards.includes(eventReward.guard)){unlocked=true;p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard])}
   }
  }
  p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems;addSeasonXp(p,xp)
  p.seen=[...new Set([...p.seen,...r.seen])];p.tutorial=false
  for(const period of [p.daily,p.weekly]){period[0]+=kills;period[1]+=+won;period[2]+=r.placed}
- return {coins,gems,xp,stars,score,first,event:eventReward?.id}
+ return {coins,gems,xp,stars,score,first,tokens,unlocked,mastery,event:eventReward?.id}
 }
 export type Reward=NonNullable<ReturnType<typeof settle>>
 export type EventTask={id:string;event:EventId;name:string;value:number;need:number;tokens:number;item:number}
 export function eventTasks(p:Profile,event:EventDefinition):EventTask[]{
- const progress=p.eventProgress[event.id]||0, token=p.eventTokens[event.id]||0
+ const progress=p.eventProgress[event.id]||0, token=Math.max(p.eventEarned[event.id],p.eventTokens[event.id])
  return [
-  {id:'event/'+event.id+'/play',event:event.id,name:'完成活动战场',value:progress,need:1,tokens:25,item:0},
+  {id:'event/'+event.id+'/play',event:event.id,name:'通关活动战场',value:Number(progress>0),need:1,tokens:25,item:0},
   {id:'event/'+event.id+'/stars',event:event.id,name:'取得活动星章',value:progress,need:3,tokens:40,item:1},
   {id:'event/'+event.id+'/token',event:event.id,name:'收集主题货币',value:token,need:100,tokens:60,item:2}
  ]
@@ -124,7 +178,7 @@ export function eventTasks(p:Profile,event:EventDefinition):EventTask[]{
 export function claimEventTask(p:Profile,event:EventDefinition,id:string){
  const t=eventTasks(p,event).find(x=>x.id===id)
  if(!t||t.value<t.need||p.claims.includes(id))return false
- p.eventTokens[event.id]+=t.tokens;p.eventItems[event.id][t.item]++;p.claims.push(id);return true
+ earnTokens(p,event.id,t.tokens);p.eventItems[event.id][t.item]++;p.claims.push(id);return true
 }
 export type Task={id:string;name:string;value:number;need:number;coins:number;gems:number}
 export function tasks(p:Profile,type:number):Task[]{
@@ -155,8 +209,9 @@ export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
 }
 export function buyEvent(p:Profile,event:EventDefinition,i:number){
  if(!validInt(i,2)||!eventDefinitions.some(e=>e.id===event.id))return false
- const prices=[60,90,120],price=prices[i]
+ const price=eventPrices[i]
  if((p.eventTokens[event.id]||0)<price)return false
+ p.eventEarned[event.id]=Math.max(p.eventEarned[event.id],p.eventTokens[event.id])
  p.eventTokens[event.id]-=price;p.eventItems[event.id][i]++;return true
 }
 export function equip(p:Profile,g:number,i:number){
@@ -169,7 +224,7 @@ export function equip(p:Profile,g:number,i:number){
 export function upgradeCost(lv:number){return lv===0?300:70*lv}
 export function upgrade(p:Profile,g:number){
  const lv=p.levels[g],cost=upgradeCost(lv)
- if(!validInt(lv,9)||p.coins<cost)return false
+ if(!validInt(lv,9)||!lv&&guards[g].event||p.coins<cost)return false
  p.coins-=cost;p.levels[g]++;return true
 }
 export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=false){
@@ -184,7 +239,7 @@ export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=
  if(plant.crop===0)p.coins+=c.amount
  else if(plant.crop===1)p.gems+=c.amount
  else p.bag[0]+=c.amount
- p.plots[slot]=null;p.harvest++;addSeasonXp(p,3);return true
+ p.plots[slot]=null;p.harvest++;addSeasonXp(p,harvestXp);return true
 }
 export function stats(p:Profile,i:number){
  const g=guards[i],r=p.equipment[i],t=p.talents[i],lv=clamp(p.levels[i]-1,0,9)

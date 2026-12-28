@@ -75,3 +75,29 @@ describe('progression and persistence',()=>{
  })
 })
 
+
+describe('storage conflicts',()=>{
+ test('a stale tab cannot rotate or overwrite the newer save',async()=>{
+  const {openProfile,SaveConflict}=await import('../src/game/profile')
+  const s=memory(),a=openProfile(s),b=openProfile(s)
+  a.profile.coins+=100;a.write(a.profile)
+  a.profile.coins+=10;a.write(a.profile)
+  const previous=s.getItem(BACKUP)
+  b.profile.gems+=10
+  expect(()=>b.write(b.profile)).toThrow(SaveConflict)
+  expect(s.getItem(BACKUP)).toBe(previous)
+  expect(load(s).profile.coins).toBe(530)
+ })
+ test('a failed quota write can retry without losing the valid record',async()=>{
+  const {openProfile}=await import('../src/game/profile')
+  const s=memory(),a=openProfile(s)
+  a.write(a.profile)
+  const set=s.setItem
+  s.setItem=(key,value)=>{if(key===KEY)throw Error('quota');set(key,value)}
+  a.profile.coins++
+  expect(()=>a.write(a.profile)).toThrow('quota')
+  expect(load(s).profile.coins).toBe(420)
+  s.setItem=set;a.write(a.profile)
+  expect(load(s).profile.coins).toBe(421)
+ })
+})

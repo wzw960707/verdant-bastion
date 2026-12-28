@@ -1,0 +1,223 @@
+// Standalone board regression. Run with node tests/festival.browser.mjs.
+import {strict as assert} from 'node:assert'
+import {fileURLToPath} from 'node:url'
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+
+const root=fileURLToPath(new URL('../',import.meta.url))
+const errors=[]
+const server=await createServer({root,server:{host:'127.0.0.1',port:5193,open:false}})
+let browser
+try{
+ await server.listen()
+ browser=await chromium.launch({headless:true})
+ const url=server.resolvedUrls.local[0]
+ const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1})
+ monitor(page)
+ await page.goto(url,{waitUntil:'networkidle'})
+ // Only change one piece of simulation state at a time. Draw each frame with
+ // identical elapsed time, no ambient FX and no pointer. This isolates the
+ // tactical layer from weather, sprite poses and cursor previews.
+ const results=await page.evaluate(async()=>{
+  const {Renderer}=await import('/src/art/render.ts')
+  const {sprite}=await import('/src/art/sprites.ts')
+  const bossShapes=new Set()
+  const {worldX,worldY}=await import('/src/art/scene.ts')
+  const {Battle}=await import('/src/game/battle.ts')
+  const {makeLevel}=await import('/src/game/levels.ts')
+  const {eventDefinitions}=await import('/src/game/content.ts')
+  const {fresh}=await import('/src/game/profile.ts')
+  const results=[]
+  for(const [i,event] of eventDefinitions.entries()){
+   const boss=sprite(event.boss,true,0)
+   const ctx=boss.getContext('2d')
+   const data=ctx.getImageData(0,0,boss.width,boss.height).data
+   // Compare silhouettes instead of color palettes.
+   let mask=''
+   for(let y=0;y<boss.height;y+=6)for(let x=0;x<boss.width;x+=6)
+    mask+=data[4*(y*boss.width+x)+3]>200?'1':'0'
+   bossShapes.add(mask)
+   sprite(event.boss,true,4,true)
+   const b=new Battle(makeLevel('event',i),fresh())
+   b.enemies=[]
+   if(b.deploy(0,1,2))throw Error('fixture deployment failed')
+   b.spawn(event.enemyIds[1],2,6.5)
+   b.start()
+   const r=new Renderer(document.createElement('canvas'),b)
+   const f=b.festival
+   const read=(col,row,dy=0)=>r.c.getImageData(worldX(col+.5)-17,worldY(row)+dy-8,34,16).data
+   function change(a,z){
+    let n=0
+    for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-z[j])+Math.abs(a[j+1]-z[j+1])+Math.abs(a[j+2]-z[j+2])>16)n++
+    return n
+   }
+   function act(col,row){
+    const error=b.eventAction(col,row)
+    if(error)throw Error(event.id+': '+error)
+    r.draw(0,null,null,false)
+   }
+   r.draw(0,null,null,false)
+   const ref=read(5,1)
+   let probe=read(4,2),pixels
+   if(f.kind==='lantern'){
+    const left=read(0,2),right=read(2,2),outside=read(3,2)
+    act(0,2)
+    pixels=Math.min(change(left,read(0,2)),change(right,read(2,2)))
+    if(change(outside,read(3,2)))throw Error('warm light exceeded its three columns')
+   }else if(f.kind==='starpath'){
+    const midpoint=read(3,3)
+    act(2,4);act(4,2)
+    pixels=Math.min(change(probe,read(4,2)),change(midpoint,read(3,3)))
+    const last=read(7,0)
+    act(7,0)
+    if(!change(last,read(7,0)))throw Error('completed path disappeared before drawing')
+   }else if(f.kind==='harvest'){
+    b.deploy(0,4,2)
+    r.draw(0,null,null,false)
+    const stages=[]
+    const meter=()=>r.c.getImageData(worldX(4.5)-44,worldY(2)+23,88,26).data
+    for(let k=0;k<=3;k++){
+     if(k)f.onWaveClear(b)
+     r.draw(0,null,null,false)
+     const bar=meter()
+     for(let segment=0;segment<3;segment++){
+      const offset=(13*88+19+segment*25)*4
+      const lit=bar[offset]>220&&bar[offset+1]>180
+      if(lit!==(segment<k))throw Error('wrong harvest meter fill for stage '+k)
+     }
+     stages.push(bar)
+    }
+    act(4,2)
+    stages.push(meter())
+    pixels=Math.min(...stages.slice(1).map((s,j)=>change(stages[j],s)))
+   }else{
+    const far=read(8,2)
+    act(f.kind==='ice'||f.kind==='disguise'?1:4,2)
+    pixels=Math.min(change(probe,read(4,2)),change(far,read(8,2)))
+   }
+   results.push([event.mechanic,pixels,change(ref,read(5,1))])
+   // Event guard shots must resolve element colors through the guard data.
+   b.shots.push({id:event.guard,x:3,y:2,from:b.units[0],to:b.enemies[0],speed:1,atk:10})
+   r.draw(0,null,null,true)
+   r.canvas.width=0;r.bg.width=0
+  }
+  if(bossShapes.size!==8)throw Error('boss silhouettes are not distinct')
+  return results
+ })
+ assert.equal(results.length,8)
+ for(const [name,pixels,outside] of results){
+  assert(pixels>30,name+' expected a visible tactical marker, changed pixels '+pixels)
+  assert.equal(outside,0,name+' changed an unrelated row')
+ }
+ console.log('Canvas changes [mechanic, target pixels, unrelated pixels]',results)
+ await page.close()
+
+ for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[844,390,6],[932,430,1]]){
+  const touch=width<1000
+  const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1})
+  monitor(p)
+  await p.goto(url,{waitUntil:'networkidle'})
+  const press=async(selector,n=0)=>p.locator(selector).nth(n)[touch?'tap':'click']()
+  await press('.featured')
+  await press('.eventCard',index)
+  await press(touch?'.eventQuickAction':'.eventActions .gold')
+  await p.locator('.festivalSkill').waitFor()
+  const geometry=await p.evaluate(async()=>{
+   await document.fonts.ready
+   const box=s=>document.querySelector(s).getBoundingClientRect()
+   const scene=box('.world'),stage=box('.stageTag'),wave=box('.wave'),tip=box('.fieldTip'),dock=box('.dock')
+   const skill=box('.festivalSkill'),x=col=>scene.left+(226+130*(col+.5))*scene.width/1600
+   const y=row=>scene.top+(151+114*(row+.5))*scene.height/940
+   const top=y(-.5),bottom=y(4.5)
+   const cells=Array.from({length:45},(_,i)=>[x(i%9),y(Math.floor(i/9))])
+   return {cells,blocked:cells.filter(([x,y])=>!document.elementFromPoint(x,y)?.matches('.world')).length,
+    titleOverlap:stage.right-wave.left,
+    hintClear:tip.bottom<=top+1||tip.top>=bottom-1&&tip.bottom<=dock.top+1,
+    skillSize:Math.min(skill.width,skill.height),dockClear:dock.top>=bottom}
+  })
+  assert.equal(geometry.blocked,0,width+' blocked cells')
+  assert(geometry.titleOverlap<=0,width+' title overlap '+geometry.titleOverlap)
+  assert(geometry.hintClear&&geometry.dockClear,width+' hint or dock covers board')
+  assert(geometry.skillSize>=36,width+' small action target')
+  await press('.start')
+  await press('.festivalSkill')
+  const point=async(col,row)=>{
+   const [x,y]=geometry.cells[row*9+col]
+   await (touch?p.touchscreen.tap(x,y):p.mouse.click(x,y))
+  }
+  if(index===6){
+   await point(2,0);await point(4,2)
+   assert.equal(await p.locator('.festivalSkill').getAttribute('aria-pressed'),'true')
+   await point(6,4)
+  }else if(index===7)await point(4,2)
+  else await point(0,2)
+  await p.locator('.festivalSkill i').waitFor()
+  assert.equal(await p.locator('.festivalSkill').getAttribute('aria-pressed'),'false')
+  if(width===844){
+   await press('.energy')
+   await press('.listItem button')
+   await p.locator('.pop').waitFor({state:'hidden'})
+   await p.setViewportSize({width:390,height:844})
+   await p.locator('.battleOrientation').waitFor()
+   const cooldown=await p.locator('.festivalSkill i').textContent()
+   await p.waitForTimeout(1200)
+   assert.equal(await p.locator('.festivalSkill i').textContent(),cooldown)
+   await p.setViewportSize({width,height})
+   await p.getByRole('button',{name:'继续游戏'}).tap()
+  }
+  console.log(width+'×'+height+' passed, '+geometry.skillSize.toFixed(1)+'px min action dimension')
+  await p.close()
+ }
+ await checkStorage(browser,url)
+ assert.deepEqual(errors,[])
+}finally{
+ await browser?.close()
+ await server.close()
+}
+
+function monitor(page){
+ page.setDefaultTimeout(10000)
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
+}
+
+async function checkStorage(browser,url){
+ const context=await browser.newContext()
+ try{
+  const first=await context.newPage(),stale=await context.newPage()
+  for(const p of [first,stale]){
+   monitor(p)
+   await p.goto(url,{waitUntil:'networkidle'})
+   await p.getByRole('button',{name:'设置',exact:true}).click()
+  }
+  const stored=p=>p.evaluate(()=>localStorage.getItem('verdant-bastion.v2'))
+  await first.getByRole('switch').first().click()
+  const saved=await stored(first)
+  assert(saved)
+  await stale.getByRole('switch').last().click()
+  await stale.getByRole('alert').filter({hasText:'其他页面'}).waitFor()
+  assert.equal(await stored(stale),saved)
+  // Simulate storage exhaustion during an otherwise valid import.
+  await first.evaluate(()=>{
+   const original=Storage.prototype.setItem
+   Storage.prototype.setItem=function(k,v){
+    if(k==='verdant-bastion.v2')throw new DOMException('full','QuotaExceededError')
+    return original.call(this,k,v)
+   }
+  })
+  const changed=JSON.parse(saved)
+  changed.coins+=123
+  await first.locator('input[type=file]').setInputFiles({
+   name:'save.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(changed))
+  })
+  await first.getByRole('button',{name:'确认恢复'}).click()
+  await first.getByRole('status').filter({hasText:'恢复失败'}).waitFor()
+  assert.equal(await stored(first),saved)
+  await first.getByRole('button',{name:'取消'}).click()
+  await first.keyboard.press('Shift+Tab')
+  assert(await first.evaluate(()=>!!document.activeElement.closest('[role=dialog]')))
+  await first.getByRole('button',{name:'关闭'}).click()
+  assert.equal(await first.locator('.currencies span').first().textContent(),String(JSON.parse(saved).coins))
+  console.log('Stale writer, failed import and modal keyboard navigation passed')
+ }finally{await context.close()}
+}

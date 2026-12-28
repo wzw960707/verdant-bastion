@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
-import {load,save,rollover,type Profile} from './game/profile'
+import {openProfile,SaveConflict,rollover,type Profile} from './game/profile'
 import {BattleScreen} from './ui/BattleScreen'
 import {Hub} from './ui/Hub'
 import {Guide,Preferences} from './ui/Options'
@@ -22,22 +22,33 @@ export function viewportSupport(width:number,height:number,_coarse=false):Viewpo
  return 'supported'
 }
 export default function App(){
- const [initial]=useState(()=>load())
+ const [initial]=useState(()=>openProfile())
  const [p,setP]=useState(initial.profile)
  const current=useRef(p)
  const [battle,setBattle]=useState<Battle|null>(null)
  const [popup,show]=useState<'help'|'settings'|null>(null)
  const [size,resize]=useState(dimensions)
+ const [saveError,setSaveError]=useState('')
  const [message,setMessage]=useState('')
  const timer=useRef(0)
  function toast(s:string){
  clearTimeout(timer.current);setMessage(s)
  timer.current=window.setTimeout(()=>setMessage(''),2900)
  }
- function commit(next:Profile,msg=''){
- current.current=next;setP(next)
- audio.volume(next.settings)
- try{save(next);if(msg)toast(msg)}catch{toast('写入存档失败，请在设置中导出进度')}
+ function commit(next:Profile,msg='',restoring=false){
+  try{
+   initial.write(next)
+   setSaveError('')
+   if(msg)toast(msg)
+  }catch(error){
+   const reason=error instanceof SaveConflict?'其他页面已更新存档，请先导出再刷新':'本地存储写入失败，请在设置中导出进度'
+   if(restoring){toast('恢复失败，已保留原进度。'+reason);return false}
+   setSaveError(reason)
+   toast(reason)
+  }
+  current.current=next;setP(next)
+  audio.volume(next.settings)
+  return true
  }
  const update:Actions['update']=(fn,msg)=>{
  const copy=rollover(structuredClone(current.current))
@@ -91,7 +102,7 @@ export default function App(){
  <main style={size} className={'game '+(battle?'battleMode':'hubMode')}>
  {battle?<BattleScreen key={battle.run} {...actions} battle={battle} home={()=>setBattle(null)} covered={!!popup}/>:<Hub {...actions}/>}
  {popup==='help'&&<Guide close={()=>show(null)}/>}
- {popup==='settings'&&<Preferences {...actions} close={()=>show(null)} restore={s=>{commit(rollover(s),'存档已恢复');show(null);setBattle(null)}}/>}
+ {popup==='settings'&&<Preferences {...actions} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setBattle(null)}}}/>}
  {message&&<div role="status" className="toast" key={message}>{message}</div>}
  </main>
  </>

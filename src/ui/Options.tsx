@@ -3,7 +3,7 @@ import {Download,Upload,History,ArrowRight,ChevronRight,Volume2,Music2} from 'lu
 import {BACKUP,decode,type Profile} from '../game/profile'
 import {elements,reactions} from '../game/content'
 import {Icon,El,Pop,Portrait,type Actions} from './common'
-export function Preferences({p,update,restore,toast,close}:Actions&{restore:(s:Profile)=>void;close:()=>void}){
+export function Preferences({p,update,restore,toast,close,saveError}:Actions&{saveError:string;restore:(s:Profile)=>void;close:()=>void}){
  const [next,setNext]=useState<Profile>()
  const picker=useRef<HTMLInputElement>(null)
  function offer(raw:string|null){
@@ -27,7 +27,7 @@ export function Preferences({p,update,restore,toast,close}:Actions&{restore:(s:P
  </div>
  <div className="savePanel">
  <h3>本地存档</h3>
- <p>进度自动保存在此浏览器。更换设备或清理网站数据前，请导出存档。</p>
+ {saveError?<p role="alert"><strong>本页进度尚未保存。{saveError}</strong></p>:<p>进度自动保存在此浏览器。更换设备或清理网站数据前，请导出存档。</p>}
  <input hidden ref={picker} type="file" accept=".json,application/json" onChange={async e=>{
  const f=e.target.files?.[0];e.target.value=''
  if(f)try{if(f.size>4e6)throw Error();offer(await f.text())}catch{toast('存档读取失败')}
@@ -45,12 +45,12 @@ export function Guide({close}:{close:()=>void}){
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。你需要率领六位守卫，将它们安全送回家。</p>
  <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。日铃灵持续产出灵露，芽弓手守住一行，岩木卫挡在前方。试着在薄弱的战线补一位焰尾狐。</p>
  <p>点击已部署的守卫或敌人可以查看技能。回收自费守卫时，备战全额返还，战斗返还 60%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
- <p>沿箭头攻击造成 145% 伤害，逆向造成 80%。不同元素在 3 秒内接力命中会引发共鸣。</p>
+ <p>沿箭头攻击造成 145% 伤害，逆向造成 80%。不同元素在 3 秒内接力命中会引发共鸣。日铃灵产露时可给本行未标记的前敌附潮，配合芽弓手缠绕或星咒鸮传导。</p>
  {reactions.map((v,j)=><div className="fact" key={j}><Icon name={(['star','leaf','bolt','fire'] as const)[j]}/>{v}</div>)}</>:<>
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
  <p>每行守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
- <p>快捷键　1–6 选守卫　Q 星雨　R 回收　F 倍速　空格 开始或暂停　Esc 取消</p></>}
+ <p>快捷键　1–6 选守卫　Q 星雨　E 活动技能　R 回收　F 倍速　空格 开始或暂停　Esc 取消</p></>}
  </div>
  <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>
  </Pop>

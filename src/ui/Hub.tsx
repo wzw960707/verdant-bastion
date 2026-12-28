@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
-import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions} from '../game/content'
+import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {campaign,calendar,makeLevel,modeNames,label,type Mode} from '../game/levels'
 import {tasks} from '../game/profile'
 import {havenArt} from '../art/haven'
@@ -21,9 +21,10 @@ export function Hub(a:Actions){
  const {p}=a,home=page==='home'
  useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
- const next=Math.min(47,p.stars.filter(Boolean).length)
+ const firstOpen=p.stars.indexOf(0)
+ const next=firstOpen===-1?47:firstOpen
  const {day,month}=calendar()
- const featured=eventDefinitions.find(e=>e.featuredMonth===month)
+ const featured=eventDefinitions[featuredEventIndex(month)]
  const subtitles:Partial<Record<Page,string>>={daily:day,weekly:'周一轮换',endless:'最高 '+p.best+' 波',season:seasons[month]}
  const unclaimed=[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))
  return <div className={'hub '+(home?'':'inside')}>
@@ -64,7 +65,7 @@ function Story({p,play,next}:Actions&{next:number}){
  return <div className="split storyPage">
  <section className="panel chapter">
  <div className="row between"><button className="round" aria-label="上一章" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button><h2>第 {ch+1} 章 · {chapters[ch][0]}</h2><button className="round" aria-label="下一章" disabled={ch===5} onClick={()=>change(ch+1)}><ArrowRight/></button></div>
- <button className="gold mobileQuickAction" onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
+ <button className="gold mobileQuickAction" disabled={idx>next} onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
  <div className="stages">{campaign.slice(ch*8,ch*8+8).map((s,i)=>{
  const locked=s.index>next,stars=p.stars[s.index]
  return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>chooseStage(s.index)}>

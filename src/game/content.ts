@@ -1,7 +1,7 @@
 export const elements = ['森','潮','烬','霜','雷'] as const
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
 export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
-export const reactions = ['双脉接力造成 28% 追加伤害','森潮结根，定身 1.6 秒','潮雷传导，电击周围敌群','烬霜震爆，伤及邻线']
+export const reactions = ['双脉接力造成 28% 追加伤害','森潮结根，定身 1.6 秒','潮雷传导，跳跃电击附近最多 3 名敌人','烬霜震爆，削减护盾并波及邻线']
 export function react(a:number,b:number){
  if(a<0||a===b)return -1
  const pair=Math.min(a,b)*5+Math.max(a,b)
@@ -12,7 +12,7 @@ export type Guard={name:string;el:number;role:Role;cost:number;hp:number;atk:num
 const guard=(name:string,el:number,role:Role,cost:number,hp:number,atk:number,cd:number,skill:string,desc:string,story:string,theme:string,event?:string):Guard=>({name,el,role,cost,hp,atk,cd,skill,desc,story,theme,event})
 export const guards=[
 guard('芽弓手',0,'bow',75,170,25,1.12,'连珠叶矢','沿本行射击，每第三轮连射两箭。','听见了芽尖顶开泥土的声音，便循着它来到了岸边。','#66ba50'),
-guard('日铃灵',1,'sun',50,150,0,6,'采光铃','每 6 秒凝出 24 灵露，并治疗相邻守卫 16 生命。','日出前先摇一摇铃，让睡过头的露水醒来。','#edac39'),
+guard('日铃灵',1,'sun',50,150,0,6,'采光铃','每 6 秒产出 24 灵露、治疗邻格 16 生命，并给本行前敌附潮 3 秒。','日出前先摇一摇铃，让睡过头的露水醒来。','#edac39'),
 guard('岩木卫',0,'wall',100,930,22,1.4,'荆棘重甲','阻拦近身敌军，反弹 35% 伤害，扎根后自愈。','背上的那一小片森林，曾是一座岛。','#9a7545'),
 guard('焰尾狐',2,'fire',125,160,48,1.85,'焰心爆','火球命中后产生跨行溅射，灼烧主目标。','收拢九十九颗坠落的火种，换来尾巴上的一束焰。','#df6439'),
 guard('霜翼龙',3,'ice',100,180,24,1.38,'霜息','冻气让敌军减速 48%，连续命中可冻结。','北海最后一缕冬风藏在翅膀下面。','#399bcd'),
@@ -25,14 +25,14 @@ guard('磁甲兽',4,'aura',125,480,13,1.2,'雷鸣阵','相邻守卫攻速提高 
 guard('青刃客',0,'blade',100,430,70,.83,'回旋斩','近距离横扫本行和邻行，每击吸取 8 点生命。','曾在群岛间独行三百日，寻找一片不会枯黄的叶子。','#37a67b')
 ]
 export const eventGuards:Guard[]=[
- guard('灯火灵',2,'aura',65,175,18,1.42,'暖灯结界','点亮相邻格，范围内守卫每秒回复 4 生命，活动场景中额外生成 8 灵露。','她把第一盏年灯挂在了迷路的星舟上。','#ed5941','spring-festival'),
- guard('舟歌巫女',1,'heal',105,260,20,1.42,'逆潮和声','治疗最虚弱的守卫，并把水路上的敌人推回半格。','她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
- guard('桂月弦师',4,'bolt',145,190,47,1.58,'月弦回响','满月阶段伤害提高，弦音会在邻行弹射一次。','她在桂树影子里调弦，等月亮重新圆满。','#d6b1ff','moon-tide'),
- guard('糖果术士',2,'fire',120,185,42,1.75,'伪装糖衣','第一次被命中时获得伪装护盾，并把攻击者标记为糖果怪。','她把最甜的陷阱藏进最苦的南瓜里。','#c46be8','halloween'),
- guard('暖炉邮差',3,'wall',125,1040,18,1.5,'霜信护盾','为相邻守卫施加寒霜护盾，冰面上不会被滑行。','每一封寄往春天的信都在他的炉火边解冻。','#e7a85c','ice-festival'),
- guard('浪花领航员',1,'wind',115,220,25,1.7,'折射水枪','水枪命中后折射到下一名敌人，夏日浪潮期间击退距离翻倍。','她记得每一条不会撞上礁石的泳道。','#38d5ec','pool-party'),
- guard('萤火观星师',4,'aura',135,230,21,1.35,'星轨连线','每点亮三个星轨节点就刷新一次星雨，并提升邻行攻速。','她把萤火一颗颗放回星图，直到夜空重新有路。','#a77cff','firefly-festival'),
- guard('麦穗守望者',0,'aura',110,510,17,1.25,'丰收脉冲','成熟度达到阈值时给全场守卫增伤，果实堆附近效果翻倍。','她把今年最饱满的一束麦穗留给了树心。','#e4b94e','harvest-night')
+ guard('灯火灵',2,'aura',65,175,18,1.42,'暖灯结界','点亮相邻格，范围内守卫每秒回复 4 生命，活动中每 8 秒额外生成 8 灵露。','她把第一盏年灯挂在了迷路的星舟上。','#ed5941','spring-festival'),
+ guard('舟歌巫女',1,'heal',105,260,20,1.42,'逆潮和声','治疗附近最虚弱的守卫，水弹在龙舟水路将敌人推回半格。','她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
+ guard('桂月弦师',4,'bolt',145,190,47,1.58,'月弦回响','弦音可跨行弹射，满月时额外增伤 35%。','她在桂树影子里调弦，等月亮重新圆满。','#d6b1ff','moon-tide'),
+ guard('糖果术士',2,'fire',120,185,42,1.75,'伪装糖衣','免疫首次袭击，反击并定身攻击者。','她把最甜的陷阱藏进最苦的南瓜里。','#c46be8','halloween'),
+ guard('暖炉邮差',3,'wall',125,1040,18,1.5,'霜信护盾','开战或战中入场时为邻格套盾，自己不滑行。','每一封寄往春天的信都在他的炉火边解冻。','#e7a85c','ice-festival'),
+ guard('浪花领航员',1,'wind',115,220,25,1.7,'折射水枪','水枪可折射一次，浮圈泳道内击退距离翻倍。','她记得每一条不会撞上礁石的泳道。','#38d5ec','pool-party'),
+ guard('萤火观星师',4,'aura',135,230,21,1.35,'星轨连线','邻格攻速提高 20%，三点连线时额外释放电弧。','她把萤火一颗颗放回星图，直到夜空重新有路。','#a77cff','firefly-festival'),
+ guard('麦穗守望者',0,'aura',110,510,17,1.25,'丰收脉冲','相邻守卫增伤 10%，丰收格成熟时加成翻倍。','她把今年最饱满的一束麦穗留给了树心。','#e4b94e','harvest-night')
 ]
 guards.push(...eventGuards)
 export const relics=[
@@ -42,7 +42,7 @@ export const relics=[
  {name:'森心玉',desc:'部署费用降低 20%',icon:'shield',price:260},
 ] as const
 export const behaviors=['步行','疾跑','甲壳','飞行','远射','炮轰','分裂','剧毒','换线','医治','钻地','召唤','跃击','结界','汲取','干扰'] as const
-export const habits=['成群缓步逼近','每四秒突然加速','受到的直接伤害减少 28%','从阻拦者上方飞过','从两格外释放暗箭','远程炮击一小片阵地','倒下时分出两只幼体','攻击附带持续腐蚀','越过中场时切至邻线','周期性治疗邻近潮群','潜行到第五列才会现身','定期召来一只同脉幼体','首次接敌时越过一格','为附近潮群补充护盾','每次攻击都会恢复自身','接近时使附近守卫攻速减半']
+export const habits=['成群缓步逼近','每四秒突然加速','受到的直接伤害减少 28%','从阻拦者上方飞过','从两格外释放暗箭','远程炮击一小片阵地','倒下时分出两只幼体','攻击附带持续腐蚀','越过中场时切至邻线','周期性治疗邻近潮群','潜行到第五列才会现身','每 5 秒召来一只同脉幼体，最多同时维持 3 只','首次接敌时越过一格','为附近潮群补充护盾','每次攻击都会恢复自身','接近时使附近守卫攻速减半']
 export const families=['角团','棘狼','钢鬃','夜蝠','咒术师','铳甲虫','孢囊','晶蝎','影貂','祭面','掘机','唤潮使','跳蛛','壳卫','噬魂蛾','钟摆偶']
 export const ranks=['游离','异化','精英']
 const prefixes=['苔荆','沧澜','熔心','白霜','惊雷']
@@ -84,21 +84,39 @@ export interface EventDefinition{
  id:EventId;name:string;season:string;tagline:string;story:string;mechanic:EventMechanic;mechanicName:string;mechanicDesc:string;colors:[string,string,string];currency:string;items:[string,string,string];relic:string;badge:string;guard:number;enemyIds:number[];boss:number;weather:number;mod:number;featuredMonth:number
 }
 export const eventDefinitions:EventDefinition[]=[
- {id:'spring-festival',name:'春节 · 年兽爆竹阵',season:'新春',tagline:'灯火照归途，爆竹惊年兽',story:'星舟在红灯笼林降落，赤鬃年兽把旧年记忆藏进烟火深处。',mechanic:'lantern',mechanicName:'年兽爆竹阵',mechanicDesc:'点燃相邻三列的爆竹会连锁爆炸，红灯笼暖光区持续回复守卫。',colors:['#ffcf58','#e33c42','#551d3f'],currency:'压岁钱',items:['红包','年灯芯','爆竹签'],relic:'福纹玉佩',badge:'赤鬃年兽徽章',guard:12,enemyIds:[300,301,302],boss:303,weather:2,mod:0,featuredMonth:0},
- {id:'dragon-boat',name:'端午 · 江潮龙舟',season:'端阳',tagline:'鼓点破逆潮，艾草护江心',story:'五色龙舟穿过记忆江，粽灵水鬼正把渡口拖回逆流。',mechanic:'river',mechanicName:'江潮龙舟水路',mechanicDesc:'水路会把投射物带入下一格，艾草格驱散毒与隐身，逆潮时敌人会换线。',colors:['#50e1c1','#1879a2','#193c61'],currency:'香囊签',items:['五彩香囊','艾草束','龙舟桨'],relic:'镇水龙纹',badge:'玄水粽龙徽章',guard:13,enemyIds:[304,305,306],boss:307,weather:1,mod:1,featuredMonth:4},
- {id:'moon-tide',name:'中秋 · 月汐桂影',season:'月汐',tagline:'月满桂香，潮起玉兔',story:'月相牵动桂影潮汐，月蚀玉兔傀儡守着失落的月核。',mechanic:'moonphase',mechanicName:'月相盈亏潮汐',mechanicDesc:'满月阶段桂花灵露暴增，月蚀阶段视野缩短，月相会随波次改变。',colors:['#f7e6a2','#8d7bd8','#26204e'],currency:'桂花灵露',items:['月饼','桂花酿','玉兔灯'],relic:'月相坠',badge:'月蚀玉兔徽章',guard:14,enemyIds:[308,309,310],boss:311,weather:5,mod:3,featuredMonth:8},
- {id:'halloween',name:'万圣节 · 幽林化装夜',season:'万圣',tagline:'南瓜点灯，糖衣藏影',story:'幽林南瓜灯把潮群变成戴面具的客人，真正的敌人藏在糖果影子里。',mechanic:'disguise',mechanicName:'幽林南瓜灯视野',mechanicDesc:'南瓜灯扩大视野，糖果可让守卫伪装一波并反击首击。',colors:['#ffb33e','#8a45b5','#201637'],currency:'面具碎片',items:['幽光糖','蝙蝠披风','南瓜灯'],relic:'夜宴面具',badge:'南瓜骑士徽章',guard:15,enemyIds:[312,313,314],boss:315,weather:5,mod:3,featuredMonth:9},
- {id:'ice-festival',name:'冰雪节 · 寒霜邮局',season:'冰雪',tagline:'炉火融霜，寄信向春',story:'寄往春天的信被冻结，冰霜巨魔在邮局门口堆起雪墙。',mechanic:'ice',mechanicName:'冰面滑行与寒霜护盾',mechanicDesc:'冰面使单位滑行并加速，寒霜护盾吸收一次重击，暖炉格清除减速。',colors:['#d9ffff','#64b9e8','#20365e'],currency:'霜晶邮票',items:['热可可','霜晶邮票','暖炉煤'],relic:'春信封蜡',badge:'冰霜巨魔徽章',guard:16,enemyIds:[316,317,318],boss:319,weather:3,mod:7,featuredMonth:11},
- {id:'pool-party',name:'泳池派对 · 浪花竞速',season:'夏日',tagline:'水枪折射，浪潮开场',story:'星舟甲板变成水上乐园，墨镜鲨鱼抢走了树心浮标。',mechanic:'waterpark',mechanicName:'水波浮圈泳道',mechanicDesc:'水枪可折射两次，夏日浪潮周期性推移敌我单位，浮圈提供加速。',colors:['#7af8ee','#ff8fc9','#176b9d'],currency:'浪花气泡',items:['冰镇果汁','浮圈票','水枪零件'],relic:'潮汐墨镜',badge:'冲浪鲨王徽章',guard:17,enemyIds:[320,321,322],boss:323,weather:1,mod:8,featuredMonth:6},
- {id:'firefly-festival',name:'星穹萤火祭 · 星轨夜航',season:'萤火',tagline:'萤光引星，织路归舟',story:'萤火精灵点亮星舟残骸上的星轨，虚空蛾群试图吞掉星光。',mechanic:'starpath',mechanicName:'星轨节点连线',mechanicDesc:'依次点亮三个节点会获得星雨充能，萤火粒子揭示潜行单位。',colors:['#bafff0','#7c70ff','#171b4d'],currency:'星砂',items:['萤光瓶','星砂罗盘','纸鹤签'],relic:'观星棱镜',badge:'坠星织女徽章',guard:18,enemyIds:[324,325,326],boss:327,weather:4,mod:11,featuredMonth:7},
- {id:'harvest-night',name:'秋实丰收夜 · 金穗集市',season:'丰收',tagline:'金穗入仓，守住今秋',story:'金穗集市在树海边缘开张，果核兽把成熟的收获搬进迷雾。',mechanic:'harvest',mechanicName:'成熟度仓与丰收爆仓',mechanicDesc:'收获格储存成熟度，连续守住三波可爆仓获得资源，果实堆会转成敌方护盾。',colors:['#ffe28a','#c76739','#4e2c3b'],currency:'金穗',items:['丰收篮','蜂蜜饼','稻草签'],relic:'金穗冠',badge:'收割王徽章',guard:19,enemyIds:[328,329,330],boss:331,weather:2,mod:9,featuredMonth:10}
+ {id:'spring-festival',name:'春节 · 年兽爆竹阵',season:'新春',tagline:'灯火照归途，爆竹惊年兽',story:'星舟在红灯笼林降落，赤鬃年兽把旧年记忆藏进烟火深处。',mechanic:'lantern',mechanicName:'年兽爆竹阵',mechanicDesc:'点一格，引爆同排相邻三列，暖光持续治疗 6 秒。年兽换阶段会吞掉未爆的引线。',colors:['#ffcf58','#e33c42','#551d3f'],currency:'压岁钱',items:['红包','年灯芯','爆竹签'],relic:'福纹玉佩',badge:'赤鬃年兽徽章',guard:12,enemyIds:[300,301,302],boss:303,weather:2,mod:0,featuredMonth:0},
+ {id:'dragon-boat',name:'端午 · 江潮龙舟',season:'端阳',tagline:'鼓点破逆潮，艾草护江心',story:'五色龙舟穿过记忆江，粽灵水鬼正把渡口拖回逆流。',mechanic:'river',mechanicName:'江潮龙舟水路',mechanicDesc:'选一行放龙舟，净化毒与潜行，加速水弹并锁住该行 6 秒。逆潮会使其他敌人换线。',colors:['#50e1c1','#1879a2','#193c61'],currency:'香囊签',items:['五彩香囊','艾草束','龙舟桨'],relic:'镇水龙纹',badge:'玄水粽龙徽章',guard:13,enemyIds:[304,305,306],boss:307,weather:1,mod:1,featuredMonth:4},
+ {id:'moon-tide',name:'中秋 · 月汐桂影',season:'月汐',tagline:'月满桂香，潮起玉兔',story:'月相牵动桂影潮汐，月蚀玉兔傀儡守着失落的月核。',mechanic:'moonphase',mechanicName:'月相盈亏潮汐',mechanicDesc:'满月加快产露，月蚀限制远射。选一行引月，恢复视野并增伤 6 秒，满月施放额外产露。',colors:['#f7e6a2','#8d7bd8','#26204e'],currency:'桂花灵露',items:['月饼','桂花酿','玉兔灯'],relic:'月相坠',badge:'月蚀玉兔徽章',guard:14,enemyIds:[308,309,310],boss:311,weather:5,mod:3,featuredMonth:8},
+ {id:'halloween',name:'万圣节 · 幽林化装夜',season:'万圣',tagline:'南瓜点灯，糖衣藏影',story:'幽林南瓜灯把潮群变成戴面具的客人，真正的敌人藏在糖果影子里。',mechanic:'disguise',mechanicName:'幽林南瓜灯视野',mechanicDesc:'给一名守卫糖衣，本波免疫下一击并反击。南瓜灯照亮整行，幽灵靠近后也会现形。',colors:['#ffb33e','#8a45b5','#201637'],currency:'面具碎片',items:['幽光糖','蝙蝠披风','南瓜灯'],relic:'夜宴面具',badge:'南瓜骑士徽章',guard:15,enemyIds:[312,313,314],boss:315,weather:5,mod:3,featuredMonth:9},
+ {id:'ice-festival',name:'冰雪节 · 寒霜邮局',season:'冰雪',tagline:'炉火融霜，寄信向春',story:'寄往春天的信被冻结，冰霜巨魔在邮局门口堆起雪墙。',mechanic:'ice',mechanicName:'冰面滑行与寒霜护盾',mechanicDesc:'点守卫向前滑一格，受阻则原地套盾。暖炉驱散干扰、加速整行 6 秒，护盾可挡一次攻击。',colors:['#d9ffff','#64b9e8','#20365e'],currency:'霜晶邮票',items:['热可可','霜晶邮票','暖炉煤'],relic:'春信封蜡',badge:'冰霜巨魔徽章',guard:16,enemyIds:[316,317,318],boss:319,weather:3,mod:7,featuredMonth:11},
+ {id:'pool-party',name:'泳池派对 · 浪花竞速',season:'夏日',tagline:'水枪折射，浪潮开场',story:'星舟甲板变成水上乐园，墨镜鲨鱼抢走了树心浮标。',mechanic:'waterpark',mechanicName:'水波浮圈泳道',mechanicDesc:'选一行向最近的敌人射水，最多再折射两次。浮圈加速友军，浪潮会推动敌我双方。',colors:['#7af8ee','#ff8fc9','#176b9d'],currency:'浪花气泡',items:['冰镇果汁','浮圈票','水枪零件'],relic:'潮汐墨镜',badge:'冲浪鲨王徽章',guard:17,enemyIds:[320,321,322],boss:323,weather:1,mod:8,featuredMonth:6},
+ {id:'firefly-festival',name:'星穹萤火祭 · 星轨夜航',season:'萤火',tagline:'萤光引星，织路归舟',story:'萤火精灵点亮星舟残骸上的星轨，虚空蛾群试图吞掉星光。',mechanic:'starpath',mechanicName:'星轨节点连线',mechanicDesc:'在不同行各点一格，依次连成三星，揭示潜行并落雷，立即刷新星雨。织女会移走末星。',colors:['#bafff0','#7c70ff','#171b4d'],currency:'星砂',items:['萤光瓶','星砂罗盘','纸鹤签'],relic:'观星棱镜',badge:'坠星织女徽章',guard:18,enemyIds:[324,325,326],boss:327,weather:4,mod:11,featuredMonth:7},
+ {id:'harvest-night',name:'秋实丰收夜 · 金穗集市',season:'丰收',tagline:'金穗入仓，守住今秋',story:'金穗集市在树海边缘开张，果核兽把成熟的收获搬进迷雾。',mechanic:'harvest',mechanicName:'成熟度仓与丰收爆仓',mechanicDesc:'点麦穗收割并减速该行。每守完一波涨一级，三级爆仓。敌人啃食作物后会获得护盾。',colors:['#ffe28a','#c76739','#4e2c3b'],currency:'金穗',items:['丰收篮','蜂蜜饼','稻草签'],relic:'金穗冠',badge:'收割王徽章',guard:19,enemyIds:[328,329,330],boss:331,weather:2,mod:9,featuredMonth:10}
 ]
+// A second appearance for each seasonal theme in the four gap months.
+const encore:Partial<Record<number,EventId>>={1:'spring-festival',2:'moon-tide',3:'firefly-festival',5:'dragon-boat'}
+export function featuredEventIndex(month:number){
+ return eventDefinitions.findIndex(e=>e.featuredMonth===month||e.id===encore[month])
+}
 export const events=eventDefinitions
 export const eventById=(id:string)=>eventDefinitions.find(e=>e.id===id)
+const phaseSkills:Record<EventMechanic,string>={
+ lantern:'吞下未引爆的爆竹转为护盾，熄灭暖光并加速。',
+ river:'将下一次逆潮提前到 0.8 秒后，龙舟行可免疫换线。',
+ moonphase:'先唤起月蚀，再切回满月。未受引月保护的守卫会被干扰。',
+ disguise:'让远处的随从重新潜行，糖衣照亮的战线不受影响。',
+ ice:'重塑冰盾并干扰守卫，暖炉能护住一行。',
+ waterpark:'加速冲刺并提前掀起浪潮，浮圈行可以定锚。',
+ starpath:'移走最后点亮的星轨节点。没有节点时获得护盾。',
+ harvest:'优先吞食成熟度最高的麦田并获得护盾。'
+}
 export const eventMonsters:Monster[]=eventDefinitions.flatMap((event,index)=>event.enemyIds.concat(event.boss).map((id,slot)=>({
  id,boss:slot===3,family:16+slot,el:[2,1,4,2,3,1,4,0][index],rank:slot===3?3:slot===2?2:slot===1?1:0,
  name:[['灯笼小妖','爆竹鼠','金甲年兽','赤鬃年兽'],['粽灵水鬼','艾叶鳄','鼓浪童','玄水粽龙'],['桂影兔','月饼甲','影蟾','月蚀玉兔傀儡'],['南瓜幽灵','糖果拟怪','墓碑蝙蝠','南瓜骑士'],['雪绒鼹','冰晶鹿','霜铃投手','冰霜巨魔'],['墨镜鲨鱼','浮板蟹','水枪水母','冲浪鲨王'],['星尘蛾','星轨盗火者','虚空纸鹤','坠星织女'],['果核兽','稻草傀儡','南瓜车','金穗收割王']][index][slot],
- hp:slot===3?760+index*38:96+slot*27,speed:slot===3?.18:.25+slot*.035,atk:slot===3?52+index*2:18+slot*5,desc:event.mechanicDesc,event:event.id,eventRole:event.mechanic
+ hp:slot===3?760+index*38:96+slot*27,speed:slot===3?.18:.25+slot*.035,atk:slot===3?52+index*2:18+slot*5,desc:slot===3?'生命降至 68% 和 34% 时召援。'+phaseSkills[event.mechanic]:
+  slot===0&&['river','starpath','disguise'].includes(event.mechanic)?'潜行到第五列。可用活动技能提前揭露。':
+  slot===2&&event.mechanic==='river'?'带盾入场，攻击附带毒素。用龙舟及时净化。':
+  slot===2?'自带护盾，穿透攻击或烬霜震爆可以破防。':event.mechanicDesc,event:event.id,eventRole:event.mechanic
 })))
 const eventMonsterMap=new Map(eventMonsters.map(m=>[m.id,m]))
 export const allMonsters=[...monsters,...eventMonsters]

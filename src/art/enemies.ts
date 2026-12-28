@@ -188,11 +188,69 @@ function drawEventEnemy(c:Ink,m:ReturnType<typeof monsterFor>,pose:number,wing:n
  const [light,main,deep]=palettes[eventIndex]||palettes[0],ink='#21162d',boss=m.boss
  const face=(x=76,y=73)=>{oval(x,y,24,20,main,ink,3);oval(x-9,y-2,5,7,light,ink,2);oval(x+9,y-2,5,7,light,ink,2);dot(x-8,y-3,2,'#fff');dot(x+8,y-3,2,'#fff');path(`M${x-10} ${y+9}Q${x} ${y+16} ${x+10} ${y+9}`,ink,'',0)}
  if(boss){
-  glow(79,72,60,main+'60');path('M32 111Q25 55 79 29Q135 55 126 111L103 142L52 142Z',deep,ink,5)
-  for(const s of [-1,1])move(79,67,.2*s,()=>{path('M-15 0L-53 -13L-71 13L-46 22L-55 48L-11 34Z',main,ink,4);gem(-44,10,10,[light,main,deep],ink)},s,1)
-  path('M40 65L79 78L118 65L104 94L79 105L52 93Z',ink);face(79,67);gem(79,40,16,[light,main,deep],ink)
-  for(let i=0;i<7;i++)star(26+i*18,26+(i%2)*9,5,light,.3)
-  move(120,100,.16-pose*.4,()=>{line('M0 -42V48',ink,11);line('M0 -42V48',light,5);gem(0,-46,13,[light,main,deep],ink)})
+  const {shade}=painter(c),shell=shade(29,144,main,deep,'#191634')
+  const trim=shade(10,115,'#fffde0',light,main)
+  const mirrored=(paint:()=>void)=>{for(const side of [-1,1])move(80,0,0,paint,side,1)}
+  glow(80,80,77,main+'75')
+  // Readable at card size: ears, antlers, fins and the harvest sickle break
+  // the shared torso silhouette. Keep the eyes clear of the crest.
+  if(eventIndex===2){
+   mirrored(()=>move(26,58,.27+wing*.045,()=>{
+    oval(0,-23,14,31,trim,ink,4)
+    oval(0,-25,6,21,deep)
+   }))
+  }else if(eventIndex===6){
+   mirrored(()=>move(15,86,wing*.1,()=>{
+    path('M0 0Q10 -54 60 -64Q56 -10 33 2Q61 8 46 46Q18 48 0 0Z',shell,ink,4)
+    line('M8 0L34 -25L54 -54M34 -25L29 -43M10 1L41 33',light,3)
+    gem(37,-29,8,[light,main,deep],ink)
+   }))
+  }else if(eventIndex===7){
+   move(118,76,.16-pose*.36,()=>{
+    line('M0 -42V68',ink,12);line('M0 -42V68','#dea663',6)
+    path('M-3 -41Q-34 -89 -92 -36Q-35 -59 -8 -12L8 -30Z',trim,ink,4)
+   })
+  }else if(eventIndex===5){
+   path('M56 62Q104 8 145 14Q121 31 121 75L60 95Z',shell,ink,5)
+   path('M32 89Q10 94 5 136Q44 129 56 110L113 111Q140 128 155 106L122 71Z',main,ink,5)
+  }else mirrored(()=>{
+   path('M18 54L48 30L43 60L68 49L57 87L74 110L38 124L10 99Z',shell,ink,4)
+   gem(48,83+wing*3,12,[light,main,deep],ink)
+  })
+  path('M31 105Q18 59 80 33Q139 52 129 111L105 143L53 143Z',shell,ink,5)
+  if(eventIndex===0){
+   mirrored(()=>{
+    path('M14 63Q54 46 41 10Q76 47 33 80L58 74L42 112L21 86Z',main,ink,4)
+    path('M12 51Q40 36 34 12Q59 37 29 59Z',trim,ink,3)
+    path('M11 89L23 112L30 88Z',light,ink,2)
+   })
+  }else if(eventIndex===1){
+   mirrored(()=>{
+    const d='M16 56Q56 30 52 9M40 36L67 25M30 44L30 18'
+    line(d,ink,13);line(d,trim,7)
+    line('M17 87Q52 105 64 71',light,4)
+   })
+   path('M45 114Q80 127 115 114L80 145Z',trim,ink,3)
+  }else if(eventIndex===3){
+   for(let i=-2;i<=2;i++)oval(80+i*15,73,20,42,shade(30,110,'#ffdd74','#ff8227','#99243e'),ink,3)
+   path('M66 34Q81 22 72 9L92 6L90 35Z','#7cb243',ink,4)
+  }else if(eventIndex===4){
+   path('M26 65L21 19L52 43L58 15L75 39L94 6L103 42L132 23L121 72Z',trim,ink,4)
+   mirrored(()=>path('M14 93L27 123L37 87Z',trim,ink,3))
+  }else if(eventIndex===7){
+   mirrored(()=>{for(let i=0;i<3;i++)leaf(27+i*7,66-i*7,45,.55+i*.19,[light,main,deep],ink)})
+   oval(80,52,54,11,trim,ink,3)
+  }
+  face(80,74)
+  if(eventIndex===5){
+   path('M48 63H112L106 80H87L80 71L73 80H54Z',ink,light,3)
+   line('M56 69H67M91 69H100',light,2)
+   path('M54 92L66 103L74 94L86 105L97 93L108 96Q82 123 54 92Z','#fff',ink,2)
+  }else{
+   gem(80,47,12,[light,main,deep],ink)
+   star(73,38,7+wing,light)
+  }
+  move(80,119-pose*6,pose*.12,()=>item(c,(['lantern','boat','moon','mask','frost','float','star','grain'] as const)[eventIndex]),.38)
   return
  }
  if(slot===0){

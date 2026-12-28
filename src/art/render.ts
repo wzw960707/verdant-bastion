@@ -1,12 +1,148 @@
 import {type Battle,type Effect} from '../game/battle'
-import {clamp,colors,monsterFor,rng,eventById} from '../game/content'
-import {iconCanvas} from './items'
+import {clamp,colors,guards,monsterFor,rng} from '../game/content'
+import {harvestYield,lanternCenter,type Cell} from '../game/festival'
+import {iconCanvas,eventItemIcons,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
 import {W,H,L,T,CW,CH,landscape,worldX,worldY,drawPortal} from './scene'
-export type Aim={col:number;row:number}
-export type Selection=number|'rain'|'recycle'|null
+export type Aim=Cell
+export type Selection=number|'rain'|'recycle'|'event'|null
 export const cellAt=(x:number,y:number):Aim|null=>x>=L&&y>=T&&x<L+CW*9&&y<T+CH*5?{col:Math.floor((x-L)/CW),row:Math.floor((y-T)/CH)}:null
+// These are tactical markings. They use the same cell coordinates and target
+// checks as input and stay visible with ambient effects disabled.
+function festivalGround(c:Ink,b:Battle,aiming:boolean,hover:Aim|null,t:number){
+ const f=b.festival,event=b.event
+ if(!f||!event)return
+ const {box,line,shade,dot,glow}=painter(c)
+ const [light,base,dark]=event.colors,zone=f.zone
+ const width=9*CW
+ c.save()
+ c.beginPath();c.rect(L,T,width,5*CH);c.clip()
+ if(f.eclipse)for(let row=0;row<5;row++){
+  if(!f.lane(row))box(L,T+row*CH,width,CH,0,'#25164752')
+ }
+ if(zone){
+  const y=T+zone.row*CH,warm=f.kind==='lantern'
+  const x=warm?worldX(zone.col-1):L,w=warm?3*CW:width
+  const fill=shade(y,y+CH,light+'66',base+'48',light+'55')
+  box(x+3,y+4,w-6,CH-8,15,fill,dark+'ce',6)
+  box(x+3,y+4,w-6,CH-8,15,'',light,3)
+  if(warm){
+   for(let i=-1;i<=1;i++){
+    const cx=worldX(zone.col+i+.5),cy=worldY(zone.row)
+    glow(cx,cy,73,'#ffb12ba8')
+    dot(cx,cy,41,'#fff8a827','#ffec96',3)
+    line(`M${cx-14} ${cy}h28M${cx} ${cy-14}v28`,'#fff9c2',7)
+   }
+  }else if(f.kind==='river'||f.kind==='waterpark'){
+   // Flow ticks sit just inside the banks, away from feet and health bars.
+   for(let i=0;i<9;i++){
+    const cx=worldX(i+.38+(t*.55)%.42)
+    for(const cy of [y+13,y+CH-13]){
+     const d=`M${cx-8} ${cy-6}l12 6-12 6m16-12 12 6-12 6`
+     line(d,dark,7);line(d,light,4)
+    }
+   }
+  }
+ }
+ if(aiming&&b.active){
+  if(f.kind==='ice'||f.kind==='disguise'){
+   for(const u of b.units){
+    const col=Math.floor(u.x)
+    if(!f.targetError(b,col,u.y))box(worldX(col)+5,T+u.y*CH+5,CW-10,CH-10,16,light+'3e',light,5)
+   }
+  }else if(f.kind==='starpath'||f.kind==='waterpark'){
+   for(let row=0;row<5;row++)if(f.targetError(b,0,row)){
+    box(L,T+row*CH,width,CH,5,'#12203865')
+   }
+  }
+  if(hover){
+   const {col,row}=hover,invalid=f.targetError(b,col,row)
+   const warm=f.kind==='lantern',lane=!invalid&&['river','moonphase','waterpark'].includes(f.kind)
+   const x=lane?L:worldX(warm?lanternCenter(col)-1:col),y=T+row*CH
+   const w=lane?width:warm?3*CW:CW,tint=invalid?'#ff715c':light
+   c.setLineDash([13,7])
+   box(x+5,y+5,w-10,CH-10,16,tint+'4d',tint,5)
+   c.setLineDash([])
+   if(invalid){
+    const cx=worldX(col+.5),cy=worldY(row)
+    line(`M${cx-16} ${cy-16}l32 32m0-32-32 32`,tint,9)
+   }
+  }
+ }
+ const nodes=f.visibleNodes
+ if(nodes.length){
+  const route=nodes.map(({col,row},i)=>(i?'L':'M')+worldX(col+.5)+' '+worldY(row)).join('')
+  if(nodes.length>1){
+   line(route,dark,12);line(route,base,8);line(route,light,4)
+  }
+  if(aiming&&hover&&!f.targetError(b,hover.col,hover.row)){
+   const last=nodes[nodes.length-1]
+   c.setLineDash([14,10])
+   line(`M${worldX(last.col+.5)} ${worldY(last.row)}L${worldX(hover.col+.5)} ${worldY(hover.row)}`,light,4)
+  }
+ }
+ c.restore()
+}
+
+// Draw small, high-contrast markers above actors. A guard on a harvest plot
+// must not hide maturity or make a ripe plot look unavailable.
+function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
+ const f=b.festival,event=b.event
+ if(!f||!event)return
+ const {box,line,dot,star,glow}=painter(c)
+ const [light,base,dark]=event.colors
+ c.save()
+ if(f.zone){
+  const {row,col}=f.zone
+  const x=worldX((f.kind==='lantern'?col-1:0)+.23),y=worldY(row)+22
+  dot(x,y,26,dark,light,3)
+  c.drawImage(iconCanvas(eventItemIcons[b.level.index]),x-20,y-20,40,40)
+  c.beginPath()
+  c.arc(x,y,26,-tau/4,tau*(f.zoneFraction-.25))
+  c.strokeStyle='#fffef1';c.lineWidth=5;c.stroke()
+ }
+ if(f.kind==='moonphase'){
+  // Keep the moon off the deployment grid, above the tree on the left bank.
+  const x=L-116,y=T+40
+  dot(x,y,32,dark,light,3)
+  dot(x,y,24,f.phase===0?base:light)
+  if(f.phase===1||f.eclipse)dot(x+(f.eclipse?0:9),y,20,dark)
+  if(f.fullMoon)star(x-16,y-15,12,'#fff')
+ }
+ for(const [i,n] of f.visibleNodes.entries()){
+  const x=worldX(n.col+.5),y=worldY(n.row)
+  glow(x,y,49,base+'b5')
+  dot(x,y,24,dark,light,4)
+  star(x,y,21+Math.sin(t*4+i)*2,light)
+  for(let j=0;j<=i;j++)dot(x+(j-i/2)*12,y+32,5,light,dark,2)
+ }
+ for(const p of f.plots){
+  const x=worldX(p.col+.5),y=worldY(p.row)
+  if(!p.available){
+   box(x-32,y+24,64,21,10,'#281821b8','#d69068',2)
+   line(`M${x-13} ${y+34}h26`,'#e8c6aa',4)
+   continue
+  }
+  const ripe=p.age===3
+  const occupied=b.at(p.col,p.row)||b.enemies.some(e=>e.y===p.row&&Math.abs(e.x-p.col-.5)<.65)
+  const cx=occupied?x-38:x,cy=occupied?y+4:y-10,r=occupied?23:32
+  if(ripe)glow(x,y,61,'#ffdf7099')
+  if(aiming||ripe)box(x-CW/2+5,y-CH/2+5,CW-10,CH-10,15,'#f6bb342b',light,4)
+  dot(cx,cy,r,dark+'ea',ripe?'#fffce1':light,3)
+  c.drawImage(iconCanvas('grain'),cx-r,cy-r,2*r,2*r)
+  if(ripe)star(cx+r-3,cy-r+3,11+2*Math.sin(t*4))
+  box(x-44,y+23,88,26,12,dark,light,2)
+  for(let i=0;i<3;i++)box(x-35+i*25,y+30,20,12,5,i<p.age?'#ffdf62':'#201827',i<p.age?'#fff5cc':'#99714a',1.5)
+  if(aiming){
+   box(x+5,y-48,55,29,10,dark,light,2)
+   c.fillStyle='#fff4ae';c.font='bold 22px sans-serif';c.textAlign='center'
+   c.fillText('+'+harvestYield[p.age],x+32,y-26,52)
+  }
+ }
+ c.restore()
+}
+
 class Particle{
  x=0;y=0;dx=0;dy=0;life=0;duration=0;size=0;color='';star=false
 }
@@ -100,7 +236,8 @@ export class Renderer{
  glow(181,y,36,'#acfff670');c.drawImage(iconCanvas('shield'),156,y-25,50,50)
  }
  }
- if(hover&&select!==null&&b.playable){
+ if(b.festival)festivalGround(c,b,select==='event',hover,rich?t:0)
+ if(hover&&select!==null&&select!=='event'&&b.playable){
  const x=worldX(hover.col),y=T+hover.row*CH
  const ok=typeof select!=='number'||!b.at(hover.col,hover.row)&&b.tile(hover.col,hover.row)!==2&&b.energy>=b.cost(select,hover.col,hover.row)&&!b.enemies.some(e=>e.y===hover.row&&Math.abs(e.x-hover.col-.5)<.54)
  const tint=select==='rain'||!ok?'#ff8e47':'#fff8ae'
@@ -109,8 +246,9 @@ export class Renderer{
  box(x-offset*CW,y-offset*CH,CW*(1+2*offset),CH*(1+2*offset),13,tint+'68',tint,4)
  if(typeof select==='number'&&ok){c.globalAlpha=.65;c.drawImage(sprite(select),x+3,y-12,124,124);c.globalAlpha=1}
  }
+ const actors=[...b.units,...b.enemies]
  for(let row=0;row<5;row++){
- for(const a of [...b.units,...b.enemies]){
+ for(const a of actors){
  if(a.y!==row)continue
  const enemy='stage' in a,m=enemy?monsterFor(a.id):null
  const seed=a.uid*4.62
@@ -133,8 +271,19 @@ export class Renderer{
  if(enemy){
  if(a.shield>0)oval(x,y-size*.39,size*.44,size*.44,'#c0aaff22','#d9c5ffcc',2.5)
  if(a.root>0||a.slow>0||a.burn>0){const col=a.burn>0?'#ff7e20':a.root>0?'#e0ffc2':'#7de4ff';oval(x,y-6,size*.32,10,col+'63',col,2)}
- if(a.mark>=0)star(x+size*.28,y-size*.72,10,colors[a.mark])
- }else if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
+ if(a.mark>=0){
+ const mx=x+size*.32,my=y-size*.68
+ oval(mx,my,15,15,'#132231',colors[a.mark],2.5)
+ c.drawImage(iconCanvas(elementIcons[a.mark]),mx-13,my-13,26,26)
+ }
+ }else{
+ if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
+ if(a.shielded||a.cloaked){
+ const hue=a.cloaked?'#ffc354':'#a7faff'
+ oval(x,y-48,49,50,hue+'22',hue,3)
+ c.drawImage(iconCanvas(a.cloaked?'mask':'shield'),x+15,y-45,37,37)
+ }
+ }
  if(a.hp<a.max||action||m?.boss){
  const w=m?.boss?108:64,top=y-size*.87
  box(x-w/2-2,top-2,w+4,10,5,'#152634cf')
@@ -143,7 +292,7 @@ export class Renderer{
  }
  }
  for(const s of b.shots){
- const x=worldX(s.x),y=worldY(s.y)-17,color=choice[[0,1,0,2,3,4,1,2,2,3,4,0][s.id]]
+ const x=worldX(s.x),y=worldY(s.y)-17,color=choice[guards[s.id].el]
  glow(x,y,31,color+'ca');line(`M${x-26} ${y}h26`,color,6)
  oval(x,y,11,7,shade(y-7,y+7,'#fff',color), '#ffffee',2)
  }
@@ -158,26 +307,13 @@ export class Renderer{
  else if(w===2||w===3)oval(x,y,w===2?7:3,3,w===2?'#ffbec9':'#f5ffff','',0,t+i)
  else{glow(x,y,11,'#fcff9764');star(x,y,2+i%5,'#ffffce')}
  }
-  if(b.level.mode==='event'&&b.level.event){
-   const theme=['#ffcf58','#50e1c1','#f7e6a2','#ffb33e','#d9ffff','#7af8ee','#bafff0','#ffe28a'][b.level.index]||'#fff1a4'
-   const {box,star,glow,line}=painter(c)
-   c.globalAlpha=.9
-   box(1110,112,430,48,19,'#062a2bd9',theme,2)
-   c.font='900 21px sans-serif';c.textAlign='center';c.fillStyle='#fff8cf';c.fillText(b.eventText,1325,144)
-   const mechanic=eventById(b.level.event)?.mechanic
-   if(mechanic==='starpath'){
-    for(let i=0;i<3;i++){const x=350+i*450,y=164+Math.sin(t+i)*13;glow(x,y,28,theme+'55');star(x,y,12,theme);line(`M${x-92} ${y+6}L${x+92} ${y-6}`,theme+'99',3)}
-   }else if(mechanic==='lantern'){
-    for(let i=0;i<5;i++){const x=worldX(i*2+.5),y=worldY(0)-57+Math.sin(t*2+i)*5;glow(x,y,23,theme+'47');star(x,y,8,theme)}
-   }else if(mechanic==='moonphase'){
-    const r=32+b.eventPhase*7;glow(1510,145,r,theme+'44');c.beginPath();c.arc(1510,145,r,0,Math.PI*2);c.strokeStyle=theme;c.lineWidth=2;c.stroke()
-   }else if(mechanic==='ice'){
-    for(let i=0;i<16;i++){const x=(i*113+t*22)%W,y=(i*67+t*58)%660;line(`M${x} ${y}l-5 11`,theme+'88',2)}
-   }
-   c.globalAlpha=1
-  }
  c.globalAlpha=1
+ }else if(this.head||this.recent.length){
+ this.head=0
+ this.recent.length=0
+ for(const particle of this.particles)particle.life=0
  }
+ if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0)
  return fx
  }
 }

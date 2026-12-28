@@ -32,6 +32,7 @@ export function Roster({p,update}:Actions){
  const info=useDetailPanel()
  const [id,set]=useState(0),[swap,show]=useState(false),[tab,choose]=useState(0)
  const g=guards[id],s=stats(p,id),lv=p.levels[id],owned=lv>0,team=p.team.includes(id),cost=upgradeCost(lv),slot=p.equipment[id]
+ const requiresClear=!owned&&!!g.event
  function enhance(){
  if(update(d=>upgrade(d,id),g.name+(lv?'进阶成功':'已加入守卫殿堂')))audio.play('claim')
  }
@@ -52,7 +53,7 @@ export function Roster({p,update}:Actions){
  <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}
  </div>
  <div className="row between"><button className="btn" disabled={!owned||team} onClick={()=>show(true)}><ArrowLeftRight/>{team?'已出战':'替换出战'}</button>
- <button className="gold" onClick={enhance} disabled={lv===10||p.coins<cost}>{lv>=10?'已满级':<>{owned?'守卫进阶':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
+ <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫进阶':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
  </section>
  {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard key={k} id={k} onClick={()=>{update(d=>{d.team[i]=id},'阵容更新成功');show(false)}}/>)}</div></Pop>}
  </div>

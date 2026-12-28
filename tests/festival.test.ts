@@ -1,0 +1,177 @@
+import {describe,expect,test} from 'vitest'
+import {Battle,STEP} from '../src/game/battle'
+import {eventDefinitions,type EventMechanic} from '../src/game/content'
+import {makeLevel} from '../src/game/levels'
+import {decode,fresh,settle} from '../src/game/profile'
+
+function field(kind:EventMechanic){
+ const i=eventDefinitions.findIndex(e=>e.mechanic===kind)
+ const b=new Battle(makeLevel('event',i),fresh())
+ b.enemies=[]
+ b.start()
+ return b
+}
+
+describe('player-directed festival mechanics',()=>{
+ test('edge firecrackers use three valid columns, stagger hits and heal only inside the light',()=>{
+  const b=field('lantern')
+  b.deploy(0,0,2);b.deploy(0,0,3)
+  const [inside,outside]=b.units
+  inside.hp=outside.hp=80
+  const enemies=[0,1,2,3].map(x=>b.spawn(302,2,x+.5))
+  expect(b.eventAction(0,2)).toBe('')
+  expect(b.festival?.zone).toEqual({col:1,row:2})
+  expect(enemies[1].hp).toBeLessThan(enemies[1].max)
+  expect(enemies[0].hp).toBe(enemies[0].max)
+  b.advance(.8)
+  expect(enemies.slice(0,3).every(e=>e.hp<e.max)).toBe(true)
+  expect(enemies[3].hp).toBe(enemies[3].max)
+  expect(b.festival?.mastered).toBe(true)
+  expect(inside.hp).toBeGreaterThan(outside.hp)
+  expect(b.eventAction(8,2)).toContain('冷却')
+  b.advance(6)
+  expect(b.festival?.zone).toBeNull()
+ })
+ test('dragon boat cleanses, reveals and anchors a chosen row through the next tide',()=>{
+  const b=field('river')
+  b.deploy(0,0,2)
+  b.advance(4)
+  const u=b.units[0],a=b.spawn(304,2,8),other=b.spawn(305,0,8)
+  u.poison=2
+  expect(a.hidden).toBe(true)
+  expect(b.eventAction(8,2)).toBe('')
+  expect(b.festival?.mastered).toBe(true)
+  expect(u.poison).toBe(0)
+  expect(a.hidden).toBe(false)
+  expect(a.x).toBeGreaterThan(8)
+  b.advance(4.1)
+  expect(a.y).toBe(2)
+  expect(other.y).toBe(1)
+ })
+ test('moon phases change at wave boundaries and a moonlit lane bypasses eclipse range',()=>{
+  const b=field('moonphase'),f=b.festival!
+  const normal=b.rate
+  f.onWaveClear(b);f.onWaveClear(b)
+  expect(b.rate).toBeGreaterThan(normal)
+  f.onWaveClear(b)
+  expect(f.eclipse).toBe(true)
+  b.deploy(0,0,2);b.spawn(309,2,8)
+  b.advance(.2)
+  expect(b.units[0].casts).toBe(0)
+  b.eventAction(3,2);b.advance(STEP)
+  expect(b.units[0].casts).toBe(1)
+ })
+ test('sugar protects a real guard once, counters the attacker and rejects empty targets',()=>{
+  const b=field('disguise')
+  expect(b.eventAction(1,2)).toContain('守卫')
+  expect(b.festival?.cooldown).toBe(0)
+  b.deploy(0,1,2)
+  const u=b.units[0],e=b.spawn(313,2,2)
+  expect(b.eventAction(1,2)).toBe('')
+  expect(u.cloaked).toBe(true)
+  e.timer=0;b.advance(STEP)
+  expect(u.cloaked).toBe(false)
+  expect(b.festival?.mastered).toBe(true)
+  expect(u.hp).toBe(u.max)
+  expect(e.hp).toBeLessThan(e.max)
+ })
+ test('ice slides exactly one free cell and the shield absorbs a hit',()=>{
+  const b=field('ice')
+  b.deploy(0,0,1)
+  const u=b.units[0]
+  b.eventAction(0,1)
+  expect(b.at(1,1)).toBe(u)
+  expect(u.shielded).toBe(true)
+  const e=b.spawn(317,1,2)
+  e.timer=0;b.advance(STEP)
+  expect(u.shielded).toBe(false)
+  expect(b.festival?.mastered).toBe(true)
+  expect(u.hp).toBe(u.max)
+  const blocked=field('ice')
+  blocked.deploy(0,0,1);blocked.deploy(0,1,1);blocked.eventAction(0,1)
+  expect(blocked.at(0,1)?.shielded).toBe(true)
+ })
+ test('water gun chooses the first target by distance and bounces at most twice',()=>{
+  const b=field('waterpark')
+  const group=[0,1,2,3].map(row=>b.spawn(321,row,5))
+  expect(b.eventAction(5,4)).not.toBe('')
+  expect(b.eventAction(5,0)).toBe('')
+  expect(b.festival?.mastered).toBe(true)
+  expect(group.map(e=>e.hp<e.max)).toEqual([true,true,true,false])
+  expect(b.effects.filter(e=>e.kind==='ray')).toHaveLength(3)
+ })
+ test('three distinct rows expose a route, refresh star rain and leave a brief trace',()=>{
+  const b=field('starpath'),f=b.festival!
+  b.starCD=9
+  const a=b.spawn(324,1,6.5)
+  b.eventAction(6,1)
+  expect(a.hidden).toBe(false)
+  expect(b.eventAction(2,1)).not.toBe('')
+  expect(f.nodes).toHaveLength(1)
+  b.eventAction(4,2)
+  b.pause()
+  expect(b.eventAction(2,3)).not.toBe('')
+  b.advance(10);expect(f.nodes).toHaveLength(2)
+  b.pause();b.eventAction(2,3)
+  expect(b.starCD).toBe(0)
+  expect(f.mastered).toBe(true)
+  expect(a.hp).toBeLessThan(a.max)
+  expect(f.nodes).toHaveLength(0)
+  expect(f.visibleNodes).toHaveLength(3)
+  b.advance(1.3)
+  expect(f.visibleNodes).toHaveLength(0)
+ })
+ test('wheat grows by waves and can be harvested or stolen once',()=>{
+  const b=field('harvest'),f=b.festival!
+  for(let i=0;i<3;i++)f.onWaveClear(b)
+  expect(f.plots.map(p=>p.age)).toEqual([3,3,3])
+  const before=b.energy
+  expect(b.eventAction(4,2)).toBe('')
+  expect(f.mastered).toBe(true)
+  expect(b.energy-before).toBe(100)
+  expect(f.plots[1].available).toBe(false)
+  const thief=b.spawn(328,0,3.5)
+  b.advance(STEP)
+  expect(thief.shield).toBeGreaterThan(0)
+  expect(f.plots[0].available).toBe(false)
+  expect(f.plots[2].age).toBe(3)
+ })
+})
+
+describe('archive progression and rule stability',()=>{
+ test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with the starter bow alone',(_,i)=>{
+  const profile=fresh(),b=new Battle(makeLevel('event',i),profile)
+  b.start()
+  while(b.active&&b.time<480){
+   for(let k=0;k<15;k++)if(!b.deploy(0,Math.floor(k/5),k%5))break
+   if(!b.starCD&&b.enemies.length){
+    const lead=b.enemies.reduce((a,z)=>a.x<z.x?a:z)
+    b.meteor(Math.min(8,Math.floor(lead.x)),lead.y)
+   }
+   b.advance(.5);b.effects.length=0
+  }
+  expect(b.phase).toBe('won')
+  expect(b.seen.has(b.level.boss)).toBe(true)
+  const reward=settle(profile,b.result())!
+  expect(reward.tokens).toBe(80+Math.floor(b.kills/10))
+  expect(decode(JSON.stringify(profile))).toEqual(profile)
+ })
+ test('a skill bonus needs a win and survives replay, reload and another clear',()=>{
+  const b=field('moonphase'),p=fresh()
+  b.festival!.onWaveClear(b);b.festival!.onWaveClear(b)
+  expect(b.eventAction(2,2)).toBe('')
+  const result=b.result()
+  expect(result.mastered).toBe(true)
+  expect(settle(p,result)?.tokens).toBe(0)
+  const win={...result,won:true,run:'clear'}
+  expect(settle(p,win)?.tokens).toBe(100)
+  expect(settle(p,win)).toBeNull()
+  const restored=decode(JSON.stringify(p))
+  expect(settle(restored,{...win,run:'again'})?.tokens).toBe(12)
+  expect(restored.eventEarned['moon-tide']).toBe(112)
+ })
+ test('a weekly trial keeps its rules across New Year',()=>{
+  const a=makeLevel('weekly',0,new Date(2026,11,31)),z=makeLevel('weekly',0,new Date(2027,0,1))
+  expect({...a,day:z.day}).toEqual(z)
+ })
+})

@@ -3,8 +3,9 @@ import {X,ChevronLeft,Check,Lock} from 'lucide-react'
 import {type IconName,iconCanvas,elementIcons} from '../art/items'
 import {sprite} from '../art/sprites'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,goals,monsterFor,chapters,eventById} from '../game/content'
+import {masteryGoals} from '../game/festival'
 import type {Profile} from '../game/profile'
-import type {Level} from '../game/levels'
+import {campaignPattern,type Level} from '../game/levels'
 export type Page='home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export function Icon({name,size=34,className=''}:{name:IconName;size?:number;className?:string}){
@@ -32,8 +33,22 @@ export function GuardCard({id,active,onClick,level,children}:{id:number;active?:
  {level!==undefined&&<span className="cost">{level?'Lv.'+level:<Lock size={21}/>}</span>}{children}</button>
 }
 export function Pop({title,close,children,wide=false}:{title:string;close:()=>void;children:ReactNode;wide?:boolean}){
- return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
- <section className={'pop panel '+(wide?'wide':'')} role="dialog" aria-modal="true" aria-label={title}>
+ const panel=useRef<HTMLElement>(null)
+ useLayoutEffect(()=>{
+  const prior=document.activeElement
+  panel.current?.focus({preventScroll:true})
+  return ()=>{if(prior instanceof HTMLElement&&prior.isConnected)prior.focus({preventScroll:true})}
+ },[title])
+ return <div className="scrim"  onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
+ <section ref={panel} tabIndex={-1} onKeyDown={e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+  if(e.key!=='Tab')return
+  const targets=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:enabled,input:enabled:not([hidden])')).filter(el=>el.getClientRects().length>0)
+  const edge=e.shiftKey?targets[0]:targets.at(-1)
+  if(e.target===edge||e.target===e.currentTarget){
+   e.preventDefault();(e.shiftKey?targets.at(-1):targets[0])?.focus()
+  }
+ }} className={'pop panel '+(wide?'wide':'')} role="dialog" aria-modal="true" aria-label={title}>
  <header className="popHeader">
  <h2 className="fancy">{title}</h2>
  <button className="round close" aria-label="关闭" onClick={close}><X/></button>
@@ -46,10 +61,10 @@ export function Top({title,back,p}:{title:string;back:()=>void;p:Profile}){retur
 export function Progress({value,max}:{value:number;max:number}){return <div className="progress"><i style={{width:Math.min(100,value/max*100)+'%'}}/></div>}
 export function Checked(){return <span className="checked"><Check size={20} strokeWidth={4}/></span>}
 export function LevelInfo({level:l}:{level:Level}){
- const boss=monsterFor(l.boss)
+ const boss=monsterFor(l.boss),event=l.event&&eventById(l.event)
  return <div className="lvlInfo">
- {l.mode==='story'&&<p>{chapters[l.chapter][1]}</p>}
- {l.mode==='event'&&l.event&&<p><strong>{eventById(l.event)?.mechanicName}</strong>　{eventById(l.event)?.mechanicDesc}</p>}
+ {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
+ {event&&<><p><strong>{event.mechanicName}</strong>　{event.mechanicDesc}</p><p><strong>技艺挑战</strong>　{masteryGoals[event.mechanic]}并通关。</p></>}
  <div className="fact"><Icon name="flag"/><strong>目标</strong>{goals[l.goal]}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
  <div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>
