@@ -24,6 +24,7 @@ export async function exerciseDraft(page,touch=false){
  const button=name=>page.getByRole('button',{name,exact:true})
  const dialog=name=>page.getByRole('dialog',{name,exact:true})
  const draft=dialog('潮间赐福'),cards=draft.locator('.boon')
+ const timer=draft.getByRole('timer')
  const energy=()=>page.locator('.energy strong').textContent()
  await click(page.locator('.welcome button'))
  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
@@ -34,6 +35,7 @@ export async function exerciseDraft(page,touch=false){
  await page.waitForTimeout(300)
  const snapshot=await energy(),names=await cards.locator('b').allTextContents()
  assert.equal(new Set(names).size,3)
+ assert.match(await timer.textContent(),/[1-5] 秒后自动选择/)
  assert(await draft.locator('.confirmBoon').isDisabled())
  assert.equal(await page.locator('.arena[inert]').count(),1)
  const clipped=await draft.evaluate(panel=>{
@@ -67,6 +69,7 @@ export async function exerciseDraft(page,touch=false){
   assert.equal(await page.locator('.aimCursor').count(),0)
  }
  assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
+ assert.equal(await timer.count(),0,'manual input must cancel the countdown')
  await click(draft.locator('.draftFooter .btn'))
  await dialog('本局构筑').waitFor()
  await click(button('关闭'))
@@ -79,6 +82,7 @@ export async function exerciseDraft(page,touch=false){
  await draft.waitFor()
  assert.deepEqual(await cards.locator('b').allTextContents(),names)
  assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
+ assert.equal(await timer.count(),0,'reopening the hand must keep manual control')
  assert.equal(await energy(),snapshot)
  if(touch)await draft.locator('.confirmBoon').tap()
  else await page.keyboard.press('Enter')
@@ -95,6 +99,27 @@ export async function exerciseDraft(page,touch=false){
  await page.locator('.start').waitFor()
  assert.equal(await energy(),'200')
  assert.equal(await page.locator('.waveText strong').textContent(),'1')
+ if(!touch){
+  // Leave a fresh offer untouched. Triple battle speed must not shorten the timer.
+  await click(page.locator('.speed'))
+  await click(page.locator('.speed'))
+  await click(page.locator('.start'))
+  await timer.waitFor({timeout:20000})
+  const started=Date.now()
+  const expected=await cards.locator('b').evaluateAll(titles=>
+   titles.find(el=>el.closest('.boon').dataset.category!=='风险').textContent)
+  assert((await timer.textContent()).includes(expected))
+  await timer.filter({hasText:'2 秒'}).waitFor({timeout:5000})
+  await draft.waitFor({state:'detached',timeout:4000})
+  assert(Date.now()-started>=4000,'auto-choice fired early')
+  assert.equal(await page.locator('.world:focus').count(),1)
+  await click(button('暂停'))
+  await click(button('本局构筑 · 1'))
+  assert((await dialog('本局构筑').innerText()).includes(expected))
+  await click(button('关闭'))
+  await click(button('重新挑战'))
+  console.log('Five-second automatic draft selected a non-risk card once')
+ }
  await click(button('返回家园'))
  console.log('Wave draft, freeze, review, skip and restart passed',page.viewportSize())
 }

@@ -1,3 +1,4 @@
+import {actAura,type MagnetId} from './magnet'
 import {actRabbit,windBlast,type WindFlight} from './rabbit'
 import {actLion,type LanceId} from './lion'
 import {actMine,mineBlast,type MineId} from './mine'
@@ -5,7 +6,7 @@ import {actHealer} from './foam'
 import {rangedImpact,type Flight} from './ranged'
 import {actionFactor,attackFactor,defenseFactor,near,startWave} from './powers'
 import {tickSpirits} from './spirits'
-import {reflectRate,thornReflect,fireRadius,frostDuration,chainLimit,drainHeal,lanceShred,markSeconds,refundPercent,relayMultiplier,volleySize} from './skills'
+import {reflectRate,thornReflect,fireRadius,frostDuration,chainLimit,drainHeal,magnetBoost,lanceShred,markSeconds,refundPercent,relayMultiplier,volleySize} from './skills'
 import {actBell,actEvolution,bindArrow,pathsForUnit,escortHint,evolutionHint,bastionMaxBlocks,evolutions,type Evolution,type EvolutionId,brambleCounter,brambleRoot} from './evolution'
 import {Build,type Choice} from './boons'
 import {ReactionFields,type Reaction} from './reactions'
@@ -20,7 +21,7 @@ type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:nu
 export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;scorch:number;frozen:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number;counterPower:number}
 export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;summoner?:number;stage:number;skill:number;child:boolean;hidden:boolean}
 export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
-export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;magnet?:MagnetId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
@@ -54,6 +55,7 @@ export class Battle {
  readonly festival?:Festival
  private random:()=>number
  private pending=0
+ private readonly auraSources:Unit[]=[]
  readonly build:Build
  private schedule:Level['waves'][number]
  constructor(level:Level,profile:Profile){
@@ -284,12 +286,14 @@ export class Battle {
  for(let j=0;j<2;j++)this.spawn(mobId(0,m.el),e.y,e.x+.35*j,true)
  }
  }
- private arc(origin:Enemy,damage:number,el:number,limit:number){
+ private arc(origin:Enemy,damage:number,el:number,limit:number,boundary?:number){
  const visited=[origin]
  for(let i=0;i<limit;i++){
   const from=visited[i]
   let target:Enemy|undefined,nearest=2.65
-  for(const e of this.enemies)if(alive(e)&&!e.hidden&&!visited.includes(e)){
+  for(let j=0;j<(boundary??this.enemies.length);j++){
+   const e=this.enemies[j]
+   if(!alive(e)||e.hidden||visited.includes(e))continue
    const d=distance(from,e)
    if(d<nearest){nearest=d;target=e}
   }
@@ -299,9 +303,9 @@ export class Battle {
   this.hurt(target,damage*Math.pow(.82,i),el)
  }
  }
- private resonate(u:Unit,e:Enemy,id:Reaction,damage:number){
+ private resonate(u:Unit,e:Enemy,id:Reaction,damage:number,boundary?:number){
   if(id==='life')e.root=Math.max(e.root,1.6)
-  if(id==='current')this.arc(e,damage*.8,4,3+2*this.build.stacks.current)
+  if(id==='current')this.arc(e,damage*.8,4,3+2*this.build.stacks.current,boundary)
   this.fields.trigger(this,id,u,e)
  }
  // A support cast consumes compatible marks without leaving a second
@@ -343,7 +347,7 @@ export class Battle {
  if(this.units.some(a=>a.id===19&&a!==u&&alive(a)&&near(a,u)))damage*=f?.ripe?1.2:1.1
  const combo=react(e.mark,el)
  if(combo==='relay')damage*=relayMultiplier(s)
- if(s.thunder&&el===4)this.arc(e,damage*.45,el,2)
+ if(s.thunder&&el===4)this.arc(e,damage*.45,el,2,splashLimit)
  if(s.winter&&el===3&&e.slow>0)e.root=Math.max(e.root,1.5)
  // A core can kill a splitter before the blast. Its new children were
  // never in this detonation, even when the core killed the main target.
@@ -372,10 +376,10 @@ export class Battle {
  if(g.role==='blade')this.heal(u,drainHeal(s))
  e.mark=el;e.markTime=this.markDuration
  this.hurt(e,damage,el,pierce||g.role==='pierce'||!!s.ruins&&this.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='ruins')
- if(combo&&combo!=='shock'&&combo!=='relay')this.resonate(u,e,combo,damage)
+ if(combo&&combo!=='shock'&&combo!=='relay')this.resonate(u,e,combo,damage,splashLimit)
  this.terrain.strike(this,u,e)
  }
- private act(u:Unit,dt:number,hasAura:boolean){
+ private act(u:Unit,dt:number){
  if(!alive(u))return
  const s=this.build.stacks,{role,el}=guards[u.id],tile=this.tile(Math.floor(u.x),u.y)
  u.hit-=dt;u.action-=dt;u.jam-=dt
@@ -387,8 +391,8 @@ export class Battle {
  if(u.hp<u.max)this.heal(u,dt*((!u.tree?3*s.vitality+(this.build.traits.get(u.id)==='verdant'?15:0):0)+(role==='wall'?6:0)+(tile===1?18:0)+(this.level.weather===2?3:0)))
  const f=this.festival
  let aura=1,warm=false
- if(hasAura)for(const a of this.units)if(alive(a)&&a!==u&&near(a,u)){
-  if(a.id===10)aura=1.3
+ for(const a of this.auraSources)if(alive(a)&&a!==u&&near(a,u)){
+  if(a.id===10)aura=Math.max(aura,1+magnetBoost(a.evolution?.id)/100)
   if(a.id===18)aura=Math.max(aura,1.2)
   if(a.id===12)warm=true
  }
@@ -409,21 +413,20 @@ export class Battle {
   return actEvolution(this,u,u.evolution,!!blind)
  }
  if(u.id===9)return actRabbit(this,u,!!blind)
+ if(role==='aura')return actAura(this,u)
  if(role==='pierce')return actLion(this,u,!!blind)
  if(role==='mine')return actMine(this,u)
  if(role==='sun')return actBell(this,u)
  if(role==='heal')return actHealer(this,u,!!blind)
  // Idle shooters usually have no target. Avoid allocating and sorting a
  // full target list on every tick unless the attack hits the entire group.
- const close=role==='blade'||role==='wall'||role==='aura'
- const sweep=role==='blade'||role==='aura'
+ const close=role==='blade'||role==='wall'
  let t:Enemy|undefined,targets:Enemy[]|undefined
  for(const e of this.enemies){
   if(!alive(e)||e.hidden||e.x>=9.55||blind&&e.x-u.x>3.5)continue
   const dx=e.x-u.x,dy=Math.abs(e.y-u.y)
-  if(sweep){
-   const extra=role==='aura'?s.halo:0
-   if(Math.abs(dx)>1.1+extra||dy>1+extra)continue
+  if(role==='blade'){
+   if(Math.abs(dx)>1.1||dy>1)continue
   }else if(close){
    if(dy||Math.abs(dx)>=.95)continue
   }else if(dx<-.4||dy>(role==='bolt'?1:0))continue
@@ -573,9 +576,11 @@ export class Battle {
  this.fields.tick(this,STEP)
  if(this.build.spirits.length)tickSpirits(this,STEP)
  if(this.level.mod===6&&this.time%10<STEP)for(const u of this.units)this.heal(u,35)
- // With no support aura, skip the per-guard neighbourhood search.
- const hasAura=this.units.some(u=>u.id===10||u.id===12||u.id===18)
- for(const u of this.units)this.act(u,STEP,hasAura)
+ // Reuse one short list per step. A single magnet shouldn't make every
+ // ally scan the whole formation. Recheck life at the point of use.
+ this.auraSources.length=0
+ for(const u of this.units)if(u.id===10||u.id===12||u.id===18)this.auraSources.push(u)
+ for(const u of this.units)this.act(u,STEP)
  for(let i=this.shots.length-1;i>=0;i--){
   const s=this.shots[i],d=distance(s,s.to)
   const travel=s.speed*STEP*(this.festival?.kind==='river'&&this.festival.lane(s.y)?2.4:1)

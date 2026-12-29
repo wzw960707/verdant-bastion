@@ -86,7 +86,7 @@ export const boons={
  spore:card('单位',1,'seed','菌丝网',`赤伞菇及其进化引爆时，定身从 ${mineRoot()} 秒延长至 ${mineRoot()+sporeBonus} 秒。`,{available:role('mine')}),
  lance:card('单位',1,'swords','日蚀',`曦鬃狮及其进化每次直击额外削去目标 ${lanceBonus} 点护盾。`,{available:role('pierce')}),
  gust:card('单位',1,'wind','飓风',`击退型守卫的推力提高 ${gustBonus}%。`,{available:role('wind')}),
- halo:card('单位',1,'sun','环鸣','光环型守卫的近身攻击半径扩大一格。',{available:role('aura')}),
+ halo:card('单位',1,'sun','环鸣','光环型守卫的电场前后与两侧各扩大 1 格，支援范围不变。',{available:role('aura')}),
  siphon:card('单位',1,'leaf','青刃回春','青刃客每击回复从 8 提高到 28。',{available:role('blade')}),
  // Elemental pairings, fields and active casts.
  cycle:card('元素',1,'star','捕风','顺向克制时额外增伤 25%。'),

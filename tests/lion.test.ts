@@ -489,3 +489,20 @@ test('a new recruit earns 日蚀 in the first ten-wave battle and finishes with 
  expect(p.kills).toBe(100)
  expect(new Battle(campaign[0],p).skillText(8)).not.toContain('日蚀')
 })
+
+test('the 0.4-cell contact allowance is identical at every deployment column, with and without evolution',()=>{
+ for(const id of [undefined,'royal','pinion'] as const)for(let col=0;col<9;col++){
+  const b=new Battle({...campaign[1],mod:0,tiles:[],waves:[[{row:0,id:0,at:90}]]},squadFor(8))
+  b.enemies=[]
+  b.terrain.stones.length=0 // isolate the hit from firestorm burn on a wind stone
+  expect(b.deploy(8,col,2)).toBe('')
+  const u=b.at(col,2)!
+  if(id)expect(b.evolve(u,id)).toBe('')
+  b.build.stacks.lance=1
+  const contact=b.spawn(mobId(2,2),2,col+.1),outside=b.spawn(mobId(2,2),2,col+.099)
+  for(const e of [contact,outside]){e.shield=110;e.hp=e.max=1000;e.speed=0}
+  b.start();u.timer=0;b.advance(STEP)
+  expect([u.casts,contact.mark,contact.shield],(id??'base')+' at '+col).toEqual([1,2,50])
+  expect([outside.hp,outside.mark,outside.shield]).toEqual([1000,-1,110])
+ }
+})

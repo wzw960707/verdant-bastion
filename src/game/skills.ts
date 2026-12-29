@@ -24,6 +24,12 @@ export function windText(s?:Stacks,id?:EvolutionId){
  const amount=(boss:boolean)=>+windPush(s,boss,id).toFixed(5)
  return (s?.gust?`飓风 +${gustBonus}%，`:'')+(id==='gale'?'主目标':'')+`击退 ${amount(false)} 格，首领 ${amount(true)} 格。`
 }
+export const pulseLanes=(s?:Stacks)=>1+(s?.halo??0)
+export const pulseDepth=(s?:Stacks)=>pulseLanes(s)+.1
+export const dynamoBoost=45
+export const magnetBoost=(id?:EvolutionId)=>id==='dynamo'?dynamoBoost:30
+export const pulseText=(s?:Stacks)=>(s?.halo?'环鸣·':'')+`前后 ${pulseDepth(s)} 格，跨线 ${pulseLanes(s)} 格。`
+export const magnetText:SkillText=(_,s)=>`邻格攻速 +${magnetBoost()}%，电场扫击`+pulseText(s)
 export const drainHeal=(s?:Stacks)=>8+20*(s?.siphon??0)
 export const barkReflect=.35,thornReflect=.5
 export const reflectRate=(s?:Stacks)=>barkReflect+(s?.wall?thornReflect:0)

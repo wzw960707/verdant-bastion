@@ -1,3 +1,5 @@
+import {isMagnet} from '../game/magnet'
+import {magnetGear,magnetShell} from './magnet'
 import {isRabbit} from '../game/rabbit'
 import {rabbitEars,rabbitGear} from './rabbit'
 import {isLion} from '../game/lion'
@@ -235,14 +237,17 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  paw(88-pose*8,108)
  }else if(id===10){
  feet()
- for(let i=0;i<7;i++)gem(55+44*Math.cos(1.6+i*.63),82+46*Math.sin(1.6+i*.63),16,violet)
+ const magnet=form&&isMagnet(form)?form:undefined
+ if(magnet)magnetShell(c,magnet,wing,pose,skill)
+ else for(let i=0;i<7;i++)gem(63+44*Math.cos(1.6+i*.63),82+46*Math.sin(1.6+i*.63),16,violet)
  oval(72,92,56,48,color,ink,4)
  for(let i=0;i<4;i++)move(41+i*13,61+i*7,0,()=>path('M-9 -6Q-32 12 -19 45L-8 49Q-22 20 2 0Z',shade(0,50,...violet),ink,2))
  oval(100,93,35,33,shade(61,133,'#3e386c','#141938'),ink)
  eye(91,91,1,true);eye(119,91,.9,true)
+ if(magnet){magnetGear(c,magnet,wing,pose,skill,hit);return}
  path('M60 80Q53 37 90 40L126 54L137 80L102 73L75 88Z',color,ink,3)
- move(101,61,.1,()=>item(c,'bolt'),.55)
- paw(88,124);paw(121,118)
+ move(101,61+wing*2,.1+pose*.28,()=>item(c,'bolt'),.55)
+ paw(88,124+wing*2);paw(121+pose*5,118-pose*10)
  }else{
  body();ear(56,54,-.75);ear(104,55,.69,true)
  path('M31 73Q25 24 85 29Q136 36 129 76L105 99L72 109L38 91Z',color,ink,4)

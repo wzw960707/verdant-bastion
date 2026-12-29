@@ -38,7 +38,7 @@ export function actLion(b:Battle,u:Unit,blind:boolean,id?:LionId,burst=false){
  let targets:Enemy[]|undefined,ready=false
  for(const e of b.enemies){
   const dx=e.x-u.x,dy=Math.abs(e.y-u.y)
-  if(e.hp<=0||e.hidden||e.x>=9.55||!wheel&&dx<-.4||blind&&Math.abs(dx)>3.5)continue
+  if(e.hp<=0||e.hidden||e.x>=9.55||!wheel&&e.x<u.x-.4||blind&&Math.abs(dx)>3.5)continue
   if(dy===0||wings&&dy===1)ready=true
   else if(!wings||!burst)continue
   ;(targets??=[]).push(e)

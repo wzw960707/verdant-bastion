@@ -86,7 +86,7 @@ async function evolutionHarness(browser,touch){
  const button=name=>page.getByRole('button',{name,exact:true})
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
  const energy=()=>page.locator('.energy strong').innerText()
- const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔)进化$/})
+ const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔|磁甲兽)进化$/})
  const cards=panel.locator('.branch'),confirm=panel.locator('.confirmEvolution')
  const tip=page.locator('.fieldTip')
  const keys=async(...list)=>{for(const key of list)await page.keyboard.press(key)}
@@ -572,6 +572,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
  await exerciseMine(browser,url,touch)
  await exerciseLion(browser,url,touch)
  await exerciseRabbit(browser,url,touch)
+ await exerciseMagnet(browser,url,touch)
 }
 
 async function recruit(h,url,touch,id,guard,routes,skill){
@@ -582,7 +583,7 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  if(!touch)await click(page.locator('.switch').first())
  await click(button('关闭'))
  // The mushroom fixture still checks a past profile's third clear. The
- // lion and rabbit use a first-ever playthrough, from zero lifetime kills.
+ // other recruits use a first-ever playthrough, from zero lifetime kills.
  if(id===7){
   await page.evaluate(()=>{
    const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
@@ -619,26 +620,63 @@ export function exerciseRabbit(browser,url,touch=false){
  return exerciseIncomeRecruit(browser,url,touch,9)
 }
 
-// Both recruits can afford deployment in 1-1, but need combat income to
-// evolve. Use an independent new save and a real five-wave draft for each.
+export function exerciseMagnet(browser,url,touch=false){
+ return exerciseIncomeRecruit(browser,url,touch,10)
+}
+
+const incomeRecruits={
+ 8:{
+  guard:'曦鬃狮',price:175,col:2,boon:'日蚀',
+  skill:/穿云日矛.*穿透护盾与甲壳/s,footer:/命中多敌只蓄力一次。无目标时保留蓄力/,
+  offer:/每次直击额外削去目标 60 点护盾/,
+  portrait:[/其他列敌人减速.*本列或邻列有敌时贯穿五列/s,/本列双向贯穿.*本列全体点燃/s],
+  routes:[
+   ['金戟战狮',110,'王戟破军',3,'前两敌','增伤 40%','200%'],
+   ['流霞翼狮',105,'霞光万道',4,'65%','减速 1.2 秒','本行或邻行有敌时贯穿五行'],
+   ['赤轮灵狮',95,'双曜焚天',3,'双向贯穿','点燃最近一敌 3 秒','定身 1.5 秒']
+  ]
+ },
+ 9:{
+  guard:'雪耳兔',price:125,col:2,boon:'飓风',
+  skill:/逆流.*半径 1.48 格.*溅射 62%/s,footer:/原半径 1.48 格，溅射 62%/,
+  offer:/推力提高 45%/,portrait:[/本列或邻列前敌/,/锁定本列生命最高者/],
+  routes:[
+   ['逐风弩兔',90,'穿林长风',3,'150%','推力提高 50%','溅射 100%'],
+   ['云鸢信兔',100,'巡天飞信',4,'邻行前敌','85%','2.2 格'],
+   ['霜铃月兔',95,'月下凝霜',3,'本行生命最高','定身 0.8 秒','定身 1.8 秒']
+  ]
+ },
+ 10:{
+  guard:'磁甲兽',price:125,col:6,boon:'环鸣',
+  skill:/雷鸣阵.*邻格攻速 \+30%.*前后 1.1 格，跨线 1 格/s,footer:/同类取最高/,
+  offer:/各扩大 1 格，支援范围不变/,portrait:[/每列打击前敌/,/扫击范围内全敌/],
+  routes:[
+   ['破极甲兽',105,'碎星雷锤',3,'护盾最高一敌','先削盾 35 点','范围内全体敌人'],
+   ['鸣轮甲兽',100,'同频回响',4,'每行打击前敌','邻格攻速 +45%','回复 40，解除干扰'],
+   ['涡流甲兽',95,'逆极风暴',3,'扫击范围内全敌','减速 1.2 秒','定身 1.5 秒']
+  ]
+ }
+}
+
+// Start from a new save for each recruit. In 1-1 a real third-wave boon
+// and combat income are available without editing progression or the deck.
 async function exerciseIncomeRecruit(browser,url,touch,id){
- const rabbit=id===9,guard=rabbit?'雪耳兔':'曦鬃狮',price=rabbit?125:175
- const boon=rabbit?'飓风':'日蚀'
- const skill=rabbit?/逆流.*半径 1.48 格.*溅射 62%/s:/穿云日矛.*穿透护盾与甲壳/s
+ const {guard,price,col,boon,skill,footer,offer:description,portrait,routes}=incomeRecruits[id]
+ const moves=Array(Math.abs(col-4)).fill(col>4?'ArrowRight':'ArrowLeft')
  const h=await evolutionHarness(browser,touch)
  const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open}=h
  const hand=button('部署'+guard),feedback=page.locator('.toast')
- const routes=rabbit?[
-  ['逐风弩兔',90,'穿林长风',3,'150%','推力提高 50%','溅射 100%'],
-  ['云鸢信兔',100,'巡天飞信',4,'邻行前敌','85%','2.2 格'],
-  ['霜铃月兔',95,'月下凝霜',3,'本行生命最高','定身 0.8 秒','定身 1.8 秒']
- ]:[
-  ['金戟战狮',110,'王戟破军',3,'前两敌','增伤 40%','200%'],
-  ['流霞翼狮',105,'霞光万道',4,'65%','减速 1.2 秒','本行或邻行有敌时贯穿五行'],
-  ['赤轮灵狮',95,'双曜焚天',3,'双向贯穿','点燃最近一敌 3 秒','定身 1.5 秒']
- ]
  function checkSkill(text,boosted,route){
-  if(rabbit){
+  if(id===10){
+   assert(text.includes('邻格攻速 +'+(route===1?45:30)+'%'),text)
+   if(boosted)assert.match(text,/环鸣·前后 2.1 格，跨线 2 格/)
+   else{
+    assert.match(text,/前后 1.1 格，跨线 1 格/)
+    assert.doesNotMatch(text,/环鸣/)
+   }
+   return
+  }
+  if(id===9){
    const amount=boosted?[1.914,1.276,.638]:[1.32,.88,.44]
    assert(text.includes('击退 '+amount[route??1]+' 格'),text)
    if(boosted)assert.match(text,/飓风 \+45%/)
@@ -651,18 +689,18 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
  }
  async function deploy(){
   assert.equal(await energy(),'200')
-  if(touch){await click(hand);await point(2,2)}
-  else await keys('6','ArrowLeft','ArrowLeft','Enter')
+  if(touch){await click(hand);await point(col,2)}
+  else await keys('6',...moves,'Enter')
   assert.equal(await energy(),String(200-price))
   checkSkill(await hand.getAttribute('aria-description'),false)
-  await point(2,2)
+  await point(col,2)
   checkSkill(await feedback.innerText(),false)
   await checkReadout(page)
  }
  async function preview(boosted){
-  await open(2,2,guard)
+  await open(col,2,guard)
   assert(await confirm.isDisabled())
-  assert.match(await panel.innerText(),rabbit?/原半径 1.48 格，溅射 62%/:/命中多敌只蓄力一次。无目标时保留蓄力/)
+  assert.match(await panel.innerText(),footer)
   for(const [i,[name,cost,ultimate,period,attack,passive,burst]] of routes.entries()){
    const text=await cards.nth(i).innerText()
    for(const part of [name,String(cost),ultimate,'每 '+period+' 轮',attack,passive,burst])assert(text.includes(part),text)
@@ -687,7 +725,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
    assert.equal(await energy(),String(200-price))
   }
   await click(button('关闭'))
-  await click(button('回收'));await point(2,2)
+  await click(button('回收'));await point(col,2)
   for(const [i,[name,cost,ultimate,period]] of routes.entries()){
    const boosted=i===0
    await deploy()
@@ -706,7 +744,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     const offer=page.locator('.boon').filter({hasText:boon})
     await offer.waitFor({timeout:25000})
     assert.match(await page.locator('.draftLead').innerText(),/第 3 波已守住/)
-    assert.match(await offer.innerText(),rabbit?/推力提高 45%/:/每次直击额外削去目标 60 点护盾/)
+    assert.match(await offer.innerText(),description)
     await click(offer)
     checkSkill(await hand.getAttribute('aria-description'),false)
     await click(page.locator('.confirmBoon'))
@@ -718,7 +756,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     await checkReadout(page)
     if(touch)await click(hand)
     else await page.mouse.move(2,2)
-    await point(2,2)
+    await point(col,2)
     checkSkill(await feedback.innerText(),true)
    }else await chooseBoon(page,!touch)
    // The lion may still need a bell payout after the first draft.
@@ -733,9 +771,9 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
    if(touch){
     await page.setViewportSize({width:375,height:667})
     await page.locator('.portraitBattle[inert]').waitFor()
-    assert.match(await panel.innerText(),/第 7 行第 3 列/)
-    assert.match(await cards.nth(1).innerText(),rabbit?/本列或邻列前敌/:/其他列敌人减速.*本列或邻列有敌时贯穿五列/s)
-    assert.match(await cards.nth(2).innerText(),rabbit?/锁定本列生命最高者/:/本列双向贯穿.*本列全体点燃/s)
+    assert.match(await panel.innerText(),new RegExp('第 '+(9-col)+' 行第 3 列'))
+    assert.match(await cards.nth(1).innerText(),portrait[0])
+    assert.match(await cards.nth(2).innerText(),portrait[1])
     await checkPanel(panel)
     await page.setViewportSize({width:568,height:320})
     await page.locator('.arena:not(.portraitBattle)').waitFor()
@@ -743,18 +781,29 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
    }
    assert.equal(Number(await panel.locator('.draftLead span').last().innerText()),budget)
+   // Capture the first HUD change made by the purchase itself. By the
+   // time a tap returns, both bells can already have paid another 48 dew.
+   const receipt=await page.locator('.energy strong').evaluateHandle(el=>{
+    const result={}
+    const observer=new MutationObserver(()=>{
+     result.balance=Number(el.textContent)
+     observer.disconnect()
+    })
+    observer.observe(el,{childList:true,characterData:true,subtree:true})
+    return result
+   })
    if(touch)await click(confirm)
    else await keys('Enter')
    await panel.waitFor({state:'detached'})
-   // Resume and spend in one event. Allow one second of passive income while the HUD updates.
-   const balance=Number(await energy())
-   assert(balance>=budget-cost&&balance<=budget-cost+5,JSON.stringify({budget,cost,balance}))
-   await point(2,2)
+   const {balance}=await receipt.jsonValue()
+   await receipt.dispose()
+   assert.equal(balance,budget-cost,JSON.stringify({budget,cost,balance}))
+   await point(col,2)
    const info=await feedback.innerText()
    checkSkill(info,boosted,i)
    assert(info.includes(name)&&info.includes(ultimate),info)
    await checkReadout(page)
-   await open(2,2,guard)
+   await open(col,2,guard)
    assert.equal(await panel.locator('.branch:disabled').count(),3)
    assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
    assert((await panel.innerText()).includes('蓄力 0 / '+period))
@@ -762,7 +811,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
    await click(button('返回战场'))
    if(touch)await page.setViewportSize(viewport)
    else{
-    await keys('r','ArrowLeft','ArrowLeft')
+    await keys('r',...moves)
     assert((await tip.innerText()).includes('返还 '+Math.floor((price+cost)*.6)+' 灵露'))
     await keys('Escape')
    }
@@ -947,7 +996,7 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125]])
+  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125]])
   const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
   const rabbitShots=[],clipped=[]
   function checkEdges(guard,id){
@@ -964,6 +1013,7 @@ export async function exerciseEvolutionFrames(page){
   }
   checkEdges(8)
   checkEdges(9)
+  checkEdges(10)
   for(const id of evolutionIds){
    const guard=evolutions[id].guard
    if(!groups.has(guard))groups.set(guard,[raster(undefined,0,false,guard)])
@@ -1062,7 +1112,7 @@ export async function exerciseEvolutionFrames(page){
   // Measure halfway along each lane, away from actors and HUD. An upright
   // sprite with a horizontal trail on a portrait board would fail this check.
   const lances=[]
-  for(const [guard,foreign] of [[3,8],[8,3],[9,8],[9,4],[17,9]]){
+  for(const [guard,foreign] of [[3,8],[8,3],[9,8],[9,4],[17,9],[10,8],[12,10],[18,10],[19,10]]){
    const base=raster(undefined,0,false,guard)
    for(const id of evolutionIds.filter(id=>evolutions[id].guard===foreign))
     if(difference(base,raster(id,0,false,guard)))throw Error('foreign costume '+id+' on guard '+guard)
@@ -1108,6 +1158,39 @@ export async function exerciseEvolutionFrames(page){
     r.canvas.width=0;r.bg.width=0
    }
   }
+  // Isolate an actual cross-lane electrical strike halfway between the
+  // two actors. Sample the last cast after the upgrade animation has ended.
+  const pulses=[]
+  for(const id of ['lodestar','dynamo','vortex'])for(const portrait of [false,true]){
+   const view=new BoardView(portrait)
+   const b=new Battle({...campaign[1],weather:0,tiles:[],waves:[[{id:0,row:0,at:90}]]},squadFor(10))
+   b.enemies=[]
+   if(b.deploy(10,4,2))throw Error('magnet deployment')
+   const u=b.at(4,2)
+   if(b.evolve(u,id))throw Error('magnet evolution '+id)
+   const r=new Renderer(document.createElement('canvas'),b,view)
+   const target=b.spawn(0,4,6.5)
+   target.speed=0;target.hp=target.max=5000
+   b.build.stacks.halo=1
+   const sample=dt=>{
+    r.draw(dt,null,null,false)
+    const d=r.canvas.height/view.height
+    const {x,y}=view.point(5.5,3)
+    return r.c.getImageData((x-42)*d,(y-52)*d,84*d,80*d).data
+   }
+   sample(0);sample(.8)
+   b.start()
+   for(let n=1;n<=evolutions[id].period;n++){
+    u.timer=0;b.advance(1/30)
+    if(u.casts!==n)throw Error('missed pulse '+id)
+    sample(0)
+    const visible=sample(.11),paused=sample(0),moving=sample(.08),gone=sample(.4),clear=sample(.1)
+    if(difference(visible,paused)||difference(gone,clear))throw Error('unstable pulse '+id)
+    if(n===1||b.ultimates)pulses.push([id,portrait,n,difference(visible,gone),difference(visible,moving)])
+   }
+   if(b.ultimates!==1)throw Error('missing magnet finisher '+id)
+   r.canvas.width=0;r.bg.width=0
+  }
   const b=new Battle(campaign[10],fresh())
   if(b.deploy(2,0,2))throw Error('escort deployment')
   const r=new Renderer(document.createElement('canvas'),b)
@@ -1125,10 +1208,12 @@ export async function exerciseEvolutionFrames(page){
   b.wallBlock(wall,1)
   const two=tile(wall)
   r.canvas.width=0;r.bg.width=0
-  return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
+  return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,pulses,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,30)
+ assert.equal(data.poses.length,33)
  assert.equal(data.lances.length,8)
+ assert.equal(data.pulses.length,12)
+ for(const pulse of data.pulses)assert(pulse[3]>120&&pulse[4]>80,'invisible or static pulse '+pulse)
  // Indices 0–4 are front lanes. Index 5 is the rear of the centre lane.
  for(const {id,portrait,visible} of data.lances)
   assert.deepEqual(visible,id==='pinion'?[0,1,2,3,4]:id==='sunwheel'?[2,5]:[2],id+' portrait='+portrait)

@@ -63,9 +63,12 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  const guard=evolution===undefined?undefined:evolutions[evolution].guard
  // Preserve the mixed columns while exercising a route outside the formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
- // Give the lion and rabbit a chance to charge before filling the field with chain lightning.
- const chargeEarly=guard===8||guard===9
+ // Give the lion, rabbit and magnet a chance to charge before filling the field with chain lightning.
+ const chargeEarly=guard===8||guard===9||guard===10
  const openingColumns=chargeEarly?columns?.slice(0,3):columns
+ // A two-sided electric field needs contact. Deploy closer to the
+ // entrance than a ranged recruit, keeping the same central lane.
+ const extraColumns=guard===10?[8,7,6]:[6,5,4,3]
  // Hold enough for one replacement fox after the upgrade.
  // Preserve all earlier formations' budgets.
  const budget=chargeEarly&&evolution?125+evolutions[evolution].cost:260
@@ -76,7 +79,7 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
    let deployed=false
    if(extra&&b.build.total&&b.energy>=budget+b.cost(guard)&&!b.evolved&&!b.units.some(u=>u.id===guard&&!u.tree)){
     if(guard===7)deployed=deployMine(b)
-    else for(const col of [6,5,4,3])if(!b.deploy(guard,col,2)){deployed=true;break}
+    else for(const col of extraColumns)if(!b.deploy(guard,col,2)){deployed=true;break}
    }
    if(!deployed)deployNext(b,b.evolved?columns:openingColumns)
    if(develop&&b.build.total>=2&&b.energy>=240){
@@ -196,7 +199,7 @@ describe('measured campaign and event balance',()=>{
   for(const b of runs){
    expect(b.evolved,b.level.key).toBe(1)
    if(guard===7)expect(b.ultimates,b.level.key).toBe(1)
-   if(guard===8||guard===9)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
+   if(guard===8||guard===9||guard===10)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
    expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)
@@ -260,8 +263,12 @@ describe('measured campaign and event balance',()=>{
   const failures:string[]=[]
   for(let day=0;day<366;day++){
    if(day&&day%30===0)await yieldToRunner()
-   const date=new Date(2028,0,day+1),battle=simulate(makeLevel('daily',0,date))
-   if(battle.phase!=='won')failures.push(date.toISOString().slice(0,10))
+   const level=makeLevel('daily',0,new Date(2028,0,day+1))
+   // Without meteors the snowstorm's single-target dragons need splash.
+   // Bells fund matching fire foxes in the third column for frost shocks.
+   const formation=level.goal===3&&level.weather===3?[4,1,3]:undefined
+   const battle=simulate(level,fresh(),{...timings[0],columns:formation})
+   if(battle.phase!=='won')failures.push(level.day)
   }
   console.info('daily simulation',{days:366,failures:failures.length})
   expect(failures).toEqual([])

@@ -5,7 +5,7 @@ import {Check} from 'lucide-react'
 import type {Battle,Unit} from '../game/battle'
 import {wallStatus,evolutions,evolutionAttack,evolutionDetails,pathsForUnit,type EvolutionId} from '../game/evolution'
 import {guards} from '../game/content'
-import {bellDew,bellHeal,lanceText,windRadius,windSplash,windText,mineRadius,mineSplash,remedyRadius,volleySize,wallDefense,chainLimit} from '../game/skills'
+import {bellDew,bellHeal,lanceText,magnetBoost,pulseText,windRadius,windSplash,windText,mineRadius,mineSplash,remedyRadius,volleySize,wallDefense,chainLimit} from '../game/skills'
 import {battleText,Icon,Pop,Portrait} from './common'
 
 type Props={battle:Battle;view:BoardView;unit:Unit;selection?:EvolutionId;select:(id:EvolutionId)=>void;close:()=>void;confirm:(id:EvolutionId)=>void}
@@ -40,7 +40,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
        <Portrait id={u.id} size={124} form={id}/>
        <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{path.cost}</span></span>
       </span>
-      <span>{battleText(u.id===8||u.id===9?path.attack:evolutionAttack(id,s,dewFactor),view.portrait)}</span>
+      <span>{battleText(u.id===8||u.id===9||u.id===10?path.attack:evolutionAttack(id,s,dewFactor),view.portrait)}</span>
       <span><b>被动</b>　{battleText(passive,view.portrait)}</span>
       <span className="ultimate"><b>{path.ultimate} · {u.id===7?'引爆时':`每 ${path.period} ${u.id===1?'次产露':'轮'}`}</b>{battleText(burst,view.portrait)}</span>
       {selected===id&&<Check className="boonCheck" aria-hidden="true"/>}
@@ -57,6 +57,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
      u.id===7?`引爆后退场。原半径 ${mineRadius} 格，溅射 ${mineSplash*100}%。`:
      u.id===8?lanceText(s)+'每轮命中多敌只蓄力一次。无目标时保留蓄力。':
      u.id===9?`${windText(s,selected)}原半径 ${windRadius} 格，溅射 ${windSplash*100}%。`:
+     u.id===10?pulseText(s)+`邻格攻速 +${magnetBoost(selected)}%，同类取最高。`:
      `每第三轮对主目标加射 ${volleySize(s)-1} 箭。`}进化费计入回收。</div>
     {current?<button className="gold" onClick={close}>返回战场</button>:
      <button className="gold confirmEvolution" disabled={!canBuy} onClick={purchase}>

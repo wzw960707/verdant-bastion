@@ -1,4 +1,4 @@
-import {boons} from '../game/boons'
+import {boons,type Choice} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
 import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
@@ -64,7 +64,6 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const [cursor,setCursor]=useState<Aim|null>(null)
  const selected=useRef<Selection>(null), hover=useRef<Aim|null>(null)
  const [speed,setSpeed]=useState(1),fast=useRef(1)
- const [boon,pick]=useState(-1)
  const [upgrade,setUpgrade]=useState<{unit:Unit;selection?:EvolutionId}>()
  const [dialog,setDialog]=useState<Dialog>(null)
  const [,redraw]=useState(0)
@@ -114,9 +113,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   if(error)warn(error)
   else{inform({upgraded:upgrade.unit});audio.play('claim')}
  }
- function confirmBoon(){
-  if(!b.chooseBoon(b.build.choices[boon]))return
-  pick(-1)
+ function confirmBoon(choice:Choice){
+  if(!b.chooseBoon(choice))return
   select(null)
   returnFocus.current=canvas.current
   redraw(n=>n+1)
@@ -314,7 +312,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(e.code==='KeyR')choose('recycle',true)
  if(e.code==='KeyF')cycle()
  }
- function blur(){if(document.hidden&&b.active)modal('pause')}
+ function blur(){if(document.hidden&&(b.active||b.drafting))modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
  },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution])
@@ -434,9 +432,9 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
  title={festival.action.name+' E · '+battleText(festival.action.aim,portrait)} onClick={e=>choose('event',e.detail===0)}>
  <span><Icon name={festivalIcons[event.id].action} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
- <button onClick={e=>choose('rain',e.detail===0)} className={'skill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-pressed={sel==='rain'}>
+ <button onClick={e=>choose('rain',e.detail===0)} className={'skill meteorSkill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-keyshortcuts="Q" aria-pressed={sel==='rain'}>
  <span><Icon name="meteor" size={68}/>{b.starCD>0&&<i>{Math.ceil(b.starCD)}</i>}</span>星雨</button>
- {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill '+(sel==='evolve'?'active':'')} title="进化 U" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="seed" size={68}/></span>进化</button>}
+ {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill evolutionSkill '+(sel==='evolve'?'active':'')} title="进化 U" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="evolution" size={68}/></span>进化</button>}
  <button onClick={e=>choose('recycle',e.detail===0)} className={'skill '+(sel==='recycle'?'active':'')} title="回收 R" aria-label="回收" aria-pressed={sel==='recycle'}><span><Icon name="shovel" size={70}/></span>回收</button>
  </div>
  <div className="begin">
@@ -446,7 +444,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  </div>
  </div>
- {drafting&&!covered&&!dialog&&<Draft battle={b} selected={boon} select={pick}
+ {b.build.choices.length>0&&<Draft key={b.wave} battle={b} open={drafting&&!covered&&!dialog}
    confirm={confirmBoon} pause={pause} review={()=>modal('build')}/>}
  {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}

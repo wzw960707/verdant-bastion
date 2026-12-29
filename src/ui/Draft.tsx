@@ -1,14 +1,42 @@
-import {choiceKeys} from './choiceKeys'
-import {Check,Layers} from 'lucide-react'
+import {useLayoutEffect,useRef,useState,type RefObject} from 'react'
+import {Check,Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
 import type {Battle} from '../game/battle'
-import {boonIds,boons,rarities,type Boon,type BoonId} from '../game/boons'
+import {boonIds,boons,rarities,type Boon,type BoonId,type Choice} from '../game/boons'
 import {guards} from '../game/content'
 import {trioName} from '../game/powers'
+import {choiceKeys} from './choiceKeys'
 import {Icon,Pop} from './common'
 
 type Props={
- battle:Battle;selected:number;select:(index:number)=>void;confirm:()=>void
+ battle:Battle;open:boolean;confirm:(choice:Choice)=>void
  pause:()=>void;review:()=>void
+}
+
+const draftMs=5000
+const emblems=[Diamond,Gem,Sparkles,Crown] as const
+
+// Keep the clock independent of both combat speed and the HUD's redraws.
+function DraftTimer({choice,confirm,budget}:{choice:Choice;confirm:Props['confirm'];budget:RefObject<number>}){
+ const [remaining,setRemaining]=useState(draftMs)
+ useLayoutEffect(()=>{
+  const deadline=performance.now()+budget.current
+  let timer:number
+  function tick(){
+   const left=deadline-performance.now()
+   if(left<=0){confirm(choice);return}
+   setRemaining(left)
+   timer=window.setTimeout(tick,Math.min(left,100))
+  }
+  tick()
+  return ()=>{
+   clearTimeout(timer)
+   budget.current=Math.max(0,deadline-performance.now())
+  }
+ },[choice,confirm,budget])
+ return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={remaining<=2000}>
+  <Timer aria-hidden="true"/><strong>{Math.ceil(remaining/1000)} 秒</strong>后自动选择「{choice.card.name}」
+  <div className="draftTrack" aria-hidden="true"><i style={{transform:'scaleX('+remaining/draftMs+')'}}/></div>
+ </div>
 }
 
 function description(b:Battle,id:BoonId){
@@ -16,36 +44,55 @@ function description(b:Battle,id:BoonId){
  return boons[id].description
 }
 
-function Kind({card:c}:{card:Boon}){
- return <small className="boonKind">{rarities[c.tier]} · {c.category}</small>
+function limit(c:Boon,stack:number){
+ if(c.max>1)return '第 '+(stack+1)+' / '+c.max+' 层'
+ if(c.group)return c.group==='core'?'本局限一个核心':'本局限一份契约'
+ return c.trait?'守卫词条':c.temporary?'单波生效':'限选一次'
 }
 
-export function Draft({battle:b,selected,select,confirm,pause,review}:Props){
+export function Draft({battle:b,open,confirm,pause,review}:Props){
+ // The same hand survives a pause or a visit to the build log.
+ const [selected,select]=useState(-1)
+ const budget=useRef(draftMs)
  const {choices,stacks,total}=b.build
- return <Pop title="潮间赐福" close={pause} wide pause onKeyDown={choiceKeys('.boon',selected,select,confirm)}>
+ if(!open||!choices.length)return null
+ const automatic=choices.find(({card})=>card.category!=='风险')??choices[0]
+ const picked=choices[selected]
+ function accept(){if(picked)confirm(picked)}
+ return <Pop title="潮间赐福" close={pause} wide pause onKeyDown={choiceKeys('.boon',selected,select,accept)}>
   <div className="draft">
    <div className="draftLead">
-    <span>第 {b.wave+1} 波已守住 · 选一项本局强化</span>
+    <span>第 {b.wave+1} 波已守住</span>
+    <div className="draftStatus">
+     {picked?<div role="status"><Check aria-hidden="true"/>已选择「{picked.card.name}」</div>:
+      <DraftTimer choice={automatic} confirm={confirm} budget={budget}/>}
+    </div>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>
    <div className="boonGrid">
-    {choices.map(({id,card,guard},i)=>
-     <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
+    {choices.map(({id,card,guard},i)=>{
+     const Emblem=emblems[card.tier]
+     return <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
       aria-pressed={selected===i} aria-keyshortcuts={String(i+1)} onClick={()=>select(i)}>
-      <span className="boonArt"><Icon name={card.icon} size={80}/></span>
-      <Kind card={card}/>
-      <b>{card.name}</b>
-      <span className="boonDescription">{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</span>
-      <span className="boonFoot">
-       <kbd>{i+1}</kbd>{card.max>1?'第 '+(stacks[id]+1)+' / '+card.max+' 层':card.group==='core'?'本局限一个核心':card.group?'本局限一份契约':card.trait?'守卫词条':card.temporary?'单波生效':'限选一次'}
+      <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
+      <span className="boonKey" aria-hidden="true">{selected===i?<Check/>:<kbd>{i+1}</kbd>}</span>
+      <span className="boonArt"><Icon name={card.icon} size={96}/></span>
+      <span className="boonTitle">
+       <b>{card.name}</b>
+       <small className="boonCategory">{card.category==='风险'&&<TriangleAlert aria-hidden="true"/>}{card.category}</small>
       </span>
-      {selected===i&&<Check className="boonCheck" aria-hidden="true"/>}
-     </button>)}
+      <span className="boonDescription">
+       {guard!==undefined&&guards[guard].name+' · '}
+       {description(b,id).split(/(\d+(?:\.\d+)?%?)/g).map((part,j)=>j%2?<strong key={j}>{part}</strong>:part)}
+      </span>
+      <span className="boonFoot">{limit(card,stacks[id])}</span>
+     </button>
+    })}
    </div>
    <div className="draftFooter">
     <button className="btn" onClick={review}><Layers/>本局构筑 · {total}</button>
-    <span>选卡时战斗暂停</span>
-    <button className="gold confirmBoon" disabled={selected<0} onClick={confirm}><Check/>确认并继续</button>
+    <span>{picked?'战斗已暂停 · 等待确认':'手动选卡可停止倒计时'}</span>
+    <button className="gold confirmBoon" disabled={!picked} onClick={accept}><Check/>确认并继续</button>
    </div>
   </div>
  </Pop>
@@ -61,7 +108,7 @@ export function BuildLog({battle:b,close}:{battle:Battle;close:()=>void}){
    {boonIds.filter(id=>stacks[id]).map(id=>{
     const c=boons[id],guard=Array.from(b.build.traits).find(([,trait])=>trait===id)?.[0]
     return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60}/>
-     <div><b>{c.name}{stacks[id]>1?' ×'+stacks[id]:''}</b> <Kind card={c}/><p>{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</p></div>
+     <div><b>{c.name}{stacks[id]>1?' ×'+stacks[id]:''}</b> <small className="boonKind">{rarities[c.tier]} · {c.category}</small><p>{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</p></div>
     </div>
    })}
   </div>
