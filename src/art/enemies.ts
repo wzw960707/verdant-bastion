@@ -1,13 +1,14 @@
+import {drawFestivalActor} from './festival'
 import {monsterFor} from '../game/content'
 import {painter,gold,wood,violet,flame,jade,lime,ice,type Ink,tau} from './paint'
 import {item} from './items'
 
 const ink='#20182e',horn=['#fffcea','#efdcb7','#a77a75'],steel=['#cee2ff','#8487ad','#45416a','#26213e'],dark=['#9268b7','#55387e','#39275b','#241b3d']
 const palettes=[lime,jade,flame,ice,violet]
-export function drawEnemy(c:Ink,id:number,pose:number,wing:number){
+export function drawEnemy(c:Ink,id:number,pose:number,wing:number,stage=0,hit=false){
  const m=monsterFor(id),f=m.family,b=m.boss,pal=palettes[m.el]
  const {path,line,shade,move,oval,dot,star,gem,glow,box,grad}=painter(c)
- if(m.event){drawEventEnemy(c,m,pose,wing);return}
+ if(m.event){drawFestivalActor(c,id,pose,wing,false,hit,stage);return}
  const color=shade(32,124,...pal),fur=shade(41,140,...dark),armor=shade(40,128,...steel)
  const bone=shade(34,94,...horn)
  function spike(x:number,y:number,a:number,s=1,metal=false){
@@ -180,101 +181,3 @@ export function drawEnemy(c:Ink,id:number,pose:number,wing:number){
  move(80,37,0,()=>item(c,'crown'),.54)
  }
 }
-
-function drawEventEnemy(c:Ink,m:ReturnType<typeof monsterFor>,pose:number,wing:number){
- const {path,line,oval,dot,star,gem,glow,move,box,leaf}=painter(c)
- const eventIndex=Math.floor((m.id-300)/4),slot=(m.id-300)%4
- const palettes=[['#ffef9a','#ef5c43','#6f2241'],['#d4ffff','#39c9c4','#18547e'],['#fff4ba','#b48bff','#4c3d9b'],['#ffe3a1','#b64fdb','#301c57'],['#edffff','#7ccdf0','#31559d'],['#cfffff','#39d5e4','#1c6596'],['#e7ddff','#8e75ff','#222765'],['#fff0ad','#d38b37','#6b3236']]
- const [light,main,deep]=palettes[eventIndex]||palettes[0],ink='#21162d',boss=m.boss
- const face=(x=76,y=73)=>{oval(x,y,24,20,main,ink,3);oval(x-9,y-2,5,7,light,ink,2);oval(x+9,y-2,5,7,light,ink,2);dot(x-8,y-3,2,'#fff');dot(x+8,y-3,2,'#fff');path(`M${x-10} ${y+9}Q${x} ${y+16} ${x+10} ${y+9}`,ink,'',0)}
- if(boss){
-  const {shade}=painter(c),shell=shade(29,144,main,deep,'#191634')
-  const trim=shade(10,115,'#fffde0',light,main)
-  const mirrored=(paint:()=>void)=>{for(const side of [-1,1])move(80,0,0,paint,side,1)}
-  glow(80,80,77,main+'75')
-  // Readable at card size: ears, antlers, fins and the harvest sickle break
-  // the shared torso silhouette. Keep the eyes clear of the crest.
-  if(eventIndex===2){
-   mirrored(()=>move(26,58,.27+wing*.045,()=>{
-    oval(0,-23,14,31,trim,ink,4)
-    oval(0,-25,6,21,deep)
-   }))
-  }else if(eventIndex===6){
-   mirrored(()=>move(15,86,wing*.1,()=>{
-    path('M0 0Q10 -54 60 -64Q56 -10 33 2Q61 8 46 46Q18 48 0 0Z',shell,ink,4)
-    line('M8 0L34 -25L54 -54M34 -25L29 -43M10 1L41 33',light,3)
-    gem(37,-29,8,[light,main,deep],ink)
-   }))
-  }else if(eventIndex===7){
-   move(118,76,.16-pose*.36,()=>{
-    line('M0 -42V68',ink,12);line('M0 -42V68','#dea663',6)
-    path('M-3 -41Q-34 -89 -92 -36Q-35 -59 -8 -12L8 -30Z',trim,ink,4)
-   })
-  }else if(eventIndex===5){
-   path('M56 62Q104 8 145 14Q121 31 121 75L60 95Z',shell,ink,5)
-   path('M32 89Q10 94 5 136Q44 129 56 110L113 111Q140 128 155 106L122 71Z',main,ink,5)
-  }else mirrored(()=>{
-   path('M18 54L48 30L43 60L68 49L57 87L74 110L38 124L10 99Z',shell,ink,4)
-   gem(48,83+wing*3,12,[light,main,deep],ink)
-  })
-  path('M31 105Q18 59 80 33Q139 52 129 111L105 143L53 143Z',shell,ink,5)
-  if(eventIndex===0){
-   mirrored(()=>{
-    path('M14 63Q54 46 41 10Q76 47 33 80L58 74L42 112L21 86Z',main,ink,4)
-    path('M12 51Q40 36 34 12Q59 37 29 59Z',trim,ink,3)
-    path('M11 89L23 112L30 88Z',light,ink,2)
-   })
-  }else if(eventIndex===1){
-   mirrored(()=>{
-    const d='M16 56Q56 30 52 9M40 36L67 25M30 44L30 18'
-    line(d,ink,13);line(d,trim,7)
-    line('M17 87Q52 105 64 71',light,4)
-   })
-   path('M45 114Q80 127 115 114L80 145Z',trim,ink,3)
-  }else if(eventIndex===3){
-   for(let i=-2;i<=2;i++)oval(80+i*15,73,20,42,shade(30,110,'#ffdd74','#ff8227','#99243e'),ink,3)
-   path('M66 34Q81 22 72 9L92 6L90 35Z','#7cb243',ink,4)
-  }else if(eventIndex===4){
-   path('M26 65L21 19L52 43L58 15L75 39L94 6L103 42L132 23L121 72Z',trim,ink,4)
-   mirrored(()=>path('M14 93L27 123L37 87Z',trim,ink,3))
-  }else if(eventIndex===7){
-   mirrored(()=>{for(let i=0;i<3;i++)leaf(27+i*7,66-i*7,45,.55+i*.19,[light,main,deep],ink)})
-   oval(80,52,54,11,trim,ink,3)
-  }
-  face(80,74)
-  if(eventIndex===5){
-   path('M48 63H112L106 80H87L80 71L73 80H54Z',ink,light,3)
-   line('M56 69H67M91 69H100',light,2)
-   path('M54 92L66 103L74 94L86 105L97 93L108 96Q82 123 54 92Z','#fff',ink,2)
-  }else{
-   gem(80,47,12,[light,main,deep],ink)
-   star(73,38,7+wing,light)
-  }
-  move(80,119-pose*6,pose*.12,()=>item(c,(['lantern','boat','moon','mask','frost','float','star','grain'] as const)[eventIndex]),.38)
-  return
- }
- if(slot===0){
-  oval(76,107,34,29,main,ink,4);face(76,67)
-  if(eventIndex===0){for(const x of [40,112]){box(x-13,50,26,51,7,main,ink,3);line(`M${x-8} 74L${x+8} 74M${x} 63V85`,light,3)}star(76,29,8,light)}
-  else if(eventIndex===1){path('M35 112Q76 91 117 112L104 132L50 132Z',light,ink,2);line('M52 118L103 118',main,3);path('M41 58Q76 28 111 58Q76 79 41 58Z',light,ink,3)}
-  else if(eventIndex===2){oval(76,30,27,27,light,ink,3);oval(76,30,21,21,deep,main,2);star(76,30,8,light)}
-  else if(eventIndex===3){path('M46 55L59 23L77 45L96 20L110 58',main,ink,3);path('M51 98Q76 77 101 98Q76 121 51 98Z',light,ink,2)}
-  else if(eventIndex===4){path('M48 58L57 22L75 45L89 13L104 44L115 22',light,ink,3);box(53,92,46,26,8,deep,ink,3);line('M61 102h30M61 110h30',light,2)}
-  else if(eventIndex===5){for(const s of [-1,1])move(76+s*29,86,.2*s,()=>{path('M0 0Q-33 -22 -49 0Q-22 7 -5 19L13 10Z',light,ink,3)})}
-  else if(eventIndex===6){for(let i=0;i<5;i++)star(42+i*17,35+(i%2)*10,5,light);gem(76,42,10,[light,main,deep],ink)}
-  else{path('M38 70Q76 32 114 70L104 82Q76 58 48 82Z',main,ink,3);for(let i=0;i<4;i++)leaf(46+i*20,117,25,-1.1+(i%2)*2.2,[light,main,deep],ink)}
- }else if(slot===1){
-  path('M29 118Q27 75 56 48Q78 38 104 51Q133 78 124 118L103 138L51 138Z',deep,ink,4);face(76,72);gem(76,42,9,[light,main,deep],ink)
-  for(let i=0;i<4;i++){const x=39+i*25;path(`M${x} 57L${x+11} 35L${x+20} 59`,main,ink,2)}
-  if(eventIndex===0){for(let i=0;i<4;i++)star(46+i*20,103,6,light)}
-  if(eventIndex===3){oval(76,111,34,13,light,ink,2);dot(63,111,3,deep);dot(89,111,3,deep)}
-  if(eventIndex===5){oval(76,78,47,29,'#ffffff28',light,3);line('M40 78h72',light,2)}
- }else{
-  path('M27 118Q25 66 76 43Q127 66 125 118L103 140L51 140Z',main,ink,4);face(76,70)
-  for(let i=0;i<6;i++)gem(40+i*15,103-(i%2)*11,8,[light,main,deep],ink)
-  if(eventIndex===4||eventIndex===6){for(let i=0;i<8;i++)star(40+i*11,30+(i%3)*9,4,light)}
-  if(eventIndex===7){for(let i=0;i<5;i++)leaf(43+i*17,113,25,-1.2+(i%2)*2.4,[light,main,deep],ink)}
- }
- if(wing||pose){line('M76 141L'+(72+pose*12)+' '+(125+Math.sin(pose)*4),light,2)}
-}
-

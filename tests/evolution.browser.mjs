@@ -349,7 +349,7 @@ export async function exerciseEvolutionFrames(page){
    const guard=evolutions[id].guard
    if(!groups.has(guard))groups.set(guard,[raster(undefined,0,false,guard)])
    const masks=groups.get(guard)
-   if(guard===1)for(let frame=0;frame<=10;frame++){
+   if(guard===1||guard===2)for(let frame=0;frame<=10;frame++){
     const pixels=raster(id,frame)
     let edge=0
     for(let i=0;i<160;i++)for(const p of [i,159*160+i,i*160,i*160+159]){
@@ -363,14 +363,16 @@ export async function exerciseEvolutionFrames(page){
    poses.push([difference(idle,raster(id,1)),difference(idle,attack),difference(idle,raster(id,0,true)),
     difference(attack,cast),difference(cast,raster(id,8)),difference(raster(id,9),raster(id,10))])
    const b=new Battle(campaign[0],fresh()),r=new Renderer(document.createElement('canvas'),b)
-   const u=guard===1?b.at(0,1):b.at(1,0)
+   const u=b.units.find(unit=>unit.id===guard&&!unit.tree)
+   if(!u)throw Error(`missing guard ${guard} for ${id}`)
    const draw=dt=>{
     r.draw(dt,null,null,false)
     const d=r.canvas.width/1600
     return r.c.getImageData((worldX(u.x)-60)*d,(worldY(u.y)-65)*d,120*d,114*d).data
    }
    const base=draw(0)
-   if(b.evolve(u,id))throw Error('upgrade failed')
+   const error=b.evolve(u,id)
+   if(error)throw Error(`upgrade failed for ${id}: ${error}`)
    const crouch=draw(0),lift=draw(.38),rest=draw(.5)
    u.action=.3;u.evolution.rounds=1
    const fire=draw(0)
@@ -381,12 +383,12 @@ export async function exerciseEvolutionFrames(page){
   }
   return {shapes,poses,motion,clipped}
  })
- assert.equal(data.poses.length,6)
+ assert.equal(data.poses.length,9)
  assert.deepEqual(data.clipped,[],JSON.stringify(data))
  assert(Math.min(...data.shapes)>300,JSON.stringify(data))
  assert(Math.min(...data.poses.flat())>120,JSON.stringify(data))
  assert(Math.min(...data.motion.flat())>300,JSON.stringify(data))
- console.log('Archer and bell silhouettes, idle, attack, hit, skill and upgrade frames',data)
+ console.log('Archer, bell and wall silhouettes, idle, attack, hit, skill and upgrade frames',data)
 }
 
 

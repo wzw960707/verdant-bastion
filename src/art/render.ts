@@ -267,10 +267,13 @@ export class Renderer{
  for(const a of actors){
  if(a.y!==row)continue
  const enemy='stage' in a,m=enemy?monsterFor(a.id):null
+ const festival=enemy?m?.event:guards[a.id].event
+ const stage=enemy&&m?.event&&m.boss?a.stage:0
  const seed=a.uid*4.62
  const flying=m?.family===3||m?.family===14
- const size=m?m.boss?168:'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:119
- const walk=Math.sin(t*(enemy?6:3)+seed),sway=rich?walk:0
+ const size=m?m.boss?(festival?176+stage*6:168):'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:festival?125:119
+ const pace=festival?(enemy?5.4+stage*.6:3.6)+(a.id%4)*.25:4
+ const walk=Math.sin(t*(festival?pace*Math.PI/2:enemy?6:3)+seed),sway=rich?walk:0
  const base=worldY(row)+43,x=worldX(a.x)
  const y=base-(flying?22:0)-sway*(flying?7:enemy?3:2)
  const action=a.action>0
@@ -283,16 +286,16 @@ export class Renderer{
   if(!this.unfurl.has(form))this.unfurl.set(form,t)
   rise=Math.max(0,1-(t-this.unfurl.get(form)!)/.75)
  }
- const frame=rise>0?(rise>.68?9:10):skill?(a.action>.25?7:8):action?(a.action>.13?4:5):!rich?0:!enemy&&(t+seed)%4<.13?6:Math.floor(t*4+seed)%4
+ const frame=rise>0?(rise>.68?9:10):skill?(a.action>.25?7:8):action?(festival&&a.action>.233?11:a.action>.13?4:5):!rich?0:!enemy&&(t+seed)%4<.13?6:Math.floor(t*pace+seed)%4
  oval(x,base-2,size*.44,16,grad(x,base-5,size*.44,'#13251c87','#1c372757','#17342500'))
  oval(x,base-4,size*.31,9,'#21442658')
  c.save()
  if(enemy&&a.hidden)c.globalAlpha=.35
  if(!enemy&&b.profile.skin)c.filter='hue-rotate('+[0,-38,94,206][b.profile.skin]+'deg)'
  const lift=rise>.68?-4:Math.sin(rise/.68*Math.PI)*12
- const recoil=form&&a.hit>.015?5:0
+ const recoil=festival&&rich&&a.hit>.015?(enemy?-1:1)*Math.min(1,a.hit/(enemy?.12:.16))*7:form&&a.hit>.015?5:0
  move(x+(action?(enemy?-5:4):0)-recoil,y-lift,(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015)-recoil*.015,()=>{
- c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id),-size*.5,-size*.906,size,size)
+ c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id,stage),-size*.5,-size*.906,size,size)
  },1+(action?.036:0),1+sway*.019-(rise>.68?.09:0))
  c.restore()
  if(enemy){
@@ -328,9 +331,10 @@ export class Renderer{
  }
  }
  if(a.hp<a.max||action||m?.boss){
- const w=m?.boss?108:64,top=y-size*.87
+ const w=m?.boss?108:64,top=y-size*(festival?.938:.87)
  box(x-w/2-2,top-2,w+4,10,5,'#152634cf')
  box(x-w/2,top,w*Math.max(a.hp,0)/a.max,6,3,enemy?'#ff6264':'#66f185')
+ if(festival&&m?.boss)for(const threshold of [.34,.68])box(x+w*(threshold-.5)-1,top,2,6,1,'#fff5c1')
  }
  }
  }

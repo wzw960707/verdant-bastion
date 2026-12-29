@@ -15,6 +15,7 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1})
  monitor(page)
  await page.goto(url,{waitUntil:'networkidle'})
+ await checkFestivalFrames(page)
  // Only change one piece of simulation state at a time. Draw each frame with
  // identical elapsed time, no ambient FX and no pointer. This isolates the
  // tactical layer from weather, sprite poses and cursor previews.
@@ -226,6 +227,70 @@ function monitor(page){
  page.setDefaultTimeout(10000)
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
+}
+
+// Rasterize through the same atlas as the lobby and the battle. Compare at
+// one scale, since the portrait is supersampled more than the motion frames.
+async function checkFestivalFrames(page){
+ const stats=await page.evaluate(async()=>{
+  const {eventDefinitions}=await import('/src/game/content.ts')
+  const {sprite}=await import('/src/art/sprites.ts')
+  const sample=document.createElement('canvas')
+  sample.width=sample.height=160
+  const ctx=sample.getContext('2d',{willReadFrequently:true})
+  const masks=new Set()
+  let actors=0,phases=0,frames=0
+  function changed(a,b,alphaOnly=false){
+   let count=0
+   for(let i=0;i<a.length;i+=4){
+    const diff=alphaOnly?Math.abs(a[i+3]-b[i+3]):
+     Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])
+    if(diff>60)count++
+   }
+   return count
+  }
+  for(const e of eventDefinitions)for(const id of [e.guard,...e.enemyIds,e.boss]){
+   const enemy=id!==e.guard
+   actors++
+   let previous
+   for(let stage=0;stage<=(id===e.boss?2:0);stage++){
+    if(id===e.boss)phases++
+    const draw=(frame,hit)=>{
+     const source=sprite(id,enemy,frame,hit,undefined,stage)
+     ctx.clearRect(0,0,160,160)
+     ctx.drawImage(source,0,0,160,160)
+     const pixels=ctx.getImageData(0,0,160,160).data
+     frames++
+     for(let i=0;i<160;i++)for(const point of [i,159*160+i,i*160,i*160+159]){
+      if(pixels[point*4+3]>160)throw Error(`clipped ${id}, phase ${stage}, frame ${frame}, hit ${hit}`)
+     }
+     return pixels
+    }
+    const idle=draw(0,false)
+    if(!stage){
+     let mask=''
+     for(let i=3;i<idle.length;i+=16)mask+=idle[i]>200?'1':'0'
+     masks.add(mask)
+    }
+    if(previous&&changed(previous,idle)<100)throw Error(`unchanged phase ${stage} on ${id}`)
+    previous=idle
+    let last=idle
+    for(const frame of [0,1,2,3,11,4,5,...(enemy?[]:[6])]){
+     const pose=frame?draw(frame,false):idle
+     if(frame&&changed(last,pose)<40)throw Error(`unchanged frame ${frame} on ${id}`)
+     const hit=draw(frame,true)
+     // Require a changed silhouette as well as the flash tint.
+     if(changed(pose,hit)<300||changed(pose,hit,true)<50)throw Error(`missing hit reaction on ${id} frame ${frame}`)
+     last=pose
+    }
+   }
+  }
+  return {actors,shapes:masks.size,phases,frames}
+ })
+ assert.equal(stats.actors,40)
+ assert.equal(stats.shapes,stats.actors)
+ assert.equal(stats.phases,24)
+ console.log('Festival silhouettes, poses, hit reactions, phases and edges passed',stats)
 }
 
 async function checkStorage(browser,url){
