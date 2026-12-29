@@ -438,6 +438,18 @@ async function exerciseGuide(page, label) {
 async function exercisePageStates(page, label, name) {
   const check = async state => auditLayout(page, label + ' ' + name + ' ' + state, '.hub')
   if (name === '主线战役') {
+    for(const [mode,coins,gems,defence] of [['精英挑战',120,6,18],['深渊挑战',240,12,30]]){
+      const tab=page.getByRole('button',{name:mode,exact:true})
+      await tab.tap()
+      assert.equal(await tab.getAttribute('aria-pressed'),'true')
+      const detail=page.locator('.storyPage .details')
+      assert.match(await detail.innerText(),/20 波/)
+      assert((await detail.locator('.lvlInfo').innerText()).includes('减免 '+defence+'%'))
+      assert.match(await detail.locator('.challengePayout').innerText(),new RegExp('[+]'+coins+'\\s*[+]'+gems))
+      assert.equal(await detail.locator('button.gold').innerText(),'开始'+mode)
+      await check(mode)
+    }
+    await button(page,'^普通$').tap()
     await button(page,'下一章').tap()
     await check('未解锁')
     await button(page,'下一章').tap()

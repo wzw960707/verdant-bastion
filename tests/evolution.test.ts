@@ -105,7 +105,7 @@ for(const id of archerIds){
    drafts++
   }
   expect(b.phase).toBe('won')
-  expect(drafts).toBe(4)
+  expect(drafts).toBe(b.total-1)
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/path.period))
   expect(b.evolve(b.at(1,4)!,'moon')).not.toBe('')

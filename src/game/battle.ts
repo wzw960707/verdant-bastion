@@ -11,7 +11,7 @@ import {ReactionFields,type Reaction} from './reactions'
 import {Terrain} from './terrain'
 import {Festival} from './festival'
 import {BOARD_COLS,counters,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
-import {campaignPattern,pursuitMultiplier,waveFor,type Level} from './levels'
+import {campaignPattern,challengeRules,isCampaign,isChallenge,pursuitMultiplier,waveFor,waveScale,type Level} from './levels'
 import {stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'draft'|'pause'|'won'|'lost'
 type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:number;hit:number;action:number}
@@ -27,6 +27,7 @@ const alive=(a:Actor)=>a.hp>0
 export class Battle {
  readonly level:Level
  readonly profile:Profile
+ readonly challenge?:typeof challengeRules[keyof typeof challengeRules]
  readonly run=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
  phase:Phase='ready'
  units:Unit[]=[]
@@ -54,9 +55,10 @@ export class Battle {
  private schedule:Level['waves'][number]
  constructor(level:Level,profile:Profile){
  this.level=level;this.profile=profile;this.random=rng(level.seed)
+ if(isChallenge(level.mode))this.challenge=challengeRules[level.mode]
  this.build=new Build(level.seed^profile.kills)
  this.terrain=new Terrain(level,this.build.stacks)
- if(this.event)this.festival=new Festival(this.event)
+ if(level.mode==='event'&&this.event)this.festival=new Festival(this.event)
  this.schedule=level.waves[0]
  const opening=level.mode==='story'&&level.index===0
  this.energy=(opening?100:430)+(level.mod===0?100:0)
@@ -77,8 +79,10 @@ export class Battle {
  get total(){return this.level.mode==='endless'?Infinity:this.level.waves.length}
  get markDuration(){return markSeconds(this.build.stacks)}
  get combatRefund(){return refundPercent(this.build.stacks)}
+ dewFactor(id:number){return this.festival?.dewFactor(id)??1}
  skillText(id:number){
-  return guards[id].describe(stats(this.profile,id).cd,this.build.stacks)
+  const text=guards[id].describe(stats(this.profile,id).cd,this.build.stacks,this.dewFactor(id))
+  return this.festival?this.festival.guardHint(id)+' · '+text:text
  }
  get rate(){return 5*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)*(this.festival?.fullMoon?1.65:1)+1.5*this.build.stacks.dew-2*this.build.stacks.haste+this.terrain.rate(this)}
  get event(){return this.level.event?eventById(this.level.event):undefined}
@@ -136,7 +140,8 @@ export class Battle {
  if(source.id===16||this.build.stacks.cover)for(const u of this.units)if(u!==source&&near(source,u)&&(!u.tree||source.id===16))u.shielded=true
  }
  private addUnit(id:number,col:number,row:number,paid:number,tree=false){
- const {hp,cd,atk}=stats(this.profile,id),x=col+.5,max=tree?1800:hp
+ const {hp,cd,atk:baseAttack}=stats(this.profile,id),x=col+.5,max=tree?1800:hp
+ const atk=baseAttack*(this.festival?.attackFactor(id)??1)
  const u:Unit={id,uid:++this.nextId,x,y:row,hp:max,max,cd,atk,casts:0,poison:0,jam:0,timer:guards[id].role==='sun'?cd:.15,hit:0,action:0,paid,tree,shielded:false,cloaked:id===15,wallBlocks:0,counterPower:0}
  this.units.push(u)
  if(this.active)this.grantShields(u)
@@ -222,9 +227,9 @@ export class Battle {
  }
  spawn(id:number,y:number,x=9.4,child=false){
  const m=monsterFor(id)
- const factor=this.level.scale*(this.level.mode==='endless'?1+this.wave*.095:1)*(this.level.mod===4?1.2:1)
+ const factor=this.level.scale*waveScale(this.level,this.wave)*(this.level.mod===4?1.2:1)
  const max=Math.round(m.hp*factor*(child?.45:1))
- const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1)*(1+.18*this.build.stacks.rush),
+ const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*(this.challenge?.attack??1)*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1)*(1+.18*this.build.stacks.rush),
  age:0,shield:this.level.mod===2||m.rank===2?.23*max:0,slow:0,root:0,burn:0,mark:-1,markTime:0,shifted:false,stage:0,skill:3,child,hidden:m.family===10||m.family===16&&['disguise','river','starpath'].includes(m.eventRole??'')&&x>5&&!this.festival?.lane(y)}
  this.enemies.push(e);this.seen.add(id)
  return e
@@ -249,6 +254,7 @@ export class Battle {
  const m=monsterFor(e.id)
  let damage=value
  if(!pierce){
+ if(this.challenge)damage*=1-this.challenge.reduction
  if(m.family===2)damage*=.72
  const shield=Math.min(damage,e.shield);e.shield-=shield;damage-=shield
  }
@@ -474,8 +480,6 @@ export class Battle {
  this.terrain.cross(this,e,dt)
  if(e.burn>0)this.hurt(e,(10+12*this.build.stacks.burn)*dt,2)
  if(this.tile(Math.floor(e.x),e.y)===5)this.hurt(e,dt*24,0)
- // Keep regeneration relevant without letting it outpace the starting
- // roster on late chapter waves.
  if(this.level.mod===9)this.heal(e,dt*2)
  if(!alive(e))return
  if(m.boss&&e.stage<2&&e.hp/e.max<=.68-e.stage*.34){
@@ -584,7 +588,7 @@ export class Battle {
  startWave(this)
  this.fields.active.length=0
  this.schedule=this.level.waves[this.wave]??waveFor(this.level,this.wave)
- this.notify('第 '+(this.wave+1)+' 波来袭'+(this.level.mode==='story'&&this.level.index>=3?' · '+campaignPattern(this.level,this.wave).name:''))
+ this.notify('第 '+(this.wave+1)+' 波来袭'+(isCampaign(this.level.mode)&&this.level.index>=3?' · '+campaignPattern(this.level,this.wave).name:''))
  this.spawnDue()
  }
  retreat(){if(this.level.mode==='endless'&&!this.finished&&this.phase!=='ready'){this.build.discard();this.phase='lost';this.reason='已安全撤离'}}

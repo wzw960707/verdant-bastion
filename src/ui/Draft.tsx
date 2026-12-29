@@ -1,7 +1,7 @@
 import {choiceKeys} from './choiceKeys'
 import {Check,Layers} from 'lucide-react'
 import type {Battle} from '../game/battle'
-import {boonIds,boons,rarities,type Boon} from '../game/boons'
+import {boonIds,boons,rarities,type Boon,type BoonId} from '../game/boons'
 import {guards} from '../game/content'
 import {trioName} from '../game/powers'
 import {Icon,Pop} from './common'
@@ -9,6 +9,11 @@ import {Icon,Pop} from './common'
 type Props={
  battle:Battle;selected:number;select:(index:number)=>void;confirm:()=>void
  pause:()=>void;review:()=>void
+}
+
+function description(b:Battle,id:BoonId){
+ if(id==='pollen'&&b.festival)return '日铃灵每次额外产露 '+12*b.dewFactor(1)+' 点（已计入活动削弱）。'
+ return boons[id].description
 }
 
 function Kind({card:c}:{card:Boon}){
@@ -30,7 +35,7 @@ export function Draft({battle:b,selected,select,confirm,pause,review}:Props){
       <span className="boonArt"><Icon name={card.icon} size={80}/></span>
       <Kind card={card}/>
       <b>{card.name}</b>
-      <span className="boonDescription">{guard!==undefined&&guards[guard].name+' · '}{card.description}</span>
+      <span className="boonDescription">{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</span>
       <span className="boonFoot">
        <kbd>{i+1}</kbd>{card.max>1?'第 '+(stacks[id]+1)+' / '+card.max+' 层':card.group==='core'?'本局限一个核心':card.group?'本局限一份契约':card.trait?'守卫词条':card.temporary?'单波生效':'限选一次'}
       </span>
@@ -56,7 +61,7 @@ export function BuildLog({battle:b,close}:{battle:Battle;close:()=>void}){
    {boonIds.filter(id=>stacks[id]).map(id=>{
     const c=boons[id],guard=Array.from(b.build.traits).find(([,trait])=>trait===id)?.[0]
     return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60}/>
-     <div><b>{c.name}{stacks[id]>1?' ×'+stacks[id]:''}</b> <Kind card={c}/><p>{guard!==undefined&&guards[guard].name+' · '}{c.description}</p></div>
+     <div><b>{c.name}{stacks[id]>1?' ×'+stacks[id]:''}</b> <Kind card={c}/><p>{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</p></div>
     </div>
    })}
   </div>

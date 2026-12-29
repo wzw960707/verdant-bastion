@@ -226,7 +226,7 @@ test('arc follows the last victim out of the original circle with no repeats and
  b.build.stacks.jump=1
  const line=[1,3,5,7,9].map(x=>enemy(2,x))
  fire(true)
- expect(line.map(e=>e.max-e.hp)).toEqual(Array(5).fill(u.atk))
+ for(const e of line)expect(e.max-e.hp).toBeCloseTo(u.atk,8)
  expect(b.shots).toHaveLength(0)
  expect(evolutionAttack('arc',b.build.stacks)).toContain('5 敌')
 })
@@ -283,7 +283,7 @@ for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles onc
   b.advance(.1)
   if(b.drafting){pickBoon(b);picks++}
  }
- expect(picks).toBe(4)
+ expect(picks).toBe(b.total-1)
  expect(b.phase).toBe('won')
  expect(b.escaped).toBe(0)
  expect(next).toBe(6)

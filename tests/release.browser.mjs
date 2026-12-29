@@ -53,13 +53,14 @@ try{
   requestAnimationFrame(check)
  }))
  async function playWaves(keyboard=false){
-  for(let wave=1;wave<=4;wave++){
+  assert.match(await p.locator('.waveText').innerText(),/\/\s*10 波/)
+  for(let wave=1;wave<10;wave++){
    await chooseBoon(p,keyboard)
    assert.equal(await p.locator('.waveText strong').textContent(),String(wave))
   }
   const result=p.getByRole('dialog',{name:'守护成功'})
   await result.waitFor({timeout:30000})
-  assert.match(await result.innerText(),/本局赐福\s+4 次/)
+  assert.match(await result.innerText(),/本局赐福\s+9 次/)
  }
  await playWaves()
  const info=await sampling
@@ -79,11 +80,11 @@ try{
  assert.equal(prize.badgeXp,0)
  console.log('settlement and reload passed',prize)
 
- // Return an old save one point below level 20. The next two victories,
+ // Return an old save 100 points below level 20. The next two victories,
  // daily tasks and achievements must then earn a badge through the UI.
  await p.evaluate(()=>{
   const key='verdant-bastion.v2',q=JSON.parse(localStorage.getItem(key))
-  q.xp=1999
+  q.xp=1900
   delete q.seasonAlbum
   localStorage.setItem(key,JSON.stringify(q))
  })
@@ -94,9 +95,9 @@ try{
  const crossing=await read()
  const gain=65+crossing.kills-prize.kills
  assert.equal(crossing.xp,2000)
- assert.equal(crossing.badgeXp,gain-1)
- assert.match(await victory.innerText(),/\+1 赛季经验/)
- assert((await victory.innerText()).includes('另获 '+(gain-1)+' 徽章经验'))
+ assert.equal(crossing.badgeXp,gain-100)
+ assert.match(await victory.innerText(),/\+100 赛季经验/)
+ assert((await victory.innerText()).includes('另获 '+(gain-100)+' 徽章经验'))
  await victory.locator('.close').click()
  await p.getByRole('button',{name:'任务与成就'}).click()
  await p.getByRole('button',{name:'全部领取'}).click()
@@ -107,10 +108,11 @@ try{
  await p.getByRole('button',{name:'返回',exact:true}).click()
  await startOpening()
  await playWaves()
- assert((await victory.innerText()).includes('+'+gain+' 徽章经验'))
- assert((await victory.innerText()).includes('收藏年轮徽章 · 初芽'))
  const collected=await read()
- assert.equal(collected.badgeXp,tasks.badgeXp+gain)
+ const lastGain=65+collected.kills-tasks.kills
+ assert((await victory.innerText()).includes('+'+lastGain+' 徽章经验'))
+ assert((await victory.innerText()).includes('收藏年轮徽章 · 初芽'))
+ assert.equal(collected.badgeXp,tasks.badgeXp+lastGain)
  assert.equal(collected.xp,2000)
  assert.equal(collected.runs,3)
  await p.reload({waitUntil:'networkidle'})

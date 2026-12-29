@@ -200,7 +200,7 @@ for(const {id,price,dew,heal,period} of routes){
    expect(u.evolution!.rounds).toBe(n)
    drafts++
   }
-  expect(drafts).toBe(4)
+  expect(drafts).toBe(b.total-1)
   expect(b.phase).toBe('won')
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/period))

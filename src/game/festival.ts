@@ -1,5 +1,12 @@
 import type {Battle,Enemy,Unit} from './battle'
-import {clamp,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
+import {clamp,guards,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
+
+const attackPenalty=45,dewPenalty=50,homeBonus=20
+export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
+export const festivalHome=`主场攻击 +${homeBonus}%`
+export function festivalAdvice(event:EventDefinition){
+ return `推荐节日专属守卫 · ${guards[event.guard].name}${festivalHome}。其他节日守卫免削弱，${festivalPenalty}。`
+}
 
 export type Cell={col:number;row:number}
 type Plot=Cell & {age:number;available:boolean}
@@ -74,7 +81,17 @@ export class Festival {
    this.protectedUnits.delete(u)
   }
  }
- constructor(event:EventDefinition){
+ // Apply the modifiers to guard stats and production only. Festival skills,
+ // natural regeneration and kill rewards are separate sources of dew.
+ attackFactor(id:number){
+  if(id===this.event.guard)return 1+homeBonus/100
+  return guards[id].event?1:1-attackPenalty/100
+ }
+ dewFactor(id:number){return guards[id].event?1:1-dewPenalty/100}
+ guardHint(id:number){
+  return id===this.event.guard?festivalHome:guards[id].event?'节日专属 · 不受削弱':festivalPenalty
+ }
+ constructor(readonly event:EventDefinition){
   this.kind=event.mechanic
   this.action=eventActions[this.kind]
   if(this.kind==='harvest'){

@@ -139,8 +139,11 @@ try{
   const press=async(selector,n=0)=>p.locator(selector).nth(n)[touch?'tap':'click']()
   await press('.featured')
   await press('.eventCard',index)
+  assert.match(await p.locator('.festivalAdvice').innerText(),/主场攻击 \+20%.*非节日守卫攻击 -45%、产露 -50%/)
   await press(touch?'.eventQuickAction':'.eventActions .gold')
   await p.locator('.festivalSkill').waitFor()
+  assert.match(await p.locator('.fieldTip').innerText(),/推荐节日专属守卫.*攻击 -45%、产露 -50%/)
+  assert.match(await p.locator('.hand .gcard').nth(1).getAttribute('aria-description'),/产露 -50%.*产露 12/)
   assert.equal(await p.locator('.battleOrientation').count(),0)
   const {cells,top,bottom}=await boardGeometry(p)
   const geometry=await p.evaluate(async({cells,top,bottom})=>{

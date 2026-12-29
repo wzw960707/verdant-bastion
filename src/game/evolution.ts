@@ -11,6 +11,8 @@ import type {Build} from './boons'
 const windMain=.85,windSide=.6,thornTargets=3,thornDelay=1.25,thornPower=1.6
 const moonRoot=.6,moonBurst=2,moonRadius=1.5
 const honeyBonus=8,honeyBurst=30,honeySeconds=2,lotusHeal=44,tideHit=18,tideBurst=54
+const nectarPassive=(factor:number)=>`消耗森或雷印再得 ${honeyBonus*factor} 灵露。`
+const nectarBurst=(factor:number)=>`额外产露 ${honeyBurst*factor}，本行前敌定身 ${honeySeconds} 秒。`
 export const bastionMaxBlocks=2
 export const brambleCounter=.72
 export const brambleBurst=1.35
@@ -40,8 +42,8 @@ export const evolutions={
  nectar:{
   guard:1,name:'蜜穗金铃',cost:90,color:'#ffd169',period:4,ultimate:'琥珀蜜雨',
   attack:`本行前敌减速 ${honeySeconds} 秒。`,
-  passive:`消耗森或雷印再得 ${honeyBonus} 灵露。`,
-  burst:`额外产露 ${honeyBurst}，本行前敌定身 ${honeySeconds} 秒。`,
+  passive:nectarPassive(1),
+  burst:nectarBurst(1),
  },
  lotus:{
   guard:1,name:'莲心医铃',cost:100,color:'#ffaecf',period:3,ultimate:'满池春晖',
@@ -132,9 +134,12 @@ export function wallStatus(u:Unit){
 function isRanged(id:EvolutionId):id is keyof typeof rangedPaths{
  return id in rangedPaths
 }
-export function evolutionAttack(id:EvolutionId,s:Build['stacks']){
+export function evolutionDetails(id:EvolutionId,dewFactor=1){
+ return id==='nectar'?{passive:nectarPassive(dewFactor),burst:nectarBurst(dewFactor)}:evolutions[id]
+}
+export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1){
  const path=evolutions[id]
- if(path.guard===1)return `产露 ${bellDew(s,id)}、治疗 ${bellHeal(s,id)}。${path.attack}`
+ if(path.guard===1)return `产露 ${bellDew(s,id)*dewFactor}、治疗 ${bellHeal(s,id)}。${path.attack}`
  if(path.guard===6)return `主疗 ${remedyHeal(s,id)}。${path.attack}`
  if(path.guard===7)return `${path.attack}定身 ${mineRoot(s)} 秒。`
  if(path.guard===8)return path.attack+lanceText(s)
@@ -145,10 +150,10 @@ export function evolutionAttack(id:EvolutionId,s:Build['stacks']){
 export function ultimateReady({id,rounds}:Evolution){
  return (rounds+1)%evolutions[id].period===0
 }
-export function evolutionText({id,rounds}:Evolution,s:Build['stacks']){
+export function evolutionText({id,rounds}:Evolution,s:Build['stacks'],dewFactor=1){
  const path=evolutions[id]
  if(path.guard===7)return `${path.name} · ${evolutionAttack(id,s)}${path.passive}引爆即施放${path.ultimate}。`
- return `${path.name} · ${path.guard===2?wallDefense(s):''}${evolutionAttack(id,s)}${path.passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
+ return `${path.name} · ${path.guard===2?wallDefense(s):''}${evolutionAttack(id,s,dewFactor)}${evolutionDetails(id,dewFactor).passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
 }
 
 // Only evolved archers enter this path. Skip the per-lane array and sorting
@@ -250,17 +255,18 @@ export function actBell(b:Battle,u:Unit){
  }
  let dew=bellDew(s,id)
  if(id==='nectar'&&burst)dew+=honeyBurst
- b.energy+=dew
  if(front){
   const consumed=b.bellMark(u,front)
   // The trio is tied to the bell's own lane, once per production cycle.
   chime(b,u,front)
   if(id==='nectar'){
-   if(consumed){b.energy+=honeyBonus;dew+=honeyBonus}
+   if(consumed)dew+=honeyBonus
    front.slow=Math.max(front.slow,honeySeconds)
    if(burst)front.root=Math.max(front.root,honeySeconds)
   }
  }
+ dew*=b.dewFactor(u.id)
+ b.energy+=dew
  if(lanes){
   const damage=burst?tideBurst:tideHit
   if(front)b.hurt(front,damage,1)

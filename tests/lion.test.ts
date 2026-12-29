@@ -98,6 +98,8 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
 
 function eclipseOffer(){
  const p=squadFor(8)
+ // The prior kill count seeds the same third-run hand as in the browser.
+ p.kills=586
  for(let i=0;i<2;i++){
   const run=new Battle(campaign[0],p)
   expect(run.deploy(8,2,2)).toBe('')
@@ -106,7 +108,7 @@ function eclipseOffer(){
   expect(run.phase).toBe('won')
   expect(settle(p,run.result())).toBeTruthy()
  }
- expect(p.kills).toBe(74)
+ expect(p.kills).toBe(786)
  const b=new Battle(campaign[0],p)
  expect(b.deploy(8,2,2)).toBe('')
  b.start();b.advance(90)
@@ -201,7 +203,8 @@ for(const {id,cost,period,power,finisher} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect([u.casts,b.ultimates,form.rounds]).toEqual([1,1,period])
-  expect(limit.hp).toBeCloseTo(1000-44*finisher-(id==='sunwheel'?10*STEP:0))
+  expect(u.atk).toBeCloseTo(44*.55)
+  expect(limit.hp).toBeCloseTo(1000-u.atk*finisher-(id==='sunwheel'?10*STEP:0))
   for(const e of [far,hidden,outside])expect(e.hp).toBe(1000)
   // 引月 reveals the hidden target as well as restoring vision. Remove
   // the old front so even the two-target halberd can reach the far one.
@@ -298,7 +301,7 @@ for(const {id,cost,period,power,finisher} of routes){
    if(b.drafting){picks++;pickBoon(b)}
    if(!b.evolved&&b.energy>=cost)expect(b.evolve(u,id)).toBe('')
   }
-  expect([b.phase,b.escaped,b.placed,b.evolved,picks]).toEqual(['won',0,1,1,4])
+  expect([b.phase,b.escaped,b.placed,b.evolved,picks]).toEqual(['won',0,1,1,b.total-1])
   expect([...b.evolutionCounts]).toEqual([[8,1]])
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/period))

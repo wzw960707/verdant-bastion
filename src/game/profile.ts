@@ -1,5 +1,5 @@
 import {allMonsters,clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
-import {calendar,type Level} from './levels'
+import {calendar,isChallenge,type Level} from './levels'
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
@@ -125,7 +125,7 @@ export function decode(raw:string){
  }
  const s=p.settings
  if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
- if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!(/^(story|daily|weekly|season|endless|event)-[\w-]+$/.test(k))||!validInt(v)))invalid()
+ if(Array.isArray(p.records)||Object.entries(p.records).some(([k,v])=>!/^(?:(?:story|daily|weekly|season|endless|event)-[\w-]+|(?:elite|abyss)-(?:[0-9]|[1-3][0-9]|4[0-7]))$/.test(k)||!validInt(v)))invalid()
  return p
 }
 export class SaveConflict extends Error {}
@@ -168,6 +168,11 @@ function earnTokens(p:Profile,id:EventId,amount:number){
  p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
  p.eventTokens[id]+=amount
 }
+// Added to the normal payout only on a win. First clears are per map and mode.
+export const challengeBonus={
+ elite:{coins:120,gems:6},
+ abyss:{coins:240,gems:12}
+} as const
 export function settle(p:Profile,r:Result){
  if(p.runs.includes(r.run))return null
  p.lastRun=r.run;p.runs.push(r.run)
@@ -176,7 +181,9 @@ export function settle(p:Profile,r:Result){
  const first=won&&!p.cleared.includes(l.key)
  const stars=won?1+Number(r.hp>=4)+Number(!r.escaped):0
  const score=Math.max(0,Math.floor(kills*50+wave*250+r.hp*150+(won?Math.max(0,5000-r.time*10):0)))
- const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120)
+ const bonus=won&&isChallenge(l.mode)?challengeBonus[l.mode]:undefined
+ const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9)+(bonus?.coins??0)
+ const gems=(first?12:won?2:0)+Math.floor(kills/120)+(bonus?.gems??0)
  if(first)p.cleared.push(l.key)
  if(l.mode==='story')p.stars[l.index]=Math.max(stars,p.stars[l.index])
  if(endless)p.best=Math.max(p.best,wave)

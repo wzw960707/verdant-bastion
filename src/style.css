@@ -50,12 +50,20 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .speed{font-size:27px;color:#ffedb6;gap:8px;font-family:Arial,sans-serif;font-weight:850}
 .fieldTip,.toast{padding:8px 26px;border:2px solid #edd28c;border-radius:30px;background:linear-gradient(#194f3dee,#0a322ef5);box-shadow:0 4px 8px #10331866;color:#fff7cf;display:flex;align-items:center;gap:12px;white-space:nowrap;pointer-events:none;font-size:21px;letter-spacing:1px;z-index:3;animation:appear .2s}
 .festivalArena .modeName{display:none}
+.festivalArena .hand .homeGuard:not(.active){border-color:var(--theme-light);box-shadow:0 0 10px var(--theme-light)}
+.festivalArena .hand .homeGuard b{color:var(--theme-light)}
 .festivalSkill span{background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--theme-light) 42%,var(--theme-base)),var(--theme-base) 80%);border-color:var(--theme-light)}
 .eventMastery{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-block:12px;background:#082724b8;border-left:3px solid var(--event-a);border-radius:10px;font-size:.92em}
 .eventMastery strong{color:var(--event-a)}
 .eventMastery p{font-size:18px}
 .festivalReward{text-align:center;color:var(--gold)}
 @media (min-width:1100px) and (min-height:650px) and (orientation:landscape){
+ .storyPage .mobileQuickAction{display:none}
+ .storyPage .stages .stage{height:215px;gap:6px}
+ .storyPage .details{gap:10px;padding-block:25px}
+ .storyPage .details .lvlInfo{min-height:0;overflow-y:auto;scrollbar-width:thin}
+ .storyPage .details .fact{margin-block:10px}
+ .storyPage .details .bossInfo{margin-top:12px}
  .battleTop{top:10px;height:82px}
  .stageTag{height:84px}
  :is(.festivalArena,.withEvolution) .dock:after{left:1285px}
@@ -194,6 +202,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .split>section{display:flex;flex-direction:column}
 .chapter,.details,.challenge,.rosterGrid,.bestiary,.heroInfo{justify-content:space-between}
 .chapter{padding:34px}
+.chapterControls{display:contents}
 .chapter .round,.bestiary .round{width:55px;height:55px}
 .chapter .round svg,.bestiary .round svg{width:29px;height:29px}
 .stages,.rosterGrid,.mobGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}
@@ -205,6 +214,9 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .stage b{font-size:21px}
 .stage>div{display:flex}
 .details{text-align:center}
+.challengePayout{font-size:19px;gap:8px;flex-wrap:wrap}
+.challengePayout strong{margin-left:10px}
+.festivalAdvice .portrait{align-self:center}
 .details .lvlInfo{text-align:left}
 .details .gold{align-self:center;width:75%}
 .challenge{align-items:center;text-align:center;padding:48px 54px}
@@ -748,7 +760,12 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
     border:1px solid #ffe798;
     color:white;
   }
-  .chapter>.row:last-child { font-size:var(--caption-size) }
+  .chapter>.row:last-child,.stages small,.challengePayout { font-size:var(--caption-size) }
+  .difficulties button { padding-inline:3px }
+  .challengePayout { gap:4px }
+  .challengePayout strong { margin-left:0 }
+  .challengePayout .icon { --art:17px }
+  .festivalAdvice .portrait { --art:48px }
   .details .gold,.challenge>.gold,.challenge>.btn { width:100% }
   .challenge { padding:14px 12px }
   .challenge>.icon { --art:64px }
@@ -1074,6 +1091,14 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
     .split>section,.bestiary>section:first-child { gap:7px }
     .stages { gap:5px }
     .storyPage .chapter { gap:5px }
+    .chapterControls { display:flex; align-items:center; gap:7px }
+    .chapterControls .difficulties { flex:1; flex-wrap:nowrap }
+    .chapterControls .mobileQuickAction { width:auto; padding-inline:8px; gap:3px }
+    .chapterControls .mobileQuickAction .icon { --art:18px }
+    @container (max-width:300px) {
+      .chapterControls .mobileQuickAction :is(.icon,svg) { display:none }
+      .chapterControls .difficulties button { padding-inline:1px; font-size:12px }
+    }
     .stages .stage { padding:2px; gap:2px }
     .stages .stage>.icon,.stages .stage>.portrait { --art:clamp(28px,8dvh,45px) }
     .stage>div .icon { --art:13px }

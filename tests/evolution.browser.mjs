@@ -1,6 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {chooseBoon} from './draft.browser.mjs'
 
+const openingDrafts=10-1
+
 const bells=[
  ['蜜穗金铃',90,34,8,'琥珀蜜雨',4],
  ['莲心医铃',100,24,16,'满池春晖',3],
@@ -379,7 +381,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   if(finish){
    await click(button('部署芽弓手'));await point(2,0)
    await click(page.locator('.speed'));await click(page.locator('.speed'))
-   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   for(let i=0;i<openingDrafts;i++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
    assert.match(await report.innerText(),/芽弓手进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
@@ -400,7 +402,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    assert.equal(await energy(),'15')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
    await click(page.locator('.start'))
-   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   for(let i=0;i<openingDrafts;i++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
    assert.match(await report.innerText(),/日铃灵进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
@@ -418,7 +420,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    assert.equal(await energy(),'25')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
    await click(page.locator('.start'))
-   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   for(let i=0;i<openingDrafts;i++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
    assert.match(await report.innerText(),/岩木卫进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
@@ -436,7 +438,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    assert.equal(await energy(),'20')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
    await click(page.locator('.start'))
-   for(let i=0;i<4;i++){
+   for(let i=0;i<openingDrafts;i++){
     await chooseBoon(page,!touch)
     if(i===0){
      await page.waitForFunction(()=>Number(document.querySelector('.energy strong').innerText)>=95)
@@ -521,7 +523,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(page.locator('.speed'));await click(page.locator('.speed'))
   await click(page.locator('.start'))
   if(finish){
-   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   for(let i=0;i<openingDrafts;i++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
    assert.match(await report.innerText(),/泡沫使进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
@@ -578,6 +580,14 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  await click(page.locator('.switch').first())
  if(!touch)await click(page.locator('.switch').first())
  await click(button('关闭'))
+ // Only seed the historical kill counter. Two real 100-kill clears then
+ // produce the same role-specific draft stream on desktop and touch.
+ await page.evaluate(()=>{
+  const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
+  p.kills=586
+  localStorage.setItem(key,JSON.stringify(p))
+ })
+ await page.reload({waitUntil:'networkidle'})
  await click(button('守卫殿堂'))
  await click(page.locator('.rosterGrid .gcard').filter({hasText:guard}))
  const info=await page.locator('.skillInfo').innerText()
@@ -659,7 +669,7 @@ export async function exerciseLion(browser,url,touch=false){
    await deploy()
    await click(page.locator('.start'))
    if(shred){
-    assert.equal((await save()).kills,74)
+    assert.equal((await save()).kills,786)
     const offer=page.locator('.boon').filter({hasText:'日蚀'})
     await offer.waitFor({timeout:20000})
     assert.match(await offer.innerText(),/每次直击额外削去目标 60 点护盾/)
@@ -722,7 +732,7 @@ export async function exerciseLion(browser,url,touch=false){
     await keys('Escape')
    }
    await click(page.locator('.speed'));await click(page.locator('.speed'))
-   for(let j=0;j<3;j++)await chooseBoon(page,!touch)
+   for(let j=0;j<openingDrafts-1;j++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
    assert.match(await report.innerText(),/曦鬃狮进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
@@ -841,9 +851,9 @@ export async function exerciseMine(browser,url,touch=false){
    await preview(6,2)
    await buy(i)
    await fast();await click(page.locator('.start'))
-   await finish(4)
+   await finish(openingDrafts)
   }
-  assert.equal((await save()).kills,74)
+  assert.equal((await save()).kills,786)
   // The wave-one enemy is already past column 9. A base mine waits
   // there until wave two. Upgrade it during the actual intermission.
   await deploy(8)
@@ -859,7 +869,7 @@ export async function exerciseMine(browser,url,touch=false){
   await preview(8,4)
   await buy(2)
   await detail(8,2,4)
-  await fast();await finish(3)
+  await fast();await finish(openingDrafts-1)
   await deploy(2)
   await base(2,2)
   await preview(2,2)

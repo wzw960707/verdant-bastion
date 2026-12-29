@@ -1,19 +1,28 @@
-import {describe,expect,test} from 'vitest'
+import {setImmediate as yieldToRunner} from 'node:timers/promises'
+import {afterEach,describe,expect,test} from 'vitest'
 import {BOARD_COLS} from '../src/game/content'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
-import {badgeProgress,claim,fresh,grow,harvestXp,rollover,settle,tasks,upgrade} from '../src/game/profile'
+import {badgeProgress,buy,claim,equip,fresh,grow,harvestXp,rollover,settle,tasks,upgrade,type Profile} from '../src/game/profile'
 import {pickBoon,castMeteor,squadFor} from './battleActions'
+
+// Each case simulates hundreds of thousands of fixed steps synchronously.
+// Let the worker process pending result acknowledgements between cases.
+afterEach(async()=>{await yieldToRunner()})
 
 const positions:[number,number][]=[
  [0,0],[0,1],[0,2],[0,3],[0,4],[1,2],[1,0],[1,1],[1,3],[1,4],
  [2,2],[2,0],[2,1],[2,3],[2,4]
 ]
 
+const mixed=[0,1,3,4,5]
+const reinforced=[...mixed,2]
+const extendedPositions=positions.concat([3,4,5].flatMap(col=>[2,0,4,1,3].map((row):[number,number]=>[col,row])))
+
 function deployNext(b:Battle,columns?:number[]){
  for(const id of b.profile.team){
-  for(const [col,row] of positions){
+  for(const [col,row] of columns?extendedPositions:positions){
    if(columns&&columns[col]!==id)continue
    if(!b.at(col,row)&&b.deploy(id,col,row)==='')return true
   }
@@ -39,18 +48,19 @@ function tryMeteor(b:Battle){
  return true
 }
 
-type Controls={deployInterval:number;meteorInterval:number;columns?:number[];evolution?:EvolutionId}
+type Controls={deployInterval:number;meteorInterval:number;columns?:number[];evolution?:EvolutionId;develop?:boolean}
 const timings:Controls[]=[
  {deployInterval:.2,meteorInterval:20},
  {deployInterval:.8,meteorInterval:22}
 ]
 /** A deliberately conservative player model that only uses the normal UI actions. */
-function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInterval,meteorInterval,columns,evolution}=timings[0]){
+function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInterval,meteorInterval,columns,evolution,develop}=timings[0]){
  const b=new Battle(level,profile)
  const guard=evolution===undefined?undefined:evolutions[evolution].guard
- // The three original columns must stay intact. Add exactly one frontline
- // guard for a route that isn't part of the usual bow / bell / fox formation.
+ // Preserve the mixed columns while exercising a route outside the formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
+ // Give the lion a chance to charge before filling the field with chain lightning.
+ const openingColumns=guard===8?columns?.slice(0,3):columns
  // The lion costs 175 up front. Keep enough to replace one fox after
  // paying for the chosen route. Preserve all earlier formations' budgets.
  const budget=guard===8&&evolution?125+evolutions[evolution].cost:260
@@ -63,7 +73,12 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
     if(guard===7)deployed=deployMine(b)
     else for(const col of [6,5,4,3])if(!b.deploy(guard,col,2)){deployed=true;break}
    }
-   if(!deployed)deployNext(b,columns)
+   if(!deployed)deployNext(b,b.evolved?columns:openingColumns)
+   if(develop&&b.build.total>=2&&b.energy>=240){
+    const paths:EvolutionId[]=['thorn','nectar','bastion','sunfall','mist','arc']
+    const u=b.units.find(a=>!a.tree&&!a.evolution)
+    if(u&&b.evolve(u,paths[u.id]))throw Error('Cannot evolve '+u.id)
+   }
    nextDeploy=b.time+deployInterval
    if(evolution&&!b.evolved&&b.energy>=budget&&b.build.total){
     const unit=b.units.find(u=>u.id===guard&&!u.tree&&u.y===2)??b.units.find(u=>u.id===guard&&!u.tree)
@@ -79,11 +94,37 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  return b
 }
 
+// Spend only earned currency in the progression runs. Spread upgrades across
+// the squad and equip the free sun seal before buying additional relics.
+function prepare(p:Profile){
+ for(const id of p.team){
+  if(p.equipment[id]>=0)continue
+  const relic=id===1?1:id===2?2:0
+  if(p.relics[relic]||buy(p,'relic',relic))equip(p,id,relic)
+ }
+ for(let lv=1;lv<10;lv++)for(const id of p.team){
+  if(p.levels[id]===lv&&upgrade(p,id))p.talents[id]=1
+ }
+}
+
+// Independent route probes use the same loadout at a given chapter depth.
+function routeProfile(index:number,guard:number){
+ const p=squadFor(guard)
+ if(guard>=6){p.team[2]=guard;p.team[5]=5}
+ const level=Math.min(10,1+Math.floor((index+1)/5))
+ for(const id of p.team){
+  p.levels[id]=level
+  if(level>=2)p.talents[id]=1
+  if(level>=3)p.equipment[id]=id===1?1:id===2?2:0
+ }
+ return p
+}
+
 const participation=[
  // Each pair of expectations covers skipping quests, then claiming all available quests.
- {name:'light',every:3,visits:1,capDays:[null,22],badges:[0,1]},
- {name:'daily',every:1,visits:2,capDays:[14,8],badges:[3,4]},
- {name:'frequent',every:1,visits:48,capDays:[5,4],badges:[5,6]}
+ {name:'light',every:3,visits:1,capDays:[22,16],badges:[2,3],lastBadge:[28,28]},
+ {name:'daily',every:1,visits:2,capDays:[8,6],badges:[5,6],lastBadge:[30,29]},
+ {name:'frequent',every:1,visits:48,capDays:[5,4],badges:[6,6],lastBadge:[23,20]}
 ]
 
 function activeEconomy(days:number,plan:typeof participation[number],collectTasks=false){
@@ -105,8 +146,8 @@ function activeEconomy(days:number,plan:typeof participation[number],collectTask
   }
   earned.garden+=(p.harvest-beforeHarvest)*harvestXp
   applied.garden+=p.xp-beforeXp
-  for(const id of p.team)while(upgrade(p,id)){}
-  const battle=simulate(campaign[p.wins],p)
+  prepare(p)
+  const battle=simulate(campaign[p.wins],p,{...timings[0],columns:mixed})
   expect(battle.phase).toBe('won')
   const reward=settle(p,battle.result())!
   earned.battles+=65+battle.kills
@@ -140,7 +181,7 @@ describe('measured campaign and event balance',()=>{
 
  test.each(evolutionIds)('one %s evolution per stage in the mixed formation',evolution=>{
   const guard=evolutions[evolution].guard
-  const runs=campaign.map(level=>simulate(level,squadFor(guard),{...timings[0],columns:[0,1,3],evolution}))
+  const runs=campaign.map(level=>simulate(level,routeProfile(level.index,guard),{...timings[0],columns:mixed,evolution}))
   expect(runs).toHaveLength(48)
   console.info('evolution campaign',{evolution,ultimates:runs.reduce((n,b)=>n+b.ultimates,0),
    maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
@@ -153,40 +194,57 @@ describe('measured campaign and event balance',()=>{
    expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)
-   expect(b.time,b.level.key).toBeLessThanOrEqual(180)
+   expect(b.time,b.level.key).toBeLessThanOrEqual(b.total*32)
    expect(b.seen.has(b.level.boss),b.level.key).toBe(true)
   }
- },15000)
+ },60000)
 
- test.each(timings.flatMap(t=>[
-  {...t,formation:'team order'},
-  {...t,formation:'bow, sun and fire columns',columns:[0,1,3]}
- ]))('a fresh roster clears the campaign in $formation at $deployInterval s deployment and $meteorInterval s meteor intervals',timing=>{
-  const runs=campaign.map(level=>simulate(level,fresh(),timing))
-  console.info('campaign simulation',{
-   ...timing,
-   wins:runs.filter(b=>b.phase==='won').length,
-   escaped:runs.reduce((sum,b)=>sum+b.escaped,0),
-   maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
-   averageSeconds:(runs.reduce((sum,b)=>sum+b.time,0)/runs.length).toFixed(1)
-  })
-  for(const b of runs){
-   const stage=b.level.key
-   expect(b.phase,stage).toBe('won')
-   expect(b.escaped,stage).toBe(0)
-   expect(b.time,stage).toBeLessThanOrEqual(180)
-   // The pre-built tutorial can finish a few seconds under a minute.
-   if(b.level.index>0)expect(b.time,stage).toBeGreaterThanOrEqual(60)
-   expect(b.enemies,stage).toHaveLength(0)
-   expect(b.seen.has(b.level.boss),stage).toBe(true)
+ test.each(timings)('starter defences work through stage 5 but fail late at $deployInterval s deployment',timing=>{
+  for(const columns of [undefined,[0,1,3]]){
+   for(const level of [...campaign.slice(0,5),...campaign.slice(-8)]){
+    const b=simulate(level,fresh(),{...timing,columns})
+    expect(b.phase,level.key).toBe(level.index<5?'won':'lost')
+    if(level.index<5)expect(b.result().wave).toBe(10)
+   }
   }
+ },30000)
+
+ test.each(timings)('earned upgrades clear all 48 stages at $deployInterval s deployment',timing=>{
+  const p=fresh()
+  for(const level of campaign){
+   prepare(p)
+   const b=simulate(level,p,{...timing,columns:mixed})
+   const stage=level.key
+   expect(b.phase,stage).toBe('won')
+   expect(b.result().wave,stage).toBe(level.index<5?10:15)
+   expect(b.build.total,stage).toBe(b.total-1)
+   expect(b.time,stage).toBeLessThanOrEqual(b.total*32)
+   expect(b.time,stage).toBeGreaterThanOrEqual(60)
+   expect(b.enemies,stage).toHaveLength(0)
+   expect(b.seen.has(level.boss),stage).toBe(true)
+   expect(settle(p,b.result())?.first).toBe(true)
+   expect(p.coins).toBeGreaterThanOrEqual(0)
+  }
+  expect(p.stars.every(Boolean)).toBe(true)
   expect(new Set(campaign.map(l=>l.weather)).size).toBeGreaterThan(4)
   expect(new Set(campaign.map(l=>l.terrain)).size).toBeGreaterThan(4)
- },15000)
+ },60000)
 
- test('all 2028 daily seeds are completable with the same baseline roster',()=>{
+ test.each(['elite','abyss'] as const)('%s maps allow a developed formation to defeat wave 20',mode=>{
+  for(const index of [0,4,5,14,23,31,39,44,46,47]){
+   const level=makeLevel(mode,index)
+   const b=simulate(level,routeProfile(47,0),{...timings[0],columns:reinforced,develop:true})
+   expect(b.phase,level.key).toBe('won')
+   expect(b.build.total).toBe(19)
+   expect(b.evolved).toBeGreaterThan(0)
+   expect(b.seen.has(level.boss)).toBe(true)
+  }
+ },60000)
+
+ test('all 2028 daily seeds are completable with the same baseline roster',async()=>{
   const failures:string[]=[]
   for(let day=0;day<366;day++){
+   if(day&&day%30===0)await yieldToRunner()
    const date=new Date(2028,0,day+1),battle=simulate(makeLevel('daily',0,date))
    if(battle.phase!=='won')failures.push(date.toISOString().slice(0,10))
   }
@@ -235,7 +293,7 @@ describe('long-cycle economy',()=>{
    expect(applied.garden+applied.battles+applied.tasks).toBe(p.xp)
    expect(points).toBe(Math.min(13000,total-p.xp))
    expect(badges).toHaveLength(plan.badges[i])
-   if(capDay!==null)expect(badgeDays.at(-1)).toBeGreaterThanOrEqual(25)
+   expect(badgeDays.at(-1)).toBe(plan.lastBadge[i])
    expect(p.wins).toBe(30/plan.every)
    expect(p.harvest).toBe(plan.visits===48?3000:p.wins*plan.visits*3)
   }

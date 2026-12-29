@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
 import {Check,ChevronRight,Clock,Gift,Lock,Sparkles} from 'lucide-react'
 import {audio} from '../audio/sound'
-import {masteryGoal} from '../game/festival'
+import {festivalAdvice,masteryGoal} from '../game/festival'
 import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,skinNames,tasks,crops,grow} from '../game/profile'
 import {badgeProgress,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
-import {goods,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
+import {goods,guards,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
 import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop} from './common'
 import {festivalIcons} from '../art/festival'
@@ -170,6 +170,10 @@ export function EventCenter({p,play,update}:Actions){
    <div className="eventPoster"><div className="eventOrb"><Icon name={festivalIcons[event.id].action} size={102}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
    <p>{event.story}</p>
    <div className="eventMechanic"><Icon name={festivalIcons[event.id].action} size={48}/><div><b>{event.mechanicName}</b><p>{event.mechanicDesc}</p></div></div>
+   <div className="eventMechanic festivalAdvice"><Portrait id={event.guard} size={76}/><div>
+    <b>{guards[event.guard].name} · {p.team.includes(event.guard)?'已出战':p.levels[event.guard]?'可在守卫殿堂编队':'首通解锁'}</b>
+    <p>{festivalAdvice(event)}</p>
+   </div></div>
    <div className="eventFacts"><span><b>专属守卫</b>{p.eventGuards.includes(event.guard)?'已解锁':'首通解锁'}</span><span><b>特色敌人</b>{event.enemyIds.length} 种 + Boss</span><span><b>收藏状态</b>{completed?'已获得徽章':'未完成首通'}</span></div>
    <div className="eventEnemies"><b>活动敌潮</b>{[...event.enemyIds,event.boss].map((id,i)=><Portrait key={id} id={id} enemy size={i===3?104:82}/>)}</div>
    <div className="row eventActions"><button className="gold" onClick={()=>play(level)}><Icon name="swords"/>进入活动战场</button><span className="eventProgress"><Icon name={festivalIcons[event.id].currency} size={27}/>星章 {progress} / 3 · {tokens} {event.currency}</span></div>

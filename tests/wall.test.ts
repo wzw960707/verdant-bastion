@@ -253,7 +253,7 @@ test('each route survives a real draft and carries its charge through the four-s
    expect(u.evolution!.rounds).toBe(rounds)
    picks++
   }
-  expect(picks).toBe(4)
+  expect(picks).toBe(b.total-1)
   expect(b.phase).toBe('won')
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/(path==='bramble'?3:4)))
   expect(b.evolved).toBe(1)

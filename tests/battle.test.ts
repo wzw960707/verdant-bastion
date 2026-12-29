@@ -48,14 +48,39 @@ describe('fixed-step engine',()=>{
    expect(pursuitMultiplier({...makeLevel(mode),chapter:5})).toBe(1)
   }
  })
+ test('late waves raise health and attack, with separate challenge mitigation before shields',()=>{
+  const probe=(mode:'story'|'elite'|'abyss',index:number,last:boolean)=>{
+   const b=new Battle(makeLevel(mode,index),fresh())
+   if(last)b.wave=b.total-1
+   const e=b.spawn(mobId(0,0,1),0)
+   e.shield=10
+   b.hurt(e,100,0)
+   const damage=e.max-e.hp
+   b.hurt(e,10,0,true)
+   expect(e.hp).toBeCloseTo(e.max-damage-10)
+   return {damage,hp:e.max,atk:e.attack}
+  }
+  const first=probe('story',47,false),normal=probe('story',47,true)
+  expect(first.hp).toBeGreaterThan(probe('story',5,false).hp)
+  expect(normal.hp).toBeGreaterThan(first.hp*2)
+  expect(normal.atk).toBeGreaterThan(first.atk*2)
+  const elite=probe('elite',47,true),abyss=probe('abyss',47,true)
+  expect(normal.damage).toBeCloseTo(90)
+  expect(elite.damage).toBeCloseTo(72)
+  expect(abyss.damage).toBeCloseTo(60)
+  expect(elite.atk).toBeGreaterThan(normal.atk*1.5)
+  expect(abyss.atk).toBeGreaterThan(elite.atk)
+  expect(abyss.hp).toBeGreaterThan(elite.hp)
+  expect(elite.hp).toBeGreaterThan(normal.hp)
+ })
  test('real opening can be won without upgrades, items or debug actions',()=>{
  const b=new Battle(campaign[0],fresh())
  expect(b.deploy(0,2,0)).toBe('')
  b.start()
  while(b.active&&b.time<200){b.advance(1/30);pickBoon(b)}
  console.log('opening',b.phase,b.kills,b.time,b.hp)
- expect(b.phase).toBe('won');expect(b.wave).toBe(4)
- expect(b.kills).toBeGreaterThanOrEqual(30)
+ expect(b.phase).toBe('won');expect(b.result().wave).toBe(10)
+ expect(b.kills).toBeGreaterThanOrEqual(b.level.waves.flat().length)
  expect(b.time).toBeLessThan(180)
  })
  test('deployment rules and recovery do not mint free resources',()=>{

@@ -91,6 +91,8 @@ test('a single detonation does not catch new children from either direct or spla
 
 test('a real spore choice updates the live skill from two to four seconds and resets on restart',()=>{
  const p=squadFor(7)
+ // The prior kill count seeds the same third-run hand as in the browser.
+ p.kills=586
  for(let i=0;i<2;i++){
   const run=new Battle(campaign[0],p)
   run.start()
@@ -98,7 +100,7 @@ test('a real spore choice updates the live skill from two to four seconds and re
   expect(run.phase).toBe('won')
   expect(settle(p,run.result())).toBeTruthy()
  }
- expect(p.kills).toBe(74)
+ expect(p.kills).toBe(786)
  const b=new Battle(campaign[0],p)
  expect(b.deploy(7,2,2)).toBe('')
  b.start();b.advance(90)
@@ -235,7 +237,7 @@ for(const {id,cost,power} of routes){
    b.advance(.2)
    if(b.drafting){pickBoon(b);picks++}
   }
-  expect([b.phase,picks,b.escaped,b.placed,b.evolved,b.ultimates,u.casts]).toEqual(['won',4,0,1,1,1,1])
+  expect([b.phase,picks,b.escaped,b.placed,b.evolved,b.ultimates,u.casts]).toEqual(['won',b.total-1,0,1,1,1,1])
   expect([...b.evolutionCounts]).toEqual([[7,1]])
   expect(settle(p,b.result())).toBeTruthy()
   const save=JSON.stringify(p)

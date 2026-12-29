@@ -1,8 +1,8 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
-import {campaign,calendar,makeLevel,modeNames,label,type Mode} from '../game/levels'
-import {tasks} from '../game/profile'
+import {campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
+import {challengeBonus,tasks} from '../game/profile'
 import {havenArt} from '../art/haven'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,Portrait,type Actions,type Page} from './common'
@@ -59,22 +59,43 @@ export function Hub(a:Actions){
 function Story({p,play,next}:Actions&{next:number}){
  const [idx,setIdx]=useState(next),[ch,setCh]=useState(Math.floor(next/8))
  const details=useRef<HTMLElement>(null)
- const l=campaign[idx]
+ const [mode,setMode]=useState<CampaignMode>('story')
+ const l=makeLevel(mode,idx)
+ const bonus=isChallenge(mode)?challengeBonus[mode]:undefined
+ const cleared=campaign.filter(s=>p.cleared.includes(mode+'-'+s.index)).length
  function change(n:number){setCh(n);setIdx(n*8)}
  function chooseStage(index:number){setIdx(index);requestAnimationFrame(()=>details.current?.scrollIntoView({block:'start',behavior:'smooth'}))}
+ function entry(quick=false){
+  return <button className={'gold'+(quick?' mobileQuickAction':'')} disabled={idx>next} onClick={()=>play(l)}>
+   {idx>next?<><Lock/>{quick?'尚未解锁':'通关主线前一关解锁'}</>:<><Icon name="swords"/>{quick?'进入战场':bonus?'开始'+modeNames[mode]:'进入战场'}</>}
+  </button>
+ }
  return <div className="split storyPage">
  <section className="panel chapter">
  <div className="row between"><button className="round" aria-label="上一章" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button><h2>第 {ch+1} 章 · {chapters[ch][0]}</h2><button className="round" aria-label="下一章" disabled={ch===5} onClick={()=>change(ch+1)}><ArrowRight/></button></div>
- <button className="gold mobileQuickAction" disabled={idx>next} onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
+ <div className="chapterControls">
+ <div className="tabs difficulties" role="group" aria-label="关卡难度">
+  {campaignModes.map(m=><button key={m} aria-pressed={mode===m} className={mode===m?'active':''}
+   onClick={()=>setMode(m)}>{m==='story'?'普通':modeNames[m]}</button>)}
+ </div>
+ {entry(true)}
+ </div>
  <div className="stages">{campaign.slice(ch*8,ch*8+8).map((s,i)=>{
- const locked=s.index>next,stars=p.stars[s.index]
+ const locked=s.index>next,stars=p.stars[s.index],best=p.records[mode+'-'+s.index]
  return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>chooseStage(s.index)}>
  <span>{label(s)}</span>{i===7?<Portrait enemy id={s.boss} size={118}/>:<Icon name={(['seed','dew','sun','shield','moon','crystal','flag'] as const)[i]} size={94}/>}
- <b>{s.name}</b>{locked?<Lock size={26}/>:<div>{[0,1,2].map(n=><Icon key={n} size={29} name="star" className={n>=stars?'spent':''}/>)}</div>}</button>})}</div>
- <div className="row between"><span>战役进度　{p.stars.filter(Boolean).length} / 48</span><span className="row"><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / 144</span></div></section>
- <section ref={details} className="panel details"><h2>{label(l)}　{l.name}</h2><LevelInfo level={l}/>
+ <b>{s.name}</b>{locked?<Lock size={26}/>:bonus?<small>{best?best+' 分':'未通关'}</small>:<div>{[0,1,2].map(n=><Icon key={n} size={29} name="star" className={n>=stars?'spent':''}/>)}</div>}</button>})}</div>
+ <div className="row between">{bonus?<><span>{modeNames[mode]}　{cleared} / 48</span><span>最高分独立记录</span></>:
+ <><span>战役进度　{p.stars.filter(Boolean).length} / 48</span><span className="row"><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / 144</span></>}</div></section>
+ <section ref={details} className="panel details">
+ <h2>{label(l)}　{l.name}</h2>
+ <LevelInfo key={l.key} level={l}/>
  <div className="row center"><Icon name="flag"/> {l.waves.length} 波　{l.waves.flat().length} 名敌军</div>
- <button className="gold" disabled={idx>next} onClick={()=>play(makeLevel('story',idx))}>{idx>next?<><Lock/>通关前一关解锁</>:<><Icon name="swords"/>进入战场</>}</button>
+ {bonus&&<div className="row center challengePayout">
+  <span>{p.cleared.includes(l.key)?'最高分 '+p.records[l.key]:'首通未领取'}</span>
+  <strong>通关额外</strong><Icon name="coin"/>+{bonus.coins}<Icon name="crystal"/>+{bonus.gems}
+ </div>}
+ {entry()}
  </section>
  </div>
 }

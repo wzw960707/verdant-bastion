@@ -25,12 +25,36 @@ describe('procedural world',()=>{
  expect([...species].filter(i=>i<240)).toHaveLength(240)
  expect(units.every(s=>s.row>=0&&s.row<5&&s.at>=0&&monsters[s.id])).toBe(true)
  for(const l of campaign){
+ expect(l.waves).toHaveLength(l.index<5?10:15)
+ expect(l.waves.every(w=>w.length>0)).toBe(true)
+ expect(l.waves.slice(0,-1).flat().some(s=>monsters[s.id].boss)).toBe(false)
  expect(l.waves.at(-1)?.some(s=>s.id===l.boss)).toBe(true)
  expect(l.waves.every(w=>w.every((s,i)=>!i||s.at>=w[i-1].at))).toBe(true)
  expect(goals[l.goal]&&terrains[l.terrain]&&weathers[l.weather]&&mods[l.mod]).toBeTruthy()
  expect(new Set(l.tiles).size).toBe(l.terrain?6:0)
  expect(l.tiles.every(t=>t>=0&&t<45&&t!==20)).toBe(true)
  }
+ })
+ test('each campaign map has two denser 20-wave challenges on the same battlefield',()=>{
+  const keys=new Set<string>()
+  for(const base of campaign){
+   let previous=base
+   for(const mode of ['elite','abyss'] as const){
+    const l=makeLevel(mode,base.index)
+    const {index,name,chapter,weather,terrain,tiles,mod,boss,goal}=base
+    expect(l).toMatchObject({mode,index,name,chapter,weather,terrain,tiles,mod,boss,goal,key:mode+'-'+index})
+    keys.add(l.key)
+    expect(l.waves).toHaveLength(20)
+    expect(l.waves.flat().filter(s=>monsters[s.id].boss)).toEqual([expect.objectContaining({id:boss})])
+    expect(l.waves[19].some(s=>s.id===boss)).toBe(true)
+    expect(l.waves.every(w=>w.every((s,i)=>s.row>=0&&s.row<5&&s.at>=0&&(!i||s.at>=w[i-1].at)))).toBe(true)
+    expect(l.waves[19]).toEqual(waveFor(l,19))
+    expect(l.waves.flat().length).toBeGreaterThan(previous.waves.flat().length)
+    expect(l.scale).toBeGreaterThan(previous.scale)
+    previous=l
+   }
+  }
+  expect(keys.size).toBe(96)
  })
  test.each([2027,2028])('generates an entire year including leap days (%i)',y=>{
  const levels=Array.from({length:calendar(new Date(y,11,31)).ordinal},(_,i)=>makeLevel('daily',0,new Date(y,0,i+1)))

@@ -357,7 +357,7 @@ test('an opening clear records one paid foam evolution, freezes it at each draft
    pickBoon(b);picks++
   }
  }
- expect([b.phase,picks,b.escaped,b.placed,b.evolved]).toEqual(['won',4,0,1,1])
+ expect([b.phase,picks,b.escaped,b.placed,b.evolved]).toEqual(['won',b.total-1,0,1,1])
  expect(b.ultimates).toBeGreaterThan(0)
  expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/4))
  expect(settle(p,b.result())).toBeTruthy()
@@ -373,6 +373,8 @@ test('an opening clear records one paid foam evolution, freezes it at each draft
 
 test('a real remedy draft updates all three previews and the next heal without changing the profile',()=>{
  const p=squadFor(6)
+ // The prior kill count seeds the same third-run hand as in the browser.
+ p.kills=586
  // Two legal wins on the tutorial set the draft stream for the third run.
  for(let run=0;run<2;run++){
   const b=new Battle(campaign[0],p)

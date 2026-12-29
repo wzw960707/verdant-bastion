@@ -1,7 +1,7 @@
 import {describe,expect,test} from 'vitest'
 import {BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
-import {campaign} from '../src/game/levels'
-const result={run:'abc',won:true,level:campaign[0],wave:5,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
+import {campaign,makeLevel} from '../src/game/levels'
+const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
  const data=new Map<string,string>()
  return {getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}} as unknown as Storage
@@ -19,6 +19,40 @@ describe('progression and persistence',()=>{
  expect(p.daily).toEqual([64,2,14])
  expect(p.weekly).toEqual(p.daily)
  expect(decode(JSON.stringify(p))).toEqual(p)
+ })
+ test('challenge first clears, best scores and win bonuses survive saves without advancing the story or endless record',()=>{
+  const p=rollover(fresh()),storage=memory()
+  const play=(mode:'story'|'elite'|'abyss',won=true,kills=32)=>{
+   const level=makeLevel(mode,47)
+   const r={...result,level,run:mode+'-'+p.runs.length,won,kills,wave:level.waves.length}
+   const reward=settle(p,r)!
+   expect(settle(p,r)).toBeNull()
+   return reward
+  }
+  const lost=play('abyss',false)
+  expect(lost.coins).toBe(Math.floor(32*.9))
+  expect(lost.gems).toBe(0)
+  expect(p.records).toEqual({})
+  expect(p.cleared).toEqual([])
+  const elite=play('elite'),abyss=play('abyss')
+  expect(elite.first&&abyss.first).toBe(true)
+  expect(p.stars.every(n=>n===0)).toBe(true)
+  expect(p.best).toBe(0)
+  const normal=play('story')
+  expect(normal.first).toBe(true)
+  expect(elite.coins).toBeGreaterThan(normal.coins)
+  expect(abyss.coins).toBeGreaterThan(elite.coins)
+  expect(elite.gems).toBeGreaterThan(normal.gems)
+  expect(abyss.gems).toBeGreaterThan(elite.gems)
+  const replay=play('elite',true,1),improved=play('abyss',true,50)
+  expect(replay.first||improved.first).toBe(false)
+  expect(replay.coins).toBeLessThan(elite.coins)
+  save(p,storage)
+  const restored=load(storage).profile
+  expect(restored.records).toEqual({'story-47':normal.score,'elite-47':elite.score,'abyss-47':improved.score})
+  expect(restored.cleared).toEqual(['elite-47','abyss-47','story-47'])
+  expect(restored.stars[47]).toBe(3)
+  for(const key of ['elite-48','abyss-best','elite--1'])expect(()=>decode(JSON.stringify({...p,records:{[key]:100}}))).toThrow()
  })
  test('recovery uses a known-good backup and rejects malformed imports',()=>{
  const s=memory(),p=rollover(fresh())

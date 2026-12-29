@@ -5,9 +5,9 @@ import {type IconName,iconCanvas,elementIcons} from '../art/items'
 import type {EvolutionId} from '../game/evolution'
 import {sprite} from '../art/sprites'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,goals,monsterFor,chapters,eventById} from '../game/content'
-import {masteryGoal} from '../game/festival'
+import {festivalAdvice,masteryGoal} from '../game/festival'
 import type {Profile} from '../game/profile'
-import {campaignPattern,pursuitMultiplier,type Level} from '../game/levels'
+import {campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
 export type Page='home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export function Icon({name,size=34,className=''}:{name:IconName;size?:number;className?:string}){
@@ -76,10 +76,12 @@ export function battleText(text:string,portrait:boolean){
 
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
  const boss=monsterFor(l.boss),event=l.event&&eventById(l.event)
+ const challenge=isChallenge(l.mode)?challengeRules[l.mode]:undefined
  return <div className="lvlInfo">
  {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
+ {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配圣物、穿透与控制。</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
- {event&&<><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
+ {event&&<><p><strong>主场优势</strong>　{festivalAdvice(event)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
  <div className="fact"><Icon name="flag"/><strong>目标</strong>{goals[l.goal]}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
  <div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>

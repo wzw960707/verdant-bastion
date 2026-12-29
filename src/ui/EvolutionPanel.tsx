@@ -3,7 +3,7 @@ import type {CSSProperties} from 'react'
 import {choiceKeys} from './choiceKeys'
 import {Check} from 'lucide-react'
 import type {Battle,Unit} from '../game/battle'
-import {wallStatus,evolutions,evolutionAttack,pathsForUnit,type EvolutionId} from '../game/evolution'
+import {wallStatus,evolutions,evolutionAttack,evolutionDetails,pathsForUnit,type EvolutionId} from '../game/evolution'
 import {guards} from '../game/content'
 import {bellDew,bellHeal,lanceText,mineRadius,mineSplash,remedyRadius,volleySize,wallDefense,chainLimit} from '../game/skills'
 import {battleText,Icon,Pop,Portrait} from './common'
@@ -12,6 +12,7 @@ type Props={battle:Battle;view:BoardView;unit:Unit;selection?:EvolutionId;select
 
 export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,confirm}:Props){
  const {row,col}=view.grid(Math.floor(u.x),u.y)
+ const dewFactor=b.dewFactor(u.id)
  const current=u.evolution,paths=pathsForUnit(u),s=b.build.stacks
  if(!paths.length)return null
  const selected=current?.id??(selection&&paths.includes(selection)?selection:undefined)
@@ -31,7 +32,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
    </div>
    <div className="branches">
     {paths.map((id,i)=>{
-     const path=evolutions[id]
+     const path=evolutions[id],{passive,burst}=evolutionDetails(id,dewFactor)
      return <button key={id} className="branch" aria-pressed={selected===id}
       style={{'--accent':path.color} as CSSProperties} disabled={!!current}
       aria-keyshortcuts={String(i+1)} onClick={()=>select(id)}>
@@ -39,15 +40,15 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
        <Portrait id={u.id} size={124} form={id}/>
        <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{path.cost}</span></span>
       </span>
-      <span>{battleText(u.id===8?path.attack:evolutionAttack(id,s),view.portrait)}</span>
-      <span><b>被动</b>　{battleText(path.passive,view.portrait)}</span>
-      <span className="ultimate"><b>{path.ultimate} · {u.id===7?'引爆时':`每 ${path.period} ${u.id===1?'次产露':'轮'}`}</b>{battleText(path.burst,view.portrait)}</span>
+      <span>{battleText(u.id===8?path.attack:evolutionAttack(id,s,dewFactor),view.portrait)}</span>
+      <span><b>被动</b>　{battleText(passive,view.portrait)}</span>
+      <span className="ultimate"><b>{path.ultimate} · {u.id===7?'引爆时':`每 ${path.period} ${u.id===1?'次产露':'轮'}`}</b>{battleText(burst,view.portrait)}</span>
       {selected===id&&<Check className="boonCheck" aria-hidden="true"/>}
      </button>
     })}
    </div>
    <div className="draftFooter">
-    <div>{u.id===1?`原产露 ${bellDew(s)}、周围治疗 ${bellHeal(s)}。鸣响附潮或消耗森、雷印。`:
+    <div>{u.id===1?`原产露 ${bellDew(s)*dewFactor}、周围治疗 ${bellHeal(s)}。鸣响附潮或消耗森、雷印。`:
      u.id===2?wallDefense(s):
      u.id===3?`直击点燃 3 秒，每秒伤害 ${10+12*s.burn}。溅射威力 62%。`:
      u.id===4?'减速 48%，每第三轮击中已减速目标冻结 1 秒。':
