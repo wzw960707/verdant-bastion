@@ -1,10 +1,11 @@
+import {actRabbit,rabbitPaths} from './rabbit'
 import {actLion,lionPaths} from './lion'
 import {actMine,minePaths} from './mine'
 import {actHealer,foamPaths} from './foam'
 import type {Battle,Enemy,Unit} from './battle'
 import {actRanged,rangedAttack,rangedPaths} from './ranged'
 import {BOARD_ROWS} from './content'
-import {bellDew,bellHeal,lanceText,mineRoot,remedyHeal,volleySize,wallDefense} from './skills'
+import {bellDew,bellHeal,lanceText,mineRoot,remedyHeal,volleySize,wallDefense,windText} from './skills'
 import {near,chime} from './powers'
 import type {Build} from './boons'
 
@@ -79,6 +80,7 @@ export const evolutions={
  ...foamPaths,
  ...minePaths,
  ...lionPaths,
+ ...rabbitPaths,
 } as const
 export type EvolutionId=keyof typeof evolutions
 export const evolutionIds=Object.keys(evolutions) as EvolutionId[]
@@ -93,7 +95,7 @@ for(const id of evolutionIds){
  routes.get(guard)!.push(id)
 }
 export const escortHint='护送古树是保护目标，不能进化或回收'
-export const evolutionHint='请点高亮守卫，初始六人、泡沫使、赤伞菇和曦鬃狮均可进化'
+export const evolutionHint='请点高亮守卫，初始六人、泡沫使、赤伞菇、曦鬃狮和雪耳兔均可进化'
 type Candidate=Pick<Unit,'id'|'tree'> & Partial<Pick<Unit,'hp'>>
 export function canEvolve(value:number|Candidate){
  return typeof value==='number'?routes.has(value):canEvolveUnit(value)
@@ -116,6 +118,7 @@ export function actEvolution(b:Battle,u:Unit,form:Evolution,blind:boolean){
  case 'wind':case 'thorn':case 'moon':return actArcher(b,u,form,blind)
  case 'nectar':case 'lotus':case 'tide':return actBell(b,u)
  case 'bastion':case 'bramble':case 'root':return actWall(b,u,form)
+ case 'gale':case 'kite':case 'rime':return actRabbit(b,u,blind,id,ultimateReady(form))
  case 'royal':case 'pinion':case 'sunwheel':return actLion(b,u,blind,id,ultimateReady(form))
  case 'magma':case 'silk':case 'comet':return actMine(b,u,id)
  case 'pearl':case 'conch':case 'coral':return actHealer(b,u,blind,id,ultimateReady(form))
@@ -143,6 +146,7 @@ export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1){
  if(path.guard===6)return `主疗 ${remedyHeal(s,id)}。${path.attack}`
  if(path.guard===7)return `${path.attack}定身 ${mineRoot(s)} 秒。`
  if(path.guard===8)return path.attack+lanceText(s)
+ if(path.guard===9)return path.attack+windText(s,id)
  if(isRanged(id))return rangedAttack(id,s)
  return path.attack
 }

@@ -6,6 +6,13 @@ import {makeLevel} from '../src/game/levels'
 import {fresh,decode,settle} from '../src/game/profile'
 import {pickBoon,castMeteor,targetColumn} from './battleActions'
 
+// Use a starter attacker that fits the event. An owl in lanes 2 and 4
+// covers the whole board before we start filling the gaps.
+export function deployFestivalGuard(b:Battle){
+ const id=[0,3,5,4].find(id=>b.disaster.matches(id))!
+ for(let col=0;col<4;col++)for(const row of [1,3,2,0,4])if(!b.deploy(id,col,row))return
+}
+
 export function playFestival(i:number,p=fresh()){
  const event=eventDefinitions[i]
  const b=new Battle(makeLevel('event',i),p),f=b.festival!
@@ -46,7 +53,7 @@ export function playFestival(i:number,p=fresh()){
    }
   }
   recordMastery()
-  for(let k=0;k<15;k++)if(!b.deploy(0,Math.floor(k/5),k%5))break
+  deployFestivalGuard(b)
   if(!b.starCD&&living.length)castMeteor(b,living[0])
   b.advance(.5);pickBoon(b);b.effects.length=0
   recordMastery()

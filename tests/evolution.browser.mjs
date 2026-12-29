@@ -86,7 +86,7 @@ async function evolutionHarness(browser,touch){
  const button=name=>page.getByRole('button',{name,exact:true})
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
  const energy=()=>page.locator('.energy strong').innerText()
- const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮)进化$/})
+ const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔)进化$/})
  const cards=panel.locator('.branch'),confirm=panel.locator('.confirmEvolution')
  const tip=page.locator('.fieldTip')
  const keys=async(...list)=>{for(const key of list)await page.keyboard.press(key)}
@@ -571,6 +571,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
  }finally{await page.close()}
  await exerciseMine(browser,url,touch)
  await exerciseLion(browser,url,touch)
+ await exerciseRabbit(browser,url,touch)
 }
 
 async function recruit(h,url,touch,id,guard,routes,skill){
@@ -580,14 +581,16 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  await click(page.locator('.switch').first())
  if(!touch)await click(page.locator('.switch').first())
  await click(button('关闭'))
- // Only seed the historical kill counter. Two real 100-kill clears then
- // produce the same role-specific draft stream on desktop and touch.
- await page.evaluate(()=>{
-  const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
-  p.kills=586
-  localStorage.setItem(key,JSON.stringify(p))
- })
- await page.reload({waitUntil:'networkidle'})
+ // The mushroom fixture still checks a past profile's third clear. The
+ // lion and rabbit use a first-ever playthrough, from zero lifetime kills.
+ if(id===7){
+  await page.evaluate(()=>{
+   const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
+   p.kills=74
+   localStorage.setItem(key,JSON.stringify(p))
+  })
+  await page.reload({waitUntil:'networkidle'})
+ }else assert.equal((await save()).kills,0)
  await click(button('守卫殿堂'))
  await click(page.locator('.rosterGrid .gcard').filter({hasText:guard}))
  const info=await page.locator('.skillInfo').innerText()
@@ -609,41 +612,62 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  return paid
 }
 
-// A separate new profile earns the draft containing 日蚀 through two wins.
-// Never inject levels, dew, wave skips or choices into this UI scenario.
-export async function exerciseLion(browser,url,touch=false){
+export function exerciseLion(browser,url,touch=false){
+ return exerciseIncomeRecruit(browser,url,touch,8)
+}
+export function exerciseRabbit(browser,url,touch=false){
+ return exerciseIncomeRecruit(browser,url,touch,9)
+}
+
+// Both recruits can afford deployment in 1-1, but need combat income to
+// evolve. Use an independent new save and a real five-wave draft for each.
+async function exerciseIncomeRecruit(browser,url,touch,id){
+ const rabbit=id===9,guard=rabbit?'雪耳兔':'曦鬃狮',price=rabbit?125:175
+ const boon=rabbit?'飓风':'日蚀'
+ const skill=rabbit?/逆流.*半径 1.48 格.*溅射 62%/s:/穿云日矛.*穿透护盾与甲壳/s
  const h=await evolutionHarness(browser,touch)
  const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open}=h
- const hand=button('部署曦鬃狮'),feedback=page.locator('.toast')
- const routes=[
+ const hand=button('部署'+guard),feedback=page.locator('.toast')
+ const routes=rabbit?[
+  ['逐风弩兔',90,'穿林长风',3,'150%','推力提高 50%','溅射 100%'],
+  ['云鸢信兔',100,'巡天飞信',4,'邻行前敌','85%','2.2 格'],
+  ['霜铃月兔',95,'月下凝霜',3,'本行生命最高','定身 0.8 秒','定身 1.8 秒']
+ ]:[
   ['金戟战狮',110,'王戟破军',3,'前两敌','增伤 40%','200%'],
   ['流霞翼狮',105,'霞光万道',4,'65%','减速 1.2 秒','本行或邻行有敌时贯穿五行'],
   ['赤轮灵狮',95,'双曜焚天',3,'双向贯穿','点燃最近一敌 3 秒','定身 1.5 秒']
  ]
- function checkSkill(text,shred){
+ function checkSkill(text,boosted,route){
+  if(rabbit){
+   const amount=boosted?[1.914,1.276,.638]:[1.32,.88,.44]
+   assert(text.includes('击退 '+amount[route??1]+' 格'),text)
+   if(boosted)assert.match(text,/飓风 \+45%/)
+   else assert.doesNotMatch(text,/飓风/)
+   return
+  }
   assert(text.includes('穿透护盾与甲壳'),text)
-  if(shred)assert.match(text,/日蚀削盾 60 点/)
+  if(boosted)assert.match(text,/日蚀削盾 60 点/)
   else assert.doesNotMatch(text,/日蚀|削盾/)
  }
  async function deploy(){
   assert.equal(await energy(),'200')
   if(touch){await click(hand);await point(2,2)}
   else await keys('6','ArrowLeft','ArrowLeft','Enter')
-  assert.equal(await energy(),'25')
+  assert.equal(await energy(),String(200-price))
   checkSkill(await hand.getAttribute('aria-description'),false)
   await point(2,2)
   checkSkill(await feedback.innerText(),false)
   await checkReadout(page)
  }
- async function preview(shred){
-  await open(2,2,'曦鬃狮')
+ async function preview(boosted){
+  await open(2,2,guard)
   assert(await confirm.isDisabled())
-  assert.match(await panel.innerText(),/命中多敌只蓄力一次。无目标时保留蓄力/)
+  assert.match(await panel.innerText(),rabbit?/原半径 1.48 格，溅射 62%/:/命中多敌只蓄力一次。无目标时保留蓄力/)
   for(const [i,[name,cost,ultimate,period,attack,passive,burst]] of routes.entries()){
    const text=await cards.nth(i).innerText()
    for(const part of [name,String(cost),ultimate,'每 '+period+' 轮',attack,passive,burst])assert(text.includes(part),text)
   }
-  checkSkill(await panel.locator('.draftFooter').innerText(),shred)
+  checkSkill(await panel.locator('.draftFooter').innerText(),boosted)
   await checkPanel(panel)
  }
  async function select(i){
@@ -652,27 +676,37 @@ export async function exerciseLion(browser,url,touch=false){
   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
  }
  try{
-  const paid=await recruit(h,url,touch,8,'曦鬃狮',routes,/穿云日矛.*穿透护盾与甲壳/s)
+  const paid=await recruit(h,url,touch,id,guard,routes,skill)
   await deploy()
   await preview(false)
   for(const [i,[,cost]] of routes.entries()){
    await select(i)
-   assert.equal(await confirm.innerText(),'还差 '+(cost-25)+' 灵露')
+   assert.equal(await confirm.innerText(),'还差 '+(price+cost-200)+' 灵露')
    assert(await confirm.isDisabled())
    if(!touch)await keys('Enter')
-   assert.equal(await energy(),'25')
+   assert.equal(await energy(),String(200-price))
   }
   await click(button('关闭'))
   await click(button('回收'));await point(2,2)
   for(const [i,[name,cost,ultimate,period]] of routes.entries()){
-   const shred=i===2
+   const boosted=i===0
    await deploy()
    await click(page.locator('.start'))
-   if(shred){
-    assert.equal((await save()).kills,786)
-    const offer=page.locator('.boon').filter({hasText:'日蚀'})
-    await offer.waitFor({timeout:20000})
-    assert.match(await offer.innerText(),/每次直击额外削去目标 60 点护盾/)
+   if(boosted){
+    assert.equal((await save()).kills,0)
+    await click(page.locator('.speed'));await click(page.locator('.speed'))
+    for(const name of ['冰凿','重甲契约']){
+     const choice=page.locator('.boon').filter({hasText:name})
+     await choice.waitFor({timeout:25000})
+     await click(choice)
+     await click(page.locator('.confirmBoon'))
+     await page.locator('.draft').waitFor({state:'detached'})
+    }
+    await click(page.locator('.speed'))
+    const offer=page.locator('.boon').filter({hasText:boon})
+    await offer.waitFor({timeout:25000})
+    assert.match(await page.locator('.draftLead').innerText(),/第 3 波已守住/)
+    assert.match(await offer.innerText(),rabbit?/推力提高 45%/:/每次直击额外削去目标 60 点护盾/)
     await click(offer)
     checkSkill(await hand.getAttribute('aria-description'),false)
     await click(page.locator('.confirmBoon'))
@@ -687,10 +721,11 @@ export async function exerciseLion(browser,url,touch=false){
     await point(2,2)
     checkSkill(await feedback.innerText(),true)
    }else await chooseBoon(page,!touch)
-   // The first draft arrives before the bells pay out. Wait for real income.
+   // The lion may still need a bell payout after the first draft.
    await page.waitForFunction(cost=>Number(document.querySelector('.energy strong').textContent)>=cost,cost,{timeout:20000})
-   await preview(shred)
+   await preview(boosted)
    await select(i)
+   checkSkill(await panel.locator('.draftFooter').innerText(),boosted,i)
    const budget=Number(await panel.locator('.draftLead span').last().innerText())
    assert(budget>=cost)
    assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
@@ -699,8 +734,8 @@ export async function exerciseLion(browser,url,touch=false){
     await page.setViewportSize({width:375,height:667})
     await page.locator('.portraitBattle[inert]').waitFor()
     assert.match(await panel.innerText(),/第 7 行第 3 列/)
-    assert.match(await cards.nth(1).innerText(),/其他列敌人减速.*本列或邻列有敌时贯穿五列/s)
-    assert.match(await cards.nth(2).innerText(),/本列双向贯穿.*本列全体点燃/s)
+    assert.match(await cards.nth(1).innerText(),rabbit?/本列或邻列前敌/:/其他列敌人减速.*本列或邻列有敌时贯穿五列/s)
+    assert.match(await cards.nth(2).innerText(),rabbit?/锁定本列生命最高者/:/本列双向贯穿.*本列全体点燃/s)
     await checkPanel(panel)
     await page.setViewportSize({width:568,height:320})
     await page.locator('.arena:not(.portraitBattle)').waitFor()
@@ -716,10 +751,10 @@ export async function exerciseLion(browser,url,touch=false){
    assert(balance>=budget-cost&&balance<=budget-cost+5,JSON.stringify({budget,cost,balance}))
    await point(2,2)
    const info=await feedback.innerText()
-   checkSkill(info,shred)
+   checkSkill(info,boosted,i)
    assert(info.includes(name)&&info.includes(ultimate),info)
    await checkReadout(page)
-   await open(2,2,'曦鬃狮')
+   await open(2,2,guard)
    assert.equal(await panel.locator('.branch:disabled').count(),3)
    assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
    assert((await panel.innerText()).includes('蓄力 0 / '+period))
@@ -728,14 +763,14 @@ export async function exerciseLion(browser,url,touch=false){
    if(touch)await page.setViewportSize(viewport)
    else{
     await keys('r','ArrowLeft','ArrowLeft')
-    assert((await tip.innerText()).includes('返还 '+Math.floor((175+cost)*.6)+' 灵露'))
+    assert((await tip.innerText()).includes('返还 '+Math.floor((price+cost)*.6)+' 灵露'))
     await keys('Escape')
    }
    await click(page.locator('.speed'));await click(page.locator('.speed'))
-   for(let j=0;j<openingDrafts-1;j++)await chooseBoon(page,!touch)
+   for(let j=0;j<openingDrafts-(boosted?3:1);j++)await chooseBoon(page,!touch)
    const report=page.getByRole('dialog',{name:'守护成功'})
    await report.waitFor({timeout:30000})
-   assert.match(await report.innerText(),/曦鬃狮进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
+   assert.match(await report.innerText(),new RegExp(guard+'进化\\s+1 次\\s+终技发动\\s+[1-9]\\d* 次'))
    await click(button('再来一局'))
    await page.locator('.start').waitFor()
   }
@@ -746,7 +781,7 @@ export async function exerciseLion(browser,url,touch=false){
   assert.deepEqual(saved.team,paid.team)
   assert.equal(saved.wins,3)
   assert.deepEqual(errors,[])
-  console.log('Lion recruitment, three paid paths, real income, finishers, 日蚀 and restart passed',viewport)
+  console.log(guard,boon,'recruitment, three paid paths, real income, finishers and restart passed',viewport)
  }finally{await page.close()}
 }
 
@@ -853,7 +888,7 @@ export async function exerciseMine(browser,url,touch=false){
    await fast();await click(page.locator('.start'))
    await finish(openingDrafts)
   }
-  assert.equal((await save()).kills,786)
+  assert.equal((await save()).kills,274)
   // The wave-one enemy is already past column 9. A base mine waits
   // there until wave two. Upgrade it during the actual intermission.
   await deploy(8)
@@ -912,22 +947,23 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const recruitPrices=new Map([[6,100],[7,50],[8,175]])
+  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125]])
   const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
-  const clipped=[]
+  const rabbitShots=[],clipped=[]
   function checkEdges(guard,id){
    for(let frame=0;frame<=10;frame++){
     const source=sprite(guard,false,frame,false,id)
-    const w=guard===8?source.width:160
-    const pixels=guard===8?source.getContext('2d').getImageData(0,0,w,w).data:raster(id,frame)
+    const w=guard>=8?source.width:160
+    const pixels=guard>=8?source.getContext('2d').getImageData(0,0,w,w).data:raster(id,frame)
     let edge=0
     for(let i=0;i<w;i++)for(const p of [i,(w-1)*w+i,i*w,i*w+w-1]){
-     if(pixels[4*p+3]>(guard===8?40:160))edge++
+     if(pixels[4*p+3]>(guard>=8?40:160))edge++
     }
     if(edge>0)clipped.push([id??guard,frame,edge])
    }
   }
   checkEdges(8)
+  checkEdges(9)
   for(const id of evolutionIds){
    const guard=evolutions[id].guard
    if(!groups.has(guard))groups.set(guard,[raster(undefined,0,false,guard)])
@@ -938,8 +974,8 @@ export async function exerciseEvolutionFrames(page){
    masks.push(idle)
    poses.push([difference(idle,raster(id,1)),difference(idle,attack),difference(idle,raster(id,0,true)),
     difference(attack,cast),difference(cast,raster(id,8)),difference(raster(id,9),raster(id,10))])
-   // 1-2 has enough starting dew to preview all three lion upgrades.
-   const b=new Battle(campaign[guard===8?1:0],squadFor(guard))
+   // 1-2 also covers both expensive recruits without altering the budget.
+   const b=new Battle(campaign[guard>=8?1:0],squadFor(guard))
    const price=recruitPrices.get(guard),initial=b.energy
    if(price&&(b.at(2,2)||b.deploy(guard,2,2)||b.energy!==initial-price))throw Error('paid deployment failed '+id)
    const r=new Renderer(document.createElement('canvas'),b)
@@ -995,10 +1031,38 @@ export async function exerciseEvolutionFrames(page){
    }
    r.canvas.width=0;r.bg.width=0
   }
+  // Compare each live shot with a draw at the same instant, with just the
+  // projectile removed. The field stays upright in both orientations.
+  for(const id of ['gale','kite','rime'])for(const portrait of [false,true]){
+   const view=new BoardView(portrait)
+   const b=new Battle({...campaign[1],tiles:[],waves:[[{id:0,row:0,at:90}]]},squadFor(9))
+   b.enemies=[]
+   if(b.deploy(9,2,2))throw Error('rabbit deployment')
+   const u=b.at(2,2)
+   if(b.evolve(u,id))throw Error('rabbit evolution '+id)
+   const enemy=b.spawn(0,id==='kite'?0:2,8.5)
+   enemy.speed=0
+   const r=new Renderer(document.createElement('canvas'),b,view)
+   u.evolution.rounds=evolutions[id].period-1
+   b.start();b.advance(.5)
+   const shot=b.shots[0]
+   if(shot?.flight?.id!==id||!shot.flight.burst||shot.to!==enemy)throw Error('missing wind shot '+id)
+   const {x,y}=view.point(shot.x,shot.y)
+   const capture=()=>{
+    r.draw(0,null,null,false)
+    const scale=r.canvas.height/view.height
+    return r.c.getImageData((x-32)*scale,(y-49)*scale,64*scale,64*scale).data
+   }
+   const fired=capture()
+   if(difference(fired,capture()))throw Error('moving frozen projectile '+id)
+   b.shots.pop()
+   rabbitShots.push(difference(fired,capture()))
+   r.canvas.width=0;r.bg.width=0
+  }
   // Measure halfway along each lane, away from actors and HUD. An upright
   // sprite with a horizontal trail on a portrait board would fail this check.
   const lances=[]
-  for(const [guard,foreign] of [[3,8],[8,3]]){
+  for(const [guard,foreign] of [[3,8],[8,3],[9,8],[9,4],[17,9]]){
    const base=raster(undefined,0,false,guard)
    for(const id of evolutionIds.filter(id=>evolutions[id].guard===foreign))
     if(difference(base,raster(id,0,false,guard)))throw Error('foreign costume '+id+' on guard '+guard)
@@ -1061,9 +1125,9 @@ export async function exerciseEvolutionFrames(page){
   b.wallBlock(wall,1)
   const two=tile(wall)
   r.canvas.width=0;r.bg.width=0
-  return {shapes,poses,motion,foamShots,detonations,lances,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
+  return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,27)
+ assert.equal(data.poses.length,30)
  assert.equal(data.lances.length,8)
  // Indices 0–4 are front lanes. Index 5 is the rear of the centre lane.
  for(const {id,portrait,visible} of data.lances)
@@ -1074,6 +1138,8 @@ export async function exerciseEvolutionFrames(page){
   assert(Math.min(follow,gone)>300,'no visible detonation with particles off')
   assert.equal(cleared,0,'detonation remained after the animation ended')
  }
+ assert.equal(data.rabbitShots.length,6)
+ assert(Math.min(...data.rabbitShots)>150,'wind shots invisible without particles')
  assert.equal(data.foamShots.length,3)
  assert(Math.min(...data.foamShots)>100,'foam shots invisible without particles')
  assert.equal(data.escort,0,'tree highlighted as an eligible wall')

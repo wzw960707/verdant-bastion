@@ -5,7 +5,7 @@ const attackPenalty=45,dewPenalty=50,homeBonus=20
 export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
 export const festivalHome=`主场攻击 +${homeBonus}%`
 export function festivalAdvice(event:EventDefinition){
- return `推荐节日专属守卫 · ${guards[event.guard].name}${festivalHome}。其他节日守卫免削弱，${festivalPenalty}。`
+ return `推荐节日专属守卫 · ${guards[event.guard].name}${festivalHome}。其他节日守卫免节日惩罚，${festivalPenalty}。攻击倍率与元素契合度相乘。`
 }
 
 export type Cell={col:number;row:number}
@@ -89,7 +89,7 @@ export class Festival {
  }
  dewFactor(id:number){return guards[id].event?1:1-dewPenalty/100}
  guardHint(id:number){
-  return id===this.event.guard?festivalHome:guards[id].event?'节日专属 · 不受削弱':festivalPenalty
+  return id===this.event.guard?festivalHome:guards[id].event?'节日专属 · 免节日惩罚':festivalPenalty
  }
  constructor(readonly event:EventDefinition){
   this.kind=event.mechanic

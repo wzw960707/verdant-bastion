@@ -6,7 +6,7 @@ import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEve
 import {badgeProgress,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
 import {goods,guards,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
-import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop} from './common'
+import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop,ThemeInfo} from './common'
 import {festivalIcons} from '../art/festival'
 import {type IconName} from '../art/items'
 
@@ -169,6 +169,7 @@ export function EventCenter({p,play,update}:Actions){
   <section ref={detailRef} className="panel eventDetail">
    <div className="eventPoster"><div className="eventOrb"><Icon name={festivalIcons[event.id].action} size={102}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
    <p>{event.story}</p>
+   <ThemeInfo level={level}/>
    <div className="eventMechanic"><Icon name={festivalIcons[event.id].action} size={48}/><div><b>{event.mechanicName}</b><p>{event.mechanicDesc}</p></div></div>
    <div className="eventMechanic festivalAdvice"><Portrait id={event.guard} size={76}/><div>
     <b>{guards[event.guard].name} · {p.team.includes(event.guard)?'已出战':p.levels[event.guard]?'可在守卫殿堂编队':'首通解锁'}</b>

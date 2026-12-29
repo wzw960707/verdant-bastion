@@ -297,7 +297,7 @@ test('coral selects the first marked enemy, snapshots splash victims and does no
  expect(front.mark).toBe(-1)
  expect(side.shield).toBeCloseTo(20-u.atk*.6)
  expect([outside.hp,hidden.hp,back.hp]).toEqual([1000,1000,1000])
- main.id=mobId(6,1);main.hp=1
+ main.id=mobId(6,1);main.hp=u.atk/2
  act(true)
  expect(b.recycle(1,2)).toBe('')
  b.advance(.5)
@@ -348,7 +348,7 @@ test('an opening clear records one paid foam evolution, freezes it at each draft
  expect(b.evolve(u,'conch')).toBe('')
  b.start()
  let picks=0
- while(b.active&&b.time<180){
+ while(b.active&&b.time<b.total*32){
   b.advance(.2)
   if(b.drafting){
    const rounds=u.evolution!.rounds
@@ -374,14 +374,14 @@ test('an opening clear records one paid foam evolution, freezes it at each draft
 test('a real remedy draft updates all three previews and the next heal without changing the profile',()=>{
  const p=squadFor(6)
  // The prior kill count seeds the same third-run hand as in the browser.
- p.kills=586
+ p.kills=74
  // Two legal wins on the tutorial set the draft stream for the third run.
  for(let run=0;run<2;run++){
   const b=new Battle(campaign[0],p)
   expect(b.deploy(6,2,2)).toBe('')
   expect(b.evolve(b.at(2,2)!,'conch')).toBe('')
   b.start()
-  while(b.active&&b.time<180){b.advance(.2);pickBoon(b)}
+  while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
   expect(b.phase).toBe('won')
   expect(settle(p,b.result())).toBeTruthy()
  }
@@ -396,9 +396,11 @@ test('a real remedy draft updates all three previews and the next heal without c
  expect(b.skillText(6)).toContain('基础回复 97')
  for(const {id,heal} of routes)expect(evolutionAttack(id,b.build.stacks)).toContain('主疗 '+(heal+45))
  expect(b.evolve(u,'coral')).toBe('')
+ // The first fog hit is still ticking while the coral healer acts.
+ expect(u.poison).toBeGreaterThan(STEP)
  u.hp=20;u.timer=0
  b.advance(STEP)
- expect(u.hp).toBe(97)
+ expect(u.hp).toBeCloseTo(20-10*STEP+77)
  expect(p).toEqual(before)
  expect(new Battle(campaign[0],p).skillText(6)).toContain('基础回复 52')
 })

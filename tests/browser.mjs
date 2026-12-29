@@ -1,3 +1,4 @@
+import {exerciseDisasters} from './disaster.browser.mjs'
 import {boardGeometry,checkPortraitOpening} from './board.browser.mjs'
 import {chooseBoon,exerciseDraft,exerciseCompanions,exerciseEndlessDraft} from './draft.browser.mjs'
 import {exerciseEvolution,exerciseEvolutionFrames} from './evolution.browser.mjs'
@@ -934,6 +935,7 @@ try{
  const browser=await chromium.launch({headless:true})
  try{
   await exerciseSeasonRollover(browser)
+  await exerciseDisasters(browser,url)
   for(const touch of [false,true]){
    await exerciseSkillText(browser,url,touch)
    await exerciseEvolution(browser,url,touch)

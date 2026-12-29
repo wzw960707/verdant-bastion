@@ -240,7 +240,7 @@ test('each route survives a real draft and carries its charge through the four-s
   expect(b.deploy(0,2,0)).toBe('')
   b.start()
   let picks=0
-  while(b.active&&b.time<180){
+  while(b.active&&b.time<b.total*32){
    b.advance(.2)
    if(!b.drafting)continue
    const {rounds}=u.evolution!

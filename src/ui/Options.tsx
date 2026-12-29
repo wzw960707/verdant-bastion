@@ -2,6 +2,7 @@ import {useRef,useState} from 'react'
 import {Download,Upload,History,ArrowRight,ChevronRight,Volume2,Music2} from 'lucide-react'
 import {BACKUP,decode,type Profile} from '../game/profile'
 import type {Battle} from '../game/battle'
+import {offThemePercent,warningSeconds} from '../game/disaster'
 import {markSeconds,mineRoot,refundPercent,relayMultiplier} from '../game/skills'
 import {elements} from '../game/content'
 import {Icon,El,Pop,Portrait,type Actions} from './common'
@@ -46,8 +47,10 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="guideBody">
  {i===0?<><div className="row center guideArt"><Portrait id={1}/><Icon name="dew" size={66}/><ArrowRight/><Portrait id={0}/><Icon name="swords" size={72}/><Portrait id={64} enemy/></div>
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。你需要率领六位守卫，将它们安全送回家。</p>
- <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。日铃灵持续产出灵露，芽弓手守住一条战线，岩木卫挡在前方。试着在薄弱的战线补一位焰尾狐。</p>
- <p>点击已部署的守卫或敌人可以查看技能。初始六人、泡沫使、赤伞菇和曦鬃狮均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
+ <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。敌人所在格也能部署，但断层和已有守卫的格子不能放。日铃灵持续产出灵露，芽弓手守住一条战线，岩木卫挡在前方。</p>
+ <p><strong>留意灾害预警。</strong> 红框标记的格子将在 {warningSeconds} 秒后受袭，可提前回收守卫。点击天气查看灾害范围和效果。</p>
+ <p>点击已部署的守卫或敌人可以查看技能。初始六人、泡沫使、赤伞菇、曦鬃狮和雪耳兔均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
+ <p><strong>根据关卡情报选卡。</strong> 每关契合两种元素，其他元素仅保留 {offThemePercent}% 攻击力。卡面显示计入节日规则后的攻击比例，战场上的红色数字标出不契合的攻击守卫。可在家园的守卫殿堂替换出战阵容。</p>
  <p>沿箭头攻击基础倍率为 145%，逆向为 {s?.adapt?120:80}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
  <div className="fact"><Icon name="star"/>普通接力追加 {Math.round((relayMultiplier(s)-1)*100)}% 伤害，烬霜震爆可{s?.shatter?'清空护盾':'削盾'}并波及邻线。</div>
  <div className="fact"><Icon name="fire"/>把焰尾狐放上风眼、岩石或暗影遗迹，打出三种不同的火系反应。试试把霜翼龙放上风眼。</div>

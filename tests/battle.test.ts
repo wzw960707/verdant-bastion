@@ -77,7 +77,10 @@ describe('fixed-step engine',()=>{
  const b=new Battle(campaign[0],fresh())
  expect(b.deploy(0,2,0)).toBe('')
  b.start()
- while(b.active&&b.time<200){b.advance(1/30);pickBoon(b)}
+ while(b.active&&b.time<200){
+  if(b.wave&&b.energy>=b.cost(3))for(const row of [3,2,1,0,4])if(!b.deploy(3,3,row))break
+  b.advance(STEP);pickBoon(b)
+ }
  console.log('opening',b.phase,b.kills,b.time,b.hp)
  expect(b.phase).toBe('won');expect(b.result().wave).toBe(10)
  expect(b.kills).toBeGreaterThanOrEqual(b.level.waves.flat().length)
@@ -86,7 +89,11 @@ describe('fixed-step engine',()=>{
  test('deployment rules and recovery do not mint free resources',()=>{
  const b=new Battle(campaign[0],fresh())
  expect(b.recycle(1,0)).toBe('');expect(b.energy).toBe(200)
- expect(b.deploy(2,7,0)).not.toBe('')
+ expect(b.deploy(2,7,0)).toBe('')
+ expect(b.energy).toBe(100)
+ expect(b.deploy(0,7,0)).toBe('此处已有守卫')
+ expect(b.recycle(7,0)).toBe('')
+ expect(b.energy).toBe(200)
  expect(b.deploy(0,-1,1)).not.toBe('')
  expect(b.deploy(0,1,0)).toBe('');expect(b.deploy(0,1,0)).not.toBe('')
  b.recycle(1,0);expect(b.energy).toBe(200)

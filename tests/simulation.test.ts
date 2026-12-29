@@ -16,13 +16,17 @@ const positions:[number,number][]=[
  [2,2],[2,0],[2,1],[2,3],[2,4]
 ]
 
-const mixed=[0,1,3,4,5]
-const reinforced=[...mixed,2]
+// Keep all five elements for evolution and pursuit. Lead with a matching
+// attacker instead of spending the initial budget on off-theme bows.
+const byChapter=[[0,1,3,4,5],[5,1,0,3,4],[3,1,0,4,5],[4,1,3,0,5],[0,1,5,4,3],[5,1,3,4,0]]
 const extendedPositions=positions.concat([3,4,5].flatMap(col=>[2,0,4,1,3].map((row):[number,number]=>[col,row])))
 
 function deployNext(b:Battle,columns?:number[]){
- for(const id of b.profile.team){
+ const order=columns??[0,5,4,3].filter(id=>b.disaster.matches(id))
+ for(const id of order){
   for(const [col,row] of columns?extendedPositions:positions){
+   // Two chain casters on the second and fourth lanes cover all five.
+   if(id===5&&col===0&&row%2===0&&(!b.at(0,1)||!b.at(0,3)))continue
    if(columns&&columns[col]!==id)continue
    if(!b.at(col,row)&&b.deploy(id,col,row)==='')return true
   }
@@ -59,11 +63,12 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  const guard=evolution===undefined?undefined:evolutions[evolution].guard
  // Preserve the mixed columns while exercising a route outside the formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
- // Give the lion a chance to charge before filling the field with chain lightning.
- const openingColumns=guard===8?columns?.slice(0,3):columns
- // The lion costs 175 up front. Keep enough to replace one fox after
- // paying for the chosen route. Preserve all earlier formations' budgets.
- const budget=guard===8&&evolution?125+evolutions[evolution].cost:260
+ // Give the lion and rabbit a chance to charge before filling the field with chain lightning.
+ const chargeEarly=guard===8||guard===9
+ const openingColumns=chargeEarly?columns?.slice(0,3):columns
+ // Hold enough for one replacement fox after the upgrade.
+ // Preserve all earlier formations' budgets.
+ const budget=chargeEarly&&evolution?125+evolutions[evolution].cost:260
  let nextDeploy=0,nextMeteor=0
  b.start()
  while(b.active&&b.time<900){
@@ -147,7 +152,8 @@ function activeEconomy(days:number,plan:typeof participation[number],collectTask
   earned.garden+=(p.harvest-beforeHarvest)*harvestXp
   applied.garden+=p.xp-beforeXp
   prepare(p)
-  const battle=simulate(campaign[p.wins],p,{...timings[0],columns:mixed})
+  const level=campaign[p.wins]
+  const battle=simulate(level,p,{...timings[0],columns:byChapter[level.chapter]})
   expect(battle.phase).toBe('won')
   const reward=settle(p,battle.result())!
   earned.battles+=65+battle.kills
@@ -181,7 +187,7 @@ describe('measured campaign and event balance',()=>{
 
  test.each(evolutionIds)('one %s evolution per stage in the mixed formation',evolution=>{
   const guard=evolutions[evolution].guard
-  const runs=campaign.map(level=>simulate(level,routeProfile(level.index,guard),{...timings[0],columns:mixed,evolution}))
+  const runs=campaign.map(level=>simulate(level,routeProfile(level.index,guard),{...timings[0],columns:byChapter[level.chapter],evolution}))
   expect(runs).toHaveLength(48)
   console.info('evolution campaign',{evolution,ultimates:runs.reduce((n,b)=>n+b.ultimates,0),
    maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
@@ -190,7 +196,7 @@ describe('measured campaign and event balance',()=>{
   for(const b of runs){
    expect(b.evolved,b.level.key).toBe(1)
    if(guard===7)expect(b.ultimates,b.level.key).toBe(1)
-   if(guard===8)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
+   if(guard===8||guard===9)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
    expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)
@@ -199,21 +205,30 @@ describe('measured campaign and event balance',()=>{
   }
  },60000)
 
- test.each(timings)('starter defences work through stage 5 but fail late at $deployInterval s deployment',timing=>{
-  for(const columns of [undefined,[0,1,3]]){
-   for(const level of [...campaign.slice(0,5),...campaign.slice(-8)]){
-    const b=simulate(level,fresh(),{...timing,columns})
-    expect(b.phase,level.key).toBe(level.index<5?'won':'lost')
-    if(level.index<5)expect(b.result().wave).toBe(10)
-   }
+ // Compare fixed and theme-aware level-one controls across all 48 maps, including
+ // the intended late defeats after the switch to 10/15-wave campaigns.
+ test.each(timings.flatMap(t=>[
+  {...t,formation:'theme-matched attackers'},
+  {...t,formation:'bow, sun and fire columns',columns:[0,1,3]}
+ ]))('starter defences in $formation at $deployInterval s deployment',timing=>{
+  const runs=campaign.map(level=>simulate(level,fresh(),timing))
+  expect(runs).toHaveLength(48)
+  for(const b of runs){
+   expect(b.finished,b.level.key).toBe(true)
+   if(b.level.index<5){
+    expect(b.phase,b.level.key).toBe('won')
+    expect(b.result().wave,b.level.key).toBe(10)
+   }else if(b.level.index>=40)expect(b.phase,b.level.key).toBe('lost')
   }
- },30000)
+  console.info('starter control',{formation:timing.formation,deploy:timing.deployInterval,
+   wins:runs.filter(b=>b.phase==='won').length,escaped:runs.reduce((n,b)=>n+b.escaped,0)})
+ },60000)
 
  test.each(timings)('earned upgrades clear all 48 stages at $deployInterval s deployment',timing=>{
   const p=fresh()
   for(const level of campaign){
    prepare(p)
-   const b=simulate(level,p,{...timing,columns:mixed})
+   const b=simulate(level,p,{...timing,columns:byChapter[level.chapter]})
    const stage=level.key
    expect(b.phase,stage).toBe('won')
    expect(b.result().wave,stage).toBe(level.index<5?10:15)
@@ -233,7 +248,7 @@ describe('measured campaign and event balance',()=>{
  test.each(['elite','abyss'] as const)('%s maps allow a developed formation to defeat wave 20',mode=>{
   for(const index of [0,4,5,14,23,31,39,44,46,47]){
    const level=makeLevel(mode,index)
-   const b=simulate(level,routeProfile(47,0),{...timings[0],columns:reinforced,develop:true})
+   const b=simulate(level,routeProfile(47,0),{...timings[0],columns:[...byChapter[level.chapter],2],develop:true})
    expect(b.phase,level.key).toBe('won')
    expect(b.build.total).toBe(19)
    expect(b.evolved).toBeGreaterThan(0)

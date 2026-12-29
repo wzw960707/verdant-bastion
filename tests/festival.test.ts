@@ -1,5 +1,5 @@
 import {describe,expect,test} from 'vitest'
-import {playFestival} from './festivalScenario'
+import {playFestival,deployFestivalGuard} from './festivalScenario'
 import {pickBoon,castMeteor} from './battleActions'
 import {Battle,STEP} from '../src/game/battle'
 import {eventDefinitions,type EventMechanic} from '../src/game/content'
@@ -30,13 +30,14 @@ describe('player-directed festival mechanics',()=>{
   for(const [row,id,factor] of [[0,0,.55],[1,home,1.2],[2,guest,1],[3,1,1]]){
    expect(b.deploy(id,0,row)).toBe('')
    const u=b.at(0,row)!,base=stats(p,id)
-   expect(u.atk).toBeCloseTo(base.atk*factor)
+   const element=b.disaster.matches(id)?1:.1
+   expect(u.atk).toBeCloseTo(base.atk*factor*element)
    expect(u.max).toBe(base.hp)
    expect(u.cd).toBe(base.cd)
   }
   expect(b.skillText(0)).toContain('攻击 -45%')
   expect(b.skillText(home)).toContain('主场攻击 +20%')
-  expect(b.skillText(guest)).toContain('不受削弱')
+  expect(b.skillText(guest)).toContain('免节日惩罚')
   expect(b.skillText(1)).toContain('产露 12')
   const energy=b.energy
   b.at(0,3)!.timer=0;b.start();b.advance(STEP)
@@ -191,9 +192,8 @@ describe('player-directed festival mechanics',()=>{
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
-  // With weaker opening fire, an ice shield can be hit in the first wave.
-  if(run.kind==='ice')expect(run.masteryWave).toBe(1)
-  else expect(run.masteryWave).toBeGreaterThan(1)
+  // With a matched damage dealer, the first shield hit is in wave two.
+  expect(run.masteryWave).toBe(run.kind==='harvest'?3:2)
   expect(run.tokens).toBe(107)
   expect(run.hp).toBe(5)
  })
@@ -252,11 +252,11 @@ describe('archive progression and rule stability',()=>{
   expect(settle(p,win)?.mastery).toBe(true)
   expect(settle(decode(JSON.stringify(p)),{...win,run:'replay'})?.mastery).toBe(false)
  })
- test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with the starter bow alone',(_,i)=>{
+ test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with theme-matched starters and no festival skills',(_,i)=>{
   const profile=fresh(),b=new Battle(makeLevel('event',i),profile)
   b.start()
   while(b.active&&b.time<480){
-   for(let k=0;k<15;k++)if(!b.deploy(0,Math.floor(k/5),k%5))break
+   deployFestivalGuard(b)
    if(!b.starCD&&b.enemies.length)castMeteor(b,b.enemies.reduce((a,z)=>a.x<z.x?a:z))
    b.advance(.5);pickBoon(b);b.effects.length=0
   }

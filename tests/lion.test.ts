@@ -4,7 +4,7 @@ import {guards,mobId} from '../src/game/content'
 import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
-import {pickBoon,squadFor} from './battleActions'
+import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
 
 // Keep the next spawn pending. All targets share the lion's element and
 // cannot walk, so any loss of HP or shield comes from the actual action.
@@ -99,16 +99,16 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
 function eclipseOffer(){
  const p=squadFor(8)
  // The prior kill count seeds the same third-run hand as in the browser.
- p.kills=586
+ p.kills=74
  for(let i=0;i<2;i++){
   const run=new Battle(campaign[0],p)
   expect(run.deploy(8,2,2)).toBe('')
   run.start()
-  while(run.active&&run.time<180){run.advance(.2);pickBoon(run)}
+  while(run.active&&run.time<run.total*32){run.advance(.2);pickBoon(run)}
   expect(run.phase).toBe('won')
   expect(settle(p,run.result())).toBeTruthy()
  }
- expect(p.kills).toBe(786)
+ expect(p.kills).toBe(274)
  const b=new Battle(campaign[0],p)
  expect(b.deploy(8,2,2)).toBe('')
  b.start();b.advance(90)
@@ -129,10 +129,11 @@ test('choosing 日蚀 strips 60 per hit without reducing the damage dealt throug
  for(const a of b.units)if(a!==u)a.timer=5
  const e=b.spawn(mobId(2,2),2,5)
  e.shield=110;e.hp=e.max=1000
- while(u.casts<2&&b.breakTime>0)b.advance(STEP)
- expect([u.casts,e.hp,e.shield]).toEqual([2,956,50])
+ const nextCast=u.casts+1
+ while(u.casts<nextCast&&b.breakTime>0)b.advance(STEP)
+ expect([u.casts,e.hp,e.shield]).toEqual([nextCast,956,50])
  expect(b.skillText(8)).toContain('日蚀削盾 60')
- expect(guards[8].desc).toBe(initial)
+ expect(initial).toBe(b.elementHint(8)+' · '+guards[8].desc)
  expect(new Battle(campaign[0],p).skillText(8)).toBe(initial)
 })
 
@@ -203,7 +204,7 @@ for(const {id,cost,period,power,finisher} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect([u.casts,b.ultimates,form.rounds]).toEqual([1,1,period])
-  expect(u.atk).toBeCloseTo(44*.55)
+  expect(u.atk).toBeCloseTo(44*.55*.1)
   expect(limit.hp).toBeCloseTo(1000-u.atk*finisher-(id==='sunwheel'?10*STEP:0))
   for(const e of [far,hidden,outside])expect(e.hp).toBe(1000)
   // 引月 reveals the hidden target as well as restoring vision. Remove
@@ -296,7 +297,7 @@ for(const {id,cost,period,power,finisher} of routes){
   expect(b.energy).toBe(25)
   b.start()
   let picks=0
-  while(b.active&&b.time<180){
+  while(b.active&&b.time<b.total*32){
    b.advance(.2)
    if(b.drafting){picks++;pickBoon(b)}
    if(!b.evolved&&b.energy>=cost)expect(b.evolve(u,id)).toBe('')
@@ -465,4 +466,26 @@ test('a core killing a frost-marked splitter cannot add its children to the same
 test('the winged ultimate describes its actual trigger and the wheel pins its own lane',()=>{
  expect(evolutions.pinion.burst).toContain('本行或邻行')
  expect(evolutions.sunwheel.burst).toContain('本行')
+})
+
+test('a new recruit earns 日蚀 in the first ten-wave battle and finishes with the halberd',()=>{
+ const p=squadFor(8),b=new Battle(campaign[0],p)
+ expect(b.deploy(8,2,2)).toBe('')
+ const u=b.at(2,2)!
+ b.start()
+ chooseOpeningPath(b)
+ expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,2,2,true])
+ const choice=b.build.choices.find(c=>c.id==='lance')!
+ expect(choice.card.name).toBe('日蚀')
+ expect(b.chooseBoon(choice)).toBe(true)
+ expect(b.evolve(u,'royal')).toBe('')
+ const form=u.evolution!
+ expect(evolutionText(form,b.build.stacks)).toContain('日蚀削盾 60 点')
+ while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
+ expect([b.phase,b.escaped,b.build.total,b.evolved]).toEqual(['won',0,9,1])
+ expect(b.ultimates).toBeGreaterThan(0)
+ expect(b.ultimates).toBe(Math.floor(form.rounds/3))
+ expect(settle(p,b.result())).toBeTruthy()
+ expect(p.kills).toBe(100)
+ expect(new Battle(campaign[0],p).skillText(8)).not.toContain('日蚀')
 })

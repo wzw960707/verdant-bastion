@@ -12,7 +12,7 @@ function opening(kills:number){
  return b
 }
 
-for(const [kills,id] of [[26,'volley'],[14,'pollen'],[9,'rebate']] as const){
+for(const [kills,id] of [[218,'volley'],[14,'pollen'],[71,'rebate']] as const){
  test(id+' descriptions agree with the real hand and action, and reset on restart',()=>{
   const b=opening(kills)
   b.start()

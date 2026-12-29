@@ -1,3 +1,5 @@
+import {isRabbit} from '../game/rabbit'
+import {rabbitShot} from './rabbit'
 import {drawLance,type LanceTrail} from './lion'
 import type {MineId} from '../game/mine'
 import {drawDetonation} from './mine'
@@ -6,6 +8,7 @@ import {foamShot} from './foam'
 import {canEvolveUnit,evolutions,ultimateReady,type Evolution} from '../game/evolution'
 import {drawSpirits} from './spirits'
 import {environmentGround,environmentMarkers} from './environment'
+import {disasterMarkers} from './disaster'
 import {type Battle,type Effect} from '../game/battle'
 import {clamp,colors,guards,monsterFor,rng} from '../game/content'
 import {harvestYield,lanternCenter,type Cell} from '../game/festival'
@@ -279,7 +282,7 @@ export class Renderer{
  }
  if(hover&&select!==null&&select!=='event'&&select!=='evolve'&&b.playable){
  const x=worldX(hover.col),y=T+hover.row*CH
- const ok=typeof select!=='number'||!b.at(hover.col,hover.row)&&b.tile(hover.col,hover.row)!==2&&b.energy>=b.cost(select,hover.col,hover.row)&&!b.enemies.some(e=>e.y===hover.row&&Math.abs(e.x-hover.col-.5)<.54)
+ const ok=typeof select!=='number'||typeof b.deploymentQuote(select,hover.col,hover.row)==='number'
  const tint=select==='rain'||!ok?'#ff8e47':'#fff8ae'
  if(select!=='rain')box(L,y,CW*9,CH,13,tint+'38')
  const offset=select==='rain'?1:0
@@ -287,12 +290,6 @@ export class Renderer{
  preview=ok
  }
  c.restore()
- if(preview&&hover&&typeof select==='number'){
-  const center=view.point(hover.col+.5,hover.row)
-  c.globalAlpha=.65
-  c.drawImage(sprite(select),center.x-62,center.y-69,124,124)
-  c.globalAlpha=1
- }
  // These short poses are independent of particles and cannot keep an
  // exploded guard targetable. Draw behind live units and their status bars.
  for(const e of b.effects){
@@ -315,6 +312,13 @@ export class Renderer{
   drawDetonation(c,id,sprite(7,false,frame,false,id),evolutions[id].color,x,y,tx,ty,progress)
  }
  const actors=[...b.units,...b.enemies]
+ // A new defender can share the exact centre of a cell with an enemy.
+ // Split their silhouettes without moving either collision point.
+ const crowded=new Set<number>()
+ for(const e of b.enemies){
+  const u=b.at(Math.floor(e.x),e.y)
+  if(u&&Math.abs(e.x-u.x)<.35){crowded.add(u.uid);crowded.add(e.uid)}
+ }
  // Paint far actors first, so the near side of a melee stays in front.
  actors.sort(portrait?(a,b)=>b.x-a.x:(a,b)=>a.y-b.y)
  for(const a of actors){
@@ -326,7 +330,7 @@ export class Renderer{
  const size=m?m.boss?(festival?176+stage*6:168):'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:festival?125:119
  const pace=festival?(enemy?5.4+stage*.6:3.6)+(a.id%4)*.25:4
  const walk=Math.sin(t*(festival?pace*Math.PI/2:enemy?6:3)+seed),sway=rich?walk:0
- const center=view.point(a.x,a.y),base=center.y+43,x=center.x
+ const center=view.point(a.x,a.y),base=center.y+43,x=center.x+(crowded.has(a.uid)?enemy?20:-20:0)
  const y=base-(flying?22:0)-sway*(flying?7:enemy?3:2)
  const action=a.action>0
  const form=!enemy?a.evolution:undefined
@@ -407,6 +411,12 @@ export class Renderer{
  if(festival&&m?.boss)for(const threshold of [.34,.68])box(x+w*(threshold-.5)-1,top,2,6,1,'#fff5c1')
  }
  }
+ if(preview&&hover&&typeof select==='number'){
+  const center=view.point(hover.col+.5,hover.row)
+  c.globalAlpha=.7
+  c.drawImage(sprite(select),center.x-62,center.y-69,124,124)
+  c.globalAlpha=1
+ }
  for(const s of b.shots){
  const origin=view.point(s.x,s.y),target=view.point(s.to.x,s.to.y)
  const angle=Math.atan2(target.y-origin.y,target.x-origin.x)
@@ -415,7 +425,8 @@ export class Renderer{
   const {id,burst}=s.flight
   move(x,y,angle,()=>{
    if(rich)glow(0,0,burst?32:22,color+'b0')
-   if(isFoam(id))foamShot(brush,id,color)
+   if(isRabbit(id))rabbitShot(brush,id,color)
+   else if(isFoam(id))foamShot(brush,id,color)
    else if(id==='aurora'||id==='mist'){
     line('M-24 -5L-8 -2M-24 5L-8 2',color,3)
     line('M-9 0L0 -8L13 0L0 8Z','#1a3f61',6)
@@ -455,6 +466,7 @@ export class Renderer{
  }
  environmentMarkers(c,b,view)
  if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0,view)
+ disasterMarkers(c,b,view,rich)
  return fx
  }
 }

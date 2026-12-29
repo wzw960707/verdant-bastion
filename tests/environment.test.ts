@@ -232,7 +232,9 @@ describe('changing ground, paths and weather',()=>{
   b.advance(STEP)
   const before=u.timer
   b.advance(1)
-  expect(before-u.timer).toBeCloseTo(chapter===0?.8:chapter===4?1.25:1)
+  // The spring and the surge activate together. Its slow affects the guard, not the spring.
+  expect(before-u.timer).toBeCloseTo(chapter===0?.8:chapter===4?1.25:.5)
+  if(chapter===1)expect(u.jam).toBeGreaterThan(0)
   expect(b.rate).toBe(normal+(chapter===1?3:0))
   b.recycle(c.col,c.row)
   expect(b.rate).toBe(normal)

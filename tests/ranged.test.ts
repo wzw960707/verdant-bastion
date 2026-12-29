@@ -274,7 +274,7 @@ for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles onc
  expect(b.deploy(0,2,0)).toBe('')
  b.start()
  let next=0,picks=0
- while(b.active&&b.time<180){
+ while(b.active&&b.time<b.total*32){
   const id=ids[next]
   if(id&&b.energy>=evolutions[id].cost){
    expect(b.evolve(starters[next],id)).toBe('')

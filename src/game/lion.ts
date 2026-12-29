@@ -58,14 +58,14 @@ export function actLion(b:Battle,u:Unit,blind:boolean,id?:LionId,burst=false){
  const power=id==='royal'?(burst?royalBurst:royalPower):wings&&!burst?pinionPower:wheel?wheelPower:100
  // Deaths append children. Keep the original boundary for every shock
  // and core splash, including off-lane neighbours outside the direct line.
- const splashLimit=b.enemies.length
+ const impact={splashLimit:b.enemies.length}
  // Keep one visible weapon trail per lane and direction, even in a crowd.
  let tip:Effect|undefined
  const ends=id?new Map<number,Enemy>():undefined
  for(const e of targets){
   if(e.hp<=0)continue
   const armoured=id==='royal'&&(e.shield>0||monsterFor(e.id).family===2)
-  b.strike(u,e,u.atk*power/100*(armoured?1+royalBonus/100:1),true,0,splashLimit)
+  b.strike(u,e,u.atk*power/100*(armoured?1+royalBonus/100:1),true,impact)
   if(wings&&e.y!==u.y)e.slow=Math.max(e.slow,pinionSlow)
   if(wheel&&(e===closest||burst)){
    e.burn=Math.max(e.burn,wheelBurn)

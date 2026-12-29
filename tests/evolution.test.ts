@@ -94,7 +94,7 @@ for(const id of archerIds){
   expect(b.deploy(0,2,0)).toBe('')
   b.start()
   let drafts=0
-  while(b.active&&b.time<180){
+  while(b.active&&b.time<b.total*32){
    b.advance(.1)
    if(!b.drafting)continue
    const rounds=u.evolution!.rounds

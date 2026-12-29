@@ -92,15 +92,15 @@ test('a single detonation does not catch new children from either direct or spla
 test('a real spore choice updates the live skill from two to four seconds and resets on restart',()=>{
  const p=squadFor(7)
  // The prior kill count seeds the same third-run hand as in the browser.
- p.kills=586
+ p.kills=74
  for(let i=0;i<2;i++){
   const run=new Battle(campaign[0],p)
   run.start()
-  while(run.active&&run.time<180){run.advance(.2);pickBoon(run)}
+  while(run.active&&run.time<run.total*32){run.advance(.2);pickBoon(run)}
   expect(run.phase).toBe('won')
   expect(settle(p,run.result())).toBeTruthy()
  }
- expect(p.kills).toBe(786)
+ expect(p.kills).toBe(274)
  const b=new Battle(campaign[0],p)
  expect(b.deploy(7,2,2)).toBe('')
  b.start();b.advance(90)
@@ -121,7 +121,7 @@ test('a real spore choice updates the live skill from two to four seconds and re
  expect(b.ultimates).toBe(1)
  expect(b.skillText(7)).toContain('定身 4 秒')
  expect(initial).toContain('定身 2 秒')
- expect(guards[7].desc).toBe(initial)
+ expect(initial).toBe(b.elementHint(7)+' · '+guards[7].desc)
  expect(new Battle(campaign[0],p).skillText(7)).toBe(initial)
 })
 
@@ -233,7 +233,7 @@ for(const {id,cost,power} of routes){
   expect(b.evolve(u,id)).toBe('')
   b.start()
   let picks=0
-  while(b.active&&b.time<180){
+  while(b.active&&b.time<b.total*32){
    b.advance(.2)
    if(b.drafting){pickBoon(b);picks++}
   }

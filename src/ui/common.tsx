@@ -6,6 +6,7 @@ import type {EvolutionId} from '../game/evolution'
 import {sprite} from '../art/sprites'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,goals,monsterFor,chapters,eventById} from '../game/content'
 import {festivalAdvice,masteryGoal} from '../game/festival'
+import {disasterInterval,firstWarning,offThemePercent,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
 import type {Profile} from '../game/profile'
 import {campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
 export type Page='home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
@@ -74,10 +75,23 @@ export function battleText(text:string,portrait:boolean){
   .replace(/(本|邻|跨|每|一|三|五|各|该|同|整|其他|不同|龙舟|浮圈)行/g,'$1列')
 }
 
+const hazardIcons:Record<DisasterKind,IconName>={fog:'bog',surge:'dew',lava:'fire',frost:'frost',bolt:'bolt',rift:'gate'}
+export function ThemeInfo({level}:{level:Level}){
+ const theme=themeFor(level)
+ return <div className="themeInfo" style={{'--hazard':theme.color} as CSSProperties}>
+  <div><Icon name={hazardIcons[theme.kind]}/><strong>主题灾害 · {theme.name}</strong>
+   <span>契合元素 {theme.elements.map(el=><El key={el} el={el}/>)}</span>
+  </div>
+  <p>其他元素的守卫仅保留 <b>{offThemePercent}% 攻击力</b>。固定伤害、治疗与产露不受元素惩罚。</p>
+  <p>每波第 {firstWarning} 秒起，每 {disasterInterval} 秒锁定{theme.area}。预警 {warningSeconds} 秒后，格内守卫受到 {theme.damage} 点伤害，{theme.effect}。可提前回收避险。</p>
+ </div>
+}
+
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
  const boss=monsterFor(l.boss),event=l.event&&eventById(l.event)
  const challenge=isChallenge(l.mode)?challengeRules[l.mode]:undefined
  return <div className="lvlInfo">
+ <ThemeInfo level={l}/>
  {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
  {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配圣物、穿透与控制。</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}

@@ -44,6 +44,9 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .track>.past{background:#a5e13f}
 .wave .icon{position:absolute;bottom:8px;left:1px}
 .wave .icon:last-child{left:auto;right:2px;bottom:7px}
+.wave.danger{border-color:#ffa87b;background:linear-gradient(#a43d31,#651e28);color:#fff8da}
+.wave.danger .track{border-color:#f9b06e;background:#4e1923}
+.wave.danger .track>div{background:linear-gradient(#fff7bf,#ff914b);transition:none}
 .topright{margin-left:auto;display:flex;gap:17px;align-items:center}
 .weather,.speed{height:64px;font-size:24px;padding:0 18px;border-radius:33px}
 .weather{gap:8px;font-size:22px;padding-left:11px}
@@ -61,7 +64,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
  .storyPage .mobileQuickAction{display:none}
  .storyPage .stages .stage{height:215px;gap:6px}
  .storyPage .details{gap:10px;padding-block:25px}
- .storyPage .details .lvlInfo{min-height:0;overflow-y:auto;scrollbar-width:thin}
+ .details .lvlInfo{min-height:0;overflow-y:auto;scrollbar-width:thin}
  .storyPage .details .fact{margin-block:10px}
  .storyPage .details .bossInfo{margin-top:12px}
  .battleTop{top:10px;height:82px}
@@ -100,6 +103,13 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .gcard:before{content:"";position:absolute;inset:4px;border-radius:17px;z-index:-1;background:repeating-conic-gradient(from 12deg,#fff39817 0deg 12deg,transparent 12deg 30deg)}
 .gcard b{position:absolute;left:-1px;right:-1px;bottom:-1px;height:39px;display:flex;justify-content:center;align-items:center;letter-spacing:1.5px;font-size:21px;border-radius:5px 5px 17px 17px;background:linear-gradient(#184636ed,#0f302a);border-top:2px solid #f1ce7b;z-index:2;color:#fff5d4;text-shadow:0 2px 2px #12271c}
 .gcard .portrait{position:absolute;top:4px;max-width:113%;max-height:84%;filter:drop-shadow(0 4px 2px #161d2c54)}
+.hand .elementTag{
+ position:absolute;bottom:100%;right:0;padding:2px 7px;letter-spacing:0;
+ border-radius:9px 0 0;color:#c4ffad;background:#103b32f5;
+ font:800 17px/1.2 sans-serif;font-variant-numeric:tabular-nums
+}
+.hand .elementTag.weak{background:#771f2cf5;color:#ffe0c2}
+.hand .elementTag.support{background:#13354bef;color:#acefff}
 .cost,.key,.stage>span:first-child{position:absolute;top:0;left:0;background:#11332aed;border:2px solid #fbd78f;border-left:none;border-top:none;color:#fff4bf;border-radius:16px 0 13px 0;height:33px;display:flex;align-items:center;gap:1px;padding:0 8px 0 4px;font:900 22px Arial,sans-serif;z-index:1;pointer-events:none}
 .key{left:auto;right:5px;top:3px;background:#17382b87;font-size:15px;border:0;border-radius:50%;width:22px;height:22px;text-align:center;justify-content:center;padding:0}
 .gcard.poor .portrait{filter:saturate(.46) brightness(.75)}.gcard.poor .cost{color:#ffb8a3}
@@ -218,6 +228,15 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .challengePayout strong{margin-left:10px}
 .festivalAdvice .portrait{align-self:center}
 .details .lvlInfo{text-align:left}
+.themeInfo{
+ margin:10px 0 14px;padding:10px 14px;border-radius:14px;border-left:4px solid var(--hazard);
+ background:#092825b8;text-align:left;font-size:20px
+}
+.themeInfo>div,.themeInfo>div>span{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.themeInfo>div>span{margin-left:auto}
+.themeInfo strong{color:var(--hazard)}
+.themeInfo b{color:#ffbc91;white-space:nowrap}
+.themeInfo p{font-size:18px;line-height:1.48;margin:4px 0 0}
 .details .gold{align-self:center;width:75%}
 .challenge{align-items:center;text-align:center;padding:48px 54px}
 .challenge .progress{width:100%}
@@ -350,6 +369,11 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   .icon { --art:21px; filter:drop-shadow(0 1px 1px #16282550) }
   .el { font-size:var(--body-size); gap:2px; font-family:inherit; white-space:nowrap }
   .el .icon { --art:17px }
+  .themeInfo { margin-block:7px; padding:7px 9px; border-radius:9px; border-left-width:3px }
+  .themeInfo,.themeInfo p { font-size:var(--body-size) }
+  .themeInfo>div { gap:3px }
+  .themeInfo>div>.icon { --art:20px }
+  .themeInfo>div>span { margin-left:0; gap:3px }
   .row,.prizes,.attributes { flex-wrap:wrap; min-width:0; gap:6px }
   .row>*,.prizes>* { max-width:100% }
   .row>button { flex-shrink:0 }
@@ -1297,6 +1321,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   }
   .hand .cost { font-size:11px; height:17px; padding:1px 4px 1px 1px; border-width:1px; border-radius:9px 0 }
   .hand .cost .icon { --art:13px }
+  .hand .elementTag { padding:1px 2px; font-size:clamp(9px,17cqi,11px); border-radius:5px 0 0 }
   .tools { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .skill { gap:2px; font-size:var(--caption-size); height:100% }
   .skill span,.skill i { width:clamp(34px,9cqh,44px); height:clamp(34px,9cqh,44px); font-size:14px }

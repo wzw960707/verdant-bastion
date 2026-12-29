@@ -1,3 +1,5 @@
+import {isRabbit} from '../game/rabbit'
+import {rabbitEars,rabbitGear} from './rabbit'
 import {isLion} from '../game/lion'
 import {lionMane,lionArms,sunSpear} from './lion'
 import {isMine} from '../game/mine'
@@ -221,10 +223,13 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  }
  }else if(id===9){
  body()
- for(const i of [-1,1])move(77+i*20,63,.55*i+wing*.1,()=>{
+ const rabbit=form&&isRabbit(form)?form:undefined
+ if(rabbit)rabbitEars(c,rabbit,wing,pose,skill)
+ else for(const i of [-1,1])move(77+i*20,63,.55*i+wing*.1,()=>{
  oval(0,-25,15,35,milk,ink,3);oval(0,-28,8,23,'#ff9cac')
  })
  oval(81,80,48,36,milk,ink,3.6);face(87,78,true)
+ if(rabbit){rabbitGear(c,rabbit,wing,pose,skill);return}
  gem(87,55,10,ice)
  move(119,103,-.1+pose*.23,()=>{line('M-5 -36Q38 0 -5 35',ink,10);line('M-5 -36Q38 0 -5 35','#92efff',6);line('M-5 -36L-21 0L-5 35','#fff',2)})
  paw(88-pose*8,108)

@@ -15,6 +15,15 @@ export const mineRoot=(s?:{spore:number})=>2+sporeBonus*(s?.spore??0)
 export const lanceBonus=60
 export const lanceShred=(s?:Stacks)=>s?.lance?lanceBonus:0
 export const lanceText=(s?:Stacks)=>'穿透护盾与甲壳。'+(s?.lance?`日蚀削盾 ${lanceShred(s)} 点。`:'')
+export const windRadius=1.48,windSplash=.62,gustBonus=45,galeBonus=50
+export function windPush(s:Stacks|undefined,boss:boolean,id?:EvolutionId,primary=true){
+ const factor=id==='rime'?.5:id==='gale'&&primary?1+galeBonus/100:1
+ return (boss?.15:.88)*(1+gustBonus/100*(s?.gust??0))*factor
+}
+export function windText(s?:Stacks,id?:EvolutionId){
+ const amount=(boss:boolean)=>+windPush(s,boss,id).toFixed(5)
+ return (s?.gust?`飓风 +${gustBonus}%，`:'')+(id==='gale'?'主目标':'')+`击退 ${amount(false)} 格，首领 ${amount(true)} 格。`
+}
 export const drainHeal=(s?:Stacks)=>8+20*(s?.siphon??0)
 export const barkReflect=.35,thornReflect=.5
 export const reflectRate=(s?:Stacks)=>barkReflect+(s?.wall?thornReflect:0)
@@ -35,4 +44,5 @@ export const boltText:SkillText=(_,s)=>`可锁定邻行目标，闪电连锁至�
 export const healText:SkillText=(_,s)=>`治疗 ${remedyRadius} 格内生命比例最低的伤员，基础回复 ${remedyHeal(s)}，同时射出水弹。`
 export const mineText:SkillText=(_,s)=>`本行接敌自爆，半径 ${mineRadius} 格，溅射 ${mineSplash*100}%，定身 ${mineRoot(s)} 秒。`
 export const lionText:SkillText=(_,s)=>'日矛贯穿本行，'+lanceText(s)
+export const rabbitText:SkillText=(_,s)=>`冰风射向本行前敌，半径 ${windRadius} 格，溅射 ${windSplash*100}%。`+windText(s)
 export const bladeText:SkillText=(_,s)=>`近距离横扫本行和邻行，每击基础吸血 ${drainHeal(s)} 点。`

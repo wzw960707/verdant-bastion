@@ -61,7 +61,7 @@ export async function exerciseSkillText(browser,url,touch){
   await click(button('设置'))
   await click(page.locator('.switch').first())
   await click(button('关闭'))
-  for(const [kills,name,id] of [[26,'三叶矢',0],[14,'采蜜',1],[14,'暖铃',1],[9,'惜苗',2]]){
+  for(const [kills,name,id] of [[218,'三叶矢',0],[14,'采蜜',1],[49,'暖铃',1],[71,'惜苗',2]]){
    await page.evaluate(({kills,touch})=>{
     const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
     p.kills=kills;p.settings.effects=!touch

@@ -8,7 +8,7 @@ import type {Battle} from '../game/battle'
 import {guards,weatherInfo,weathers} from '../game/content'
 import {affinities,recipes,reactionIds} from '../game/reactions'
 import {secondsToChange,changes,position,stones} from '../game/terrain'
-import {battleText,Icon,Pop} from './common'
+import {battleText,Icon,Pop,ThemeInfo} from './common'
 
 const icons:IconName[]=[...elementIcons,'wind','rock','ruins']
 const tint=(color:string)=>({'--tint':color} as CSSProperties)
@@ -17,7 +17,10 @@ function FieldGuide({battle:b,view}:{battle:Battle;view:BoardView}){
  const {charge,change:plot,tunnels}=b.terrain
  const guard=b.units.find(u=>u.uid===charge?.uid)
  const delay=secondsToChange(b.waveTime)
+ const warning=b.disaster.warning
  return <>
+  <ThemeInfo level={b.level}/>
+  {warning&&<p><strong>{b.disaster.theme.name} · 还有 {Math.ceil(warning.at-b.waveTime-1e-9)} 秒</strong>　危险格为{warning.cells.map(c=>position(view.grid(c.col,c.row))).join('、')}。</p>}
   <p className="climate">{b.build.stacks.conductor?'雷暴只会加速守卫，落雷伤害提高到 240 点':weatherInfo[b.level.weather]}。{charge&&guard&&<strong> {guards[guard.id].name} {charge.factor>1?'加速':'减速'}中，剩余 {Math.ceil(charge.until-b.time)} 秒。</strong>}</p>
   {plot&&<div className="landChange" style={tint(changes[plot.kind].color)}>
    <Icon name={changeIcon[plot.kind]} size={68}/>
