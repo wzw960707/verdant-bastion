@@ -1,3 +1,4 @@
+import {exerciseArtEdges} from './art.browser.mjs'
 import {exerciseDisasters} from './disaster.browser.mjs'
 import {boardGeometry,checkPortraitOpening} from './board.browser.mjs'
 import {chooseBoon,exerciseDraft,exerciseCompanions,exerciseEndlessDraft} from './draft.browser.mjs'
@@ -706,7 +707,7 @@ async function exerciseBattle(page,label,touch=true){
  if (touch) await auditBattle(page,label+' 开战后')
  await exerciseMeteor(page,label,touch)
  // The last enemy can fall between the meteor and the pause/leave taps.
- // Resolve the real choice before continuing with the interrupted control.
+ // Take one card directly, then resume the interrupted control after the dialog closes.
  const draft=page.getByRole('dialog',{name:'潮间赐福'})
  await page.addLocatorHandler(draft,()=>chooseBoon(page))
  await page.locator('.topright [aria-label="暂停"]').click()
@@ -993,6 +994,7 @@ try{
    await page.goto(url,{waitUntil:'networkidle'})
    await button(page,'设置').click();await page.getByRole('dialog').waitFor();await page.getByRole('button',{name:'关闭',exact:true}).click()
    if(viewport.width===1280){
+    await exerciseArtEdges(page)
     await exerciseEvolutionFrames(page)
     await exerciseCompanions(page)
     await exerciseEndlessDraft(page)

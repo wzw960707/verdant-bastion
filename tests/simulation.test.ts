@@ -63,12 +63,12 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  const guard=evolution===undefined?undefined:evolutions[evolution].guard
  // Preserve the mixed columns while exercising a route outside the formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
- // Give the lion, rabbit and magnet a chance to charge before filling the field with chain lightning.
- const chargeEarly=guard===8||guard===9||guard===10
+ // Give the lion, rabbit, magnet and blade a chance to charge before filling the field with chain lightning.
+ const chargeEarly=guard===8||guard===9||guard===10||guard===11
  const openingColumns=chargeEarly?columns?.slice(0,3):columns
- // A two-sided electric field needs contact. Deploy closer to the
+ // A two-sided melee attack needs contact. Deploy closer to the
  // entrance than a ranged recruit, keeping the same central lane.
- const extraColumns=guard===10?[8,7,6]:[6,5,4,3]
+ const extraColumns=guard===10||guard===11?[8,7,6]:[6,5,4,3]
  // Hold enough for one replacement fox after the upgrade.
  // Preserve all earlier formations' budgets.
  const budget=chargeEarly&&evolution?125+evolutions[evolution].cost:260
@@ -199,7 +199,7 @@ describe('measured campaign and event balance',()=>{
   for(const b of runs){
    expect(b.evolved,b.level.key).toBe(1)
    if(guard===7)expect(b.ultimates,b.level.key).toBe(1)
-   if(guard===8||guard===9||guard===10)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
+   if(guard===8||guard===9||guard===10||guard===11)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
    expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)

@@ -47,7 +47,8 @@ export function actLion(b:Battle,u:Unit,blind:boolean,id?:LionId,burst=false){
  if(!ready||!targets)return
  targets.sort((a,z)=>a.x-z.x)
  if(id==='royal'&&!burst&&targets.length>2)targets.length=2
- const closest=wheel&&!burst?targets.reduce((a,e)=>Math.abs(e.x-u.x)<Math.abs(a.x-u.x)?e:a):undefined
+ // The list is home-first. Decimal coordinates can differ by one rounding error.
+ const closest=wheel&&!burst?targets.reduce((a,e)=>Math.abs(e.x-u.x)+1e-9<Math.abs(a.x-u.x)?e:a):undefined
  const el=guards[u.id].el
  u.timer=u.cd;u.casts++;u.action=burst?.55:.3
  b.fx('cast',u.x,u.y,el)

@@ -54,16 +54,16 @@ function festivalIcon(c:Ink,key:IconName){
   for(const x of [-14,14])star(x,47,4,'#fff18a');ribbon('#0c7180','#b9ffe0');return true
  case 'dragonMugwort':
   shadow('#6acb54');
-  for(const [x,y,a,s] of [[-18,12,-.45,1],[0,0,0,1.12],[17,11,.5,.9]] as const)move(x,y,a,()=>{leaf(0,0,56,s,['#efff9b','#69cb4d','#15745b'],'#19483d');line('M0 0L0 -47','#e9ffb0',2.2)})
-  box(-31,20,62,15,7,shade(20,36,'#fff1b2','#d59448','#7e443d'),edge,2.5);line('M-20 21Q0 31 20 21','#fff0a0',2);line('M0 35V51','#e7bb58',3);star(-31,-29,5,'#f7ffb4');star(31,-24,4,'#f7ffb4');return true
+  for(const [x,y,a,s] of [[-13,16,-.55,43],[0,5,0,52],[14,14,.55,43]] as const)move(x,y,a,()=>{leaf(0,0,s,0,['#efff9b','#69cb4d','#15745b'],'#19483d');line('M0 0L0 -47','#e9ffb0',2.2)})
+  box(-31,20,62,15,7,shade(20,36,'#fff1b2','#d59448','#7e443d'),edge,2.5);line('M-20 21Q0 31 20 21','#fff0a0',2);line('M0 35V48','#e7bb58',3);star(-31,-29,5,'#f7ffb4');star(31,-24,4,'#f7ffb4');return true
  case 'dragonPaddle':
   shadow('#39d9c3');line('M-3 39L14 -22','#a75e37',12);line('M-3 39L14 -22','#f1b85c',7)
-  move(18,-30,-.15,()=>{path('M-13 7Q-17 -26 0 -43Q18 -26 13 7Q0 19 -13 7Z',shade(-40,11,'#c8fff0','#27bca8','#0c667a'),edge,3);path('M0 -35Q10 -22 0 -8Q-10 -22 0 -35Z','#ffe878',edge,2);gem(0,3,5,['#fff7a1','#5cf4c8','#12647a'])})
+  move(12,-6,.16,()=>{path('M-13 7Q-17 -26 0 -43Q18 -26 13 7Q0 19 -13 7Z',shade(-40,11,'#c8fff0','#27bca8','#0c667a'),edge,3);path('M0 -35Q10 -22 0 -8Q-10 -22 0 -35Z','#ffe878',edge,2);gem(0,3,5,['#fff7a1','#5cf4c8','#12647a'])})
   oval(-13,30,14,5,'#50e8d2',edge,2);oval(18,36,24,5,'#75f3df',edge,2);shine(25,-26,3);ribbon('#126c82','#9ffff0');return true
  case 'moonCake':
   shadow('#ffd66f');oval(0,5,39,30,shade(-23,31,'#fff5b5','#e4a650','#9d522c'),edge,3.5);oval(0,0,31,20,'#ffd879','#b96836',2.2);path('M-20 0Q0 -14 20 0Q0 14 -20 0Z','#e9a647','#b56833',2);path('M-7 -9L0 0L7 -9L5 7L0 13L-5 7Z','#fff2a1','',0);for(const [x,y] of [[-23,-7],[23,-7],[-17,20],[17,20]] as const)star(x,y,4,'#fff4aa');shine(-12,-13,3);ribbon('#a75b35','#ffe59b');return true
  case 'moonBrew':
-  shadow('#b39cff');box(-25,-28,50,57,11,shade(-28,30,'#fff7dd','#d2a25f','#82506d'),edge,3);box(-16,-40,32,16,5,'#e8bf74',edge,2.5);oval(0,-40,15,4,'#fff2a8',edge,1.8);path('M-20 -4Q0 -18 20 -4L13 22Q0 29 -13 22Z','#b781d4',edge,2);for(const [x,y] of [[-12,1],[5,7],[12,-7]] as const){star(x,y,5,'#fff3a4');dot(x+2,y-2,1.6,'#fff')};line('M-8 -31Q-4 -49 4 -55M4 -31Q10 -47 16 -49','#fff4b4',2.5);ribbon('#6d4e9f','#f3dd9f');return true
+  shadow('#b39cff');box(-25,-28,50,57,11,shade(-28,30,'#fff7dd','#d2a25f','#82506d'),edge,3);box(-16,-40,32,16,5,'#e8bf74',edge,2.5);oval(0,-40,15,4,'#fff2a8',edge,1.8);path('M-20 -4Q0 -18 20 -4L13 22Q0 29 -13 22Z','#b781d4',edge,2);for(const [x,y] of [[-12,1],[5,7],[12,-7]] as const){star(x,y,5,'#fff3a4');dot(x+2,y-2,1.6,'#fff')};line('M-8 -31Q-4 -45 4 -50M4 -31Q10 -42 16 -48','#fff4b4',2.5);ribbon('#6d4e9f','#f3dd9f');return true
  case 'moonRabbit':
   shadow('#eee5a4');box(-29,-36,58,67,18,shade(-37,30,'#fffce2','#e9d58d','#9f7dc0'),edge,3);path('M-15 -9Q-27 -30 -16 -45Q-3 -31 0 -15Q6 -33 20 -45Q28 -28 13 -8L20 14Q0 30 -20 14Z',shade(-45,25,'#fffef1','#e7c7e9','#8e65b1'),edge,2.7);oval(0,11,20,12,'#d7b3e7',edge,2);dot(-7,7,3,'#36264b');dot(7,7,3,'#36264b');path('M-8 16Q0 21 8 16','#fff5c4',edge,1.7);star(0,-1,6,'#fff7ae');ribbon('#6c4b99','#fff0ac');return true
  case 'halloweenCandy':
@@ -73,7 +73,7 @@ function festivalIcon(c:Ink,key:IconName){
  case 'halloweenPumpkin':
   shadow('#ff9634');for(const x of [-22,-11,0,11,22])oval(x,3,17,30,shade(-28,31,'#ffd454','#f2782c','#a42d40'),edge,2.6);box(-8,-37,16,16,4,'#71883e',edge,2);path('M-20 0L-9 -6L-4 2L0 -7L6 2L18 -3L12 16Q0 25 -12 16Z','#281b36',edge,2);glow(0,8,18,'#ffd34c70');star(-30,-26,5,'#fff09b');star(29,-22,7,'#fff09b');ribbon('#9c2f3b','#ffbe4b');return true
  case 'iceCocoa':
-  shadow('#7bdcf4');box(-29,-18,58,43,10,shade(-18,29,'#f2ffff','#a6d9ec','#5978b2'),edge,3);oval(0,-18,28,9,'#6d3c4b',edge,2);for(const x of [-11,0,11])oval(x,-20,7,5,'#fff7d8','#dbb4b5',1.5);line('M-16 -28Q-25 -45 -13 -56M0 -29Q-7 -51 4 -61M14 -28Q10 -46 20 -54','#d8ffff',3);box(-39,-7,12,25,5,'#b8e7f2',edge,3);star(21,14,6,'#fff4bd');ribbon('#4a639d','#c9ffff');return true
+  shadow('#7bdcf4');box(-29,-18,58,43,10,shade(-18,29,'#f2ffff','#a6d9ec','#5978b2'),edge,3);oval(0,-18,28,9,'#6d3c4b',edge,2);for(const x of [-11,0,11])oval(x,-20,7,5,'#fff7d8','#dbb4b5',1.5);line('M-16 -28Q-24 -38 -13 -45M0 -29Q-7 -44 4 -50M14 -28Q10 -39 20 -46','#d8ffff',3);box(-39,-7,12,25,5,'#b8e7f2',edge,3);star(21,14,6,'#fff4bd');ribbon('#4a639d','#c9ffff');return true
  case 'iceStamp':
   shadow('#87e4ff');box(-34,-29,68,58,4,shade(-28,28,'#f5ffff','#a8eaff','#4f7cc7'),edge,3);for(const x of [-27,-17,-7,3,13,23]){dot(x,-29,3,'#203d77');dot(x,29,3,'#203d77')};path('M0 -20L6 -6L20 0L6 6L0 20L-6 6L-20 0L-6 -6Z','#e7ffff','#4a6da9',2.4);line('M0 -14V14M-14 0H14M-10 -10L10 10M10 -10L-10 10','#72dfff',2);gem(0,0,6,['#fff','#b8f7ff','#3e71d2']);ribbon('#355898','#d9ffff');return true
  case 'iceCoal':
@@ -122,7 +122,7 @@ function festivalBadge(c:Ink,key:IconName){
  }
  const v=config[key]
  if(!v)return false
- glow(0,-8,52,v[1]+'65');path('M-35 -29L0 -44L35 -29L30 19Q0 44 -30 19Z',shade(-42,38,v[0],v[1],v[2]),edge,4);path('M-27 -23L0 -34L27 -23L23 15Q0 33 -23 15Z','',v[0],2.2)
+ glow(0,-4,47,v[1]+'65');path('M-35 -29L0 -44L35 -29L30 19Q0 44 -30 19Z',shade(-42,38,v[0],v[1],v[2]),edge,4);path('M-27 -23L0 -34L27 -23L23 15Q0 33 -23 15Z','',v[0],2.2)
  if(key==='springBadge'){path('M-20 -3L-7 -15L0 -4L8 -16L21 -3L10 9L0 3L-10 10Z',v[0],edge,2);star(0,-1,5,'#fff')}
  else if(key==='dragonBadge'){path('M-22 5Q-8 -18 0 -4Q9 -20 22 5Q0 18 -22 5Z',v[0],edge,2);line('M-14 4Q0 10 14 4','#2c8a7c',2)}
  else if(key==='moonBadge'){path('M-2 -19A20 20 0 1 0 17 10Q-10 14 -2 -19Z',v[0],edge,2);star(15,-9,4,'#fff')}
@@ -212,11 +212,13 @@ export function item(c:Ink,key:IconName){
  if(key==='evolution')return evolution(c)
  if(drawFestivalIcon(c,key))return
  const {oval,dot,path,line,star,glow,gem,move,leaf,shade,grad,box}=painter(c)
- const g=shade(-44,45,...gold),k='#60361c',a=shade(-40,40,...jade)
+ const g=shade(-44,45,...gold),k='#60361c'
  const sword=()=>{box(-4,5,8,38,3,'#78433a',outline,3)
  path('M-9 17L-9 -32L0 -51L9 -32V17Z',shade(-52,16,'#fff','#d7faff','#6388b3'),outline,3)
  path('M0 16V-46L8 -31V16','#5d90c0','')
  path('M-20 10L0 14L20 10L18 19L0 23L-18 19Z',g,k,3)
+ line('M-5 -31L0 -43M-4 -19V5','#fff',2)
+ for(let y=24;y<40;y+=6)line(`M-4 ${y}l8 3`,'#ffbe67',1.7)
  gem(0,17,6,jade);dot(0,41,5,g,k,2)}
  switch(key){
  case 'wind':
@@ -251,26 +253,94 @@ export function item(c:Ink,key:IconName){
   leaf(-9,12,42,-.5);leaf(1,8,46,.52);leaf(2,12,32,1.1)
   star(-27,-5,9);dot(25,21,4,'#cef982');break
  case 'lantern':
-  glow(0,0,48,'#ffb24c70');box(-22,-36,44,58,8,'#e64645',k,3);line('M-18 -17L18 -17M0 -29V-5',g,4);line('M0 22V43',g,3);star(0,-2,8,'#fff7a9');break
- case 'rice':case 'mooncake':
-  oval(0,7,42,29,shade(-17,30,'#fff9c7','#e9a74d','#a85a2d'),k,3);oval(0,0,32,18,'#ffeaa0',g,2);for(let i=0;i<5;i++)star(-18+i*9,-2,3,'#fff7c4');break
+  line('M0 -47V46',k,6);line('M0 -46V46',gold[1],3)
+  oval(0,-4,37,33,grad(-7,-10,44,'#ffe681','#ff7431','#d2253b','#741b47'),outline,3.5)
+  for(const s of [-1,1])move(0,-4,0,()=>{
+   line('M8 -28Q32 0 8 29M18 -27Q44 -2 17 27','#a63233',2.5)
+   line('M10 -26Q31 0 10 29','#ffb741',1.8)
+  },s,1)
+  for(const y of [-35,24])box(-17,y,34,8,3,shade(y,y+9,...gold),k,2)
+  star(-2,-6,15);gem(0,39,7,flame,k);break
+ case 'rice':
+  path('M-39 8Q-31 -29 1 -43Q29 -28 39 10Q27 30 0 36Q-25 31 -39 8Z',shade(-42,37,'#fffdef','#ffeec9','#d4874a'),k,3)
+  for(const [x,y] of [[-13,-22],[0,-29],[7,-18],[-2,-10],[16,-11]])oval(x,y,4,2,'#fffce8','#e5b579',1.4,-.6)
+  path('M-44 -7Q-15 -5 17 19L38 13Q13 52 -18 34L-43 16Z',shade(-8,38,...lime),outline,3)
+  path('M44 -9Q0 2 -26 26L-7 39L38 23Z',shade(-9,41,...jade),outline,3)
+  line('M-37 2L-20 12M33 3L-9 27M33 15L9 29','#daffbb',2)
+  line('M-35 -2Q0 32 38 4M-5 14L-2 40',k,6);line('M-35 -2Q0 32 38 4M-5 14L-2 40','#ffd772',3)
+  gem(-1,15,7,flame);break
+ case 'mooncake':
+  oval(0,8,43,32,shade(-20,40,...wood),k,3)
+  for(let i=-3;i<=3;i++)oval(i*11,12-i*i*1.5,9,26,shade(-9,38,'#fff49a','#df913e','#963323'),k,2)
+  oval(0,-6,43,30,shade(-34,22,'#fff2b1','#f4b04c','#c87328'),k,3)
+  oval(0,-6,34,22,'#be5b24','#ffe388',3)
+  move(0,-6,0,()=>{
+   for(let i=0;i<8;i++)move(0,0,tau*i/8,()=>{
+    path('M0 -4Q-15 -19 0 -26Q15 -19 0 -4Z',shade(-26,-3,...gold),k,1.7)
+   })
+   dot(0,0,8,g,k,2)
+  },1,.68)
+  star(-27,-22,7);break
  case 'pumpkin':
-  for(let i=-2;i<=2;i++)oval(i*12,5,18,34,shade(-29,29,'#fff197','#ff9b32','#d84c2e'),k,3)
-  box(-7,-40,14,17,3,wood[1],k,2);line('M-27 14L27 14',g,2);break
+  path('M-8 -21Q-18 -42 7 -44L17 -38Q1 -37 6 -19Z',shade(-44,-16,...lime),outline,3)
+  for(const i of [-2,2,-1,1,0])oval(i*13,6,17,34-Math.abs(i)*3,shade(-29,40,'#fff98c','#ffac32','#e7661f','#a63330'),k,2.6)
+  path('M-27 -7L-7 1L-21 7ZM25 -7L7 1L20 7ZM-27 13L-9 19L-3 14L5 17L10 13L26 11Q0 41 -27 13Z','#4d2036',k,1.8)
+  leaf(0,-22,26,1.16);line('M-32 -4L-28 -12M-20 -14L-16 -18','#fff9b1',3);break
  case 'cocoa':
-  box(-28,-20,56,45,8,shade(-20,29,'#fff2b0','#b96942','#70333a'),k,3);oval(0,-18,27,9,'#7d3f34',g,2);for(let i=0;i<3;i++)line(`M${-12+i*12} -33q-6 -15 2 -25`,g,2);star(17,12,6,'#fff7bd');break
+  oval(25,3,18,18,'',k,12);oval(25,3,18,18,'','#ffdda0',6)
+  path('M-36 -16H27L23 26Q-5 46 -29 25Z',shade(-16,36,'#fffad5','#fb9544','#a04637'),k,3)
+  oval(-4,-14,32,11,'#61323d','#fff3cf',4)
+  for(const x of [-18,-5,8])oval(x,-16,8,5,'#fff1c8','#d09475',1.6,.2)
+  for(let i=0;i<3;i++)line(`M${-17+i*13} -27q-6 -9 3 -18`,'#ffecbd',3)
+  line('M-28 -2L-24 19M-19 28Q-1 36 16 26','#fff3ae',2.2)
+  gem(-4,13,11,flame,k);break
  case 'float':
-  oval(0,0,43,32,'#ff9fc2',g,4);oval(0,0,20,14,'#4bbdd1',g,3);star(-23,-12,6,'#fff8bd');break
+  oval(0,6,43,33,'#c45273',outline,3)
+  oval(0,-2,44,34,shade(-35,32,'#fff9d5','#ffbfca','#f96992'),outline,3)
+  for(const s of [-1,1])move(0,-2,0,()=>{
+   path('M-7 -33H7L5 -12H-5ZM-7 33H7L5 12H-5ZM43 -7V7H17V-7Z','#ffedc8','')
+  },s,1)
+  oval(0,-1,21,16,shade(-17,17,'#812e50','#c64d82','#3199b2','#7cf9f5'),outline,3)
+  line('M-35 -12Q-25 -26 -14 -25M14 26L29 20','white',3);star(28,-14,7);break
  case 'firefly':
-  glow(0,4,38,'#b7ffc275');box(-18,-12,36,48,8,'#5dd6b2',k,3);box(-12,-27,24,17,4,g,k,2);star(-2,8,13,'#fff7a3');for(let i=0;i<3;i++)star(32-i*12,-35+i*9,4,'#fff7a3');break
+  glow(0,3,44,'#b7ffc275')
+  path('M-16 -30H17V-16Q37 -11 30 30L19 40H-18L-31 28Q-35 -9 -16 -15Z',shade(-29,39,'#dffff8','#186887','#2c507d','#218d88'),outline,3)
+  box(-17,-41,35,18,5,shade(-41,-25,...wood),k,2.7);box(-21,-28,42,9,4,g,k,2)
+  line('M-22 23Q-27 1 -16 -6M-17 30L-10 34','#b1ffea',3)
+  for(const [x,y,r] of [[3,8,12],[-8,-5,6],[15,23,5],[-11,20,5],[34,-30,7]]){
+   glow(x,y,r*1.65,'#d9fb597e');star(x,y,r,'#fffd9c')
+  }
+  break
  case 'grain':
-  for(let i=-2;i<=2;i++)move(i*10,0,.12*i,()=>{line('M0 41L0 -29',wood[2],4);for(let j=0;j<4;j++)oval(i?0:0,-13+j*10,7,14,g,'#8b5a2a',2,.35)});line('M-27 42Q0 55 27 42',g,4);break
+  for(const i of [-1,1,0])move(i*11,5,.38*i,()=>{
+   line('M0 36V-35',k,5);line('M0 36V-35',gold[1],2)
+   for(let j=0;j<4;j++)for(const s of [-1,1])oval(s*6,-25+j*11,5,10,shade(-40+j*11,-17+j*11,...gold),k,1.7,-s*.68)
+   oval(0,-35,6,10,shade(-44,-24,...gold),k,1.8)
+  })
+  leaf(-3,31,41,-1.18);leaf(5,31,39,1.13)
+  box(-18,22,36,12,4,shade(22,35,...flame),k,2);gem(0,28,6,gold);break
  case 'mask':
-  path('M-43 -7Q0 -36 43 -7L32 27Q0 44 -32 27Z',shade(-26,29,'#ffdb9a','#9c5bd4','#3f286e'),k,3);oval(-15,2,9,7,k);oval(15,2,9,7,k);star(0,-17,6,'#fff2a7');break
+  for(const s of [-1,1])move(0,0,0,()=>{
+   path('M3 -11Q26 -15 39 -40L36 -25L46 -29L40 3Q36 23 10 20L0 32L-4 23Z',shade(-33,30,...violet),outline,3.3)
+   path('M3 0L33 -15Q28 14 12 10Z',shade(-16,8,'#211434','#47244f'),'#ffd884',2)
+   line('M14 16L26 14L36 4M26 -16L38 -24','#fff5a9',2)
+  },s,1)
+  gem(0,-12,12,gold);star(-4,-21,6);break
  case 'boat':
-  path('M-48 4Q0 22 48 4L28 36Q0 49 -28 36Z',shade(4,40,'#d8ffff','#3ac3b9','#166b83'),k,3);line('M0 4V-40',g,4);path('M2 -39L38 -23L2 -11Z',g,k,2);break
+  line('M-8 16V-43',outline,8);line('M-8 16V-43',wood[0],3)
+  path('M-4 -40Q22 -38 37 -11L-4 -1Z',shade(-39,1,'#fffbe8','#ffcf80','#d37646'),k,2.8)
+  path('M-13 -27L-38 -3L-12 2Z',shade(-27,2,...flame),k,2.5)
+  path('M-46 1Q-9 15 46 -4L32 25Q0 42 -25 29Z',shade(0,34,'#d8ffff','#3ac3b9','#166b83'),outline,3)
+  line('M-36 9Q-7 20 38 4M-21 24L-4 27','#fff7a4',3)
+  gem(13,18,7,gold)
+  line('M-39 37Q-26 29 -10 37T20 37T42 34','#7eeff1',4);break
  case 'ticket':
-  box(-42,-27,84,54,9,g,k,3);for(let i=-2;i<=2;i++)star(i*16,0,4,'#fff2a4');break
+  move(0,0,-.22,()=>{
+   path('M-42 -27H42V-10Q27 0 42 10V27H-42V10Q-27 0 -42 -10Z',shade(-27,28,...gold),outline,3.4)
+   box(-26,-21,52,42,7,shade(-20,20,...flame),'#fff6bb',2)
+   for(const s of [-1,1])for(let j=-1;j<=1;j++)dot(s*30,j*12,2,k)
+   star(0,0,17,'#fffad5');star(-15,-9,5);star(15,9,5)
+  });break
  case 'dew':
  leaf(-4,35,39,-1.3);leaf(4,34,38,1.2)
  path('M-2 -46C-10 -25 -35 -10 -34 10A34 32 0 1 0 34 10C34 -8 8 -34 -2 -46',grad(-9,-8,50,'#eeffff','#60fff2','#0dcdb5','#06839b','#035076'),'#113e4e',3)
@@ -278,7 +348,7 @@ export function item(c:Ink,key:IconName){
  path('M-15 24Q-20 2 13 -6Q18 24 -9 27L7 3Z','#e3ff9a','')
  oval(-16,-12,4,9,'#ffffff','',0,.55);star(20,-12,10);break
  case 'tower':
- glow(0,-8,54,'#2affd9bc')
+ glow(0,-4,47,'#2affd9bc')
  oval(0,33,39,11,'#143f42',outline)
  path('M-40 30L-31 13H31L40 30Q0 45 -40 30Z',shade(12,36,'#cfddb2','#90a497','#4b6871'),outline,2)
  line('M-37 28Q0 41 37 28','#e8d4a3',2)
@@ -289,7 +359,8 @@ export function item(c:Ink,key:IconName){
  case 'coin':
  dot(0,1,41,'#bb5916',k,4);dot(0,-3,39,g,k,2)
  dot(0,-3,30,shade(-35,24,'#b04b13','#ffbd19','#fff078'),'#fff89e',3)
- leaf(-12,14,44,.66,gold,'#c87b18');star(-24,-30,12);break
+ for(let i=0;i<24;i++)move(0,-3,i*tau/24,()=>line('M0 -32V-36',i%2?'#ffd461':'#fff8be',2.7))
+ leaf(-12,14,44,.66,gold,'#a2431c');star(-24,-30,12);star(28,16,6);break
  case 'heart':
  path('M0 41C-7 35 -47 12 -44 -15C-42 -40 -15 -44 0 -25C17 -44 44 -38 44 -13Q45 13 0 41Z',shade(-37,40,'#ffaca0','#ff4050','#d71f40','#98153c'),'#552335',4)
  line('M-38 -11Q-38 -34 -18 -29M-31 8Q-16 25 0 33Q16 23 26 13','#ffb194',3)
@@ -300,7 +371,12 @@ export function item(c:Ink,key:IconName){
  case 'shield':
  path('M0 -44L40 -28L35 12Q25 35 0 46Q-26 36 -35 12L-40 -28Z',g,k,3)
  path('M0 -34L30 -22L26 8Q18 27 0 36Q-18 25 -26 8L-30 -22Z',shade(-30,35,'#36f0bb','#007561','#004448'),'#fff9b8',2)
- gem(0,-1,17,jade,'#ffe787');break
+ path('M0 -31L27 -20L24 8L0 33Z','#13285655','')
+ for(const i of [-1,1]){
+  dot(i*33,-22,3,'#fff6aa',k,1)
+  line(`M${i*23} -9L${i*18} 8L${i*9} 14`,'#fff9b8',2.3)
+ }
+ gem(0,-1,17,jade,'#ffe787');star(-7,-12,7);break
  case 'shovel':
  move(0,0,.72,()=>{box(-5,-27,10,49,3,shade(-24,20,...wood),outline)
  path('M-17 -42Q-18 -18 0 -20Q18 -18 17 -42Z',g,outline,4)
@@ -311,55 +387,109 @@ export function item(c:Ink,key:IconName){
  break
  case 'fire':
  path('M0 45Q-54 40 -30 -16L-22 -1Q-4 -20 -9 -46Q17 -38 22 -8L30 -21Q51 30 0 45Z',shade(-44,42,...flame),'#7b2335',3)
- path('M0 38Q-32 26 -11 1L-8 12L4 -15Q33 20 0 38','#ffdf43','');star(2,20,15)
+ path('M0 38Q-32 26 -11 1L-8 12L4 -15Q33 20 0 38','#ffdf43','');path('M-2 35Q-15 27 -2 9Q-3 21 8 13Q18 32 -2 35Z','#fff9bd','')
+ line('M-29 13L-25 24M-3 -36Q10 -24 10 -16','#ffeb9d',3);star(3,20,10)
  break
  case 'sun':
  for(let i=0;i<10;i++)move(0,0,tau*i/10,()=>path('M-10 -24L0 -46L10 -24',g,'#af5321',2))
- dot(0,0,29,grad(-9,-15,46,'#fffcdc','#fff269','#ff9d16'),'#ffeb78',3);star(-10,-10,10);break
+ dot(0,0,29,grad(-9,-15,46,'#fffcdc','#fff269','#ff9d16'),'#ffeb78',3);path('M0 -22L5 -6L21 1L6 6L0 21L-6 5L-20 1L-5 -6Z',g,'#d67e1e',2)
+ dot(0,0,7,'#fffec9');star(-12,-11,10);break
  case 'moon':
  path('M6 -45A44 44 0 1 0 43 11Q-12 28 6 -45Z',shade(-40,45,...ice),'#694b67')
- star(21,-17,21,'#fff29b');star(36,-37,7);break
- case 'book':case 'bag':case 'chest':
- if(key==='bag'){
- path('M-12 -17L-26 -40Q-12 -31 0 -44L26 -39L11 -17Q66 36 8 39Q-58 43 -12 -17Z',shade(-38,40,...wood),outline)
- box(-16,-22,32,9,5,g,k);leaf(-10,28,38,.45)
- }else{
- move(0,0,key==='book'?-.2:0,()=>{const w=key==='book'?31:41
- box(-w,-33,w*2,72,9,shade(-33,36,...wood),outline)
- box(-w,-37,2*w,34,7,key==='book'?a:g,k)
- box(-w+6,-28,2*w-12,18,4,'#86391b',k)
- for(const i of [-1,1])box(w*i-5,-32,10,67,4,g,k,2)
- box(-w-4,-7,w*2+8,13,4,g,k)
- gem(0,2,14,jade,k);star(-25,-26,12)})}
- break
- case 'leaf':leaf(-22,35,87,.57,lime);break
+ path('M-27 -23Q-21 30 28 21Q-20 61 -37 3Z','#3a4eac80','')
+ line('M-8 -35Q-39 -26 -32 6M-32 11L-28 17','#efffff',3)
+ gem(-12,22,9,gold);star(21,-17,21,'#fff29b');star(36,-37,7);break
+ case 'book':
+  // Twin page blocks curl away from a stitched spine and ribbon marker.
+  for(const s of [-1,1])move(0,0,0,()=>{
+   path('M-1 -22Q23 -38 45 -28V34Q19 27 -1 39Z',shade(-34,39,...jade),outline,3)
+   path('M0 -26Q15 -39 40 -34L42 27Q20 20 0 33Z',shade(-34,27,'#fffef2','#ffedb1','#be8750'),k,2.6)
+   path('M0 -26Q16 -42 36 -38L38 19Q21 14 0 28Z',shade(-36,26,'#fffdec','#ffeaae','#e7ab68'),k,2)
+   for(const y of [-2,5,12])line(`M8 ${y}q13 -4 22 -2`,'#b27848',2.5)
+   leaf(13,-10,20,.54,jade,k)
+  },s,1)
+  path('M7 4L16 2L18 45L11 39L6 46Z',shade(3,43,...flame),k,2)
+  gem(0,-2,7,gold);star(-29,-30,7);break
+ case 'bag':
+  path('M-14 -17L-26 -40Q-12 -31 0 -44L26 -39L11 -17Q68 34 8 40Q-65 44 -14 -17Z',shade(-38,42,...wood),outline,3.5)
+  line('M-9 -33L-4 -23M11 -34L6 -22M-18 -5Q-32 8 -28 20M12 31L25 24','#ffcf85',3)
+  box(-17,-22,34,10,5,g,k)
+  line('M14 -18Q42 -32 28 -8L18 1','#ffd661',4)
+  dot(0,13,18,shade(-4,32,...gold),k,2);leaf(-7,24,26,.52,lime,k)
+  gem(26,-1,6,jade);break
+ case 'chest':
+  path('M-41 -6V-21Q-40 -41 -17 -41H17Q41 -40 41 -21V-6Z',shade(-41,-3,...wood),outline,4)
+  box(-41,-4,82,42,6,shade(-5,38,...wood),outline,4)
+  line('M-38 -22H39M-37 14H38M-37 26H37','#763a33',3)
+  line('M-30 -32Q-20 -39 9 -36M-8 18L11 18','#ffdc89',2.6)
+  for(const s of [-1,1])move(0,0,0,()=>{
+   path('M17 -39L27 -39L34 -26V37H24V-25Z',g,k,2.5)
+   for(const y of [-19,16,30])dot(29,y,2.5,'#fff1a3',k,1)
+  },s,1)
+  box(-45,-9,90,13,4,g,k)
+  path('M-14 -10L0 -17L15 -10L13 12L0 20L-13 12Z',shade(-17,20,...gold),k,2.8)
+  dot(0,-1,5,outline);line('M0 0V10',outline,5)
+  star(-26,-29,9);break
+ case 'leaf':
+  leaf(-22,35,87,.57,lime)
+  line('M-34 42Q-14 28 1 6','#265538',5);line('M-34 41L-14 23','#eeffad',2)
+  for(const [x,y,r] of [[-10,-16,8],[7,-18,4],[15,-2,6]]){
+   dot(x+1,y+1,r,'#08533c9c')
+   dot(x,y,r,grad(x-2,y-3,r*1.4,'white','#a9ffe5','#3bb78c'),'#357959',1)
+  }
+  break
  case 'frost':for(let i=0;i<6;i++)move(0,0,tau*i/6,()=>{
  line('M0 -5V-42M-11 -32L0 -20L11 -32','#3263a9',10)
  line('M0 -5V-42M-11 -32L0 -20L11 -32','#afffff',6)
  });gem(0,0,13,ice);break
- case 'bolt':path('M5 -45L-35 9H-8L-17 45L35 -15H10L28 -45Z',shade(-45,45,...violet),'#492b78',4);star(8,-30,9);break
+ case 'bolt':
+ path('M5 -45L-35 9H-8L-17 45L35 -15H10L28 -45Z',shade(-45,45,...violet),'#492b78',4);path('M7 -40L-26 4L-7 0L14 -40Z','#fcefff','')
+ path('M-10 31L26 -10L4 -6Z','#6842c2','')
+ line('M-31 -17L-15 -35M12 22L26 6','#ffd670',4)
+ star(8,-30,9);break
  case 'skull':
  path('M-19 41V28C-52 20 -46 -40 0 -41Q41 -41 38 3Q36 23 19 28V41Z',shade(-38,37,'#fffee4','#e4d1a6','#bc865f'),outline,4)
  for(const i of [-1,1]){oval(i*16,2,12,10,outline,'',0,-i*.48);line('M'+i*7+' 41v-10',outline,4)}
- path('M-4 21L0 13L4 21Z',outline);break
+ path('M-4 21L0 13L4 21Z',outline)
+ line('M-25 -21Q-15 -33 -6 -33M7 29L16 27','#fff8cd',3)
+ line('M11 -38L8 -27L16 -23L12 -15','#985e53',2.6)
+ for(const s of [-1,1])dot(15*s,3,3,'#f85f56')
+ break
  case 'swords':for(const i of [-1,1])move(0,0,i*.76,sword);break
  case 'star':
  path('M0 -46L14 -16L47 -12L23 11L28 44L0 28L-28 44L-23 11L-47 -12L-14 -16Z',g,k,3)
- path('M0 -39V4L-37 -9L-12 -11Z','#fffad3','');star(-9,-12,9);break
+ for(let i=0;i<5;i++)move(0,1,i*tau/5,()=>{
+  path('M0 -42L0 0L-11 -15Z','#fff9bd','')
+  path('M0 -42L10 -15L0 0Z','#be581f66','')
+ })
+ dot(0,0,9,g,k,1.6);star(-5,-7,9);break
  case 'potion':
- box(-13,-42,26,32,5,shade(-41,-9,...wood),k)
- dot(0,10,33,a,outline)
- box(-19,-27,38,10,4,g,k)
- star(-10,4,14);break
+  box(-13,-44,26,23,5,shade(-44,-24,...wood),k)
+  oval(0,-42,12,4,'#facc8b',k,1.8)
+  path('M-12 -19H12V-13C43 -1 40 43 6 44H-6C-41 43 -42 -1 -12 -13Z',shade(-19,42,'#fffbdc','#8bf4f8','#2a687c'),outline,3.5)
+  path('M-27 6Q-15 1 2 7Q14 11 27 4Q34 41 2 39Q-31 40 -27 6Z',shade(3,41,...jade),'#1a796d',2)
+  line('M-25 5Q-5 -2 7 6T26 5M-21 -1L-16 -6M-24 16L-18 26','#fff',3)
+  box(-19,-27,38,10,4,g,k)
+  for(const [x,y,r] of [[-11,11,3],[15,29,3],[12,-3,5]])dot(x,y,r,'#fffbd9')
+  line('M-8 22H8M0 14V30','#fff7b4',6);break
  case 'crown':
  path('M-33 31L-43 -24L-18 -5L0 -39L19 -5L44 -24L33 31Z',g,k)
- box(-35,18,70,16,6,g,k);gem(0,2,10,violet,k);break
+ path('M-34 -7L-19 5L0 -20L18 5L35 -8L30 15H-29Z',shade(-16,18,'#ff985b','#b43b32'),k,2)
+ box(-35,18,70,16,6,g,k);gem(0,2,11,violet,k)
+ for(const [x,y] of [[-42,-24],[0,-39],[42,-24],[-19,26],[19,26]])dot(x,y,5,g,k,1.8)
+ line('M-27 22H9','#fff9c1',2);star(-13,-3,6);break
  case 'flag':
  line('M-24 -36V42',k,11);line('M-24 -36V42',g,7)
  path('M-22 -32Q-9 -45 13 -30Q26 -25 42 -32L33 11Q19 21 1 7Q-12 0 -22 9Z',shade(-40,14,'#ffb949','#ea5538','#b52d42'),k,3)
- dot(-24,-39,6,g,k);break
+ line('M-15 -30Q-4 -34 12 -26T37 -26M-15 2Q-7 -4 6 2','#ffdb7f',2.6)
+ path('M14 -25L23 -13L14 -3L6 -16Z',g,k,2)
+ dot(-24,-39,6,g,k);gem(-24,38,6,jade);break
  case 'seed':leaf(-1,13,48,-.8);leaf(-1,8,53,.9)
- line('M0 32L0 4','#31643e',6);oval(0,32,40,11,shade(20,42,...wood),k);break
+ line('M0 32L0 4','#31643e',6);oval(0,32,40,11,shade(20,42,...wood),k)
+ oval(0,27,14,13,shade(14,40,...gold),k,2.4)
+ line('M-4 17L1 24L-2 33M1 24L9 21',k,2)
+ for(const x of [-27,-19,24,30])dot(x,30+x%4,3,'#ffca69',k,1.6)
+ star(19,-23,7);break
  }
 }
 const cache=new Map<IconName,HTMLCanvasElement>()

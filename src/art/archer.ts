@@ -6,7 +6,7 @@ import type {EvolutionId} from '../game/evolution'
 export function crest(c:Ink,id:EvolutionId,wing:number,pose:number){
  const {path,line,move,gem,star,leaf,shade,dot}=painter(c)
  if(id==='wind'){
-  for(let i=0;i<3;i++)move(64,52,-1.28+i*.39+wing*.07+pose*.16,()=>{
+  for(let i=0;i<3;i++)move(64,55,-1.28+i*.39+wing*.07+pose*.16,()=>{
    path('M0 4Q-18 -12 -10 -30L-7 -23Q-11 -39 0 -56Q15 -28 12 -23L7 -26Q14 -12 0 4Z',shade(-55,1,'#faffd9','#55ffdc','#148a9e'),ink,3)
    line('M0 0Q2 -20 0 -45M1 -17L8 -24M0 -12L-7 -20','#fcffbb',2)
   },i===1?1.1:.94)
@@ -36,7 +36,7 @@ export function crest(c:Ink,id:EvolutionId,wing:number,pose:number){
 export function bowArm(c:Ink,id:EvolutionId,pose:number,skill:boolean){
  const {move,path,line,gem,shade,leaf,star}=painter(c)
  const pal=id==='wind'?jade:id==='thorn'?gold:violet
- move(118+pose*5,104,skill?-.24*pose:0,()=>{
+ move(113+pose*5,104,skill?-.24*pose:0,()=>{
   if(id==='thorn'){
    path('M-52 -6H0L8 -15L36 -2L8 13L0 5H-52Z',shade(-16,10,...gold),ink,3)
    path('M-4 -7L-17 -33L5 -24L15 -7M-4 6L-15 27L5 19L15 6',shade(-20,18,...wood),ink,3)

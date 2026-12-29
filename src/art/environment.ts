@@ -25,18 +25,28 @@ function drawChange(c:Ink,plot:Change,elapsed:number,t:number,view:BoardView){
    oval(0,0,56,43,shade(-45,43,rim+'a8',color+'55',rim+'9e'),rim+'ba',4)
    if(!live)c.setLineDash([7,8])
    oval(0,0,54,41,'',color,3)
+   oval(0,-2,48,35,shade(-37,34,'#101a32a8','#12333333',color+'87'),'#fff8bd99',1.8)
    c.setLineDash([])
    if(kind==='bog'||kind==='spring'){
     for(let i=0;i<3;i++){
      const y=i*15-13
      line(`M-41 ${y}q10 -8 20 0t20 0t20 0t20 0`,color+'bc',3)
     }
-    for(let i=0;i<5;i++)dot(i*16-32,17-((t*17+i*11)%34),3,'#fcffd7b5')
+    for(let i=0;i<5;i++){
+     const x=i*16-32,y=17-((t*17+i*11)%34)
+     dot(x,y,4,color+'77','#edffce',1.5);dot(x-1,y-1,1.5,'white')
+    }
+    for(const side of [-1,1])move(34*side,16,0,()=>{
+     if(kind==='bog'){
+      path('M-8 3L-14 -13L-3 -4L1 -26L5 -10L12 -19L7 4Z',shade(-26,5,'#ecff9f','#62ac69','#175343'),rim,2)
+     }else gem(0,-4,9,['#ffffb4','#ffce49','#dd6132'])
+    },side,1)
    }else if(kind==='vent'){
     path('M-49 13L-28 0L-20 -28L0 -9L37 -25L25 4L47 18L4 12L-20 30L-12 11Z','#743739','#491c30',3)
     line('M-47 13L-5 0L-18 -25M-19 28L2 4L33 -20M0 6L42 17',live?'#ffbc4e':color,5)
    }else if(kind==='gate'){
     for(const s of [-1,1])oval(s*11,0,24,34,'#5d3cd670',color,3,s*.45+t)
+    for(let i=0;i<6;i++)move(0,0,i*tau/6+t,()=>gem(0,-35,5,['#f1fffc',color,'#7856f1']))
    }else{
     for(let i=0;i<6;i++)move(0,0,i*tau/6+t*.24,()=>{
      if(kind==='frost')line('M0 0V-36M-10 -20L0 -28L10 -20',color,3)
@@ -89,7 +99,7 @@ function drawField(c:Ink,f:Field,rich:boolean){
 }
 
 export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean,view:BoardView){
- const {move,oval,path,line,star}=painter(c)
+ const {move,oval,path,line,star,shade,gem}=painter(c)
  const {terrain}=b
  c.save()
  c.beginPath();c.rect(view.left,view.top,view.right-view.left,view.bottom-view.top);c.clip()
@@ -98,9 +108,12 @@ export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean,view:Boar
   const {x,y}=view.point(s.col+.5,s.row)
   move(x,y,0,()=>{
    const hex='M-54 0L-27 -43H27L54 0L27 43H-27Z'
-   path(hex,'#153633aa',rim,6)
+   path(hex,shade(-43,45,'#588f86','#1a4c55','#162535'),rim,6)
+   line('M-48 0L-24 -38H24L48 0','#f9ffdd',3)
+   line('M-47 5L-23 37H23L47 5','#102d3f',5)
    path(hex,color+'52',color,3.5)
    oval(0,0,37,35,'#112a39a6','#ffeaaa',2)
+   for(const side of [-1,1])gem(43*side,0,7,['#fffac1',color,'#613569'])
    c.drawImage(iconCanvas(s.kind),-31,-31,62,62)
    if(rich)for(const sign of [-1,1])star(44*sign,5*Math.sin(t*2+sign),7,color,t)
   })
@@ -116,7 +129,11 @@ export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean,view:Boar
    c.setLineDash([])
    line('M138 -9L124 0L138 9','#ffec9b',6)
    for(const dx of [0,(tunnelIn-tunnelOut)*CW]){
-    oval(dx,0,45,21,'#281c31','#653537',8)
+    oval(dx,0,45,21,shade(-21,21,'#151224','#25162d','#7e4433'),'#653537',8)
+    for(let i=0;i<9;i++){
+     const a=i*tau/9
+     oval(dx+44*Math.cos(a),22*Math.sin(a),9,5,shade(-25,25,'#ffdb91','#bf7961','#76433e'),rim,1.7,a+tau/4)
+    }
     oval(dx,0,42,18,'','#ffce88',4)
    }
   })

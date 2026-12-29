@@ -1,3 +1,4 @@
+import {drawSlash,type Slash} from './blade'
 import {isRabbit} from '../game/rabbit'
 import {rabbitShot} from './rabbit'
 import {drawPulse,type PulseTrail} from './magnet'
@@ -168,6 +169,7 @@ export class Renderer{
  c:Ink
  bg:HTMLCanvasElement
  particles=Array.from({length:PARTICLE_POOL_SIZE},()=>new Particle())
+ private readonly slashes:Slash[]=[]
  private readonly pulses:PulseTrail[]=[]
  private readonly lances:LanceTrail[]=[]
  private readonly detonations:{id:MineId;start:number;x:number;y:number;tx:number;ty:number}[]=[]
@@ -197,7 +199,7 @@ export class Renderer{
  private events(dt:number,fx:Effect[]){
  const c=this.c,{line,box,star,dot,glow,oval}=painter(c)
  for(const e of fx){
- if(!e.lion&&!e.magnet&&e.kind!=='wave'&&e.kind!=='cast'&&e.kind!=='reaction'){
+ if(!e.blade&&!e.lion&&!e.magnet&&e.kind!=='wave'&&e.kind!=='cast'&&e.kind!=='reaction'){
  this.recent.push({e,t:0})
  this.burst(e)
  }
@@ -300,8 +302,14 @@ export class Renderer{
    const from=view.point(e.x,e.y),to=view.point(e.toX,e.toY)
    this.detonations.push({id:e.mine,start:t,...from,tx:to.x,ty:to.y})
   }
+  if(e.blade)this.slashes.push({id:e.blade,start:t,from:view.point(e.x,e.y),to:view.point(e.toX,e.toY),burst:!!e.burst})
   if(e.magnet)this.pulses.push({id:e.magnet,start:t,from:view.point(e.x,e.y),to:view.point(e.toX,e.toY),burst:!!e.burst})
   if(e.lion)this.lances.push({id:e.lion,start:t,from:view.point(e.x,e.toY),to:view.point(e.toX,e.toY),burst:!!e.burst})
+ }
+ for(let i=this.slashes.length-1;i>=0;i--){
+  const slash=this.slashes[i],progress=(t-slash.start)/(slash.burst?.4:.28)
+  if(progress>=1){this.slashes.splice(i,1);continue}
+  drawSlash(c,slash,progress)
  }
  for(let i=this.pulses.length-1;i>=0;i--){
   const pulse=this.pulses[i],progress=(t-pulse.start)/(pulse.burst?.38:.26)

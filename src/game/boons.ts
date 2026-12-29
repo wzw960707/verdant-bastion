@@ -1,4 +1,4 @@
-import {gustBonus,lanceBonus,mineRoot,sporeBonus} from './skills'
+import {drainHeal,gustBonus,lanceBonus,mineRoot,sporeBonus} from './skills'
 import type {IconName} from '../art/items'
 import type {Battle} from './battle'
 import {rng,guards,monsterFor,type Role} from './content'
@@ -87,7 +87,7 @@ export const boons={
  lance:card('单位',1,'swords','日蚀',`曦鬃狮及其进化每次直击额外削去目标 ${lanceBonus} 点护盾。`,{available:role('pierce')}),
  gust:card('单位',1,'wind','飓风',`击退型守卫的推力提高 ${gustBonus}%。`,{available:role('wind')}),
  halo:card('单位',1,'sun','环鸣','光环型守卫的电场前后与两侧各扩大 1 格，支援范围不变。',{available:role('aura')}),
- siphon:card('单位',1,'leaf','青刃回春','青刃客每击回复从 8 提高到 28。',{available:role('blade')}),
+ siphon:card('单位',1,'leaf','青刃回春',`青刃客及其进化每击基础吸血从 ${drainHeal()} 提高到 ${drainHeal({siphon:1})} 点。`,{available:role('blade')}),
  // Elemental pairings, fields and active casts.
  cycle:card('元素',1,'star','捕风','顺向克制时额外增伤 25%。'),
  adapt:card('元素',1,'moon','逆流而上','逆向克制的 80% 伤害变为 120%。'),

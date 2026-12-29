@@ -1,6 +1,6 @@
 import {boons,type Choice} from '../game/boons'
 import {trioName} from '../game/powers'
-import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
 import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
@@ -113,12 +113,12 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   if(error)warn(error)
   else{inform({upgraded:upgrade.unit});audio.play('claim')}
  }
- function confirmBoon(choice:Choice){
+ const chooseBoon=useCallback((choice:Choice)=>{
   if(!b.chooseBoon(choice))return
   select(null)
   returnFocus.current=canvas.current
   redraw(n=>n+1)
- }
+ },[b])
  function openSettings(){suspend();settings()}
  function openHelp(){suspend();help()}
  function pause(){
@@ -445,7 +445,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  </div>
  {b.build.choices.length>0&&<Draft key={b.wave} battle={b} open={drafting&&!covered&&!dialog}
-   confirm={confirmBoon} pause={pause} review={()=>modal('build')}/>}
+   choose={chooseBoon} pause={pause} review={()=>modal('build')}/>}
  {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
  {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>

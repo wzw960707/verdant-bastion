@@ -78,7 +78,6 @@ export async function exerciseSkillText(browser,url,touch){
    const offer=page.locator('.boon').filter({hasText:name})
    await offer.waitFor({timeout:20000})
    await click(offer)
-   await click(page.locator('.confirmBoon'))
    await page.locator('.draft').waitFor({state:'detached'})
    await check(id,true,name==='暖铃')
    if(id!==2)await click(button('暂停'))

@@ -1,14 +1,14 @@
 import {useLayoutEffect,useRef,useState,type RefObject} from 'react'
-import {Check,Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
+import {Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
 import type {Battle} from '../game/battle'
 import {boonIds,boons,rarities,type Boon,type BoonId,type Choice} from '../game/boons'
 import {guards} from '../game/content'
 import {trioName} from '../game/powers'
-import {choiceKeys} from './choiceKeys'
+import {draftKeys} from './choiceKeys'
 import {Icon,Pop} from './common'
 
 type Props={
- battle:Battle;open:boolean;confirm:(choice:Choice)=>void
+ battle:Battle;open:boolean;choose:(choice:Choice)=>void
  pause:()=>void;review:()=>void
 }
 
@@ -16,14 +16,14 @@ const draftMs=5000
 const emblems=[Diamond,Gem,Sparkles,Crown] as const
 
 // Keep the clock independent of both combat speed and the HUD's redraws.
-function DraftTimer({choice,confirm,budget}:{choice:Choice;confirm:Props['confirm'];budget:RefObject<number>}){
- const [remaining,setRemaining]=useState(draftMs)
+function DraftTimer({choice,choose,budget}:{choice:Choice;choose:Props['choose'];budget:RefObject<number>}){
+ const [remaining,setRemaining]=useState(()=>budget.current)
  useLayoutEffect(()=>{
   const deadline=performance.now()+budget.current
   let timer:number
   function tick(){
    const left=deadline-performance.now()
-   if(left<=0){confirm(choice);return}
+   if(left<=0){choose(choice);return}
    setRemaining(left)
    timer=window.setTimeout(tick,Math.min(left,100))
   }
@@ -32,7 +32,7 @@ function DraftTimer({choice,confirm,budget}:{choice:Choice;confirm:Props['confir
    clearTimeout(timer)
    budget.current=Math.max(0,deadline-performance.now())
   }
- },[choice,confirm,budget])
+ },[choice,choose,budget])
  return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={remaining<=2000}>
   <Timer aria-hidden="true"/><strong>{Math.ceil(remaining/1000)} 秒</strong>后自动选择「{choice.card.name}」
   <div className="draftTrack" aria-hidden="true"><i style={{transform:'scaleX('+remaining/draftMs+')'}}/></div>
@@ -50,32 +50,29 @@ function limit(c:Boon,stack:number){
  return c.trait?'守卫词条':c.temporary?'单波生效':'限选一次'
 }
 
-export function Draft({battle:b,open,confirm,pause,review}:Props){
+export function Draft({battle:b,open,choose,pause,review}:Props){
  // The same hand survives a pause or a visit to the build log.
- const [selected,select]=useState(-1)
  const budget=useRef(draftMs)
  const {choices,stacks,total}=b.build
  if(!open||!choices.length)return null
  const automatic=choices.find(({card})=>card.category!=='风险')??choices[0]
- const picked=choices[selected]
- function accept(){if(picked)confirm(picked)}
- return <Pop title="潮间赐福" close={pause} wide pause onKeyDown={choiceKeys('.boon',selected,select,accept)}>
+ return <Pop title="潮间赐福" close={pause} wide pause onKeyDown={draftKeys}>
   <div className="draft">
    <div className="draftLead">
     <span>第 {b.wave+1} 波已守住</span>
     <div className="draftStatus">
-     {picked?<div role="status"><Check aria-hidden="true"/>已选择「{picked.card.name}」</div>:
-      <DraftTimer choice={automatic} confirm={confirm} budget={budget}/>}
+     <DraftTimer choice={automatic} choose={choose} budget={budget}/>
     </div>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>
    <div className="boonGrid">
-    {choices.map(({id,card,guard},i)=>{
+    {choices.map((choice,i)=>{
+     const {id,card,guard}=choice
      const Emblem=emblems[card.tier]
      return <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
-      aria-pressed={selected===i} aria-keyshortcuts={String(i+1)} onClick={()=>select(i)}>
+      aria-keyshortcuts={String(i+1)} onClick={()=>choose(choice)}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
-      <span className="boonKey" aria-hidden="true">{selected===i?<Check/>:<kbd>{i+1}</kbd>}</span>
+      <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd></span>
       <span className="boonArt"><Icon name={card.icon} size={96}/></span>
       <span className="boonTitle">
        <b>{card.name}</b>
@@ -91,8 +88,7 @@ export function Draft({battle:b,open,confirm,pause,review}:Props){
    </div>
    <div className="draftFooter">
     <button className="btn" onClick={review}><Layers/>本局构筑 · {total}</button>
-    <span>{picked?'战斗已暂停 · 等待确认':'手动选卡可停止倒计时'}</span>
-    <button className="gold confirmBoon" disabled={!picked} onClick={accept}><Check/>确认并继续</button>
+    <span>点卡片或按 1–3 立即获得赐福</span>
    </div>
   </div>
  </Pop>

@@ -1,3 +1,4 @@
+import {actBlade,type BladeId} from './blade'
 import {actAura,type MagnetId} from './magnet'
 import {actRabbit,windBlast,type WindFlight} from './rabbit'
 import {actLion,type LanceId} from './lion'
@@ -21,7 +22,7 @@ type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:nu
 export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;scorch:number;frozen:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number;counterPower:number}
 export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;summoner?:number;stage:number;skill:number;child:boolean;hidden:boolean}
 export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
-export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;magnet?:MagnetId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;blade?:BladeId|'leaf';magnet?:MagnetId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
@@ -413,6 +414,7 @@ export class Battle {
   return actEvolution(this,u,u.evolution,!!blind)
  }
  if(u.id===9)return actRabbit(this,u,!!blind)
+ if(role==='blade')return actBlade(this,u)
  if(role==='aura')return actAura(this,u)
  if(role==='pierce')return actLion(this,u,!!blind)
  if(role==='mine')return actMine(this,u)
@@ -420,14 +422,12 @@ export class Battle {
  if(role==='heal')return actHealer(this,u,!!blind)
  // Idle shooters usually have no target. Avoid allocating and sorting a
  // full target list on every tick unless the attack hits the entire group.
- const close=role==='blade'||role==='wall'
+ const close=role==='wall'
  let t:Enemy|undefined,targets:Enemy[]|undefined
  for(const e of this.enemies){
   if(!alive(e)||e.hidden||e.x>=9.55||blind&&e.x-u.x>3.5)continue
   const dx=e.x-u.x,dy=Math.abs(e.y-u.y)
-  if(role==='blade'){
-   if(Math.abs(dx)>1.1||dy>1)continue
-  }else if(close){
+  if(close){
    if(dy||Math.abs(dx)>=.95)continue
   }else if(dx<-.4||dy>(role==='bolt'?1:0))continue
   if(!t||e.x<t.x)t=e

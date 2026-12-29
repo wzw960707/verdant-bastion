@@ -506,3 +506,15 @@ test('the 0.4-cell contact allowance is identical at every deployment column, wi
   expect([outside.hp,outside.mark,outside.shield]).toEqual([1000,-1,110])
  }
 })
+
+test('sunwheel resolves equal decimal distances towards home even when the front was spawned first',()=>{
+ const {b,u,enemy}=field()
+ expect(b.evolve(u,'sunwheel')).toBe('')
+ const front=enemy(4.1),home=enemy(.9)
+ u.timer=0;b.advance(STEP)
+ expect(home.burn+STEP).toBeCloseTo(3)
+ expect(front.burn).toBeLessThanOrEqual(0)
+ const nearer=enemy(4.09999)
+ u.timer=0;b.advance(STEP)
+ expect(nearer.burn+STEP).toBeCloseTo(3)
+})

@@ -1,3 +1,4 @@
+import {actBlade,bladePaths} from './blade'
 import {actAura,magnetPaths} from './magnet'
 import {actRabbit,rabbitPaths} from './rabbit'
 import {actLion,lionPaths} from './lion'
@@ -6,7 +7,7 @@ import {actHealer,foamPaths} from './foam'
 import type {Battle,Enemy,Unit} from './battle'
 import {actRanged,rangedAttack,rangedPaths} from './ranged'
 import {BOARD_ROWS} from './content'
-import {bellDew,bellHeal,lanceText,magnetBoost,pulseText,mineRoot,remedyHeal,volleySize,wallDefense,windText} from './skills'
+import {bellDew,bellHeal,bladeReach,drainText,lanceText,magnetBoost,pulseText,mineRoot,remedyHeal,volleySize,wallDefense,windText} from './skills'
 import {near,chime} from './powers'
 import type {Build} from './boons'
 
@@ -83,6 +84,7 @@ export const evolutions={
  ...lionPaths,
  ...rabbitPaths,
  ...magnetPaths,
+ ...bladePaths,
 } as const
 export type EvolutionId=keyof typeof evolutions
 export const evolutionIds=Object.keys(evolutions) as EvolutionId[]
@@ -97,7 +99,7 @@ for(const id of evolutionIds){
  routes.get(guard)!.push(id)
 }
 export const escortHint='护送古树是保护目标，不能进化或回收'
-export const evolutionHint='请点高亮守卫，初始六人、泡沫使、赤伞菇、曦鬃狮、雪耳兔和磁甲兽均可进化'
+export const evolutionHint='请点高亮守卫，12 位常规守卫均可进化'
 type Candidate=Pick<Unit,'id'|'tree'> & Partial<Pick<Unit,'hp'>>
 export function canEvolve(value:number|Candidate){
  return typeof value==='number'?routes.has(value):canEvolveUnit(value)
@@ -120,6 +122,7 @@ export function actEvolution(b:Battle,u:Unit,form:Evolution,blind:boolean){
  case 'wind':case 'thorn':case 'moon':return actArcher(b,u,form,blind)
  case 'nectar':case 'lotus':case 'tide':return actBell(b,u)
  case 'bastion':case 'bramble':case 'root':return actWall(b,u,form)
+ case 'cleave':case 'blossom':case 'grove':return actBlade(b,u,id,ultimateReady(form))
  case 'lodestar':case 'dynamo':case 'vortex':return actAura(b,u,id,ultimateReady(form))
  case 'gale':case 'kite':case 'rime':return actRabbit(b,u,blind,id,ultimateReady(form))
  case 'royal':case 'pinion':case 'sunwheel':return actLion(b,u,blind,id,ultimateReady(form))
@@ -151,6 +154,7 @@ export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1){
  if(path.guard===8)return path.attack+lanceText(s)
  if(path.guard===9)return path.attack+windText(s,id)
  if(path.guard===10)return (id==='dynamo'?'':`邻格攻速 +${magnetBoost()}%。`)+pulseText(s)+path.attack
+ if(path.guard===11)return (id==='cleave'?'':`前后 ${bladeReach} 格。`)+path.attack+drainText(s)
  if(isRanged(id))return rangedAttack(id,s)
  return path.attack
 }

@@ -86,7 +86,7 @@ async function evolutionHarness(browser,touch){
  const button=name=>page.getByRole('button',{name,exact:true})
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
  const energy=()=>page.locator('.energy strong').innerText()
- const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔|磁甲兽)进化$/})
+ const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔|磁甲兽|青刃客)进化$/})
  const cards=panel.locator('.branch'),confirm=panel.locator('.confirmEvolution')
  const tip=page.locator('.fieldTip')
  const keys=async(...list)=>{for(const key of list)await page.keyboard.press(key)}
@@ -573,6 +573,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
  await exerciseLion(browser,url,touch)
  await exerciseRabbit(browser,url,touch)
  await exerciseMagnet(browser,url,touch)
+ await exerciseBlade(browser,url,touch)
 }
 
 async function recruit(h,url,touch,id,guard,routes,skill){
@@ -624,7 +625,21 @@ export function exerciseMagnet(browser,url,touch=false){
  return exerciseIncomeRecruit(browser,url,touch,10)
 }
 
+export function exerciseBlade(browser,url,touch=false){
+ return exerciseIncomeRecruit(browser,url,touch,11)
+}
+
 const incomeRecruits={
+ 11:{
+  guard:'青刃客',price:100,col:8,boon:'青刃回春',
+  skill:/回旋斩.*前后 1.1 格.*基础吸血 8 点/s,footer:/每轮只蓄力一次/,
+  offer:/每击基础吸血从 8 提高到 28 点/,portrait:[/本列和邻列各斩最近一敌.*五列/s,/横扫本列和邻列/],
+  routes:[
+   ['断竹剑客',110,'一剑开山',3,'2.1 格','穿透护盾与甲壳','220%'],
+   ['飞花双刃',105,'千瓣风舞',4,'最近一敌','减速 1.2 秒','定身 1.5 秒'],
+   ['青篁药侠',90,'竹露清心',3,'85%','邻友回复 24','回复 60 并解毒']
+  ]
+ },
  8:{
   guard:'曦鬃狮',price:175,col:2,boon:'日蚀',
   skill:/穿云日矛.*穿透护盾与甲壳/s,footer:/命中多敌只蓄力一次。无目标时保留蓄力/,
@@ -667,6 +682,14 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
  const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open}=h
  const hand=button('部署'+guard),feedback=page.locator('.toast')
  function checkSkill(text,boosted,route){
+  if(id===11){
+   if(boosted)assert.match(text,/青刃回春·每击基础吸血 28 点/)
+   else{
+    assert.match(text,/每击基础吸血 8 点/)
+    assert.doesNotMatch(text,/青刃回春/)
+   }
+   return
+  }
   if(id===10){
    assert(text.includes('邻格攻速 +'+(route===1?45:30)+'%'),text)
    if(boosted)assert.match(text,/环鸣·前后 2.1 格，跨线 2 格/)
@@ -719,9 +742,10 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
   await preview(false)
   for(const [i,[,cost]] of routes.entries()){
    await select(i)
-   assert.equal(await confirm.innerText(),'还差 '+(price+cost-200)+' 灵露')
-   assert(await confirm.isDisabled())
-   if(!touch)await keys('Enter')
+   const short=price+cost-200
+   assert.equal(await confirm.innerText(),short>0?'还差 '+short+' 灵露':'进化 · '+cost+' 灵露')
+   assert.equal(await confirm.isDisabled(),short>0)
+   if(!touch&&short>0)await keys('Enter')
    assert.equal(await energy(),String(200-price))
   }
   await click(button('关闭'))
@@ -737,7 +761,6 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
      const choice=page.locator('.boon').filter({hasText:name})
      await choice.waitFor({timeout:25000})
      await click(choice)
-     await click(page.locator('.confirmBoon'))
      await page.locator('.draft').waitFor({state:'detached'})
     }
     await click(page.locator('.speed'))
@@ -745,9 +768,8 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     await offer.waitFor({timeout:25000})
     assert.match(await page.locator('.draftLead').innerText(),/第 3 波已守住/)
     assert.match(await offer.innerText(),description)
-    await click(offer)
     checkSkill(await hand.getAttribute('aria-description'),false)
-    await click(page.locator('.confirmBoon'))
+    await click(offer)
     await page.locator('.draft').waitFor({state:'detached'})
     checkSkill(await hand.getAttribute('aria-description'),true)
     if(touch)await click(hand)
@@ -947,7 +969,6 @@ export async function exerciseMine(browser,url,touch=false){
   await offer.waitFor({timeout:20000})
   assert.match(await offer.innerText(),/从 2 秒延长至 4 秒/)
   await click(offer)
-  await click(page.locator('.confirmBoon'))
   await page.locator('.draft').waitFor({state:'detached'})
   await base(8,4)
   await preview(8,4)
@@ -996,7 +1017,7 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125]])
+  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125],[11,100]])
   const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
   const rabbitShots=[],clipped=[]
   function checkEdges(guard,id){
@@ -1014,6 +1035,7 @@ export async function exerciseEvolutionFrames(page){
   checkEdges(8)
   checkEdges(9)
   checkEdges(10)
+  checkEdges(11)
   for(const id of evolutionIds){
    const guard=evolutions[id].guard
    if(!groups.has(guard))groups.set(guard,[raster(undefined,0,false,guard)])
@@ -1112,7 +1134,7 @@ export async function exerciseEvolutionFrames(page){
   // Measure halfway along each lane, away from actors and HUD. An upright
   // sprite with a horizontal trail on a portrait board would fail this check.
   const lances=[]
-  for(const [guard,foreign] of [[3,8],[8,3],[9,8],[9,4],[17,9],[10,8],[12,10],[18,10],[19,10]]){
+  for(const [guard,foreign] of [[3,8],[8,3],[9,8],[9,4],[17,9],[10,8],[12,10],[18,10],[19,10],[11,8],[8,11],[10,11]]){
    const base=raster(undefined,0,false,guard)
    for(const id of evolutionIds.filter(id=>evolutions[id].guard===foreign))
     if(difference(base,raster(id,0,false,guard)))throw Error('foreign costume '+id+' on guard '+guard)
@@ -1191,6 +1213,40 @@ export async function exerciseEvolutionFrames(page){
    if(b.ultimates!==1)throw Error('missing magnet finisher '+id)
    r.canvas.width=0;r.bg.width=0
   }
+  // Measure the blade between the fighter and a stationary contact, in
+  // both projections. Pausing must stop the slash even with effects off.
+  const slashes=[]
+  for(const id of [undefined,'cleave','blossom','grove'])for(const portrait of [false,true]){
+   const view=new BoardView(portrait)
+   const b=new Battle({...campaign[1],weather:0,tiles:[],waves:[[{id:0,row:0,at:90}]]},squadFor(11))
+   b.enemies=[]
+   b.terrain.stones=[]
+   if(b.deploy(11,4,2))throw Error('blade deployment')
+   const u=b.at(4,2)
+   if(id&&b.evolve(u,id))throw Error('blade evolution '+id)
+   const row=id==='cleave'?2:3,x=id==='cleave'?6.5:5.6
+   const target=b.spawn(0,row,x)
+   target.speed=0;target.hp=target.max=5000
+   const r=new Renderer(document.createElement('canvas'),b,view)
+   const sample=dt=>{
+    r.draw(dt,null,null,false)
+    const d=r.canvas.height/view.height
+    const centre=view.point((4.5+x)/2,(2+row)/2)
+    return r.c.getImageData((centre.x-34)*d,(centre.y-45)*d,68*d,76*d).data
+   }
+   sample(0);sample(.8);b.start()
+   const period=id?evolutions[id].period:1
+   for(let n=1;n<=period;n++){
+    u.timer=0;b.advance(1/30)
+    if(u.casts!==n)throw Error('missed slash '+id)
+    sample(0)
+    const visible=sample(.1),paused=sample(0),moving=sample(.08),gone=sample(.4),clear=sample(.1)
+    if(difference(visible,paused)||difference(gone,clear))throw Error('unstable slash '+id)
+    if(n===1||b.ultimates)slashes.push([id??'leaf',portrait,n,difference(visible,gone),difference(visible,moving)])
+   }
+   if(b.ultimates!==Number(!!id))throw Error('blade finisher '+id)
+   r.canvas.width=0;r.bg.width=0
+  }
   const b=new Battle(campaign[10],fresh())
   if(b.deploy(2,0,2))throw Error('escort deployment')
   const r=new Renderer(document.createElement('canvas'),b)
@@ -1208,9 +1264,11 @@ export async function exerciseEvolutionFrames(page){
   b.wallBlock(wall,1)
   const two=tile(wall)
   r.canvas.width=0;r.bg.width=0
-  return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,pulses,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
+  return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,pulses,slashes,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,33)
+ assert.equal(data.poses.length,36)
+ assert.equal(data.slashes.length,14)
+ for(const slash of data.slashes)assert(slash[3]>100&&slash[4]>80,'invisible or static slash '+slash)
  assert.equal(data.lances.length,8)
  assert.equal(data.pulses.length,12)
  for(const pulse of data.pulses)assert(pulse[3]>120&&pulse[4]>80,'invisible or static pulse '+pulse)

@@ -30,7 +30,9 @@ export const dynamoBoost=45
 export const magnetBoost=(id?:EvolutionId)=>id==='dynamo'?dynamoBoost:30
 export const pulseText=(s?:Stacks)=>(s?.halo?'环鸣·':'')+`前后 ${pulseDepth(s)} 格，跨线 ${pulseLanes(s)} 格。`
 export const magnetText:SkillText=(_,s)=>`邻格攻速 +${magnetBoost()}%，电场扫击`+pulseText(s)
-export const drainHeal=(s?:Stacks)=>8+20*(s?.siphon??0)
+export const bladeReach=1.1
+export const drainHeal=(s?:{siphon:number})=>8+20*(s?.siphon??0)
+export const drainText=(s?:Stacks)=>(s?.siphon?'青刃回春·':'')+`每击基础吸血 ${drainHeal(s)} 点。`
 export const barkReflect=.35,thornReflect=.5
 export const reflectRate=(s?:Stacks)=>barkReflect+(s?.wall?thornReflect:0)
 export const wallDefense=(s?:Stacks)=>`受击反弹敌方攻击力的 ${Math.round(reflectRate(s)*100)}%，每秒基础自愈 6。`
@@ -51,4 +53,4 @@ export const healText:SkillText=(_,s)=>`治疗 ${remedyRadius} 格内生命比�
 export const mineText:SkillText=(_,s)=>`本行接敌自爆，半径 ${mineRadius} 格，溅射 ${mineSplash*100}%，定身 ${mineRoot(s)} 秒。`
 export const lionText:SkillText=(_,s)=>'日矛贯穿本行，'+lanceText(s)
 export const rabbitText:SkillText=(_,s)=>`冰风射向本行前敌，半径 ${windRadius} 格，溅射 ${windSplash*100}%。`+windText(s)
-export const bladeText:SkillText=(_,s)=>`近距离横扫本行和邻行，每击基础吸血 ${drainHeal(s)} 点。`
+export const bladeText:SkillText=(_,s)=>`横扫本行和邻行，前后 ${bladeReach} 格。`+drainText(s)

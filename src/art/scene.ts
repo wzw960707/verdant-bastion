@@ -1,7 +1,7 @@
 import {rng,eventById,type EventId} from '../game/content'
 import type {Level} from '../game/levels'
 import {canvas,painter,stops,tau,wood,jade,violet,gold,ice,type Ink} from './paint'
-import {iconCanvas} from './items'
+import {landmark} from './landmarks'
 import {W,H,T,CH,worldY,landscapeView} from './board'
 export {W,H,L,T,CW,CH,worldX,worldY} from './board'
 
@@ -178,23 +178,7 @@ export function landscape(level:Level,scale:number,view=landscapeView){
  const xx=x+15+rand()*(cw-45),yy=y+16+rand()*77
  flower(xx,yy,4.8,'#fffce1');flower(xx+9,yy+6,3.5,'#fff593')
  }
- if(level.tiles.includes(j*9+i)){
- c.save()
- c.translate(cw/2-65,0)
- const id=level.terrain
- if(id===2){
- oval(x+65,y+53,58,46,'#25454060')
- boulder(x+83,y+48,1.12);boulder(x+43,y+64,.95);boulder(x+86,y+79,.64)
- }else{
- const tint=['','#29dada','','#97faba','#d76eff','#e65467','#fff050'][id]
- oval(x+65,y+56,49,38,tint+'51',tint,3)
- oval(x+65,y+56,44,33,'','#fffee7b0',1.8)
- c.globalAlpha=.79
- c.drawImage(iconCanvas((['leaf','dew','leaf','leaf','crystal','fire','coin'] as const)[id]),x+38,y+29,54,54)
- c.globalAlpha=1
- }
- c.restore()
- }
+ if(level.tiles.includes(j*9+i))landmark(c,level.terrain,x+cw/2,y+CH/2,cw)
  }
  // Broken shadows of the canopy fall on the field's perimeter.
  c.save();c.beginPath();c.roundRect(left,top,gw,gh,13);c.clip()
