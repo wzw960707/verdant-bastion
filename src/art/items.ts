@@ -1,5 +1,5 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from './paint'
-export const icons=['dew','coin','crystal','heart','tower','shield','meteor','shovel','sun','moon','book','chest','fire','leaf','frost','bolt','skull','swords','star','potion','bag','flag','crown','seed','lantern','rice','mooncake','pumpkin','cocoa','float','firefly','grain','mask','boat','ticket'] as const
+export const icons=['dew','coin','crystal','heart','tower','shield','meteor','shovel','sun','moon','book','chest','fire','leaf','frost','bolt','skull','swords','star','potion','bag','flag','crown','seed','lantern','rice','mooncake','pumpkin','cocoa','float','firefly','grain','mask','boat','ticket','wind','rock','ruins','gate','bog'] as const
 export type IconName=typeof icons[number]
 export const elementIcons:IconName[]=['leaf','dew','fire','frost','bolt']
 export const eventItemIcons:IconName[]=['lantern','boat','mooncake','pumpkin','cocoa','float','firefly','grain']
@@ -12,6 +12,37 @@ export function item(c:Ink,key:IconName){
  path('M-20 10L0 14L20 10L18 19L0 23L-18 19Z',g,k,3)
  gem(0,17,6,jade);dot(0,41,5,g,k,2)}
  switch(key){
+ case 'wind':
+  for(const [dx,dy,scale] of [[-6,-19,1],[7,2,.93],[-12,23,.72]]){
+   move(dx,dy,0,()=>{
+    path('M-41 3Q-28 -5 -3 -4L15 -4C35 -5 27 -25 17 -16C12 -12 16 -9 9 -10C2 -24 22 -36 35 -24C51 -6 34 10 13 9L-15 9Q-35 8 -41 3Z',shade(-27,9,'#ffffde','#b7ffef','#30cebe'),'#103752',3)
+    line('M-25 2H10Q32 2 33 -11','#fffde2',2.5)
+   },scale)
+  }
+  leaf(-33,34,24,.82);break
+ case 'rock':
+  path('M-47 17L-27 -21L9 -37L32 -21L47 20L23 37L-20 37Z',shade(-36,35,'#fff8b3','#eaac59','#7c4551'),outline,4)
+  path('M-44 17L-17 9L-5 -9L27 -18L7 -33L-23 -19Z','#fff0b1','')
+  path('M-17 10L10 23L23 35L43 19L25 -15L4 -4Z','#995451','')
+  line('M-24 -14L-3 -4L-14 8L5 20L18 6L29 9','#704444',4)
+  gem(6,0,10,gold,k);star(0,-12,8);break
+ case 'ruins':
+  path('M-43 30V-20L-28 -35L-13 -26V29M15 25V-35L32 -43L43 -28V30',shade(-34,28,...violet),outline,4)
+  path('M-48 9Q0 -40 48 9Q0 60 -48 9Z','#32234f',outline,4)
+  path('M-41 8Q0 -27 41 8Q0 46 -41 8Z',shade(-12,33,'#faecff','#de8dff','#7942bb'),'#e8bbff',3)
+  gem(0,8,14,['#4b3779','#301557','#0d1330']);star(-5,-1,9,'#fff');break
+ case 'gate':
+  for(const side of [-1,1])move(side*21,0,side*.25,()=>{
+   oval(0,0,18,39,shade(-37,37,'#7851c4','#272454'),outline,8)
+   oval(0,0,18,39,'','#86f7ff',5)
+   oval(0,0,9,30,'','#558ce9',3)
+  })
+  line('M-34 0H25L14 -12M25 0L14 12','#ffffaf',6);break
+ case 'bog':
+  oval(0,16,47,23,shade(-7,38,'#1e5748','#2e9990','#74cf9a'),outline,4)
+  oval(0,17,33,13,'','#baf076',3)
+  leaf(-9,12,42,-.5);leaf(1,8,46,.52);leaf(2,12,32,1.1)
+  star(-27,-5,9);dot(25,21,4,'#cef982');break
  case 'lantern':
   glow(0,0,48,'#ffb24c70');box(-22,-36,44,58,8,'#e64645',k,3);line('M-18 -17L18 -17M0 -29V-5',g,4);line('M0 22V43',g,3);star(0,-2,8,'#fff7a9');break
  case 'rice':case 'mooncake':

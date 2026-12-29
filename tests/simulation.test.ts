@@ -1,75 +1,156 @@
 import {describe,expect,test} from 'vitest'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
+import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
-import {fresh,grow,rollover,settle,upgrade} from '../src/game/profile'
+import {badgeProgress,claim,fresh,grow,harvestXp,rollover,settle,tasks,upgrade} from '../src/game/profile'
+import {pickBoon,castMeteor} from './battleActions'
 
 const positions:[number,number][]=[
  [0,0],[0,1],[0,2],[0,3],[0,4],[1,2],[1,0],[1,1],[1,3],[1,4],
  [2,2],[2,0],[2,1],[2,3],[2,4]
 ]
 
-function deployNext(b:Battle){
+function deployNext(b:Battle,columns?:number[],priorityGuard?:number){
  for(const id of b.profile.team){
   for(const [col,row] of positions){
+   if(columns&&columns[col]!==id&&id!==priorityGuard)continue
    if(!b.at(col,row)&&b.deploy(id,col,row)==='')return true
   }
  }
  return false
 }
 
+function tryMeteor(b:Battle){
+ if(b.level.goal===3||b.starCD>0||!b.enemies.length)return false
+ castMeteor(b,b.enemies.reduce((a,z)=>a.x<=z.x?a:z))
+ return true
+}
+
+type Controls={deployInterval:number;meteorInterval:number;columns?:number[];evolution?:EvolutionId}
+const timings:Controls[]=[
+ {deployInterval:.2,meteorInterval:20},
+ {deployInterval:.8,meteorInterval:22}
+]
 /** A deliberately conservative player model that only uses the normal UI actions. */
-function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),limit=900){
+function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInterval,meteorInterval,columns,evolution}=timings[0]){
  const b=new Battle(level,profile)
  let nextDeploy=0,nextMeteor=0
  b.start()
- while(b.active&&b.time<limit){
-  if(b.time>=nextDeploy){deployNext(b);nextDeploy=b.time+.2}
-  if(b.time>=nextMeteor&&b.enemies.length){
-   const lead=b.enemies.slice().sort((a,z)=>a.x-z.x)[0]
-   if(b.meteor(Math.floor(lead.x),lead.y)==='')nextMeteor=b.time+20
+ while(b.active&&b.time<900){
+  if(b.time>=nextDeploy){
+   deployNext(b,columns,evolution===undefined?undefined:evolutions[evolution].guard)
+   nextDeploy=b.time+deployInterval
+   // Keep at least 150 dew in reserve for a replacement after the first draft.
+   const guard=evolution===undefined?undefined:evolutions[evolution].guard
+   if(evolution&&!b.evolved&&b.energy>=260&&(b.build.total||guard===2)){
+    const unit=b.units.find(u=>u.id===guard&&!u.tree&&u.y===2)??b.units.find(u=>u.id===guard&&!u.tree)
+    if(unit?.id===evolutions[evolution].guard)b.evolve(unit,evolution)
+   }
   }
-  b.advance(1/15)
+  if(b.time>=nextMeteor&&tryMeteor(b))nextMeteor=b.time+meteorInterval
+  b.advance(1/15);pickBoon(b)
  }
  return b
 }
 
-function activeEconomy(days:number){
- const p=fresh(),start=Date.UTC(2027,0,1),crop=[0,0,1]
- for(let d=0;d<days;d++){
-  const date=new Date(start+d*86400000),dayStart=date.getTime()
+const participation=[
+ // Each pair of expectations covers skipping quests, then claiming all available quests.
+ {name:'light',every:3,visits:1,capDays:[null,22],badges:[0,1]},
+ {name:'daily',every:1,visits:2,capDays:[14,8],badges:[3,4]},
+ {name:'frequent',every:1,visits:48,capDays:[5,4],badges:[5,6]}
+]
+
+function activeEconomy(days:number,plan:typeof participation[number],collectTasks=false){
+ const p=fresh(),crop=[0,0,1]
+ const earned={garden:0,battles:0,tasks:0},applied={...earned}
+ const badgeDays:number[]=[]
+ let capDay:number|null=null
+ // All three plots mature before the first visit. Use local calendar days
+ // so a negative UTC offset cannot split January's pass across two months.
+ crop.forEach((id,slot)=>grow(p,slot,id,new Date(2026,11,31,18).getTime()))
+ for(let d=1;d<=days;d++){
+  const date=new Date(2027,0,d)
   rollover(p,date)
-  for(let slot=0;slot<3;slot++)if(!p.plots[slot])grow(p,slot,crop[slot],dayStart)
-  // Harvest as soon as each plot is ready. This intentionally models a
-  // high-engagement ceiling so the test catches inflation that casual play
-  // would never expose.
-  for(let offset=1800000;offset<=86400000;offset+=1800000){
-   const now=dayStart+offset
-   for(let slot=0;slot<3;slot++)if(grow(p,slot,crop[slot],now))grow(p,slot,crop[slot],now)
+  if((d-1)%plan.every)continue
+  const beforeHarvest=p.harvest,beforeXp=p.xp
+  for(let visit=0;visit<plan.visits;visit++){
+   const now=date.getTime()+visit*86400000/plan.visits
+   for(const [slot,id] of crop.entries())if(grow(p,slot,id,now))grow(p,slot,id,now)
   }
+  earned.garden+=(p.harvest-beforeHarvest)*harvestXp
+  applied.garden+=p.xp-beforeXp
   for(const id of p.team)while(upgrade(p,id)){}
-  if(d<campaign.length){
-   const battle=simulate(campaign[d],p)
-   expect(battle.phase).toBe('won')
-   settle(p,battle.result())
+  const battle=simulate(campaign[p.wins],p)
+  expect(battle.phase).toBe('won')
+  const reward=settle(p,battle.result())!
+  earned.battles+=65+battle.kills
+  applied.battles+=reward.xp
+  if(collectTasks){
+   const before=p.xp
+   for(const type of [0,1,2])for(const t of tasks(p,type)){
+    if(claim(p,type,t.id))earned.tasks+=30
+   }
+   applied.tasks+=p.xp-before
   }
+  if(p.xp===2000&&capDay===null)capDay=d
+  const count=badgeProgress(p).earned.length
+  while(badgeDays.length<count)badgeDays.push(d)
  }
- return p
+ return {p,earned,applied,capDay,badgeDays}
 }
 
 describe('measured campaign and event balance',()=>{
- test('a normal fresh-roster strategy clears every mainline level',()=>{
-  const runs=campaign.map(level=>simulate(level))
+ test('automatic meteor casts use clickable centres on both sides of the board',()=>{
+  for(const [x,col] of [[-.04,0],[.99,0],[1,1],[8.99,8],[9,8],[9.4,8]]){
+   const b=new Battle(campaign[0],fresh())
+   b.enemies=[]
+   b.start()
+   const target=b.spawn(b.level.boss,4,x)
+   expect(tryMeteor(b)).toBe(true)
+   expect(b.effects.find(e=>e.kind==='rain')).toMatchObject({x:col+.5,y:4})
+   expect(target.hp).toBeLessThan(target.max)
+  }
+ })
+
+ test.each(evolutionIds)('one %s evolution per stage in the mixed formation',evolution=>{
+  const runs=campaign.map(level=>simulate(level,fresh(),{...timings[0],columns:[0,1,3],evolution}))
+  console.info('evolution campaign',{evolution,ultimates:runs.reduce((n,b)=>n+b.ultimates,0),
+   maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
+   averageSeconds:(runs.reduce((sum,b)=>sum+b.time,0)/runs.length).toFixed(1)})
+  for(const b of runs){
+   expect(b.evolved,b.level.key).toBe(1)
+   expect(b.phase,b.level.key).toBe('won')
+   expect(b.escaped,b.level.key).toBe(0)
+   expect(b.time,b.level.key).toBeLessThanOrEqual(180)
+   expect(b.seen.has(b.level.boss),b.level.key).toBe(true)
+  }
+ },15000)
+
+ test.each(timings.flatMap(t=>[
+  {...t,formation:'team order'},
+  {...t,formation:'bow, sun and fire columns',columns:[0,1,3]}
+ ]))('a fresh roster clears the campaign in $formation at $deployInterval s deployment and $meteorInterval s meteor intervals',timing=>{
+  const runs=campaign.map(level=>simulate(level,fresh(),timing))
   console.info('campaign simulation',{
+   ...timing,
    wins:runs.filter(b=>b.phase==='won').length,
-   maxSeconds:Math.max(...runs.map(b=>Math.round(b.time))),
-   averageSeconds:Math.round(runs.reduce((sum,b)=>sum+b.time,0)/runs.length)
+   escaped:runs.reduce((sum,b)=>sum+b.escaped,0),
+   maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
+   averageSeconds:(runs.reduce((sum,b)=>sum+b.time,0)/runs.length).toFixed(1)
   })
-  expect(runs.every(b=>b.phase==='won')).toBe(true)
-  expect(Math.max(...runs.map(b=>b.time))).toBeLessThan(900)
-  expect(runs.every(b=>b.enemies.length===0)).toBe(true)
+  for(const b of runs){
+   const stage=b.level.key
+   expect(b.phase,stage).toBe('won')
+   expect(b.escaped,stage).toBe(0)
+   expect(b.time,stage).toBeLessThanOrEqual(180)
+   // The pre-built tutorial can finish a few seconds under a minute.
+   if(b.level.index>0)expect(b.time,stage).toBeGreaterThanOrEqual(60)
+   expect(b.enemies,stage).toHaveLength(0)
+   expect(b.seen.has(b.level.boss),stage).toBe(true)
+  }
   expect(new Set(campaign.map(l=>l.weather)).size).toBeGreaterThan(4)
   expect(new Set(campaign.map(l=>l.terrain)).size).toBeGreaterThan(4)
- })
+ },15000)
 
  test('all 2028 daily seeds are completable with the same baseline roster',()=>{
   const failures:string[]=[]
@@ -85,22 +166,19 @@ describe('measured campaign and event balance',()=>{
   const upgraded=fresh();upgraded.levels=upgraded.levels.map(()=>10)
   for(let week=0;week<53;week++){
    const date=new Date(2028,0,1+week*7)
-   expect(simulate(makeLevel('weekly',0,date),structuredClone(upgraded),900).phase).toBe('won')
+   expect(simulate(makeLevel('weekly',0,date),structuredClone(upgraded)).phase).toBe('won')
   }
   for(let month=0;month<12;month++){
    const date=new Date(2028,month,1)
-   expect(simulate(makeLevel('season',0,date),structuredClone(upgraded),900).phase).toBe('won')
+   expect(simulate(makeLevel('season',0,date),structuredClone(upgraded)).phase).toBe('won')
   }
   const b=new Battle(makeLevel('endless',0,new Date(2028,0,1)),upgraded)
   let nextDeploy=0,nextMeteor=0
   b.start()
   for(let frame=0;frame<9000&&b.active;frame++){
    if(b.time>=nextDeploy){deployNext(b);nextDeploy=b.time+.2}
-   if(b.time>=nextMeteor&&b.enemies.length){
-    const lead=b.enemies.slice().sort((a,z)=>a.x-z.x)[0]
-    if(b.meteor(Math.floor(lead.x),lead.y)==='')nextMeteor=b.time+20
-   }
-   b.advance(STEP)
+   if(b.time>=nextMeteor&&tryMeteor(b))nextMeteor=b.time+20
+   b.advance(STEP);pickBoon(b)
    expect(b.effects.length).toBeLessThanOrEqual(MAX_EFFECTS)
    expect(b.shots.length).toBeLessThanOrEqual(MAX_SHOTS)
    expect(b.enemies.length).toBeLessThan(96)
@@ -114,8 +192,25 @@ describe('measured campaign and event balance',()=>{
 })
 
 describe('long-cycle economy',()=>{
+ test.each(participation)('$name participation separates pass XP by source over 30 days',plan=>{
+  for(const [i,collectTasks] of [false,true].entries()){
+   const {p,earned,applied,capDay,badgeDays}=activeEconomy(30,plan,collectTasks)
+   const total=earned.garden+earned.battles+earned.tasks
+   const {points,earned:badges}=badgeProgress(p)
+   console.info('season participation',{name:plan.name,collectTasks,capDay,wins:p.wins,harvest:p.harvest,earned,applied,points,badgeDays})
+   expect(capDay).toBe(plan.capDays[i])
+   expect(p.xp).toBe(Math.min(2000,total))
+   expect(applied.garden+applied.battles+applied.tasks).toBe(p.xp)
+   expect(points).toBe(Math.min(13000,total-p.xp))
+   expect(badges).toHaveLength(plan.badges[i])
+   if(capDay!==null)expect(badgeDays.at(-1)).toBeGreaterThanOrEqual(25)
+   expect(p.wins).toBe(30/plan.every)
+   expect(p.harvest).toBe(plan.visits===48?3000:p.wins*plan.visits*3)
+  }
+ },15000)
+
  test('7, 30 and full-campaign curves stay inside intended bounds',()=>{
-  const week=activeEconomy(7),month=activeEconomy(30),campaignEnd=activeEconomy(48)
+  const {p:week}=activeEconomy(7,participation[2]),{p:month}=activeEconomy(30,participation[2]),{p:campaignEnd}=activeEconomy(48,participation[2])
   console.info('economy curves',{
    day7:{coins:week.coins,gems:week.gems,xp:week.xp,harvest:week.harvest,wins:week.wins},
    day30:{coins:month.coins,gems:month.gems,xp:month.xp,harvest:month.harvest,wins:month.wins},

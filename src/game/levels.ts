@@ -36,6 +36,14 @@ export function campaignPattern(level:Level,wave:number){
  if(goal===4&&mod===10&&wave===waves.length-1)return campaignPatterns[1]
  return campaignPatterns[index<3?0:1+(index-3+wave+Math.floor(index/8))%5]
 }
+// From chapter three the pressure comes in denser formations. Once all
+// reinforcements have arrived, mixed-element neighbours can finish the wave.
+const pursuitByChapter=[1,1,1.5,2,2.5,2.5]
+export const pursuitMultiplier=(level:Level)=>level.mode==='story'?pursuitByChapter[level.chapter]:1
+function storyWaves(chapter:number,goal:number,mod:number){
+ // Give fewer waves to no-meteor, no-leak, fortified and splitting groups.
+ return chapter>=3&&(goal===3||goal===4||mod===4||mod===10)?4:5
+}
 export function waveFor(level:Level,n:number){
  const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap),event=level.event&&eventById(level.event)
  const story=mode==='story', first=story&&index===0, endless=mode==='endless'
@@ -62,13 +70,13 @@ export function waveFor(level:Level,n:number){
  {id:mobId(1,4),row:4,at:0,x:7.55}]
  const offset=int(5)
  const pattern=campaignPattern(level,n)
+ const pace=first?1.35:Math.max(.62,1.16-n*.05)*(pursuitMultiplier(level)>1?.77:1)
  for(let i=0;i<count;i++){
  const family=int(cap)
  const rank=first?0:story&&index<6?(i===count-1&&n>=2?1:0):int(10)<2?2:int(10)<4?1:0
  let id=mobId(family,int(5),rank)
  // The final half of the campaign guarantees encounters with the whole regular bestiary.
  if(story&&index>=24&&n===0&&i<10)id=((index-24)*10+i)*137%240
- const pace=first?1.35:Math.max(.62,1.16-n*.05)
  if(story&&index>=3){
   const {rows,group}=pattern
   const within=i%group
@@ -103,7 +111,7 @@ export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
  // fresh-roster simulation so chapter transitions do not create avoidable
  // difficulty spikes.
  scale:story?(index===0?.72:.88+index*.024+(index%8===7?.08:0)):endless?.92:daily?1.06:eventMode?1.14:seasonMode?1.27:1.43,
- waves:new Array(endless?1:story?5+Math.floor(index/16):eventMode?5:6),event:event?.id}
+ waves:new Array(endless?1:story?storyWaves(chapter,goal,mod):eventMode?5:6),event:event?.id}
  level.waves=Array.from(level.waves,(_,i)=>waveFor(level,i))
  return level
 }

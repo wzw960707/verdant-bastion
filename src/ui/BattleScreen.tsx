@@ -1,46 +1,119 @@
+import {boons} from '../game/boons'
+import {trioName} from '../game/powers'
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
 import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Smartphone} from 'lucide-react'
-import {type Battle} from '../game/battle'
+import {BuildLog,Draft} from './Draft'
+import {Environment} from './Environment'
+import {recipes,reactionIds} from '../game/reactions'
+import {EvolutionPanel} from './EvolutionPanel'
+import {canEvolve,evolutions,evolutionText,type EvolutionId} from '../game/evolution'
+import {type Battle,type Enemy,type Unit} from '../game/battle'
 import {type Reward,settle,masteryKey,masteryBonus} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
-import {masteryGoals} from '../game/festival'
 import {eventItemIcons} from '../art/items'
-import {worldX,worldY,H,W} from '../art/scene'
-import {label,makeLevel} from '../game/levels'
-import {guards,goods,weathers,weatherInfo,goals,monsterFor} from '../game/content'
+import {worldX,worldY,H,W,CW,CH} from '../art/scene'
+import {label,makeLevel,pursuitMultiplier} from '../game/levels'
+import {BOARD_COLS,BOARD_ROWS,isBoardCell,guards,goods,weathers,goals,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
 import {Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
-type Dialog='pause'|'bag'|'exit'|'level'|'weather'|null
+type Dialog='pause'|'bag'|'exit'|'level'|'weather'|'evolve'|'build'|'pauseBuild'|null
 type Props=Actions&{battle:Battle;home:()=>void;covered:boolean}
-export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,covered}:Props){
+const centre={col:Math.floor(BOARD_COLS/2),row:Math.floor(BOARD_ROWS/2)}
+const directions:Record<string,[number,number]>={
+ ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]
+}
+// Keep a live reference while inspecting an actor. A later occupant of the
+// same square must never inherit the previous unit's details.
+type Inspection={cell:Aim;actor?:Unit|Enemy}
+type Feedback={error:string|(()=>string)}|{upgraded:Unit}|Inspection
+function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
+ if(actor){
+  if(actor.hp<=0)return ''
+  const health=Math.ceil(actor.hp)+'/'+actor.max
+  if('stage' in actor){
+   const m=monsterFor(actor.id)
+   return m.name+' · '+health+'　'+m.desc
+  }
+  if(b.at(col,row)!==actor)return ''
+  const trait=!actor.tree&&b.build.traits.get(actor.id)
+  const name=guards[actor.id].name+(trait?' · '+boons[trait].name:'')
+  const detail=actor.evolution?evolutionText(actor.evolution,b.build.stacks):b.skillText(actor.id)
+  const site=b.terrain.describe(col,row,b.waveTime,actor.id)
+  return name+' · '+health+'　'+detail+(site?'　'+site:'')
+ }
+ return b.terrain.describe(col,row,b.waveTime)||'先在下方选择一名守卫'
+}
+export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}:Props){
  const canvas=useRef<HTMLCanvasElement>(null)
+ const returnFocus=useRef<HTMLElement|null>(null)
+ const [feedback,inform]=useState<Feedback>()
+ useEffect(()=>{
+  if(!feedback)return
+  const timer=window.setTimeout(()=>inform(undefined),'cell' in feedback?8000:2500)
+  return ()=>clearTimeout(timer)
+ },[feedback])
+ function warn(error:string|(()=>string)){inform({error})}
  const [sel,setSelection]=useState<Selection>(null)
+ const [cursor,setCursor]=useState<Aim|null>(null)
  const selected=useRef<Selection>(null), hover=useRef<Aim|null>(null)
  const [speed,setSpeed]=useState(1),fast=useRef(1)
+ const [boon,pick]=useState(-1)
+ const [upgrade,setUpgrade]=useState<{unit:Unit;selection?:EvolutionId}>()
  const [dialog,setDialog]=useState<Dialog>(null)
  const [,redraw]=useState(0)
  const [reward,setReward]=useState<Reward|null>(null)
  const [hoverCard,setHoverCard]=useState(-1)
  const settled=useRef(false),wasActive=useRef(false)
  const portrait=(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)
- const effects=p.settings.effects
- const docRef=useRef({dialog,covered,portrait,effects})
- docRef.current={dialog,covered,portrait,effects}
+ const effects=p.settings.effects,drafting=b.drafting
+ const docRef=useRef({dialog,covered,portrait,effects,cursor})
+ docRef.current={dialog,covered,portrait,effects,cursor}
  const dragging=useRef<null|(()=>void)>(null)
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
+ const hasEvolution=p.team.some(canEvolve)||b.units.some(u=>!u.tree&&canEvolve(u.id))
  const l=b.level,ready=b.phase==='ready', endless=l.mode==='endless'
- function select(id:Selection){
- selected.current=id;setSelection(id);hover.current=null
- if(id!==null)audio.play('select')
+ function aimAt(cell:Aim|null){
+  inform(undefined)
+  setCursor(cell)
+  if(cell)canvas.current?.focus({preventScroll:true})
+ }
+ function select(id:Selection,keyboard=false){
+  selected.current=id;setSelection(id);hover.current=null
+  aimAt(keyboard&&id!==null?centre:null)
+  if(id!==null)audio.play('select')
+ }
+ function suspend(){
+  const el=document.activeElement
+  if(el instanceof HTMLElement&&el.closest('.arena'))returnFocus.current=el
+  if(b.active||b.drafting){b.pause();wasActive.current=true}
  }
  function modal(d:Dialog){
- if(d&&b.active){b.pause();wasActive.current=true}
+ if(d)suspend()
  if(!d&&wasActive.current&&b.paused){b.pause();wasActive.current=false}
  setDialog(d)
  }
- function openSettings(){if(b.active){modal('pause');setDialog(null)}settings()}
- function openHelp(){if(b.active){modal('pause');setDialog(null)}help()}
+ function closeEvolution(){
+  setUpgrade(undefined)
+  modal(null)
+ }
+ function evolve(id:EvolutionId){
+  if(!upgrade)return
+  // Resuming and spending happen in the same event, before the next frame.
+  closeEvolution()
+  const error=b.evolve(upgrade.unit,id)
+  if(error)warn(error)
+  else{inform({upgraded:upgrade.unit});audio.play('claim')}
+ }
+ function confirmBoon(){
+  if(!b.chooseBoon(b.build.choices[boon]))return
+  pick(-1)
+  select(null)
+  returnFocus.current=canvas.current
+  redraw(n=>n+1)
+ }
+ function openSettings(){suspend();settings()}
+ function openHelp(){suspend();help()}
  function pause(){
  if(b.finished)return
  if(dialog==='pause'){modal(null);return}
@@ -53,19 +126,31 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  else if(b.breakTime>0)b.nextWave()
  }
  function cycle(){
+ inform(undefined)
  fast.current=speed===1?2:speed===2?3:1;setSpeed(fast.current)
  }
- function toggle(id:Selection){select(selected.current===id?null:id)}
- function choose(id:Selection){
+ function choose(id:Selection,keyboard=false){
+ if(id==='evolve'&&!hasEvolution){warn('请先让芽弓手或日铃灵出战');return}
  if(id==='event'){
   if(!festival)return
   if(ready){modal('level');return}
-  if(festival.cooldown>0){toast(festival.action.name+' · 还需 '+Math.ceil(festival.cooldown)+' 秒');return}
+  if(festival.cooldown>0){
+   warn(()=>festival.cooldown>0?festival.action.name+' · 还需 '+Math.ceil(festival.cooldown)+' 秒':'')
+   return
+  }
  }
- if(id==='rain'&&(ready||b.starCD>0||l.goal===3)){
- toast(ready?'开战后可释放星雨':l.goal===3?'本关禁用星雨':'星雨正在冷却');return
+ if(id==='rain'&&(ready||b.starCD>0||!b.terrain.meteorAllowed)){
+  warn(()=>ready?'开战后可释放星雨':!b.terrain.meteorAllowed?'本关禁用星雨':b.starCD>0?'星雨正在冷却':'')
+  return
  }
- toggle(id)
+ select(selected.current===id?null:id,keyboard)
+ }
+ function point(e:{clientX:number;clientY:number}){
+  const cell=locate(e.clientX,e.clientY)
+  if(cell&&cursor)setCursor(null)
+  if(cell&&feedback&&'error' in feedback&&sel!==null&&
+   (cell.col!==hover.current?.col||cell.row!==hover.current?.row))inform(undefined)
+  return cell
  }
  function locate(clientX:number,clientY:number){
  const r=canvas.current!.getBoundingClientRect()
@@ -74,17 +159,28 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  }
  function place(a:Aim|null){
  if(!a||!b.playable||docRef.current.portrait||docRef.current.covered||docRef.current.dialog)return
+ inform(undefined)
  const {col,row}=a,id=selected.current
+ if(id==='evolve'){
+  const u=b.at(col,row)
+  if(!u||u.tree||!canEvolve(u.id)){warn('请选择场上的芽弓手或日铃灵');return}
+  select(null)
+  setUpgrade({unit:u})
+  modal('evolve')
+  return
+ }
  if(id===null){
- const u=b.at(col,row)
- const e=b.enemies.find(v=>v.y===row&&Math.abs(v.x-col-.5)<.65)
- if(u){const g=guards[u.id];toast(g.name+' · '+Math.ceil(u.hp)+'/'+u.max+'　'+g.desc)}
- else if(e){const m=monsterFor(e.id);toast(m.name+' · '+Math.ceil(e.hp)+'/'+e.max+'　'+m.desc)}
- else toast('先在下方选择一名守卫')
- return
+  const actor=b.at(col,row)??b.enemies.find(v=>v.y===row&&Math.abs(v.x-col-.5)<.65)
+  inform({cell:a,actor})
+  return
  }
  const msg=typeof id==='number'?b.deploy(id,col,row):id==='rain'?b.meteor(col,row):id==='event'?b.eventAction(col,row):b.recycle(col,row)
- if(msg)toast(msg)
+ if(msg&&typeof id==='number'){
+  warn(()=>{
+   const quote=b.deploymentQuote(id,col,row)
+   return typeof quote==='string'?quote:''
+  })
+ }else if(msg)warn(msg)
  else{
   if(id==='event'&&event)audio.playEvent(event.id,'open')
   if(id!=='event'||!festival?.nodes.length)select(null)
@@ -122,10 +218,18 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  target.addEventListener('lostpointercapture',end)
  }
  useLayoutEffect(()=>{
-  if(portrait||covered||dialog)dragging.current?.()
+  if(portrait||covered||dialog||drafting||b.finished){
+   dragging.current?.()
+   inform(undefined)
+  }
   if(portrait&&b.active)modal('pause')
-  else if(!covered&&!dialog&&b.paused)setDialog('pause')
- },[portrait,covered,dialog,b])
+  if(portrait||covered||dialog||b.finished||drafting)return
+  if(b.paused){setDialog('pause');return}
+  // Pop unmounts while the arena is still inert. Restore only after the
+  // last dialog (including settings or help) has released the battlefield.
+  returnFocus.current?.focus({preventScroll:true})
+  returnFocus.current=null
+ },[portrait,covered,dialog,b,drafting,b.finished])
  finish.current=()=>{
  if(b.finished&&!settled.current){
  settled.current=true
@@ -140,13 +244,13 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  let raf=0,last=performance.now(),lastHud=0
  function frame(now:number){
  const delta=Math.min(.12,Math.max(0,(now-last)/1000));last=now
- const frozen=b.paused||b.finished||docRef.current.portrait||docRef.current.covered||docRef.current.dialog!==null
+ const frozen=b.paused||b.drafting||b.finished||docRef.current.portrait||docRef.current.covered||docRef.current.dialog!==null
  if(!frozen)b.advance(delta*fast.current)
  const dt=frozen?0:delta
  if(!frozen||!lastHud||b.effects.length){
- const events=renderer.draw(dt,selected.current,hover.current,docRef.current.effects)
- for(const e of events)audio.play(e.kind)
- if(now-lastHud>75||b.finished){redraw(n=>n+1);lastHud=now}
+ const events=renderer.draw(dt,selected.current,docRef.current.cursor??hover.current,docRef.current.effects)
+ for(const e of events)audio.play(e.kind,e.reaction)
+ if(now-lastHud>75||b.finished||b.drafting){redraw(n=>n+1);lastHud=now}
  }
  finish.current()
  raf=requestAnimationFrame(frame)
@@ -156,22 +260,44 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  },[b])
  useEffect(()=>{
  function key(e:KeyboardEvent){
- if(covered||portrait||b.finished||e.repeat||e.target instanceof HTMLInputElement)return
- if(e.key==='Escape'){if(dialog)modal(null);else if(sel!==null)select(null);else pause();return}
- if(dialog)return
- if(e.code==='Space'){e.preventDefault();if(ready)begin();else pause()}
- if(/^[1-6]$/.test(e.key))choose(p.team[+e.key-1])
- if(e.code==='KeyE')choose('event')
- if(e.code==='KeyQ')choose('rain')
- if(e.code==='KeyR')choose('recycle')
+ if(covered||portrait||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.matches('input,textarea,select')))return
+ if(b.drafting)return
+ if(e.key==='Escape'&&!e.repeat){
+  if(dialog)modal(null)
+  else if(dragging.current)dragging.current()
+  else if(sel!==null)select(null)
+  else pause()
+  return
+ }
+ if(dialog||dragging.current)return
+ const step=directions[e.key]
+ if(sel!==null&&step){
+  e.preventDefault()
+  const from=cursor??hover.current??centre
+  const col=from.col+step[0],row=from.row+step[1]
+  aimAt(isBoardCell(col,row)?{col,row}:from)
+  return
+ }
+ if(e.repeat)return
+ // Keep native Space / Enter activation on buttons, even during targeting.
+ if(e.target===document.body||e.target===canvas.current){
+  if(e.code==='Space'){e.preventDefault();if(ready)begin();else pause()}
+  if(e.key==='Enter'&&sel!==null){e.preventDefault();place(cursor??hover.current)}
+ }
+ if(/^[1-6]$/.test(e.key))choose(p.team[+e.key-1],true)
+ if(e.code==='KeyE')choose('event',true)
+ if(e.code==='KeyQ')choose('rain',true)
+ if(e.code==='KeyU')choose('evolve',true)
+ if(e.code==='KeyR')choose('recycle',true)
  if(e.code==='KeyF')cycle()
  }
  function blur(){if(document.hidden&&b.active)modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
- },[b,covered,dialog,portrait,sel,ready,speed,p.team])
+ },[b,covered,dialog,portrait,sel,cursor,ready,speed,p.team,hasEvolution])
  const climax=!!b.boss||(Number.isFinite(b.total)&&b.wave>=b.total-1)||(l.mode==='endless'&&b.wave%5===4)
- const musicScene=sceneForLevel(l,b.phase==='pause'?'playing':b.phase,climax)
+ const musicScene=sceneForLevel(l,b.phase==='pause'||b.phase==='draft'?'playing':b.phase,climax)
  const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  useEffect(()=>{audio.setEventTheme(l.mode==='event'?l.event:undefined)},[l.mode,l.event])
@@ -179,15 +305,43 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  const win=b.phase==='won'
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const eventHint=festival?(ready?festival.action.name+' · '+festival.action.aim:b.eventText+'　'+festival.action.name+(festival.cooldown>0?' '+Math.ceil(festival.cooldown)+' 秒':'可用')):''
- const challenge=event&&!p.claims.includes(masteryKey(event.id))?(festival?.mastered?'技艺达成 · 通关领奖':'技艺 · '+masteryGoals[event.mechanic]):''
- const hint=sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 60%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
- info>=0?guards[info].name+' · '+guards[info].desc:
- b.messageTime>0?b.message:festival?(challenge&&!ready?eventHint+'　'+challenge:eventHint):ready&&p.settings.guide?(p.tutorial?'点击下方守卫，再点草地部署':'自由布阵 · '+goals[l.goal]):''
+ const challenge=event&&festival&&!p.claims.includes(masteryKey(event.id))?festival.masteryHint(b.wave):''
+ const status=b.messageTime>0?b.message:eventHint
+ const action=typeof sel==='number'?guards[sel].name:sel==='rain'?'星雨':sel==='event'?festival?.action.name:sel==='evolve'?'进化':'回收'
+ const aim=cursor??hover.current
+ const site=aim&&typeof sel==='number'?b.terrain.describe(aim.col,aim.row,b.waveTime,sel):''
+ const target=aim&&b.at(aim.col,aim.row)
+ const refund=sel==='recycle'&&target&&!target.tree?'返还 '+b.refund(target)+' 灵露（'+(ready?'备战全额':b.combatRefund+'%')+'）':''
+ const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+' · 查看终技与蓄力':'选择芽弓手或日铃灵 · 预览三条路线'):''
+ const targetHint=evolveHint||refund
+ const error=feedback&&'error' in feedback?feedback.error:''
+ const detail=feedback&&'cell' in feedback?inspect(b,feedback):typeof error==='function'?error():error
+ const upgraded=feedback&&'upgraded' in feedback&&feedback.upgraded
+ const success=upgraded&&upgraded.hp>0&&upgraded.evolution?'进化成功 · '+evolutions[upgraded.evolution.id].name:''
+ const last=b.fields.last
+ const reaction=last&&last.until>b.time?recipes[last.id]:null
+ const contextHint=cursor?`${action} · 第 ${cursor.row+1} 行 第 ${cursor.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
+ targetHint?targetHint:sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 '+b.combatRefund+'%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
+ site?site:info>=0?guards[info].name+' · '+b.skillText(info):
+ festival?(challenge&&!ready?status+'　'+challenge:status):b.messageTime>0?b.message:
+ reaction?reaction.name+' · '+reaction.description:
+ b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
+ ready&&p.settings.guide?(p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+goals[l.goal]+' · 点天气查看地形'):''
+ const hint=detail&&sel===null?'':success||contextHint
  return <div className="field">
- <div className={'arena'+(event?' festivalArena':'')} inert={portrait||covered||!!dialog||!!reward}
+ <div className={'arena'+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={portrait||covered||drafting||!!dialog||!!reward}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>
  <div className="scene">
- <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} aria-label="战场 · 五行九列" onPointerMove={e=>{hover.current=locate(e.clientX,e.clientY)}} onPointerLeave={()=>hover.current=null} onPointerUp={e=>{if(e.button===0&&e.isPrimary&&!dragging.current)place(locate(e.clientX,e.clientY))}} onContextMenu={e=>{e.preventDefault();select(null)}}/>
+ {/* A touch synthesizes click after pointerup. Open the panel on that final
+     event so the same tap cannot also select a newly mounted branch. */}
+ <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label="战场 · 五行九列" aria-describedby={hint||detail?'fieldTip':undefined}
+ onPointerMove={e=>{hover.current=point(e)}} onPointerLeave={()=>hover.current=null}
+ onClick={e=>{if(e.button===0&&!dragging.current)place(point(e))}}
+ onContextMenu={e=>{e.preventDefault();select(null)}}/>
+ {cursor&&<span className="aimCursor" aria-hidden="true" style={{
+  left:worldX(cursor.col+.5)/W*100+'%',top:worldY(cursor.row)/H*100+'%',
+  width:CW/W*100+'%',height:CH/H*100+'%'
+ }}/>}
  {b.active&&b.upcoming.slice(0,1).map((s,i)=>s.at-b.waveTime<1.6&&<span className="incoming" key={i} style={{left:(worldX(9)+25)/W*100+'%',top:(worldY(s.row)-21)/H*100+'%'}}>!</span>)}
  </div>
  <div className="battleTop">
@@ -200,14 +354,17 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  {Array.from({length:(endless?5:b.total)-1},(_,i)=><i key={i} className={b.wave>i?'past':''} style={{left:(i+1)*100/(endless?5:b.total)+'%'}}/>)}</div>
  <Icon name="flag" size={55}/><Icon name="skull" size={46}/></button>
  <div className="topright">
- <button className="weather hud" onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{weathers[l.weather]}</button>
+ <button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{weathers[l.weather]}</button>
  <button className="speed hud" aria-label="切换倍速" title="切换倍速 F" onClick={cycle}><FastForward size={26} fill="currentColor"/>{speed}×</button>
  <button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
  <button className="round" title="暂停 空格" aria-label="暂停" onClick={pause}><Pause fill="currentColor"/></button>
  <button className="round" aria-label="设置" onClick={openSettings}><Settings/></button>
  </div>
  </div>
- {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&<Hand size={23}/>}{hint}</div>}
+ {(hint||detail)&&<div id="fieldTip" className="fieldReadout" aria-live={cursor||detail?'polite':'off'}>
+  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{hint}</div>}
+  {detail&&<div className="toast" role="status">{detail}</div>}
+ </div>}
  <div className="dock">
  <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包">
  <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
@@ -216,18 +373,20 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  {p.team.map((id,i)=>{
  const g=guards[id],cost=b.cost(id)
  return <button key={id} className={'gcard '+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
- onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0)toggle(id)}}
- onPointerEnter={e=>{if(e.pointerType==='mouse')setHoverCard(id)}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name}>
- <Portrait id={id} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span><b>{g.name}</b></button>
+ onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0)choose(id,true)}} aria-pressed={sel===id}
+ onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={b.skillText(id)}>
+ <Portrait id={id} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
+ {g.name.length<4?<b>{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}><span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>
  })}
  </div>
  <div className="tools">
  {festival&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
- title={festival.action.name+' E · '+festival.action.aim} onClick={()=>choose('event')}>
+ title={festival.action.name+' E · '+festival.action.aim} onClick={e=>choose('event',e.detail===0)}>
  <span><Icon name={eventItemIcons[l.index]} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
- <button onClick={()=>choose('rain')} className={'skill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨">
+ <button onClick={e=>choose('rain',e.detail===0)} className={'skill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-pressed={sel==='rain'}>
  <span><Icon name="meteor" size={68}/>{b.starCD>0&&<i>{Math.ceil(b.starCD)}</i>}</span>星雨</button>
- <button onClick={()=>choose('recycle')} className={'skill '+(sel==='recycle'?'active':'')} title="回收 R" aria-label="回收"><span><Icon name="shovel" size={70}/></span>回收</button>
+ {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill '+(sel==='evolve'?'active':'')} title="进化 U" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="seed" size={68}/></span>进化</button>}
+ <button onClick={e=>choose('recycle',e.detail===0)} className={'skill '+(sel==='recycle'?'active':'')} title="回收 R" aria-label="回收" aria-pressed={sel==='recycle'}><span><Icon name="shovel" size={70}/></span>回收</button>
  </div>
  <div className="begin">
  {ready||b.breakTime>0?<button className="gold start" onClick={begin}><Icon name={ready?'swords':'flag'} size={55}/>{ready?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:
@@ -236,18 +395,25 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  </div>
  </div>
  </div>
+ {drafting&&!portrait&&!covered&&!dialog&&<Draft battle={b} selected={boon} select={pick}
+   confirm={confirmBoon} pause={pause} review={()=>modal('build')}/>}
+ {(dialog==='build'||dialog==='pauseBuild')&&!portrait&&
+  <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
  {dialog==='pause'&&!portrait&&<Pop title="战斗暂停" close={()=>modal(null)}>
  <div className="stack">
  <p>{label(l)}　{l.name}　·　第 {b.wave+1} 波</p>
  <button className="gold" onClick={()=>modal(null)}><Play fill="currentColor"/>继续游戏</button>
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>重新挑战</button>
  <button className="btn" onClick={()=>{setDialog(null);settings()}}><Settings/>游戏设置</button>
+ {(b.build.total>0||b.build.chimes>0)&&<button className="btn" onClick={()=>modal('pauseBuild')}><BookOpen/>本局构筑 · {b.build.total}</button>}
  {endless&&!ready&&<button className="btn" onClick={()=>b.retreat()}>撤离结算</button>}
  <button className="btn" onClick={leave}><LogOut/>返回家园</button>
  </div></Pop>}
  {dialog==='exit'&&<Pop title="离开战场" close={()=>modal(null)}><p>离开将放弃本场进度与收益，已使用的道具不会返还。</p><div className="row center"><button className="btn" onClick={home}>放弃对局</button><button className="gold" onClick={()=>modal(null)}>继续守护</button></div></Pop>}
  {dialog==='level'&&<Pop title={label(l)+'　'+l.name} close={()=>modal(null)} wide><LevelInfo level={l}/><button className="gold centerBtn" onClick={()=>modal(null)}><Shield/>返回战线</button></Pop>}
- {dialog==='weather'&&<Pop title={'天气 · '+weathers[l.weather]} close={()=>modal(null)}><p>{weatherInfo[l.weather]}</p><button className="btn centerBtn" onClick={()=>modal('level')}>查看本关规则<ChevronRight/></button></Pop>}
+ {dialog==='evolve'&&upgrade&&!portrait&&<EvolutionPanel battle={b} {...upgrade}
+  select={selection=>setUpgrade({...upgrade,selection})} close={closeEvolution} confirm={evolve}/>}
+ {dialog==='weather'&&<Environment battle={b} close={()=>modal(null)} rules={()=>modal('level')}/>}
  {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)}>
  <p>灵露每秒自动增长，点击背包道具补给。</p>
  {goods.slice(0,2).map((g,i)=><div className="listItem" key={g.name}><Icon name={g.icon} size={68}/><div className="grow"><strong>{g.name} × {p.bag[i]}</strong><p>{g.desc}</p></div>
@@ -257,7 +423,15 @@ export function BattleScreen({battle:b,p,update,toast,play,home,settings,help,co
  {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　试试在薄弱战线增派守卫</p>}
  <h3>{l.name}　·　第 {b.wave+1} 波</h3>
  <p>击退 {b.kills}　 部署 {b.placed}　 用时 {Math.floor(b.time)} 秒　 得分 {reward.score}</p>
- <div className="prizes">{reward.first&&<strong>首次通关</strong>}<Icon name="coin"/>+{reward.coins}<Icon name="crystal"/>+{reward.gems}<Icon name="book"/>+{reward.xp} 赛季经验</div>
+ {b.evolved>0&&<p>{Array.from(b.evolutionCounts,([id,n])=><span key={id}>{guards[id].name}进化 <strong>{n} 次</strong>　</span>)}终技发动 <strong>{b.ultimates} 次</strong></p>}
+ {b.build.total>0&&<p>本局赐福　<strong>{b.build.total} 次</strong></p>}
+ {b.build.chimes>0&&<p>隐藏组合 · {trioName} ×{b.build.chimes}</p>}
+ {b.fields.counts.size>0&&<p className="reactionResult">本局元素反应　<strong>{b.fields.counts.size} / {reactionIds.length}</strong>　共触发 {[...b.fields.counts.values()].reduce((sum,n)=>sum+n,0)} 次</p>}
+ <div className="prizes">{reward.first&&<strong>首次通关</strong>}<Icon name="coin"/>+{reward.coins}<Icon name="crystal"/>+{reward.gems}
+ {reward.xp>0&&<><Icon name="book"/>+{reward.xp} 赛季经验</>}
+ {reward.badgeXp>0&&!reward.xp&&<><Icon name="star"/>+{reward.badgeXp} 徽章经验</>}</div>
+ {reward.xp>0&&reward.badgeXp>0&&<p>通行证已满级 · 另获 {reward.badgeXp} 徽章经验</p>}
+ {reward.newBadges.length>0&&<p><strong>收藏年轮徽章 · {reward.newBadges.join('、')}</strong></p>}
  {event&&win&&<p className="festivalReward"><strong>{event.currency} +{reward.tokens}</strong>{reward.mastery&&'（含技艺奖励 +'+masteryBonus+'）'}{reward.first&&'　'+event.badge+' · '+event.items[0]}{reward.unlocked&&'　解锁 '+guards[event.guard].name}</p>}
  {win&&l.mode==='story'&&l.index===47&&<p>树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
  <div className="row center"><button className="btn" onClick={home}><House/>返回家园</button>

@@ -1,8 +1,16 @@
 import {describe,expect,test} from 'vitest'
+import {playFestival} from './festivalScenario'
+import {pickBoon,castMeteor} from './battleActions'
 import {Battle,STEP} from '../src/game/battle'
 import {eventDefinitions,type EventMechanic} from '../src/game/content'
 import {makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
+
+function expectFirstWave(b:Battle){
+ expect(b.festival?.masteryProgress).toBe(1)
+ expect(b.result().mastered).toBe(false)
+ expect(b.festival?.masteryHint(b.wave)).toContain('本波已计入')
+}
 
 function field(kind:EventMechanic){
  const i=eventDefinitions.findIndex(e=>e.mechanic===kind)
@@ -26,7 +34,7 @@ describe('player-directed festival mechanics',()=>{
   b.advance(.8)
   expect(enemies.slice(0,3).every(e=>e.hp<e.max)).toBe(true)
   expect(enemies[3].hp).toBe(enemies[3].max)
-  expect(b.festival?.mastered).toBe(true)
+  expectFirstWave(b)
   expect(inside.hp).toBeGreaterThan(outside.hp)
   expect(b.eventAction(8,2)).toContain('冷却')
   b.advance(6)
@@ -40,7 +48,7 @@ describe('player-directed festival mechanics',()=>{
   u.poison=2
   expect(a.hidden).toBe(true)
   expect(b.eventAction(8,2)).toBe('')
-  expect(b.festival?.mastered).toBe(true)
+  expectFirstWave(b)
   expect(u.poison).toBe(0)
   expect(a.hidden).toBe(false)
   expect(a.x).toBeGreaterThan(8)
@@ -71,7 +79,7 @@ describe('player-directed festival mechanics',()=>{
   expect(u.cloaked).toBe(true)
   e.timer=0;b.advance(STEP)
   expect(u.cloaked).toBe(false)
-  expect(b.festival?.mastered).toBe(true)
+  expectFirstWave(b)
   expect(u.hp).toBe(u.max)
   expect(e.hp).toBeLessThan(e.max)
  })
@@ -96,7 +104,7 @@ describe('player-directed festival mechanics',()=>{
   const group=[0,1,2,3].map(row=>b.spawn(321,row,5))
   expect(b.eventAction(5,4)).not.toBe('')
   expect(b.eventAction(5,0)).toBe('')
-  expect(b.festival?.mastered).toBe(true)
+  expectFirstWave(b)
   expect(group.map(e=>e.hp<e.max)).toEqual([true,true,true,false])
   expect(b.effects.filter(e=>e.kind==='ray')).toHaveLength(3)
  })
@@ -114,7 +122,7 @@ describe('player-directed festival mechanics',()=>{
   b.advance(10);expect(f.nodes).toHaveLength(2)
   b.pause();b.eventAction(2,3)
   expect(b.starCD).toBe(0)
-  expect(f.mastered).toBe(true)
+  expectFirstWave(b)
   expect(a.hp).toBeLessThan(a.max)
   expect(f.nodes).toHaveLength(0)
   expect(f.visibleNodes).toHaveLength(3)
@@ -139,16 +147,74 @@ describe('player-directed festival mechanics',()=>{
 })
 
 describe('archive progression and rule stability',()=>{
+ test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge after the opening wave',(_,i)=>{
+  const run=playFestival(i)
+  expect(run.masteryWave).toBeGreaterThan(1)
+  expect(run.tokens).toBe(107)
+  expect(run.hp).toBe(5)
+ })
+ test('successful casts count at most once in a wave, with no carryover to a different run',()=>{
+  const b=field('river'),f=b.festival!
+  const reveal=(row:number)=>{
+   const target=b.spawn(304,row,7)
+   expect(target.hidden).toBe(true)
+   expect(b.eventAction(4,row)).toBe('')
+   expect(target.hidden).toBe(false)
+   f.cooldown=0
+  }
+  reveal(0);reveal(1)
+  expectFirstWave(b)
+  expect(b.eventAction(4,1)).toBe('') // already revealed
+  expectFirstWave(b)
+  const p=fresh()
+  expect(settle(p,{...b.result(),won:true})?.tokens).toBe(80)
+  const replay=new Battle(b.level,decode(JSON.stringify(p)))
+  expect(replay.festival?.masteryProgress).toBe(0)
+  expect(replay.festival?.masteryHint(0)).toContain('0/2')
+ })
+ test('missed star routes and hits with star rain ready still work but give no mastery',()=>{
+  const b=field('starpath'),f=b.festival!
+  const link=(col:number)=>{
+   for(const row of [0,1,2])expect(b.eventAction(col,row)).toBe('')
+   expect(b.starCD).toBe(0)
+   f.cooldown=0
+  }
+  const target=b.spawn(325,2,7)
+  b.starCD=6;link(0)
+  expect(f.masteryProgress).toBe(0)
+  expect(target.hp).toBe(target.max)
+  link(6)
+  expect(target.hp).toBeLessThan(target.max)
+  expect(f.masteryProgress).toBe(0)
+  b.starCD=6;link(6)
+  expectFirstWave(b)
+ })
+ test('a qualifying action in a later wave completes the challenge even when a wave is skipped',()=>{
+  const b=field('waterpark'),f=b.festival!
+  const fire=()=>{
+   b.enemies=[]
+   for(const row of [0,1,2])b.spawn(321,row,5)
+   expect(b.eventAction(5,0)).toBe('')
+  }
+  fire()
+  expectFirstWave(b)
+  b.wave=2;f.cooldown=0
+  expect(f.masteryHint(b.wave)).toContain('一发水枪')
+  fire()
+  expect(f.mastered).toBe(true)
+  expect(f.masteryProgress).toBe(2)
+  expect(f.masteryHint(b.wave)).toContain('通关领奖')
+  const p=fresh(),win={...b.result(),won:true}
+  expect(settle(p,win)?.mastery).toBe(true)
+  expect(settle(decode(JSON.stringify(p)),{...win,run:'replay'})?.mastery).toBe(false)
+ })
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with the starter bow alone',(_,i)=>{
   const profile=fresh(),b=new Battle(makeLevel('event',i),profile)
   b.start()
   while(b.active&&b.time<480){
    for(let k=0;k<15;k++)if(!b.deploy(0,Math.floor(k/5),k%5))break
-   if(!b.starCD&&b.enemies.length){
-    const lead=b.enemies.reduce((a,z)=>a.x<z.x?a:z)
-    b.meteor(Math.min(8,Math.floor(lead.x)),lead.y)
-   }
-   b.advance(.5);b.effects.length=0
+   if(!b.starCD&&b.enemies.length)castMeteor(b,b.enemies.reduce((a,z)=>a.x<z.x?a:z))
+   b.advance(.5);pickBoon(b);b.effects.length=0
   }
   expect(b.phase).toBe('won')
   expect(b.seen.has(b.level.boss)).toBe(true)

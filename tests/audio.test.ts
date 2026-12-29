@@ -1,5 +1,6 @@
 import {afterEach,describe,expect,test} from 'vitest'
 import {Soundscape,sceneForLevel} from '../src/audio/sound'
+import {reactionIds} from '../src/game/reactions'
 import {fresh} from '../src/game/profile'
 
 type AnyRecord=Record<string,unknown>
@@ -148,6 +149,35 @@ describe('Soundscape Web Audio lifecycle',()=>{
   for(let i=0;i<420;i++){context.currentTime+=.05;callbacks[0]()}
   expect(state.currentScene).toBe('hub')
   sound.dispose()
+ })
+
+ test('all environmental cues use the SFX bus, throttle bursts, respect focus and release sources',()=>{
+  installWindow()
+  const sound=new Soundscape()
+  sound.unlock({...settings(),music:0})
+  const ctx=FakeAudioContext.instances[0],sfx=ctx.gains[2]
+  const musicInputs=ctx.gains[1].inputs.length
+  for(const id of reactionIds){
+   const before=sfx.inputs.length
+   sound.play('reaction',id)
+   expect(sfx.inputs.length).toBeGreaterThan(before)
+   const count=ctx.sources.length
+   sound.play('reaction',id)
+   expect(ctx.sources).toHaveLength(count)
+   ctx.currentTime+=.2
+  }
+  const before=ctx.sources.length
+  sound.focus(false)
+  sound.play('tunnel');sound.play('charge')
+  expect(ctx.sources).toHaveLength(before)
+  sound.focus(true)
+  sound.play('tunnel');sound.play('charge')
+  expect(ctx.sources.length).toBeGreaterThan(before)
+  expect(ctx.gains[1].inputs).toHaveLength(musicInputs)
+  sound.volume({...settings(),sound:0})
+  expect(sfx.gain.value).toBe(0)
+  sound.dispose()
+  expect(ctx.sources.every(source=>source.stopped)).toBe(true)
  })
 
  test('stops scheduled sources, clears the timer and closes the context',()=>{

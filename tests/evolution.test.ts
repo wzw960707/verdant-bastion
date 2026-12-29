@@ -1,0 +1,222 @@
+import {expect,test} from 'vitest'
+import {Battle,MAX_SHOTS,STEP} from '../src/game/battle'
+import {evolutions,pathsFor,ultimateReady,type EvolutionId} from '../src/game/evolution'
+import {campaign,makeLevel} from '../src/game/levels'
+import {fresh,stats} from '../src/game/profile'
+import {pickBoon} from './battleActions'
+
+function range(id?:EvolutionId,level=campaign[1]){
+ const b=new Battle({...level,weather:0,mod:0,goal:0,terrain:0,tiles:[],
+  waves:[[{at:0,row:4,id:0},{at:900,row:4,id:0}]]},fresh())
+ b.enemies=[]
+ expect(b.deploy(0,0,2)).toBe('')
+ const u=b.units[0]
+ b.start()
+ if(id)expect(b.evolve(u,id)).toBe('')
+ const target=(row:number,x:number,hp=1000,kind=0)=>{
+  const e=b.spawn(kind,row,x)
+  e.hp=e.max=hp;e.speed=0
+  return e
+ }
+ const fire=()=>{u.timer=0;b.advance(STEP)}
+ return {b,u,target,fire}
+}
+
+const archerIds=pathsFor(0)
+for(const id of archerIds){
+ const path=evolutions[id]
+ test(id+' is local to one unit, keeps stats, costs exactly once and resets on restart',()=>{
+  const p=fresh()
+  p.levels[0]=5;p.talents[0]=1;p.equipment[0]=1
+  const before=structuredClone(p)
+  const b=new Battle(campaign[0],p),bow=b.at(1,0)!
+  expect(b.deploy(0,2,0)).toBe('')
+  const paid=b.at(2,0)!,start=b.energy
+  const {atk,cd,max,timer,uid}=paid
+  expect(b.evolve(paid,id)).toBe('')
+  expect(b.energy).toBe(start-path.cost)
+  expect(bow.evolution).toBeUndefined()
+  expect(paid).toMatchObject({atk,cd,max,timer,uid,paid:stats(p,0).cost})
+  for(const other of archerIds)expect(b.evolve(paid,other)).toContain('已经')
+  expect(b.energy).toBe(start-path.cost)
+  expect(b.placed).toBe(1)
+  expect(b.refund(paid)).toBe(75+path.cost)
+  expect(b.recycle(2,0)).toBe('')
+  expect(b.placed).toBe(0)
+  expect(b.energy).toBe(200)
+  expect(b.evolved).toBe(0)
+  expect(b.evolve(bow,id)).toBe('')
+  expect(b.recycle(1,0)).toBe('')
+  expect(b.energy).toBe(200)
+  expect(b.placed).toBe(0)
+  expect(b.deploy(0,1,0)).toBe('')
+  expect(b.at(1,0)!.evolution).toBeUndefined()
+  expect(b.evolve(bow,id)).not.toBe('')
+  expect(p).toEqual(before)
+  expect(new Battle(b.level,p).units.every(v=>!v.evolution)).toBe(true)
+ })
+ test(id+' refunds the actual discounted deployment plus evolution at the combat rate, rounded once',()=>{
+  for(const rebate of [0,1]){
+   const {b}=range()
+   b.build.stacks.coupon=1
+   b.build.stacks.rebate=rebate
+   b.build.traits.set(0,'frugal')
+   expect(b.deploy(0,0,0)).toBe('')
+   const u=b.at(0,0)!
+   expect(u.paid).toBe(39)
+   expect(b.evolve(u,id)).toBe('')
+   const before=b.energy
+   expect(b.recycle(0,0)).toBe('')
+   expect(b.energy-before).toBe(Math.floor((39+path.cost)*(rebate?.85:.6)))
+   expect(b.placed).toBe(2)
+  }
+ })
+ test(id+' respects hidden, range, eclipse, cooldown and no-target rules',()=>{
+  const {b,u,fire,target}=range(id,makeLevel('event',2))
+  b.festival!.phase=3
+  target(2,2).hidden=true
+  target(2,.05)
+  target(2,9.56)
+  target(2,4.5)
+  fire()
+  expect(u.evolution!.rounds).toBe(0)
+  expect(u.casts).toBe(0)
+  expect(b.eventAction(1,2)).toBe('')
+  fire()
+  expect(u.casts).toBe(1)
+  expect(u.timer).toBeCloseTo(u.cd*(id==='thorn'?1.25:1))
+  b.advance(.1)
+  expect(u.evolution!.rounds).toBe(1)
+ })
+ test(id+' carries its own charge across real drafts and finishes the opening with a fresh profile',()=>{
+  const b=new Battle(campaign[0],fresh()),u=b.at(1,0)!
+  expect(b.evolve(u,id)).toBe('')
+  expect(b.deploy(0,2,0)).toBe('')
+  b.start()
+  let drafts=0
+  while(b.active&&b.time<180){
+   b.advance(.1)
+   if(!b.drafting)continue
+   const rounds=u.evolution!.rounds
+   expect(b.evolve(b.at(1,4)!,'moon')).not.toBe('')
+   b.advance(30)
+   pickBoon(b)
+   expect(u.evolution!.rounds).toBe(rounds)
+   drafts++
+  }
+  expect(b.phase).toBe('won')
+  expect(drafts).toBe(4)
+  expect(b.ultimates).toBeGreaterThan(0)
+  expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/path.period))
+  expect(b.evolve(b.at(1,4)!,'moon')).not.toBe('')
+  expect(b.result().placed).toBe(1)
+  expect(b.profile).not.toHaveProperty('evolutions')
+ })
+}
+
+test('invalid evolution commands are side-effect free, including stale and foreign references',()=>{
+ const b=new Battle(campaign[0],fresh()),bow=b.at(1,0)!
+ b.start()
+ b.energy=79.9
+ const snapshot=()=>JSON.stringify([b.units,b.energy,b.placed,b.evolved,b.effects,b.message])
+ const before=snapshot()
+ expect(b.evolve(bow,'moon')).toContain('还需 1')
+ expect(b.evolve(bow,'constructor' as EvolutionId)).not.toBe('')
+ expect(b.evolve({...bow},'wind')).not.toBe('')
+ expect(b.evolve(b.at(0,1)!,'wind')).toContain('芽弓手')
+ expect(b.evolve(new Battle(campaign[0],fresh()).at(1,0)!,'wind')).not.toBe('')
+ expect(snapshot()).toBe(before)
+ b.energy=80;b.pause()
+ expect(b.evolve(bow,'moon')).not.toBe('')
+ b.pause()
+ bow.hp=0
+ expect(b.evolve(bow,'moon')).not.toBe('')
+ expect(b.energy).toBe(80)
+})
+
+test('wind prioritizes its own lane, then supports both sides and all rows on the fifth volley',()=>{
+ const {b,u,target,fire}=range('wind')
+ const low=target(3,4),high=target(1,5),own=target(2,8)
+ target(1,6);target(4,5);target(0,8)
+ fire()
+ expect(b.shots.map(s=>s.to)).toEqual([own,high,low])
+ expect(b.shots.map(s=>s.atk)).toEqual([u.atk*.85,u.atk*.6,u.atk*.6])
+ own.hp=0;b.shots=[]
+ fire()
+ expect(b.shots.map(s=>s.to)).toEqual([low,high])
+ b.shots=[];u.evolution!.rounds=4
+ expect(ultimateReady(u.evolution!)).toBe(true)
+ b.build.stacks.volley=1
+ fire()
+ expect(b.shots.map(s=>s.to.y)).toEqual([3,3,3,0,1,4])
+ expect(b.shots.slice(3).every(s=>s.atk===u.atk)).toBe(true)
+ expect(b.ultimates).toBe(1)
+ b.shots=Array.from({length:MAX_SHOTS-1},()=>({...b.shots[0]}))
+ fire()
+ expect(b.shots).toHaveLength(MAX_SHOTS)
+})
+
+test('thorn pierces the nearest three without spending shields, and the fourth spear pierces the whole lane',()=>{
+ const {b,u,target,fire}=range('thorn')
+ const rear=target(2,7),side=target(1,4)
+ const front=[target(2,5),target(2,4),target(2,6,1000,2)]
+ for(const e of front)e.shield=500
+ fire()
+ for(const e of front){expect(e.hp).toBe(1000-u.atk);expect(e.shield).toBe(500)}
+ expect(rear.hp).toBe(1000)
+ u.evolution!.rounds=3
+ fire()
+ expect(rear.hp).toBe(1000-u.atk*1.6)
+ expect(side.hp).toBe(1000)
+ expect(b.ultimates).toBe(1)
+})
+
+test('moon binds the healthiest target on impact only and bursts once even in a three-arrow volley',()=>{
+ const {b,u,target,fire}=range('moon')
+ const near=target(2,3.1),main=target(2,4.1,1200),side=target(1,4.1),far=target(0,4.1),hidden=target(3,5.1,1000,10)
+ fire()
+ expect(b.shots[0].to).toBe(main)
+ expect(main.root).toBeLessThanOrEqual(0)
+ b.advance(.6)
+ expect(main.root).toBeGreaterThan(.45)
+ expect(side.root).toBeLessThanOrEqual(0)
+ u.evolution!.rounds=3;u.casts=2;b.build.stacks.volley=1
+ fire()
+ expect(b.shots.map(s=>s.binding)).toEqual(['bloom',undefined,undefined])
+ b.advance(.8)
+ expect(hidden.hidden).toBe(true)
+ expect(main.root).toBeGreaterThan(1.65)
+ for(const e of [near,side]){
+  expect(e.hp).toBe(1000-u.atk)
+  expect(e.root).toBeCloseTo(main.root)
+ }
+ for(const e of [far,hidden])expect(e.hp).toBe(1000)
+ expect(b.ultimates).toBe(1)
+})
+
+test('arrows already in flight keep their original effect before evolution and after recycling',()=>{
+ const {b,u,target,fire}=range()
+ const e=target(2,4)
+ u.casts=1;fire()
+ const timer=u.timer
+ expect(b.evolve(u,'moon')).toBe('')
+ expect(u.timer).toBe(timer)
+ expect(u.casts).toBe(2)
+ b.advance(.65)
+ expect(e.root).toBeLessThanOrEqual(0)
+ fire()
+ expect(b.shots).toHaveLength(2)
+ b.recycle(0,2)
+ b.advance(.65)
+ expect(e.root).toBeGreaterThan(0)
+})
+
+test('wind side arrows advance from finite launch points and actually hit their assigned rows',()=>{
+ const {b,u,target,fire}=range('wind')
+ const targets=[target(2,3),target(1,3),target(3,3)]
+ fire()
+ expect(b.shots.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.y))).toBe(true)
+ b.advance(.6)
+ expect(b.shots).toHaveLength(0)
+ expect(targets.map(e=>e.max-e.hp)).toEqual([u.atk*.85,u.atk*.6,u.atk*.6])
+})

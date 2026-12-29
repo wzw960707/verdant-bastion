@@ -1,3 +1,4 @@
+import {pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle} from '../src/game/battle'
 import {eventDefinitions,featuredEventIndex,guards} from '../src/game/content'
@@ -18,7 +19,8 @@ describe('festival save compatibility',()=>{
   save(p,s)
   expect(upgrade(p,e.guard)).toBe(false)
   const b=new Battle(makeLevel('event',i),p)
-  b.start();b.advance(360)
+  b.start()
+  while(b.active&&b.time<360){b.advance(.5);pickBoon(b)}
   expect(b.phase).toBe('lost')
   settle(p,b.result())
   expect(p.seen.some(id=>e.enemyIds.includes(id))).toBe(true)

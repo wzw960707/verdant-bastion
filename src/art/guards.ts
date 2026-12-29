@@ -1,8 +1,11 @@
 import {painter,outline as ink,wood,lime,gold,violet,jade,ice,flame,type Ink} from './paint'
+import {petals,bells} from './bell'
+import {crest,bowArm} from './archer'
+import type {EvolutionId} from '../game/evolution'
 import {item} from './items'
 
 // All rigs share a 160-unit stage. The root joint is on the ground at (80,145).
-export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
+export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:EvolutionId,skill=false){
  if(id>=12){drawEventGuard(c,id,pose,wing,blink);return}
  const {path,line,dot,oval,shade,grad,leaf,gem,move,star,glow}=painter(c)
  const pal=[lime,gold,wood,flame,ice,violet,jade,flame,gold,ice,violet,lime][id]
@@ -66,6 +69,10 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
  leaf(44,75,34,-.64);gem(89,44,6,gold,'#665226')
  eye(73,80,1.04,true);eye(105,77,.9,true)
  dot(59,90,2,'#b8db61');dot(64,92,1.4,'#b8db61')
+ if(form){
+  crest(c,form,wing,pose)
+  bowArm(c,form,pose,skill)
+ }else{
  move(121+pose*5,103,.11,()=>{
  line(`M-2 -42L${-18-pose*15} 0L-5 39`,'#fffed0',2.2)
  path('M-7 -46Q25 -14 13 0Q23 19 -5 40Q13 15 4 0Q13 -15 -7 -46',shade(-42,40,...gold),ink,2.6)
@@ -73,10 +80,12 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
  })
  line('M75 109L149 102',ink,6);line('M75 109L149 102','#ffd17c',2)
  path('M139 96L157 101L140 110L143 103Z','#baff5d',ink,2)
+ }
  paw(91-pose*11,108);paw(120,117)
  }else if(id===1){
  feet(metal)
- for(let i=0;i<11;i++)move(77,80,i*Math.PI*2/11+wing*.035,()=>{
+ if(form)petals(c,form,wing,pose,skill)
+ else for(let i=0;i<11;i++)move(77,80,i*Math.PI*2/11+wing*.035,()=>{
  path('M-13 -37Q-19 -56 0 -67Q20 -54 14 -35L0 -22Z',shade(-68,-31,'#fff69b','#ffce24','#ef7622'),ink,3)
  line('M-7 -54L-1 -60','#fffee9',3)
  })
@@ -91,7 +100,8 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false){
  path('M76 89Q86 81 95 89Q88 105 76 89Z','#ff7f28','#82372d',2)
  oval(54,92,7,4,'#ff9374');oval(113,91,6,4,'#ff9374')
  leaf(83,119,32,-1.73);leaf(82,119,32,1.8);gem(83,124,9,jade)
- star(40,46,8);star(109,40,5)
+ if(form)bells(c,form,wing,pose,skill)
+ else{star(40,46,8);star(109,40,5)}
  }else if(id===2){
  feet(bark)
  path('M31 80L57 71H111L132 89L112 132L76 143L44 130Z',bark,ink,4)

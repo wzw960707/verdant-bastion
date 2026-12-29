@@ -1,5 +1,5 @@
 import type {Battle,Enemy,Unit} from './battle'
-import {clamp,monsterFor,type EventDefinition,type EventMechanic} from './content'
+import {clamp,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
 
 export type Cell={col:number;row:number}
 type Plot=Cell & {age:number;available:boolean}
@@ -15,15 +15,19 @@ export const eventActions:Record<EventMechanic,{name:string;aim:string;cooldown:
 }
 export const lanternCenter=(col:number)=>clamp(col,1,7)
 export const harvestYield=[12,26,48,100] as const
-export const masteryGoals:Record<EventMechanic,string>={
- lantern:'一串爆竹击中两名不同敌人',
- river:'用龙舟净化中毒或揭露潜行',
- moonphase:'满月时引月照亮一行',
- disguise:'用主动糖衣挡下攻击并反击',
- ice:'用滑行获得的护盾格挡攻击',
- waterpark:'一发水枪命中三名敌人',
- starpath:'在星雨冷却时完成三星连线',
- harvest:'收割一块蓄满三段的麦田'
+const challenges:Record<EventMechanic,{goal:string;waves:number}>={
+ lantern:{goal:'一串爆竹击中两名不同敌人',waves:2},
+ river:{goal:'放龙舟净化中毒或揭露潜行',waves:2},
+ moonphase:{goal:'满月时引月照亮一行',waves:1},
+ disguise:{goal:'用主动糖衣挡下攻击并反击',waves:2},
+ ice:{goal:'用滑行获得的护盾格挡攻击',waves:1},
+ waterpark:{goal:'一发水枪命中三名敌人',waves:2},
+ starpath:{goal:'星雨冷却时连星落雷命中敌人',waves:2},
+ harvest:{goal:'收割一块蓄满三段的麦田',waves:1}
+}
+export function masteryGoal(kind:EventMechanic){
+ const {goal,waves}=challenges[kind]
+ return waves===1?goal:'同一局内有 '+waves+' 波达成「'+goal+'」'
 }
 const phases=['朔月','上弦','满月','月蚀']
 const inRow=(e:Enemy,row:number)=>e.hp>0&&e.y===row
@@ -49,10 +53,24 @@ export class Festival {
  private detonated=0
  private readonly ignited=new Set<number>()
  private readonly protectedUnits=new WeakSet<Unit>()
- mastered=false
- onBlock(u:Unit,cloak:boolean){
+ private readonly masteryWaves=new Set<number>()
+ get masteryProgress(){return this.masteryWaves.size}
+ get mastered(){return this.masteryProgress>=challenges[this.kind].waves}
+ masteryHint(wave:number){
+  if(this.mastered)return '技艺达成 · 通关领奖'
+  const {goal,waves}=challenges[this.kind]
+  if(waves===1)return '技艺 · '+goal
+  const tip=this.masteryWaves.has(wave)?'本波已计入':goal
+  return '技艺 '+this.masteryProgress+'/'+waves+' 波 · '+tip
+ }
+ private credit(b:Battle){
+  // Moonlight and ripe wheat are available during the intermission itself.
+  if(this.mastered||!b.active||(b.breakTime>0&&challenges[this.kind].waves>1))return
+  this.masteryWaves.add(b.wave)
+ }
+ onBlock(b:Battle,u:Unit,cloak:boolean){
   if(this.protectedUnits.has(u)&&this.kind===(cloak?'disguise':'ice')){
-   this.mastered=true
+   this.credit(b)
    this.protectedUnits.delete(u)
   }
  }
@@ -107,7 +125,7 @@ export class Festival {
  }
  use(b:Battle,col:number,row:number){
   if(!b.active)return '开战后可发动活动技能'
-  if(!Number.isInteger(col)||!Number.isInteger(row)||col<0||col>8||row<0||row>4)return '请在草甸内选择目标'
+  if(!isBoardCell(col,row))return '请在草甸内选择目标'
   if(this.cooldown>0)return '活动技能冷却中'
   const error=this.targetError(b,col,row)
   if(error)return error
@@ -120,7 +138,7 @@ export class Festival {
     this.ignite(b)
     break
    case 'river':
-    if(b.units.some(u=>u.y===row&&u.poison>0)||b.enemies.some(e=>inRow(e,row)&&e.hidden))this.mastered=true
+    if(b.units.some(u=>u.hp>0&&u.y===row&&u.poison>0)||b.enemies.some(e=>inRow(e,row)&&e.hidden))this.credit(b)
     this.openZone(col,row)
     this.reveal(b,row)
     for(const u of b.units)if(u.y===row)u.poison=u.jam=0
@@ -133,7 +151,7 @@ export class Festival {
     this.openZone(col,row)
     this.reveal(b,row)
     for(const e of b.enemies)if(inRow(e,row))e.root=Math.max(e.root,this.eclipse?2.5:1)
-    if(this.fullMoon)this.mastered=true
+    if(this.fullMoon)this.credit(b)
     gain=this.fullMoon?65:18
     break
    case 'disguise':
@@ -164,7 +182,7 @@ export class Festival {
      b.hurt(next,118-i*18,1)
     }
     this.openZone(col,row)
-    if(hits.length===3)this.mastered=true
+    if(hits.length===3)this.credit(b)
     gain=hits.length*5
     break
    }
@@ -180,18 +198,20 @@ export class Festival {
     for(const node of this.nodes){
      b.fx('rain',node.col+.5,node.row,4)
      for(const e of b.enemies)if(inRow(e,node.row)){
-      if(Math.abs(e.x-node.col-.5)<=1.65)b.hurt(e,105,4)
+      if(Math.abs(e.x-node.col-.5)<=1.65){
+       if(b.starCD>0)this.credit(b)
+       b.hurt(e,105,4)
+      }
       if(arc&&e.hp>0){b.fx('ray',node.col+.5,node.row,4,undefined,e);b.hurt(e,45,4)}
      }
     }
-    if(b.starCD>0)this.mastered=true
     this.completed=this.nodes.splice(0);b.starCD=0
     gain=20
     break
    }
    case 'harvest':{
     const p=this.plots.find(a=>a.row===row)!
-    if(p.age===3)this.mastered=true
+    if(p.age===3)this.credit(b)
     gain=harvestYield[p.age]
     for(const e of b.enemies)if(inRow(e,row)){
      e.slow=Math.max(e.slow,2+p.age)
@@ -213,14 +233,14 @@ export class Festival {
   b.fx('boom',x,row,2)
   for(const e of b.enemies)if(inRow(e,row)&&Math.abs(e.x-x)<=.62){
    this.ignited.add(e.uid)
-   if(this.ignited.size>=2)this.mastered=true
+   if(this.ignited.size===2)this.credit(b)
    e.root=Math.max(e.root,1.15);b.hurt(e,125,2)
   }
   this.fuse=.32
  }
  private slide(b:Battle,u:Unit,direction:number){
   const col=Math.floor(u.x)+direction
-  if(u.tree||u.id===16||col<0||col>8||b.tile(col,u.y)===2||b.at(col,u.y))return
+  if(u.tree||u.id===16||!isBoardCell(col,u.y)||b.tile(col,u.y)===2||b.at(col,u.y))return
   if(b.enemies.some(e=>inRow(e,u.y)&&Math.abs(e.x-col-.5)<.6))return
   b.fx('spawn',u.x,u.y,3);u.x+=direction
  }
@@ -230,6 +250,7 @@ export class Festival {
   b.fx('gain',e.x,e.y,0,'吞食 · 护盾')
  }
  onWaveClear(b:Battle){
+  this.ignited.clear()
   for(const p of this.plots){
    if(p.available)p.age=Math.min(3,p.age+1)
    else p.available=true

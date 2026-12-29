@@ -1,5 +1,5 @@
 import {describe,expect,test} from 'vitest'
-import {BACKUP,KEY,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
+import {BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
 import {campaign} from '../src/game/levels'
 const result={run:'abc',won:true,level:campaign[0],wave:5,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
@@ -75,6 +75,125 @@ describe('progression and persistence',()=>{
  })
 })
 
+
+describe('season badge collection',()=>{
+ const lastDay=new Date(2026,11,31,23,59)
+ const nextMonth=new Date(2027,0,1)
+ test.each([1,2])('a v%i save keeps its pass, rewards, claims and runs without retroactive badges',v=>{
+  const p=rollover(fresh(),lastDay)
+  settle(p,result)
+  p.xp=2000;p.pass=true
+  claimPass(p,20);claimBonus(p,19)
+  const restored=decode(JSON.stringify({...p,v,seasonAlbum:undefined}))
+  expect(restored).toEqual(p)
+  expect(claimPass(restored,20)).toBe(false)
+  expect(claimBonus(restored,19)).toBe(false)
+  expect(settle(restored,result)).toBeNull()
+  expect(restored.seasonAlbum).toEqual({})
+  expect(claimPass(restored,19)).toBe(true)
+  expect(claimBonus(restored,20)).toBe(true)
+  expect(settle(restored,{...result,run:'new'})?.badgeXp).toBe(97)
+  expect(decode(JSON.stringify(restored))).toEqual(restored)
+ })
+ test('battle, harvest and task split a single cap crossing without rounding or duplicate credits',()=>{
+  const p=rollover(fresh(),lastDay)
+  p.xp=1999
+  const reward=settle(p,result)!
+  expect(reward).toMatchObject({xp:1,badgeXp:96,newBadges:[]})
+  expect(p.xp).toBe(2000)
+  expect(settle(p,result)).toBeNull()
+  expect(grow(p,0,0,0)).toBe(true)
+  expect(grow(p,0,0,1)).toBe(false)
+  expect(badgeProgress(p).points).toBe(96)
+  expect(grow(p,0,0,1800000)).toBe(true)
+  const task=tasks(p,0)[0]
+  expect(claim(p,0,task.id)).toBe(true)
+  expect(claim(p,0,task.id)).toBe(false)
+  expect(badgeProgress(p)).toMatchObject({points:129,earned:[],next:{name:'初芽'}})
+  const loss={...result,run:'loss',won:false,kills:171}
+  expect(settle(p,loss)).toMatchObject({xp:0,badgeXp:171,newBadges:['初芽']})
+  const restored=decode(JSON.stringify(p))
+  expect(settle(restored,loss)).toBeNull()
+  expect(badgeProgress(restored)).toMatchObject({points:300,earned:[{name:'初芽'}],next:{need:1000}})
+  expect(restored).toEqual(p)
+ })
+ test('harvest and task overflow work even when each is the first to reach level 20',()=>{
+  const p=rollover(fresh(),lastDay)
+  p.xp=1998
+  grow(p,0,0,100);grow(p,0,0,101,true)
+  expect([p.xp,badgeProgress(p).points]).toEqual([2000,1])
+  const q=rollover(fresh(),lastDay)
+  q.xp=1980;q.daily[1]=1
+  expect(claim(q,0,tasks(q,0)[1].id)).toBe(true)
+  expect([q.xp,badgeProgress(q).points]).toEqual([2000,10])
+ })
+ test('all six badges are automatic, capped and independent of currency, combat and both pass tracks',()=>{
+  const p=rollover(fresh(),lastDay),baseline=structuredClone(p)
+  p.xp=2000
+  const before=stats(p,0)
+  const run={...result,kills:13000}
+  expect(settle(p,run)).toMatchObject({xp:0,badgeXp:13000,newBadges:['初芽','晨露','流萤','金穗','星芒','森冠']})
+  settle(baseline,run)
+  expect({...p,xp:0,seasonAlbum:{}}).toEqual({...baseline,xp:0,seasonAlbum:{}})
+  expect(p.pass).toBe(false)
+  expect(stats(p,0)).toEqual(before)
+  expect(badgeProgress(p)).toEqual({points:13000,earned:seasonBadges,next:undefined})
+  expect(settle(p,{...result,run:'again'})).toMatchObject({xp:0,badgeXp:0,newBadges:[]})
+  const {coins,gems}=p,bag=p.bag.slice()
+  for(let tier=1;tier<=20;tier++){
+   expect(claimPass(p,tier)).toBe(true)
+   expect(claimPass(p,tier)).toBe(false)
+   expect(claimBonus(p,tier)).toBe(false)
+  }
+  p.pass=true
+  for(let tier=1;tier<=20;tier++){
+   expect(claimBonus(p,tier)).toBe(true)
+   expect(claimBonus(p,tier)).toBe(false)
+  }
+  expect([p.coins-coins,p.gems-gems]).toEqual([2000,100])
+  expect(p.bag.map((n,i)=>n-bag[i])).toEqual([7,7,6])
+  expect(claimPass(p,21)).toBe(false)
+  expect(claimBonus(p,21)).toBe(false)
+  expect(p.seasonAlbum).toEqual({'2026-12':13000})
+ })
+ test('a new month starts empty while the previous collection and settlement ids survive reload',()=>{
+  const p=rollover(fresh(),lastDay)
+  p.xp=2000;p.pass=true
+  claimPass(p,1);claimBonus(p,1)
+  const win={...result,kills:935}
+  expect(settle(p,win)?.newBadges).toEqual(['初芽','晨露'])
+  const restored=rollover(decode(JSON.stringify(p)),nextMonth)
+  expect([restored.season,restored.xp,restored.pass]).toEqual(['2027-01',0,false])
+  expect(badgeProgress(restored).points).toBe(0)
+  expect(settle(restored,win)).toBeNull()
+  expect(claimPass(restored,1)).toBe(false)
+  expect(settle(restored,{...win,run:'jan'})).toMatchObject({xp:1000,badgeXp:0})
+  expect(claimPass(restored,1)).toBe(true)
+  expect(claimBonus(restored,1)).toBe(false)
+  expect(settle(restored,{...win,run:'jan2',kills:1235})).toMatchObject({xp:1000,badgeXp:300,newBadges:['初芽']})
+  rollover(restored,new Date(2027,0,2))
+  expect(badgeProgress(restored,'2026-12').earned).toHaveLength(2)
+  expect(badgeProgress(restored).earned).toHaveLength(1)
+  expect(decode(JSON.stringify(restored)).seasonAlbum).toEqual({'2026-12':1000,'2027-01':300})
+ })
+ test('invalid album entries fail import and never displace the backup',()=>{
+  const s=memory(),p=rollover(fresh())
+  p.xp=2000;p.seasonAlbum[p.season]=12999
+  save(p,s)
+  expect(settle(p,result)).toMatchObject({badgeXp:1,newBadges:['森冠']})
+  save(p,s)
+  const valid=s.getItem(KEY)!,backup=s.getItem(BACKUP)!
+  for(const seasonAlbum of [null,[],{'2026-13':1},{'2026-00':5},{'2026-1':1},{'2026-12':-1},{'2026-12':1.5},{'2026-12':13001},{'2026-12':'1'}]){
+   expect(()=>decode(JSON.stringify({...p,seasonAlbum}))).toThrow()
+  }
+  p.seasonAlbum[p.season]=13001
+  expect(()=>save(p,s)).toThrow()
+  expect(s.getItem(KEY)).toBe(valid)
+  expect(s.getItem(BACKUP)).toBe(backup)
+  s.setItem(KEY,JSON.stringify(p))
+  expect(badgeProgress(load(s).profile).points).toBe(12999)
+ })
+})
 
 describe('storage conflicts',()=>{
  test('a stale tab cannot rotate or overwrite the newer save',async()=>{

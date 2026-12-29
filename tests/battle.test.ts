@@ -1,6 +1,7 @@
+import {pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
-import {campaign,makeLevel} from '../src/game/levels'
+import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
 import {fresh} from '../src/game/profile'
 import {mobId,bossId,guards} from '../src/game/content'
 function empty(i=0){
@@ -9,10 +10,49 @@ function empty(i=0){
  return b
 }
 describe('fixed-step engine',()=>{
+ test('pursuit requires live mixed neighbours at impact and resets each wave',()=>{
+  const wave=[{row:4,id:0,at:0},{row:4,id:0,at:1}]
+  const b=new Battle({...campaign[16],waves:[wave,wave],weather:0,mod:0},fresh())
+  b.deploy(0,0,0);b.deploy(2,0,1);b.deploy(1,1,1)
+  const [bow,,sun]=b.units
+  const damage=()=>{
+   const target=b.spawn(mobId(0,0),3,7)
+   b.strike(bow,target,10)
+   return target.max-target.hp
+  }
+  b.start()
+  expect(damage()).toBe(10)
+  b.advance(1.1)
+  expect(b.pursuing).toBe(true)
+  expect(damage()).toBe(15) // diagonal counts, multiple neighbours do not stack
+  b.deploy(3,1,0)
+  expect(damage()).toBe(15)
+  b.recycle(1,0)
+  sun.hp=0
+  expect(damage()).toBe(10) // the adjacent wall is also forest
+  b.deploy(1,1,1)
+  b.recycle(0,0)
+  expect(damage()).toBe(10) // last arrow from a recycled shooter
+  for(const e of b.enemies)e.hp=0
+  b.advance(STEP)
+  pickBoon(b)
+  expect(b.breakTime).toBeGreaterThan(0)
+  expect(b.pursuing).toBe(false)
+  b.nextWave()
+  expect(b.wave).toBe(1)
+  expect(b.pursuing).toBe(false)
+ })
+ test('the pursuit bonus belongs to late campaign chapters only',()=>{
+  expect([0,8,16,24,32,40].map(i=>pursuitMultiplier(campaign[i]))).toEqual([1,1,1.5,2,2.5,2.5])
+  for(const mode of ['daily','weekly','season','event','endless'] as const){
+   expect(pursuitMultiplier({...makeLevel(mode),chapter:5})).toBe(1)
+  }
+ })
  test('real opening can be won without upgrades, items or debug actions',()=>{
  const b=new Battle(campaign[0],fresh())
  expect(b.deploy(0,2,0)).toBe('')
- b.start();b.advance(200)
+ b.start()
+ while(b.active&&b.time<200){b.advance(1/30);pickBoon(b)}
  console.log('opening',b.phase,b.kills,b.time,b.hp)
  expect(b.phase).toBe('won');expect(b.wave).toBe(4)
  expect(b.kills).toBeGreaterThanOrEqual(30)
@@ -35,8 +75,8 @@ describe('fixed-step engine',()=>{
  test('identical controls give identical simulation at 30 fps and 120 fps',()=>{
  const a=new Battle(campaign[0],fresh()),b=new Battle(campaign[0],fresh())
  a.start();b.start()
- a.advance(18)
- for(let i=0;i<18*120;i++)b.advance(1/120)
+ for(let i=0;i<18*30;i++){a.advance(STEP);pickBoon(a)}
+ for(let i=0;i<18*120;i++){b.advance(1/120);pickBoon(b)}
  expect(b.enemies).toEqual(a.enemies);expect(b.units).toEqual(a.units);expect(b.kills).toBe(a.kills)
  })
  test('rooting, splash and elemental counters apply in battle',()=>{
@@ -47,6 +87,37 @@ describe('fixed-step engine',()=>{
  expect(a.max-a.hp).toBeCloseTo(14.5)
  a.mark=3;b.strike(b.units[1],a,20)
  expect(a.burn).toBeGreaterThan(0);expect(near.hp).toBeLessThan(near.max)
+ })
+ test('meteor rejects off-board, fractional and non-finite coordinates without spending a cast',()=>{
+  const b=empty()
+  b.start()
+  for(const [x,row] of [[.5,2],[9.4,2],[4.5,0],[4.5,4],[4.5,2]])b.spawn(mobId(0,0),row,x)
+  const before=structuredClone(b.enemies),effects=structuredClone(b.effects)
+  for(const [col,row] of [
+   [-1,2],[9,2],[4,-1],[4,5],[4.5,2],[4,2.5],
+   [NaN,2],[4,NaN],[Infinity,2],[4,-Infinity]
+  ]){
+   const cell='('+col+', '+row+')'
+   expect(b.meteor(col,row),cell).toContain('草甸')
+   expect(b.starCD,cell).toBe(0)
+   expect(b.enemies,cell).toEqual(before)
+   expect(b.effects,cell).toEqual(effects)
+   expect(b.kills,cell).toBe(0)
+  }
+  expect(b.meteor(8,2)).toBe('')
+  expect(b.enemies[1].hp).toBeLessThanOrEqual(0)
+ })
+ test('all 45 meteor centres work, including corner hits on entering and departing enemies',()=>{
+  for(let row=0;row<5;row++)for(let col=0;col<9;col++){
+   const b=empty()
+   b.start()
+   const target=b.spawn(bossId(0,0),row,col===8?9.4:col===0?-.01:col+.5)
+   expect(b.meteor(col,row)).toBe('')
+   expect(b.starCD).toBe(20)
+   expect(b.effects.find(e=>e.kind==='rain')).toMatchObject({x:col+.5,y:row})
+   expect(target.max-target.hp).toBe(300)
+   expect(target.root).toBeGreaterThan(0)
+  }
  })
  test('boss stages, stuns and cooldowns',()=>{
  const b=empty();b.start()

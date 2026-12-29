@@ -1,0 +1,169 @@
+import {strict as assert} from 'node:assert'
+
+export async function chooseBoon(page,keyboard=false){
+ const draft=page.getByRole('dialog',{name:'潮间赐福'})
+ await draft.waitFor({timeout:25000})
+ const cards=draft.locator('.boon')
+ assert.equal(await cards.count(),3)
+ const categories=await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.category))
+ const safe=categories.findIndex(x=>x==='单位')
+ const index=safe>=0?safe:categories.findIndex(x=>x!=='风险')
+ assert(index>=0)
+ if(keyboard){
+  await page.keyboard.press(String(index+1))
+  await page.keyboard.press('Enter')
+ }else{
+  await cards.nth(index).click()
+  await draft.locator('.confirmBoon').click()
+ }
+ await draft.waitFor({state:'detached'})
+}
+
+export async function exerciseDraft(page,touch=false){
+ const click=async node=>touch?node.tap():node.click()
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const dialog=name=>page.getByRole('dialog',{name,exact:true})
+ const draft=dialog('潮间赐福'),cards=draft.locator('.boon')
+ const energy=()=>page.locator('.energy strong').textContent()
+ await click(page.locator('.welcome button'))
+ await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+ await click(page.locator('.speed'))
+ await click(page.locator('.speed'))
+ await click(page.locator('.start'))
+ await draft.waitFor({timeout:20000})
+ await page.waitForTimeout(300)
+ const snapshot=await energy(),names=await cards.locator('b').allTextContents()
+ assert.equal(new Set(names).size,3)
+ assert(await draft.locator('.confirmBoon').isDisabled())
+ assert.equal(await page.locator('.arena[inert]').count(),1)
+ const clipped=await draft.evaluate(panel=>{
+  const body=panel.querySelector('.popBody')
+  return [panel,...panel.querySelectorAll('button,span,small,b,.boonGrid,.draftFooter')].filter(el=>{
+   const r=el.getBoundingClientRect()
+   return el.scrollWidth>el.clientWidth+1||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1||
+    r.top<0||body.scrollHeight>body.clientHeight+1
+  }).map(el=>el.className)
+ })
+ assert.deepEqual(clipped,[], 'draft clipped or needs scrolling')
+ if(touch){
+  await cards.nth(1).tap()
+  await page.setViewportSize({width:375,height:667})
+  await page.locator('.battleOrientation').waitFor()
+  assert.equal(await draft.count(),0)
+  await page.setViewportSize({width:667,height:375})
+  await draft.waitFor()
+ }else{
+  await page.keyboard.press('1')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('q')
+  await page.keyboard.press('f')
+  assert.equal(await page.locator('.speed').innerText(),'3×')
+  assert.equal(await page.locator('.aimCursor').count(),0)
+ }
+ assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
+ await click(draft.locator('.draftFooter .btn'))
+ await dialog('本局构筑').waitFor()
+ await click(button('关闭'))
+ await draft.waitFor()
+ if(touch)await draft.locator('.close').tap()
+ else await page.keyboard.press('Escape')
+ await dialog('战斗暂停').waitFor()
+ await click(dialog('战斗暂停').getByText('返回家园'))
+ await click(button('继续守护'))
+ await draft.waitFor()
+ assert.deepEqual(await cards.locator('b').allTextContents(),names)
+ assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
+ assert.equal(await energy(),snapshot)
+ if(touch)await draft.locator('.confirmBoon').tap()
+ else await page.keyboard.press('Enter')
+ await draft.waitFor({state:'detached'})
+ assert.equal(await page.locator('.world:focus').count(),1)
+ await click(page.locator('.start'))
+ await page.waitForFunction(()=>document.querySelector('.waveText strong')?.textContent==='2')
+ await click(button('暂停'))
+ await click(button('本局构筑 · 1'))
+ assert((await dialog('本局构筑').innerText()).includes(names[1]))
+ await click(button('关闭'))
+ await dialog('战斗暂停').waitFor()
+ await click(button('重新挑战'))
+ await page.locator('.start').waitFor()
+ assert.equal(await energy(),'200')
+ assert.equal(await page.locator('.waveText strong').textContent(),'1')
+ await click(button('返回家园'))
+ console.log('Wave draft, freeze, review, skip and restart passed',page.viewportSize())
+}
+
+export async function exerciseCompanions(page){
+ const {pixels,masks}=await page.evaluate(async()=>{
+  const {Renderer}=await import('/src/art/render.ts')
+  const {Battle}=await import('/src/game/battle.ts')
+  const {campaign}=await import('/src/game/levels.ts')
+  const {fresh}=await import('/src/game/profile.ts')
+  const {worldX,worldY}=await import('/src/art/scene.ts')
+  const {addSpirit,spirits}=await import('/src/game/spirits.ts')
+  const b=new Battle(campaign[0],fresh()),r=new Renderer(document.createElement('canvas'),b)
+  const sample=()=>{
+   r.draw(0,null,null,false)
+   return r.c.getImageData(worldX(-.95)-50,worldY(.5)-55,100,100).data
+  }
+  const plain=sample(),pixels=[],masks=new Set()
+  for(const id of Object.keys(spirits)){
+   addSpirit(b,id)
+   const image=sample()
+   let count=0,mask=''
+   for(let i=0;i<plain.length;i+=4){
+    const changed=Math.abs(plain[i]-image[i])+Math.abs(plain[i+1]-image[i+1])+Math.abs(plain[i+2]-image[i+2])>40
+    if(changed)count++
+    if(i%28===0)mask+=changed?'1':'0'
+   }
+   pixels.push(count)
+   masks.add(mask)
+   b.build.spirits.length=0
+  }
+  r.canvas.width=0;r.bg.width=0
+  return {pixels,masks:masks.size}
+ })
+ assert.equal(masks,8)
+ assert(Math.min(...pixels)>500)
+ console.log('Companions visible with effects disabled',pixels)
+}
+
+export async function exerciseEndlessDraft(page){
+ const runs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2'))?.runs.length??0)
+ const before=await runs()
+ await page.getByRole('button',{name:/无尽深渊/}).click()
+ await page.locator('.challengePage .details .gold').click()
+ const bounds=await page.locator('.world').boundingBox()
+ for(let row=0;row<5;row++){
+  await page.locator('.gcard').first().click()
+  await page.mouse.click(bounds.x+bounds.width*(226+65)/1600,bounds.y+bounds.height*(151+114*(row+.5))/940)
+ }
+ await page.locator('.speed').click()
+ await page.locator('.speed').click()
+ await page.locator('.start').click()
+ const draft=page.getByRole('dialog',{name:'潮间赐福'})
+ await draft.waitFor({timeout:25000})
+ await page.keyboard.press('1')
+ await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'游戏设置'}).click()
+ await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'继续游戏'}).click()
+ assert.equal(await draft.locator('.boon[aria-pressed=true]').count(),1)
+ await page.keyboard.press('Escape')
+ assert.equal(await runs(),before)
+ await page.getByRole('button',{name:'撤离结算'}).click()
+ const report=page.getByRole('dialog',{name:'深渊战报'})
+ await report.waitFor()
+ assert.match(await report.innerText(),/已安全撤离/)
+ assert.doesNotMatch(await report.innerText(),/本局赐福/)
+ assert.equal(await runs(),before+1)
+ await report.locator('.close').click()
+ await page.locator('.homeView').waitFor()
+ await page.reload({waitUntil:'networkidle'})
+ assert.equal(await runs(),before+1)
+ console.log('Endless retreat with a pending choice settles once')
+}

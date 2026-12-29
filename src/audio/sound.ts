@@ -1,3 +1,4 @@
+import type {Reaction} from '../game/reactions'
 import type {Effect} from '../game/battle'
 import type {Level} from '../game/levels'
 import type {Profile} from '../game/profile'
@@ -401,13 +402,30 @@ export class Soundscape{
  }
 
 
- play(kind:Effect['kind']|'click'|'win'|'lost'|'claim'|'select'){
+ private reaction(id:Reaction,t:number){
+  // Short, non-musical textures stay on the SFX bus even with the score muted.
+  switch(id){
+   case 'firestorm':this.noiseBurst(t,.35,.10,380,1400,'sfx');this.note(160,.26,.08,'triangle',0,2.1);break
+   case 'frozen':this.note(1480,.18,.047,'sine',0,.5);this.noiseBurst(t,.09,.065,3800,5800,'sfx');break
+   case 'current':this.noiseBurst(t,.16,.085,1800,2900,'sfx');this.note(510,.13,.047,'sawtooth',.025,.4);break
+   case 'lava':this.note(135,.31,.12,'triangle',0,.46);this.noiseBurst(t+.05,.22,.08,420,840,'sfx');break
+   case 'life':this.note(390,.23,.07,'sine',0,2.3,false,.06);this.noiseBurst(t,.25,.042,1200,2500,'sfx');break
+   case 'void':this.note(310,.35,.095,'sine',0,.18,false,.07);this.noiseBurst(t,.20,.069,260,900,'sfx');break
+   case 'blizzard':this.noiseBurst(t,.41,.076,2100,3400,'sfx');this.note(870,.27,.041,'sine',0,.61);break
+   case 'bio':this.note(580,.15,.067,'triangle',0,1.73);this.noiseBurst(t+.04,.1,.045,1100,2300,'sfx');break
+  }
+ }
+
+ play(kind:Effect['kind']|'click'|'win'|'lost'|'claim'|'select',reaction?:Reaction){
   const a=this.ac
   if(!a||a.state!=='running'||this.hidden)return
-  if(a.currentTime-(this.lastFx.get(kind)??-1)<.055)return
+  if(a.currentTime-(this.lastFx.get(kind)??-1)<(kind==='reaction'?.18:.055))return
   this.lastFx.set(kind,a.currentTime)
   const t=a.currentTime
   switch(kind){
+   case 'reaction':if(reaction)this.reaction(reaction,t);break
+   case 'charge':this.noiseBurst(t,.23,.1,2200,4800,'sfx');this.note(720,.17,.05,'triangle',0,.33);break
+   case 'tunnel':this.noiseBurst(t,.24,.12,180,510,'sfx');this.note(98,.19,.08,'triangle',0,.48);break
    case 'click':this.note(740,.075,.10,'sine',0,.82);break
    case 'select':this.pluck(622,.22,.13,t,'sfx');this.pluck(932,.16,.06,t+.055,'sfx');break
    case 'spawn':this.noiseBurst(t,.18,.16,800,2600,'sfx');this.note(220,.3,.11,'triangle',0,1.8);break
@@ -440,7 +458,7 @@ export class Soundscape{
   if(this.clock!==undefined)window.clearInterval(this.clock)
   this.clock=undefined
   for(const source of this.scheduled){try{source.stop()}catch{ /* already stopped */ }}
-  this.scheduled.clear()
+  this.scheduled.clear();this.lastFx.clear()
   if(this.ac)void this.ac.close().catch(()=>{})
   this.ac=undefined;this.master=undefined;this.music=undefined;this.sfx=undefined;this.layers=undefined;this.noise=undefined
   this.disposed=false

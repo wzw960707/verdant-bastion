@@ -1,13 +1,19 @@
+import {canEvolve,evolutions,ultimateReady,type Evolution} from '../game/evolution'
+import {drawSpirits} from './spirits'
+import {environmentGround,environmentMarkers} from './environment'
 import {type Battle,type Effect} from '../game/battle'
-import {clamp,colors,guards,monsterFor,rng} from '../game/content'
+import {clamp,colors,guards,isBoardCell,monsterFor,rng} from '../game/content'
 import {harvestYield,lanternCenter,type Cell} from '../game/festival'
 import {iconCanvas,eventItemIcons,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
 import {W,H,L,T,CW,CH,landscape,worldX,worldY,drawPortal} from './scene'
 export type Aim=Cell
-export type Selection=number|'rain'|'recycle'|'event'|null
-export const cellAt=(x:number,y:number):Aim|null=>x>=L&&y>=T&&x<L+CW*9&&y<T+CH*5?{col:Math.floor((x-L)/CW),row:Math.floor((y-T)/CH)}:null
+export type Selection=number|'rain'|'recycle'|'event'|'evolve'|null
+export function cellAt(x:number,y:number):Aim|null{
+ const col=Math.floor((x-L)/CW),row=Math.floor((y-T)/CH)
+ return isBoardCell(col,row)?{col,row}:null
+}
 // These are tactical markings. They use the same cell coordinates and target
 // checks as input and stay visible with ambient effects disabled.
 function festivalGround(c:Ink,b:Battle,aiming:boolean,hover:Aim|null,t:number){
@@ -153,6 +159,7 @@ export class Renderer{
  c:Ink
  bg:HTMLCanvasElement
  particles=Array.from({length:PARTICLE_POOL_SIZE},()=>new Particle())
+ private readonly unfurl=new WeakMap<Evolution,number>()
  head=0;t=0
  recent:{e:Effect;t:number}[]=[]
  random=rng(194)
@@ -177,7 +184,7 @@ export class Renderer{
  private events(dt:number,fx:Effect[]){
  const c=this.c,{line,box,star,dot,glow,oval}=painter(c)
  for(const e of fx){
- if(e.kind!=='wave'&&e.kind!=='cast'){
+ if(e.kind!=='wave'&&e.kind!=='cast'&&e.kind!=='reaction'){
  this.recent.push({e,t:0})
  this.burst(e)
  }
@@ -236,8 +243,17 @@ export class Renderer{
  glow(181,y,36,'#acfff670');c.drawImage(iconCanvas('shield'),156,y-25,50,50)
  }
  }
+ if(b.build.spirits.length)drawSpirits(c,b.build.spirits,t,rich)
+ environmentGround(c,b,rich?t:0,rich)
  if(b.festival)festivalGround(c,b,select==='event',hover,rich?t:0)
- if(hover&&select!==null&&select!=='event'&&b.playable){
+ if(select==='evolve'&&b.playable){
+  for(const u of b.units)if(!u.tree&&canEvolve(u.id)){
+   const col=Math.floor(u.x),aimed=hover?.col===col&&hover.row===u.y
+   const hue=u.evolution?evolutions[u.evolution.id].color:'#ffec88'
+   box(worldX(col)+4,T+u.y*CH+4,CW-8,CH-8,18,hue+(aimed?'77':'36'),hue,aimed?6:3)
+  }
+ }
+ if(hover&&select!==null&&select!=='event'&&select!=='evolve'&&b.playable){
  const x=worldX(hover.col),y=T+hover.row*CH
  const ok=typeof select!=='number'||!b.at(hover.col,hover.row)&&b.tile(hover.col,hover.row)!==2&&b.energy>=b.cost(select,hover.col,hover.row)&&!b.enemies.some(e=>e.y===hover.row&&Math.abs(e.x-hover.col-.5)<.54)
  const tint=select==='rain'||!ok?'#ff8e47':'#fff8ae'
@@ -258,15 +274,26 @@ export class Renderer{
  const base=worldY(row)+43,x=worldX(a.x)
  const y=base-(flying?22:0)-sway*(flying?7:enemy?3:2)
  const action=a.action>0
- const frame=action?(a.action>.13?4:5):!rich?0:!enemy&&(t+seed)%4<.13?6:Math.floor(t*4+seed)%4
+ const form=!enemy?a.evolution:undefined
+ let rise=0
+ const skill=form&&action&&form.rounds>0&&form.rounds%evolutions[form.id].period===0
+ if(form){
+  // Ready mode has no simulation time. Animate only on the renderer's
+  // unpaused clock, even when the upgrade happened before wave one.
+  if(!this.unfurl.has(form))this.unfurl.set(form,t)
+  rise=Math.max(0,1-(t-this.unfurl.get(form)!)/.75)
+ }
+ const frame=rise>0?(rise>.68?9:10):skill?(a.action>.25?7:8):action?(a.action>.13?4:5):!rich?0:!enemy&&(t+seed)%4<.13?6:Math.floor(t*4+seed)%4
  oval(x,base-2,size*.44,16,grad(x,base-5,size*.44,'#13251c87','#1c372757','#17342500'))
  oval(x,base-4,size*.31,9,'#21442658')
  c.save()
  if(enemy&&a.hidden)c.globalAlpha=.35
  if(!enemy&&b.profile.skin)c.filter='hue-rotate('+[0,-38,94,206][b.profile.skin]+'deg)'
- move(x+(action?(enemy?-5:4):0),y,(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015),()=>{
- c.drawImage(sprite(a.id,enemy,frame,a.hit>.015),-size*.5,-size*.906,size,size)
- },1+(action?.036:0),1+sway*.019)
+ const lift=rise>.68?-4:Math.sin(rise/.68*Math.PI)*12
+ const recoil=form&&a.hit>.015?5:0
+ move(x+(action?(enemy?-5:4):0)-recoil,y-lift,(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015)-recoil*.015,()=>{
+ c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id),-size*.5,-size*.906,size,size)
+ },1+(action?.036:0),1+sway*.019-(rise>.68?.09:0))
  c.restore()
  if(enemy){
  if(a.shield>0)oval(x,y-size*.39,size*.44,size*.44,'#c0aaff22','#d9c5ffcc',2.5)
@@ -277,7 +304,23 @@ export class Renderer{
  c.drawImage(iconCanvas(elementIcons[a.mark]),mx-13,my-13,26,26)
  }
  }else{
+ if(form){
+  const {period,color}=evolutions[form.id],charged=ultimateReady(form)
+  if(rich&&rise>0)for(let i=0;i<5;i++){
+   const angle=i*tau/5+rise
+   star(x+50*Math.cos(angle),base-36+36*Math.sin(angle)-42*(1-rise),10*rise,color)
+  }
+  box(x-26,base-6,52,12,6,'#10282e',charged?'#fffbd1':color,2)
+  for(let i=0;i<period;i++)oval(x+(i-(period-1)/2)*9,base,3.2,3.2,
+   skill?'#fffce1':i<form.rounds%period?color:'#536366')
+ }
+ if(!a.tree&&b.build.traits.has(a.id))star(x+36,base-14,13,'#ffdf8d')
  if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
+ if(b.canPursue(a)){
+  const left=x-49,cy=base-11
+  box(left-6,cy-13,35,26,12,'#11362e','#ffdc75',2)
+  line(`M${left+2} ${cy-6}l6 6-6 6m11-12 6 6-6 6`,'#ffeb8e',4)
+ }
  if(a.shielded||a.cloaked){
  const hue=a.cloaked?'#ffc354':'#a7faff'
  oval(x,y-48,49,50,hue+'22',hue,3)
@@ -292,7 +335,7 @@ export class Renderer{
  }
  }
  for(const s of b.shots){
- const x=worldX(s.x),y=worldY(s.y)-17,color=choice[guards[s.id].el]
+ const x=worldX(s.x),y=worldY(s.y)-17,color=s.binding?evolutions.moon.color:choice[guards[s.id].el]
  glow(x,y,31,color+'ca');line(`M${x-26} ${y}h26`,color,6)
  oval(x,y,11,7,shade(y-7,y+7,'#fff',color), '#ffffee',2)
  }
@@ -313,6 +356,7 @@ export class Renderer{
  this.recent.length=0
  for(const particle of this.particles)particle.life=0
  }
+ environmentMarkers(c,b)
  if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0)
  return fx
  }

@@ -2,7 +2,7 @@ import {describe,test,expect} from 'vitest'
 import {makeLevel,calendar,campaign,waveFor} from '../src/game/levels'
 import {behaviors,guards,monsters,counters,react,goals,terrains,weathers,mods} from '../src/game/content'
 import {cellAt} from '../src/art/render'
-import {worldX,worldY} from '../src/art/scene'
+import {L,T,CW,CH,worldX,worldY} from '../src/art/scene'
 describe('procedural world',()=>{
  test('differentiates twelve roles and all 300 configurations',()=>{
  expect(new Set(guards.map(g=>g.role)).size).toBe(12)
@@ -59,6 +59,14 @@ describe('procedural world',()=>{
  expect(w.length).toBeLessThanOrEqual(31)
  expect(w.some(s=>monsters[s.id].boss)).toBe((i+1)%5===0)
  }
+ })
+ test('canvas targeting includes the top and left edges and excludes the bottom and right edges',()=>{
+  const right=L+9*CW,bottom=T+5*CH
+  expect(cellAt(L,T)).toEqual({col:0,row:0})
+  expect(cellAt(right-.01,bottom-.01)).toEqual({col:8,row:4})
+  for(const [x,y] of [[L-.01,T],[L,T-.01],[right,T],[L,bottom],[worldX(9.4),worldY(2)]]){
+   expect(cellAt(x,y)).toBeNull()
+  }
  })
  test('elements, combos and canvas coordinates are internally consistent',()=>{
  for(let i=0;i<5;i++){

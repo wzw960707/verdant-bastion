@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
-import {openProfile,SaveConflict,rollover,type Profile} from './game/profile'
+import {newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
 import {BattleScreen} from './ui/BattleScreen'
 import {Hub} from './ui/Hub'
 import {Guide,Preferences} from './ui/Options'
@@ -52,12 +52,19 @@ export default function App(){
  }
  const update:Actions['update']=(fn,msg)=>{
  const copy=rollover(structuredClone(current.current))
+ const before=copy.seasonAlbum[copy.season]??0
  if(fn(copy)===false){toast('当前条件未满足');return false}
+ // A bulk task claim can cross a milestone partway through the transaction.
+ // Battles show their own unlocks in the result dialog.
+ if(msg&&copy.seasonAlbum[copy.season]>before){
+  const badges=newBadgeNames(copy,before)
+  if(badges.length)msg+=' · 收藏年轮徽章「'+badges.join('、')+'」'
+ }
  commit(copy,msg)
  return true
  }
  function play(l:Level){
- setMessage('');show(null)
+ clearTimeout(timer.current);setMessage('');show(null)
  setBattle(new Battle(l,current.current))
  }
  const actions:Actions={p,update,toast,play,help:()=>show('help'),settings:()=>show('settings')}
@@ -101,7 +108,7 @@ export default function App(){
  return <>
  <main style={size} className={'game '+(battle?'battleMode':'hubMode')}>
  {battle?<BattleScreen key={battle.run} {...actions} battle={battle} home={()=>setBattle(null)} covered={!!popup}/>:<Hub {...actions}/>}
- {popup==='help'&&<Guide close={()=>show(null)}/>}
+ {popup==='help'&&<Guide battle={battle} close={()=>show(null)}/>}
  {popup==='settings'&&<Preferences {...actions} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setBattle(null)}}}/>}
  {message&&<div role="status" className="toast" key={message}>{message}</div>}
  </main>

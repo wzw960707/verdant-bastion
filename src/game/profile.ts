@@ -6,11 +6,22 @@ export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
 export const eventPrices=[60,90,120] as const
 export const harvestXp=3
+export const taskXp=30
+export const passLevels=20,tierXp=100,passXpCap=passLevels*tierXp
+// Cumulative overflow milestones, independent of both pass reward tracks.
+export const seasonBadges=[
+ {name:'初芽',icon:'seed',need:300},
+ {name:'晨露',icon:'dew',need:1000},
+ {name:'流萤',icon:'firefly',need:2400},
+ {name:'金穗',icon:'grain',need:5500},
+ {name:'星芒',icon:'star',need:10000},
+ {name:'森冠',icon:'crown',need:13000}
+] as const
+const badgeXpCap=seasonBadges.at(-1)!.need
 const eventTokens=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 const eventItems=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,[0,0,0]])) as Record<EventId,number[]>
 const eventProgress=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 export interface Plant{crop:number;time:number}
-const addSeasonXp=(p:Profile,value:number)=>{p.xp=Math.min(2000,p.xp+Math.max(0,value))}
 export function fresh(){
  return {v:2,coins:420,gems:35,team:[0,1,2,3,4,5],
  levels:guards.map((_,i):number=>i<6?1:0),talents:guards.map(()=>0),equipment:guards.map(()=>-1),
@@ -18,11 +29,35 @@ export function fresh(){
  seen:[] as number[],skins:[] as number[],skin:0,claims:[] as string[],cleared:[] as string[],
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
- season:'',xp:0,pass:false,day:'',daily:[0,0,0],week:0,weekly:[0,0,0],
+ season:calendar().season,xp:0,pass:false,seasonAlbum:{} as Record<string,number>,
+ day:'',daily:[0,0,0],week:0,weekly:[0,0,0],
  eventTokens:eventTokens(),eventEarned:eventTokens(),eventItems:eventItems(),eventBadges:[] as string[],eventGuards:[] as number[],eventProgress:eventProgress(),activeEvent:'' as EventId|'',
  settings:{music:.28,sound:.62,effects:true,guide:true}}
 }
 export type Profile=ReturnType<typeof fresh>
+export function badgeProgress(p:Profile,season=p.season){
+ const points=p.seasonAlbum[season]??0
+ const earned=seasonBadges.filter(b=>points>=b.need)
+ return {points,earned,next:seasonBadges.at(earned.length)}
+}
+export function newBadgeNames(p:Profile,before:number){
+ const points=p.seasonAlbum[p.season]??0
+ return seasonBadges.filter(b=>before<b.need&&points>=b.need).map(b=>b.name)
+}
+export function seasonGain(p:Profile,value:number){
+ const xp=Math.min(Math.max(0,passXpCap-p.xp),Math.max(0,value))
+ const remaining=badgeXpCap-(p.seasonAlbum[p.season]??0)
+ return {xp,badgeXp:Math.min(remaining,Math.max(0,value-xp))}
+}
+function addSeasonXp(p:Profile,value:number){
+ const gain=seasonGain(p,value)
+ p.xp+=gain.xp
+ // One monthly total is also the permanent collection record. A reward
+ // crossing a threshold can unlock several badges without a second claim.
+ const before=p.seasonAlbum[p.season]??0
+ if(gain.badgeXp)p.seasonAlbum[p.season]=before+gain.badgeXp
+ return {...gain,newBadges:gain.badgeXp?newBadgeNames(p,before):[]}
+}
 export function rollover(p:Profile,date=new Date()){
  const c=calendar(date)
  if(p.day!==c.day){p.day=c.day;p.daily=[0,0,0]}
@@ -46,9 +81,9 @@ export function decode(raw:string){
    x[key]=x[key].concat(p[key].slice(legacySize))
   }
  }
- const activityFields=new Set(['eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent'])
+ const optionalFields=new Set(['eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])
  for(const key of Object.keys(p) as (keyof Profile)[]){
- if(x[key]===undefined&&(x.v===1||activityFields.has(key)))continue
+ if(x[key]===undefined&&(x.v===1||optionalFields.has(key)))continue
  const value=x[key], def=p[key]
  if(typeof value!==typeof def||value===null)invalid()
  if(typeof def==='number'&&!validInt(value))invalid()
@@ -57,6 +92,9 @@ export function decode(raw:string){
  Object.assign(p,{[key]:value})
  }
  p.v=2
+ const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
+ if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
+ if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
  const arrays:[number[],number,number?][]=[[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
  if(p.seen.some(id=>allMonsters[id]?.id!==id))invalid()
@@ -138,7 +176,7 @@ export function settle(p:Profile,r:Result){
  const first=won&&!p.cleared.includes(l.key)
  const stars=won?1+Number(r.hp>=4)+Number(!r.escaped):0
  const score=Math.max(0,Math.floor(kills*50+wave*250+r.hp*150+(won?Math.max(0,5000-r.time*10):0)))
- const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120),xp=Math.min(Math.max(0,2000-p.xp),(won?65:0)+kills)
+ const coins=(won?65:0)+(first?110:0)+Math.floor(kills*.9),gems=(first?12:won?2:0)+Math.floor(kills/120)
  if(first)p.cleared.push(l.key)
  if(l.mode==='story')p.stars[l.index]=Math.max(stars,p.stars[l.index])
  if(endless)p.best=Math.max(p.best,wave)
@@ -160,10 +198,11 @@ export function settle(p:Profile,r:Result){
    if(first&&!p.eventGuards.includes(eventReward.guard)){unlocked=true;p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard])}
   }
  }
- p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems;addSeasonXp(p,xp)
+ p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems
+ const experience=addSeasonXp(p,(won?65:0)+kills)
  p.seen=[...new Set([...p.seen,...r.seen])];p.tutorial=false
  for(const period of [p.daily,p.weekly]){period[0]+=kills;period[1]+=+won;period[2]+=r.placed}
- return {coins,gems,xp,stars,score,first,tokens,unlocked,mastery,event:eventReward?.id}
+ return {coins,gems,...experience,stars,score,first,tokens,unlocked,mastery,event:eventReward?.id}
 }
 export type Reward=NonNullable<ReturnType<typeof settle>>
 export type EventTask={id:string;event:EventId;name:string;value:number;need:number;tokens:number;item:number}
@@ -190,11 +229,11 @@ export function tasks(p:Profile,type:number):Task[]{
 export function claim(p:Profile,type:number,id:string){
  const t=tasks(p,type).find(t=>t.id===id)
  if(!t||t.value<t.need||p.claims.includes(id))return false
- p.coins+=t.coins;p.gems+=t.gems;p.claims.push(id);addSeasonXp(p,30);return true
+ p.coins+=t.coins;p.gems+=t.gems;p.claims.push(id);addSeasonXp(p,taskXp);return true
 }
 export function claimPass(p:Profile,tier:number){
  const id='pass'+p.season+'-'+tier
- if(!validInt(tier,20,1)||p.xp<tier*100||p.claims.includes(id))return false
+ if(!validInt(tier,passLevels,1)||p.xp<tier*tierXp||p.claims.includes(id))return false
  p.coins+=100;p.gems+=5;p.claims.push(id);return true
 }
 export const skinNames=['原初绿境','秋枫琉璃','月下幽蓝','暮光绯樱']
@@ -251,7 +290,7 @@ export function stats(p:Profile,i:number){
 
 export function claimBonus(p:Profile,tier:number){
  const id='bonus'+p.season+'-'+tier
- if(!p.pass||!validInt(tier,20,1)||p.xp<tier*100||p.claims.includes(id))return false
+ if(!p.pass||!validInt(tier,passLevels,1)||p.xp<tier*tierXp||p.claims.includes(id))return false
  p.bag[(tier-1)%3]++;p.claims.push(id);return true
 }
 

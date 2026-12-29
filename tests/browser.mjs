@@ -1,3 +1,7 @@
+import {chooseBoon,exerciseDraft,exerciseCompanions,exerciseEndlessDraft} from './draft.browser.mjs'
+import {exerciseEvolution,exerciseEvolutionFrames} from './evolution.browser.mjs'
+import {exerciseSkillText} from './skills.browser.mjs'
+import {exerciseEnvironment,exerciseTunnels} from './environment.browser.mjs'
 import {strict as assert} from 'node:assert'
 import {spawn} from 'node:child_process'
 import {chromium} from 'playwright'
@@ -355,6 +359,7 @@ async function seedMobileRegressionProfile(page){
   const key='verdant-bastion.v2'
   const p=JSON.parse(localStorage.getItem(key)||'{}')
   p.xp=2000
+  p.seasonAlbum={[p.season]:12999,[Number(p.season.slice(0,4))-1+'-12']:13000}
   p.gems=Math.max(35,p.gems||0)
   p.pass=false
   p.claims=(p.claims||[]).filter(id=>!String(id).startsWith('pass'))
@@ -434,10 +439,28 @@ async function exercisePageStates(page, label, name) {
   if (name === '主线战役') {
     await button(page,'下一章').tap()
     await check('未解锁')
+    await button(page,'下一章').tap()
+    await page.locator('.storyPage .lvlInfo').filter({hasText:'追击'}).waitFor()
+    await check('第三章追击说明')
+    if(page.viewportSize().width>=640)
+      await assertPinnedAction(page,label+' 追击关卡入口','.storyPage .details>.gold')
   } else if (name === '节日活动') {
     await page.locator('.eventCard').last().tap()
     await check('长活动名')
   } else if (name === '主题赛季') {
+    const portrait=page.viewportSize().height>page.viewportSize().width
+    const album=page.locator('.albumLink')
+    assert.match(await album.innerText(),portrait?/12999 \/ 13000/:/满级后收集/)
+    await album.tap()
+    await auditDialog(page,label+' 年轮徽章','年轮徽章')
+    assert.equal(await page.locator('.seasonBadge.owned').count(),portrait?5:0)
+    assert.equal(await page.locator('.albumHistory .icon').count(),portrait?6:0)
+    const allShown=await page.locator('.seasonBadge').evaluateAll(items=>items.length===6&&items.every(el=>{
+      const r=el.getBoundingClientRect(),body=el.closest('.popBody').getBoundingClientRect()
+      return r.top>=body.top-1&&r.bottom<=body.bottom+1
+    }))
+    assert(allShown,label+' 年轮徽章首屏不完整')
+    await page.locator('.close').tap()
     await button(page,'赛季远征').tap()
     await auditDialog(page, label + ' 赛季远征', '赛季远征')
     await page.locator('.close').tap()
@@ -512,6 +535,7 @@ async function assertSafeArea(page, label) {
 async function exerciseSpecialBattles(page, label) {
   await button(page,'返回家园').tap()
   await button(page,'放弃对局').tap()
+  await page.removeLocatorHandler(page.getByRole('dialog',{name:'潮间赐福'}))
   await button(page,'节日活动').tap()
   await page.locator('.eventCard').last().tap()
   await page.locator('.eventDetail .eventActions .gold').tap()
@@ -588,6 +612,14 @@ async function exerciseBattleDialogs(page, label) {
   for (const selector of ['.stageTag','.weather','.energy','.battleHelp','.topright [aria-label="设置"]']) {
     await page.locator(selector).tap()
     await auditDialog(page, label + ' 战斗弹窗 ' + selector)
+    if(selector==='.weather'){
+      assert.equal(await page.locator('.stoneGrid>div').count(),3)
+      await button(page,'元素反应 0 / 8').tap()
+      assert.equal(await page.locator('.recipeGrid>div').count(),8)
+      await auditDialog(page,label+' 环境反应手册')
+      await button(page,'本波地形').tap()
+      await page.locator('.stoneGrid').waitFor()
+    }
     await page.locator('.close').tap()
   }
 }
@@ -607,6 +639,40 @@ async function selectAndDeploy(page,touch){
  await page.waitForTimeout(80)
  const toast=await page.locator('.toast').textContent()
  assert(toast&&toast.includes('·'),`deployment did not select a guard ${toast||''}`)
+}
+
+async function exerciseMeteor(page,label,touch){
+ const skill=button(page,'^星雨$')
+ const keyboard=page.viewportSize().width===667
+ if(keyboard){
+  await page.keyboard.press('q')
+  await page.keyboard.press('ArrowLeft')
+  await auditBattle(page,label+' 键盘瞄准')
+ }else await (touch?skill.tap():skill.click())
+ const rect=await page.locator('canvas.world').boundingBox()
+ const point=(x,y)=>{
+  const left=rect.x+(226+130*x)*rect.width/1600
+  const top=rect.y+(151+114*y)*rect.height/940
+  return touch?page.touchscreen.tap(left,top):page.mouse.click(left,top)
+ }
+ if(keyboard){
+  await page.keyboard.press('Space')
+  await page.getByRole('dialog',{name:'战斗暂停'}).waitFor()
+  await point(8.5,.5)
+  await page.getByRole('dialog').waitFor({state:'hidden'})
+  assert.equal(await skill.locator('i').count(),0,label+' backdrop dismissal cast a meteor')
+ }
+ // Both banks are visible on the canvas. A miss must leave the skill armed.
+ for(const x of [-.1,9.4]){
+  await point(x,2.5)
+  assert(await skill.evaluate(el=>el.classList.contains('active')),label+' lost meteor selection outside the grid')
+  assert.equal(await skill.locator('i').count(),0,label+' spent meteor outside the grid')
+  if(keyboard)assert.match(await page.locator('.fieldTip').innerText(),/第 3 行 第 4 列/)
+ }
+ await point(8.95,4.95)
+ await skill.locator('i').waitFor()
+ assert.equal(await page.locator('.aimCursor').count(),0)
+ assert(!await skill.evaluate(el=>el.classList.contains('active')),label+' meteor stayed armed after a corner cast')
 }
 
 async function exerciseBattle(page,label,touch=true){
@@ -630,7 +696,12 @@ async function exerciseBattle(page,label,touch=true){
  await page.waitForTimeout(100)
  assert.equal(await button(page,'开始战斗').count(),0,`${label} battle did not start`)
  if (touch) await auditBattle(page,label+' 开战后')
- await button(page,'暂停').click()
+ await exerciseMeteor(page,label,touch)
+ // The last enemy can fall between the meteor and the pause/leave taps.
+ // Resolve the real choice before continuing with the interrupted control.
+ const draft=page.getByRole('dialog',{name:'潮间赐福'})
+ await page.addLocatorHandler(draft,()=>chooseBoon(page))
+ await page.locator('.topright [aria-label="暂停"]').click()
  await page.getByRole('dialog').waitFor()
  if (touch) await auditDialog(page,label+' 暂停','战斗暂停')
  await button(page,'继续游戏').click()
@@ -639,6 +710,8 @@ async function exerciseBattle(page,label,touch=true){
   await auditDialog(page,label+' 离开','离开战场')
   await button(page,'继续守护').tap()
  }
+ // The next interaction on a landscape phone is leaving this battle.
+ if(!touch||!label.endsWith('landscape'))await page.removeLocatorHandler(draft)
 }
 
 async function enterBattle(page){
@@ -647,10 +720,216 @@ async function enterBattle(page){
  await page.locator('canvas.world').waitFor()
 }
 
+async function exerciseBattleKeyboard(page){
+ const keys=async(...list)=>{for(const k of list)await page.keyboard.press(k)}
+ const focused=async selector=>assert.equal(await page.locator(selector+':focus').count(),1,'Expected focus on '+selector)
+ const tabTo=async selector=>{
+  for(let i=0;i<24&&!await page.locator(selector+':focus').count();i++)await keys('Tab')
+  await focused(selector)
+ }
+ const dialog=page.getByRole('dialog')
+ const bag=page.locator('.energy')
+ const meteor=button(page,'^星雨$')
+ const start=page.locator('.start')
+ const cell=async(row,col)=>{
+  await focused('.world')
+  const text=await page.locator('.fieldTip').innerText()
+  assert(text.includes(`第 ${row} 行 第 ${col} 列`),'Unexpected target '+text)
+  const target=await page.locator('.aimCursor').boundingBox()
+  const board=await page.locator('.world').boundingBox()
+  assert(Math.abs(target.x+target.width/2-board.x-(226+130*(col-.5))*board.width/1600)<1)
+  assert(Math.abs(target.y+target.height/2-board.y-(151+114*(row-.5))*board.height/940)<1)
+ }
+ const energy=()=>bag.locator('strong').innerText()
+
+ await enterBattle(page)
+ await tabTo('.energy')
+ for(const key of ['Space','Enter']){
+  await keys(key)
+  assert.equal(await start.count(),1,key+' on backpack started the battle')
+  assert.equal(await dialog.getAttribute('aria-label'),'战斗背包')
+  await keys('Tab')
+  await focused('.close')
+  await keys('Shift+Tab')
+  await focused('.listItem button:enabled')
+  await keys('Tab','q','1','f')
+  await focused('.close')
+  assert.equal(await page.locator('.world.aiming').count(),0)
+  assert.equal(await page.locator('.speed').innerText(),'1×')
+  await keys(key==='Space'?'Escape':'Space')
+  assert.equal(await dialog.count(),0)
+  await focused('.energy')
+ }
+ await keys('Enter')
+ await page.locator('.scrim').click({position:{x:25,y:25}})
+ assert.equal(await dialog.count(),0)
+ await focused('.energy')
+ // Replacing one dialog with another must keep the original opener.
+ await keys('Shift+Tab','Space')
+ assert.equal(await dialog.getAttribute('aria-label'),'游戏设置')
+ await keys('Escape')
+ await focused('.topright [aria-label="设置"]')
+ await keys('Shift+Tab','Shift+Tab','Shift+Tab')
+ await focused('.weather')
+ await keys('Enter','Shift+Tab','Enter')
+ await dialog.getByRole('button',{name:'返回战线'}).waitFor()
+ await keys('Escape')
+ await focused('.weather')
+ await keys('Tab','Space')
+ assert.equal(await page.locator('.speed').innerText(),'2×')
+ await keys('Enter','f')
+ assert.equal(await page.locator('.speed').innerText(),'1×')
+
+ await tabTo('.hand .gcard:first-child')
+ await keys('Space')
+ await cell(3,5)
+ await keys('Enter') // The starting wall occupies the centre.
+ assert.equal(await energy(),'200')
+ assert.equal(await page.locator('.toast').innerText(),'此处已有守卫')
+ await keys('ArrowLeft','ArrowLeft','ArrowUp','ArrowUp','Enter')
+ assert.equal(await energy(),'125')
+ await keys('r','ArrowLeft','ArrowLeft','ArrowUp','ArrowUp','Enter')
+ assert.equal(await energy(),'200')
+ await keys('1')
+ await cell(3,5)
+ await keys('Escape','q')
+ assert.equal(await page.locator('.world.aiming').count(),0)
+ assert.equal(await start.count(),1)
+ await keys('Control+Space','Control+f')
+ assert.equal(await start.count(),1)
+ assert.equal(await page.locator('.speed').innerText(),'1×')
+ await keys('Space')
+ assert.equal(await start.count(),0,'Space on the battlefield must start the battle')
+
+ await keys('q','ArrowDown','ArrowDown','ArrowDown',...Array(5).fill('ArrowLeft'))
+ await cell(5,1)
+ // Dismissing a pause over a playable cell must not cast the armed skill.
+ const board=await page.locator('.world').boundingBox()
+ await keys('Space')
+ await dialog.waitFor()
+ await page.mouse.click(board.x+(226+130*8.5)*board.width/1600,board.y+(151+114*.5)*board.height/940,{delay:80})
+ assert.equal(await dialog.count(),0)
+ await cell(5,1)
+ assert.equal(await meteor.locator('i').count(),0)
+ await keys('Escape')
+ assert.equal(await dialog.count(),0)
+ assert.equal(await meteor.locator('i').count(),0)
+ assert.equal(await page.locator('.aimCursor').count(),0)
+ await tabTo('.energy')
+ await keys('Space')
+ assert.equal(await dialog.getAttribute('aria-label'),'战斗背包')
+ await keys('Escape')
+ await focused('.energy')
+ await keys('q',...Array(5).fill('ArrowRight'),'ArrowUp','ArrowUp','ArrowUp')
+ await cell(1,9)
+ await keys('Space')
+ assert.equal(await dialog.getAttribute('aria-label'),'战斗暂停')
+ await keys('ArrowDown','Tab','Tab','Tab','Tab','Enter')
+ assert.equal(await dialog.getAttribute('aria-label'),'游戏设置')
+ await keys('Tab','Tab')
+ const volume=dialog.locator('input[type=range]').first()
+ const initial=Number(await volume.inputValue())
+ await keys('ArrowLeft')
+ assert.equal(Number(await volume.inputValue()),initial-1)
+ await keys('ArrowRight')
+ assert.equal(Number(await volume.inputValue()),initial)
+ await keys('Escape')
+ assert.equal(await dialog.getAttribute('aria-label'),'战斗暂停')
+ await keys('Escape')
+ await cell(1,9)
+ await keys('Enter')
+ await meteor.locator('i').waitFor()
+ assert.equal(await page.locator('.aimCursor').count(),0)
+ assert.equal(await page.locator('.world.aiming').count(),0)
+ await keys('q')
+ assert.equal(await page.locator('.world.aiming').count(),0,'Cooling meteor was armed again')
+ await keys('Space','Tab','Tab','Enter')
+ assert.equal(await dialog.count(),0)
+ await focused('.world')
+ console.log('Battle keyboard, dialog focus, deployment, recycling and corner meteor passed')
+}
+
+async function exerciseSeasonRollover(browser){
+ const p=await browser.newPage({viewport:{width:1280,height:720},timezoneId:'America/New_York'})
+ p.setDefaultTimeout(8000)
+ const errors=[]
+ p.on('pageerror',error=>errors.push(error.message))
+ p.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+ try{
+  await p.clock.setFixedTime(new Date('2026-12-31T23:59:00-05:00'))
+  await p.goto(url,{waitUntil:'networkidle'})
+  // Load an old save with a ripe plot and unclaimed tasks. From here all
+  // experience and pass rewards must come through actual UI actions.
+  await p.evaluate(async()=>{
+   const {KEY,fresh,rollover}=await import('/src/game/profile.ts')
+   const q=rollover(fresh())
+   q.xp=1999
+   q.daily=[30,1,6];q.weekly=[1000,6,42]
+   q.kills=1000;q.placed=42;q.wins=6;q.stars[0]=3
+   q.plots[0]={crop:0,time:Date.now()-1800000}
+   delete q.seasonAlbum
+   localStorage.setItem(KEY,JSON.stringify(q))
+  })
+  const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
+  const back=()=>button(p,'^返回$').click()
+  await p.reload({waitUntil:'networkidle'})
+  await button(p,'^温室$').click()
+  await p.locator('.garden p').filter({hasText:'1 赛季经验和 2 徽章经验'}).waitFor()
+  await button(p,'^收获$').click()
+  assert.equal((await saved()).xp,2000)
+  assert.deepEqual((await saved()).seasonAlbum,{'2026-12':2})
+  await p.locator('.garden p').filter({hasText:'还差 298'}).waitFor()
+  await back()
+  await button(p,'^任务与成就$').click()
+  for(const category of ['每日任务','每周任务','成就收藏']){
+   await button(p,'^'+category+'$').click()
+   await button(p,'全部领取').click()
+   assert(await button(p,'全部领取').isDisabled())
+  }
+  await p.getByRole('status').filter({hasText:'收藏年轮徽章「初芽」'}).waitFor()
+  await back()
+  const progress=await saved()
+  assert.deepEqual(progress.seasonAlbum,{'2026-12':332})
+  await button(p,'主题赛季').click()
+  await p.locator('.albumLink').filter({hasText:'332 / 1000'}).click()
+  assert.equal(await p.locator('.seasonBadge.owned').innerText(),'初芽\n已收藏')
+  await p.keyboard.press('Escape')
+  assert(await p.locator('.albumLink').evaluate(el=>document.activeElement===el))
+  await p.locator('.season .listItem').last().locator('button').first().click()
+  assert.equal((await saved()).coins,progress.coins+100)
+  await back()
+  await button(p,'^设置$').click()
+  const [file]=await Promise.all([p.waitForEvent('download'),button(p,'导出存档').click()])
+  await p.clock.setFixedTime(new Date('2027-01-01T00:01:00-05:00'))
+  await p.locator('input[type=file]').setInputFiles(await file.path())
+  await button(p,'确认恢复').click()
+  await p.getByRole('dialog').waitFor({state:'hidden'})
+  const jan=await saved()
+  assert.deepEqual([jan.season,jan.xp,jan.pass],['2027-01',0,false])
+  assert.deepEqual(jan.seasonAlbum,progress.seasonAlbum)
+  assert(jan.claims.includes('pass2026-12-20'))
+  await p.reload({waitUntil:'networkidle'})
+  await button(p,'主题赛季').click()
+  assert(await p.locator('.season .listItem button').first().isDisabled())
+  await p.locator('.albumLink').click()
+  assert.equal(await p.locator('.seasonBadge.owned').count(),0)
+  assert.match(await p.locator('.albumHistory').innerText(),/2026-12[\s\S]*初芽/)
+  const panel=await p.locator('.pop').boundingBox()
+  assert(panel.y>=0&&panel.y+panel.height<=720,'desktop album exceeds the viewport')
+  assert.deepEqual(errors,[])
+  console.log('Season XP, badge collection, year-end export, import and reload passed')
+ }finally{await p.close()}
+}
+
 try{
  await waitForServer()
  const browser=await chromium.launch({headless:true})
  try{
+  await exerciseSeasonRollover(browser)
+  for(const touch of [false,true]){
+   await exerciseSkillText(browser,url,touch)
+   await exerciseEvolution(browser,url,touch)
+  }
   for(const viewport of viewports){
    const context=await browser.newContext({
     viewport:{width:viewport.width,height:viewport.height},
@@ -687,6 +966,7 @@ try{
     assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} landscape battle guard unexpectedly visible`)
     await exerciseBattle(page,viewport.name)
     await exerciseSpecialBattles(page,viewport.name)
+    if(viewport.width===667)await exerciseDraft(page,true)
    }
    if(errors.length)throw new Error(`${viewport.name} runtime errors\n${errors.join('\n')}`)
    assert.equal(auditErrors.length, 0, auditErrors.join("\n"))
@@ -701,6 +981,16 @@ try{
    page.on('console',message=>{if(message.type()==='error')errors.push(`console: ${message.text()}`)})
    await page.goto(url,{waitUntil:'networkidle'})
    await button(page,'设置').click();await page.getByRole('dialog').waitFor();await page.getByRole('button',{name:'关闭',exact:true}).click()
+   if(viewport.width===1280){
+    await exerciseEvolutionFrames(page)
+    await exerciseCompanions(page)
+    await exerciseEndlessDraft(page)
+    await exerciseDraft(page)
+    await exerciseTunnels(page)
+    await exerciseEnvironment(page)
+    await exerciseBattleKeyboard(page)
+    await page.reload({waitUntil:'networkidle'})
+   }
    await enterBattle(page);await exerciseBattle(page,viewport.name,false)
    assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} desktop orientation guard unexpectedly visible`)
    if(errors.length)throw new Error(`${viewport.name} runtime errors\n${errors.join('\n')}`)

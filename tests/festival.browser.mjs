@@ -102,6 +102,23 @@ try{
    r.canvas.width=0;r.bg.width=0
   }
   if(bossShapes.size!==8)throw Error('boss silhouettes are not distinct')
+  // Exhaust the schedule without advancing the renderer. Only the two
+  // adjacent guards of different elements should gain the pursuit marker.
+  const battle=new Battle(makeLevel('story',16),fresh())
+  for(const [id,col,row] of [[0,0,0],[1,1,1],[0,0,4]]){
+   if(battle.deploy(id,col,row))throw Error('pursuit setup failed')
+  }
+  battle.start()
+  const renderer=new Renderer(document.createElement('canvas'),battle)
+  function markers(){
+   renderer.draw(0,null,null,false)
+   return battle.units.map(u=>renderer.c.getImageData(worldX(u.x)-55,worldY(u.y)+19,35,26).data)
+  }
+  const before=markers()
+  battle.cursor=battle.level.waves[0].length
+  const changes=markers().map((data,i)=>data.filter((v,j)=>v!==before[i][j]).length)
+  if(changes[0]<300||changes[1]<300||changes[2]!==0)throw Error('wrong pursuit markers '+changes)
+  renderer.canvas.width=0;renderer.bg.width=0
   return results
  })
  assert.equal(results.length,8)
@@ -112,7 +129,7 @@ try{
  console.log('Canvas changes [mechanic, target pixels, unrelated pixels]',results)
  await page.close()
 
- for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[844,390,6],[932,430,1]]){
+ for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[667,375,5],[844,390,6],[932,430,1]]){
   const touch=width<1000
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1})
   monitor(p)
@@ -140,18 +157,48 @@ try{
   assert(geometry.hintClear&&geometry.dockClear,width+' hint or dock covers board')
   assert(geometry.skillSize>=36,width+' small action target')
   await press('.start')
-  await press('.festivalSkill')
+  const checkHint=async(text)=>{
+   const hint=p.locator('.fieldTip').filter({hasText:text})
+   await hint.waitFor()
+   const clear=await hint.evaluate(el=>{
+    const box=el.getBoundingClientRect()
+    const scene=document.querySelector('.world').getBoundingClientRect()
+    const dock=document.querySelector('.dock').getBoundingClientRect()
+    const above=box.bottom<=scene.top+151/940*scene.height+1
+    const below=box.top>=scene.top+721/940*scene.height-1&&box.bottom<=dock.top+1
+    return (above||below)&&box.left>=0&&box.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1
+   })
+   assert(clear,width+' challenge hint clipped or covering board')
+  }
+  if(index!==7)await checkHint('技艺 0/2 波')
   const point=async(col,row)=>{
    const [x,y]=geometry.cells[row*9+col]
    await (touch?p.touchscreen.tap(x,y):p.mouse.click(x,y))
   }
-  if(index===6){
-   await point(2,0);await point(4,2)
+  if(index===6&&!touch){
+   const keys=async(...list)=>{for(const key of list)await p.keyboard.press(key)}
+   await keys('e','ArrowLeft','ArrowLeft','ArrowUp','ArrowUp','Enter')
+   await checkHint('第 1 行 第 3 列')
+   await keys('Enter')
+   assert.equal(await p.locator('.toast').innerText(),'请选择尚未点亮的战线')
+   await keys('ArrowRight','ArrowRight','ArrowDown','ArrowDown','Enter')
+   await checkHint('第 3 行 第 5 列')
    assert.equal(await p.locator('.festivalSkill').getAttribute('aria-pressed'),'true')
-   await point(6,4)
-  }else if(index===7)await point(4,2)
-  else await point(0,2)
+   await keys('ArrowRight','ArrowRight','ArrowDown','ArrowDown','Enter')
+   assert.equal(await p.locator('.aimCursor').count(),0)
+  }else{
+   await press('.festivalSkill')
+   if(index===6){
+    await point(2,0);await point(4,2)
+    assert.equal(await p.locator('.festivalSkill').getAttribute('aria-pressed'),'true')
+    await point(6,4)
+   }else if(index===7)await point(4,2)
+   else if(index===1||index===5)await point(8,1)
+   else await point(0,2)
+  }
   await p.locator('.festivalSkill i').waitFor()
+  if(index===1||index===5)await checkHint('技艺 1/2 波 · 本波已计入')
+  if(index===6)await checkHint('技艺 0/2 波')
   assert.equal(await p.locator('.festivalSkill').getAttribute('aria-pressed'),'false')
   if(width===844){
    await press('.energy')
