@@ -2,7 +2,7 @@ import {partIds,partNames} from '../game/advancement'
 import {bossTarget} from '../art/worldMap'
 import {boons,type Choice} from '../game/boons'
 import {trioName} from '../game/powers'
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
 import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
@@ -80,6 +80,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const docRef=useRef({dialog,covered,effects,cursor})
  docRef.current={dialog,covered,effects,cursor}
  const dragging=useRef<null|(()=>void)>(null)
+ const skipCardClick=useRef(false)
+ const lastTap=useRef<{target:Element;cell:Aim|null;x:number;y:number;time:number}|null>(null)
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
  const hasEvolution=p.team.some(canEvolve)||b.units.some(canEvolveUnit)
@@ -184,26 +186,60 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   inform({cell:a,actor})
   return
  }
- const msg=typeof id==='number'?b.deploy(id,col,row):id==='rain'?b.meteor(col,row):id==='event'?b.eventAction(col,row):b.recycle(col,row)
- if(msg&&typeof id==='number'){
-  warn(()=>{
+ if(typeof id==='number'){
+  const error=b.deploy(id,col,row)
+  if(!b.canDeployAgain(id))select(null)
+  if(error)warn(()=>{
    const quote=b.deploymentQuote(id,col,row)
    return typeof quote==='string'?quote:''
   })
- }else if(msg)warn(msg)
+  else redraw(n=>n+1)
+  return
+ }
+ const msg=id==='rain'?b.meteor(col,row):id==='event'?b.eventAction(col,row):b.recycle(col,row)
+ if(msg)warn(msg)
  else{
   if(id==='event'&&event)audio.playEvent(event.id,'open')
   if(id!=='event'||!festival?.nodes.length)select(null)
   redraw(n=>n+1)
  }
  }
+ // A canvas is one DOM element, even when two quick clicks land in different
+ // cells. Touch browsers may report detail=1 on both taps.
+ function filterRepeat(e:ReactMouse<HTMLDivElement>){
+  const prev=lastTap.current
+  lastTap.current=null
+  if(e.detail===0||e.button!==0||!(e.target instanceof Element))return
+  const target=e.target.closest('.hand .gcard,canvas.world')
+  if(target&&target!==canvas.current&&skipCardClick.current)return
+  const cell=target===canvas.current?locate(e.clientX,e.clientY):null
+  if(prev){
+   const quick=e.timeStamp-prev.time<320
+   const same=target===prev.target&&cell?.col===prev.cell?.col&&cell?.row===prev.cell?.row
+   // The first click may have put the evolution panel under the pointer.
+   const through=dialog==='evolve'&&prev.target===canvas.current&&
+    Math.hypot(prev.x-e.clientX,prev.y-e.clientY)<16
+   if((same&&(quick||e.detail>1))||(quick&&through)){
+    e.preventDefault();e.stopPropagation()
+    return
+   }
+  }
+  if(target)lastTap.current={target,cell,x:e.clientX,y:e.clientY,time:e.timeStamp}
+ }
  function drag(e:ReactPointer<HTMLButtonElement>,id:number){
  if(e.button!==0||!e.isPrimary||dragging.current)return
  const target=e.currentTarget,pointer=e.pointerId,old=selected.current
  target.setPointerCapture(pointer)
- select(id)
+ skipCardClick.current=false
+ // Leave taps to click so the repeat filter runs before selection changes.
  function move(ev:PointerEvent){
-  if(ev.pointerId===pointer)hover.current=locate(ev.clientX,ev.clientY)
+  if(ev.pointerId!==pointer)return
+  const cell=locate(ev.clientX,ev.clientY)
+  if(cell&&!skipCardClick.current){
+   skipCardClick.current=true
+   select(id)
+  }
+  hover.current=cell
  }
  function clear(){
   dragging.current=null;hover.current=null
@@ -212,14 +248,21 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   target.removeEventListener('pointercancel',end)
   target.removeEventListener('lostpointercapture',end)
  }
- function cancel(){clear();select(old)}
+ function cancel(){
+  clear()
+  if(skipCardClick.current)select(old)
+  skipCardClick.current=true
+ }
  function end(ev:PointerEvent){
   if(ev.pointerId!==pointer)return
   if(ev.type!=='pointerup'){cancel();return}
   clear()
   const point=locate(ev.clientX,ev.clientY)
-  if(point)place(point)
-  else if(old===id)select(null)
+  if(point){
+   if(!skipCardClick.current)select(id)
+   skipCardClick.current=true
+   place(point)
+  }else if(skipCardClick.current)select(old)
  }
  dragging.current=cancel
  target.addEventListener('pointermove',move)
@@ -287,10 +330,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(covered||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.matches('input,textarea,select')))return
  if(b.drafting)return
+ lastTap.current=null
  if(e.key==='Escape'&&!e.repeat){
   if(dialog)modal(null)
   else if(dragging.current)dragging.current()
-  else if(sel!==null)select(null)
+  else if(sel!==null||feedback&&'error' in feedback)select(null)
   else pause()
   return
  }
@@ -318,7 +362,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  function blur(){if(document.hidden&&(b.active||b.drafting))modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
- },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution])
+ },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution,feedback])
  const climax=!!b.boss||(Number.isFinite(b.total)&&b.wave>=b.total-1)||(l.mode==='endless'&&b.wave%5===4)
  const musicScene=sceneForLevel(l,b.phase==='pause'||b.phase==='draft'?'playing':b.phase,climax)
  const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
@@ -377,8 +421,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const hint=detail&&(portrait||sel===null)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
- return <div className="field">
+ return <div className="field" onClickCapture={filterRepeat}>
  <div className={'arena'+(portrait?' portraitBattle':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
+ onDoubleClick={e=>{e.preventDefault();e.stopPropagation()}}
+ onContextMenu={e=>{e.preventDefault();lastTap.current=null;dragging.current?.();select(null)}}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>
  <div className="scene">
  {/* A touch synthesizes click after pointerup. Open the panel on that final
@@ -393,8 +439,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
    if(part&&b.focusPart(part.id)){inform(undefined);redraw(n=>n+1);return}
   }
   place(point(e))
- }}
- onContextMenu={e=>{e.preventDefault();select(null)}}/>
+ }}/>
  {cursorPoint&&<span className="aimCursor" aria-hidden="true" style={{
   left:cursorPoint.x/view.width*100+'%',top:cursorPoint.y/view.height*100+'%',
   width:view.cw/view.width*100+'%',height:view.ch/view.height*100+'%'
@@ -446,7 +491,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const g=guards[id],cost=b.cost(id),match=b.disaster.matches(id)
  const tag=<span aria-hidden="true" className={'elementTag'+(!g.atk?' support':match?'':' weak')}>{elements[g.el]} {g.atk?b.attackPercent(id)+'%':'辅'}</span>
  return <button key={id} className={'gcard '+(event?.guard===id?'homeGuard ':'')+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
- onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0)choose(id,true)}} aria-pressed={sel===id}
+ onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0||!skipCardClick.current)choose(id,e.detail===0)}} aria-pressed={sel===id}
  onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={battleText(b.skillText(id),portrait)}>
  <Portrait id={id} profile={b.profile} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
  {g.name.length<4?<b>{tag}{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}>{tag}<span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>

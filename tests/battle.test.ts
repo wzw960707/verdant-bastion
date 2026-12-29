@@ -86,6 +86,37 @@ describe('fixed-step engine',()=>{
  expect(b.kills).toBeGreaterThanOrEqual(b.level.waves.flat().length)
  expect(b.time).toBeLessThan(180)
  })
+ test('consecutive placements spend exactly once per free cell and stop at the last affordable guard',()=>{
+  for(const active of [false,true]){
+   const b=empty()
+   if(active)b.start()
+   b.energy=b.cost(0)*2
+   expect(b.deploy(0,2,0)).toBe('')
+   expect(b.canDeployAgain(0)).toBe(true)
+   expect(b.deploy(0,2,0)).toBe('此处已有守卫')
+   expect(b.energy).toBe(b.cost(0))
+   expect(b.canDeployAgain(0)).toBe(true)
+   expect(b.deploy(0,3,0)).toBe('')
+   expect(b.canDeployAgain(0)).toBe(false)
+   expect(b.deploy(0,4,0)).toMatch(/灵露不足/)
+   expect(b.units.map(u=>[u.id,u.x,u.y])).toEqual([[0,2.5,0],[0,3.5,0]])
+   expect([b.placed,b.energy]).toEqual([2,0])
+  }
+ })
+ test('continuing placement considers discounted free tiles and never spends dew to check',()=>{
+  const b=new Battle({...campaign[0],terrain:6,tiles:[3]},fresh())
+  const discount=b.cost(0,3,0)
+  expect(discount).toBeLessThan(b.cost(0))
+  b.energy=b.cost(0)+discount
+  expect(b.deploy(0,2,0)).toBe('')
+  expect(b.canDeployAgain(0)).toBe(true)
+  expect([b.placed,b.energy]).toEqual([1,discount])
+  expect(b.deploy(0,3,0)).toBe('')
+  b.energy=discount
+  expect(b.canDeployAgain(0)).toBe(false)
+  expect(b.recycle(3,0)).toBe('')
+  expect(b.canDeployAgain(0)).toBe(true)
+ })
  test('deployment rules and recovery do not mint free resources',()=>{
  const b=new Battle(campaign[0],fresh())
  expect(b.recycle(1,0)).toBe('');expect(b.energy).toBe(200)

@@ -328,7 +328,9 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   // Two 75-dew guards leave exactly 50 dew. The quote must update as
   // natural income arrives, even before the next attempt to deploy.
   await click(button('部署芽弓手'));await point(2,0)
-  await click(button('部署芽弓手'));await point(2,4)
+  assert.equal(await button('部署芽弓手').getAttribute('aria-pressed'),'true')
+  await point(2,4)
+  assert.equal(await button('部署芽弓手').getAttribute('aria-pressed'),'false')
   assert.equal(await energy(),'50')
   await click(page.locator('.start'))
   await click(button('部署焰尾狐'));await point(3,0)
@@ -716,6 +718,8 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
   else await keys('6',...moves,'Enter')
   assert.equal(await energy(),String(200-price))
   checkSkill(await hand.getAttribute('aria-description'),false)
+  if(await hand.getAttribute('aria-pressed')==='true')await click(hand)
+  else if(touch)await page.waitForTimeout(350) // A separate tap after automatic deselection.
   await point(col,2)
   checkSkill(await feedback.innerText(),false)
   await checkReadout(page)
@@ -779,7 +783,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     else await hand.hover()
     checkSkill(await tip.innerText(),true)
     await checkReadout(page)
-    if(touch)await click(hand)
+    if(touch)await keys('Escape')
     else await page.mouse.move(2,2)
     await point(col,2)
     checkSkill(await feedback.innerText(),true)
@@ -873,6 +877,7 @@ export async function exerciseMine(browser,url,touch=false){
   if(touch){await click(hand);await point(col,2)}
   else await keys('6',...Array(Math.abs(col-4)).fill(col>4?'ArrowRight':'ArrowLeft'),'Enter')
   assert.equal(await energy(),'150')
+  await click(hand)
  }
  async function base(col,seconds){
   const pattern=new RegExp('定身 '+seconds+' 秒')
@@ -884,7 +889,7 @@ export async function exerciseMine(browser,url,touch=false){
   else await hand.hover()
   assert.match(await tip.innerText(),pattern)
   await checkReadout(page)
-  if(touch)await click(hand)
+  if(touch)await keys('Escape')
   else await page.mouse.move(2,2)
  }
  async function preview(col,seconds){

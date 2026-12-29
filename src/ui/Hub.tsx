@@ -73,7 +73,7 @@ export function Hub(a:Actions){
  </div>:<>
  <Top p={p} title={pages[page]} back={()=>go('home')}/>
  <div className={'page page-'+page} key={page}>
- {page==='base'?<BasePanel state={{levels:p.baseLevels,coins:p.coins,gems:p.gems}} onOpenRelics={()=>go('relics')}
+ {page==='base'?<BasePanel effects={p.settings.effects} state={{levels:p.baseLevels,coins:p.coins,gems:p.gems}} onOpenRelics={()=>go('relics')}
  onUpgrade={(_,id)=>a.update(d=>{
   if(d.baseLevels[id]!==p.baseLevels[id])return false
   const next=upgradeBuilding({levels:d.baseLevels,coins:d.coins,gems:d.gems},id)

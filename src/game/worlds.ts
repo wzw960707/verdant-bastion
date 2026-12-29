@@ -482,18 +482,28 @@ export const specialChallenges: SpecialChallenge[] = [
 function buildBossRush(): BossRush {
   const id = 'boss-rush', seed = seedFor(id)
   const bosses = worldPlans.flatMap(plan => [plan.routes[1].boss, plan.routes[3].boss])
+  const formation = [0, -1, 1, -2, 2]
   const waves = bosses.map((boss, i) => {
     const plan = worldPlans[Math.floor(i / 2)]
-    const wave: Spawn[] = [{ id: boss, row: (i * 2 + 2) % BOARD_ROWS, at: 0 }]
-    for (let n = 0; n < 2 + i; n++) {
-      const family = plan.families[n % plan.families.length]
-      wave.push({ id: mobId(family, monsters[boss].el, Math.floor(i / 4)), row: (i + n) % BOARD_ROWS, at: 1 + n })
+    const bossRow = (i * 2 + 2) % BOARD_ROWS
+    const wave: Spawn[] = [{ id: boss, row: bossRow, at: 0 }]
+    // Five-lane squads start in the boss's lane, then shift their lead
+    // lane. The second half adds a third elite without dropping the fodder.
+    const interval = 2.7 - i * .125
+    for (let n = 0; n < 12 + 2 * i; n++) {
+      const squad = Math.floor(n / BOARD_ROWS), slot = n % BOARD_ROWS
+      const row = (bossRow + squad * 2 + formation[slot] + BOARD_ROWS) % BOARD_ROWS
+      const family = plan.families[(n + i * 2) % plan.families.length]
+      const elite = slot === 0 || slot === 2 || (i >= 6 && slot === 4)
+      const rank = elite ? 2 : slot === 1 ? 0 : 1
+      const element = elite ? monsters[boss].el : (plan.element + squad + slot) % 5
+      wave.push({ id: mobId(family, element, rank), row, at: .35 + squad * interval + slot * .21 })
     }
     return wave
   })
   return {
     id, name: '十二王座 · Boss 连战', kind: 'bossRush', seed, waves, objective: { kind: 'rush', bosses },
-    map: makeMap('dynamic', seed, waves.length, 'energy', 'portal'), weather: 5, mod: 6, scale: 2.4,
+    map: makeMap('dynamic', seed, waves.length, 'energy', 'portal'), weather: 5, mod: 6, scale: 4.2,
   }
 }
 

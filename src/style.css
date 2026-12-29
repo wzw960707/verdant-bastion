@@ -19,6 +19,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .field,.arena,.scene,.world,.hub,.haven,.homeView,.scrim{position:absolute;inset:0;width:100%;height:100%}
 .field{animation:appear .38s}
 .arena{touch-action:none}
+.arena .world,.arena .hand .gcard{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .world.aiming{cursor:crosshair}
 .world:focus-visible{outline:4px solid #fff48a;outline-offset:-4px}
 .aimCursor{position:absolute;transform:translate(-50%,-50%);pointer-events:none;border-radius:14%;border:4px solid #fff6a3;box-shadow:0 0 0 2px #0b352d,inset 0 0 0 2px #0b352d}

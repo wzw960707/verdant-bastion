@@ -1,7 +1,12 @@
 import { describe, expect, test, vi } from 'vitest'
+import { MAX_ADVANCEMENT } from '../src/game/advancement'
+import { BASE_MAX_LEVEL } from '../src/game/base'
+import { Battle } from '../src/game/battle'
 import { BOARD_COLS, BOARD_ROWS, bossNames, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
-import { campaign } from '../src/game/levels'
+import { campaign, makeLevel, makeWorldLevel, waveScale } from '../src/game/levels'
+import { buy, decode, equip, fresh } from '../src/game/profile'
 import { react, recipes } from '../src/game/reactions'
+import { pickBoon, targetColumn } from './battleActions'
 import {
   bossRush, crossPortal, describeObjective, mainLevels, objectiveStatus, pathsForWave,
   specialChallenges, tileEffects, tileElements, worlds, worldTileAt,
@@ -331,6 +336,109 @@ describe('20 special challenges', () => {
 })
 
 describe('boss rush', () => {
+  test('each throne brings mixed ranks in dense five-lane squads with a growing elite escort', () => {
+    const level = makeLevel('rush')
+    expect(level.key).toBe('boss-rush')
+    expect(level.world).toBe(bossRush)
+    expect(level.waves).toBe(bossRush.waves)
+    let previousElites = 0
+    for (const [i, wave] of level.waves.entries()) {
+      const [leader, ...escorts] = wave
+      expect(leader).toMatchObject({ id: bossRush.objective.bosses[i], at: 0 })
+      expect(escorts).toHaveLength(12 + 2 * i)
+      const elites = escorts.filter(s => monsters[s.id].rank === 2)
+      expect(elites.length).toBeGreaterThanOrEqual(Math.max(previousElites, i < 6 ? 5 : 14))
+      previousElites = elites.length
+      expect(elites[0].row).toBe(leader.row)
+      expect(elites.every(s => monsters[s.id].el === monsters[leader.id].el)).toBe(true)
+      expect(new Set(escorts.map(s => monsters[s.id].rank))).toEqual(new Set([0, 1, 2]))
+      expect(new Set(escorts.map(s => monsters[s.id].family)).size).toBeGreaterThanOrEqual(6)
+      expect(escorts.at(-1)!.at).toBeLessThan(10)
+      for (let start = 0; start + BOARD_ROWS <= escorts.length; start += BOARD_ROWS) {
+        const group = escorts.slice(start, start + BOARD_ROWS)
+        expect(unique(group.map(s => s.row))).toBe(true)
+        expect(group.at(-1)!.at - group[0].at).toBeLessThan(1)
+        expect(group.filter(s => monsters[s.id].rank === 2)).toHaveLength(i < 6 ? 2 : 3)
+      }
+    }
+    expect(previousElites).toBe(20)
+  })
+
+  test('rush growth reaches live enemies and bosses without leaking to other world modes', () => {
+    const level = makeWorldLevel('rush')
+    expect(level.scale).toBe(4.2)
+    const factors = level.waves.map((_, i) => waveScale(level, i))
+    expect(factors[0]).toBe(1)
+    expect(factors.at(-1)).toBe(12)
+    expect(factors.every((v, i) => !i || v > factors[i - 1])).toBe(true)
+    const b = new Battle(level, fresh())
+    const boss = b.boss!.encounter!
+    expect(boss.max).toBe(Math.round(boss.definition.hp * 1.8 * level.scale))
+    // Probe the same species at both ends to isolate scaling from rank changes.
+    for (const wave of [0, level.waves.length - 1]) {
+      b.wave = wave
+      const factor = level.scale * factors[wave]
+      for (const s of level.waves[0].slice(0, 5)) {
+        const e = b.spawn(s.id, s.row)
+        const stats = e.encounter?.definition ?? monsters[s.id]
+        expect(e.max).toBe(Math.round(stats.hp * (e.encounter ? 1.8 : 1) * factor))
+        expect(e.attack).toBeCloseTo(stats.atk * Math.sqrt(factor) * 1.4)
+        if (monsters[s.id].rank === 2) expect(e.shield).toBeCloseTo(.23 * e.max)
+      }
+    }
+    for (const mode of ['story', 'elite', 'abyss', 'special'] as const) {
+      const normal = makeWorldLevel(mode, 0)
+      const battle = new Battle(normal, fresh())
+      expect(waveScale(normal, normal.waves.length - 1)).toBe(1)
+      const e = battle.spawn(level.boss, 2)
+      const stats = e.encounter!.definition
+      expect(e.max).toBe(Math.round(stats.hp * normal.scale))
+      expect(e.attack).toBeCloseTo(stats.atk * Math.sqrt(normal.scale) * (battle.challenge?.attack ?? 1))
+      battle.start()
+      battle.advance(1.5)
+      expect(e.encounter!.warning).toBeUndefined()
+    }
+  })
+
+  test('the same legal formation needs investment and can still finish all twelve waves', () => {
+    // Use the starter roster and ordinary relics. Both runs play the same
+    // deployment plan, with no extra dew, direct damage or forced drafts.
+    const columns = [5, 1, 3, 5, 3, 2, 5, 3]
+    const layout = columns.flatMap((id, col) => [1, 3, 2, 0, 4].map(row => ({ id, col, row })))
+    function play(rank: number) {
+      const p = fresh()
+      p.coins = 10000
+      for (const id of p.team) {
+        p.levels[id] = 10
+        p.advancementRanks[id] = rank
+        p.talents[id] = id === 2 ? 2 : 1
+        const relic = id === 1 ? 1 : id === 2 ? 2 : 0
+        if (!p.relics[relic]) expect(buy(p, 'relic', relic)).toBe(true)
+        expect(equip(p, id, relic)).toBe(true)
+      }
+      p.baseLevels = { ...p.baseLevels, hall: BASE_MAX_LEVEL, training: BASE_MAX_LEVEL, lab: BASE_MAX_LEVEL,
+        workshop: BASE_MAX_LEVEL, expedition: BASE_MAX_LEVEL, garden: BASE_MAX_LEVEL }
+      const b = new Battle(makeWorldLevel('rush'), decode(JSON.stringify(p)))
+      b.start()
+      while (b.active && b.time < 900) {
+        const spot = layout.find(({ id, col, row }) => !b.at(col, row) && typeof b.deploymentQuote(id, col, row) === 'number')
+        if (spot) b.deploy(spot.id, spot.col, spot.row)
+        if (b.starCD <= 0 && b.enemies.length) {
+          const lead = b.enemies.reduce((a, z) => a.x <= z.x ? a : z)
+          b.meteor(targetColumn(lead.x), Math.max(1, Math.min(3, lead.y)))
+        }
+        b.advance(.75)
+        pickBoon(b)
+      }
+      return b
+    }
+    expect(play(0).phase).toBe('lost')
+    const victory = play(MAX_ADVANCEMENT)
+    expect(victory.phase).toBe('won')
+    expect(victory.bossKills).toBe(12)
+    expect(bossRush.objective.bosses.every(id => victory.world!.kills.get(id) === 1)).toBe(true)
+  }, 15_000)
+
   test('two strongholds per world, one real boss per wave, all twelve archetypes in succession', () => {
     const { waves, objective: { bosses } } = bossRush
     expect(bossRush.kind).toBe('bossRush')

@@ -36,7 +36,7 @@ export async function exerciseSkillText(browser,url,touch){
   if(touch)await click(hand(id))
   else await hand(id).hover()
   assert.match(await hint.innerText(),pattern)
-  if(touch)await click(hand(id))
+  if(touch)await page.keyboard.press('Escape')
   else await page.mouse.move(2,2)
   if(id===1&&boosted){
    await click(button('进化'));await point(0,1)
@@ -55,6 +55,8 @@ export async function exerciseSkillText(browser,url,touch){
   await click(hand(0))
   await point(2,0)
   assert.equal(await page.locator('.energy strong').innerText(),'125')
+  assert.equal(await hand(0).getAttribute('aria-pressed'),'true')
+  await click(hand(0)) // Leave placement mode to inspect a deployed guard.
  }
  try{
   await page.goto(url,{waitUntil:'networkidle'})

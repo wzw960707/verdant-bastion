@@ -62,6 +62,70 @@ function cast(boss: BossEncounter, field: Field) {
 
 const phases = [1, 2, 3] as const
 
+describe('boss rush encounters', () => {
+  for (const id of bossIds) test(`${id} reinforces the body and accelerates all three phases only in rush`, () => {
+    const normal = new BossEncounter(id, 5)
+    const rush = new BossEncounter(id, 5, true)
+    assert.equal(rush.max, Math.round(normal.max * 1.8))
+    assert.deepEqual(rush.parts, normal.parts)
+    const field = new Field()
+    for (const phase of phases) {
+      if (phase > 1) rush.damage(rush.max * .34)
+      const skill = bosses[id].phases[phase - 1]
+      const delay = phase === 1 ? 1.25 : .5
+      assert.equal(rush.phase, phase)
+      assert.deepEqual(rush.tick(delay - .01, field), [])
+      const [event] = rush.tick(.01, field)
+      assert.ok(event.type === 'warning')
+      const { warning } = event
+      assert.equal(warning.partId, skill.part.id)
+      assert.equal(warning.skill.windup, skill.windup)
+      assert.equal(warning.endsAt, rush.time + skill.windup)
+      assert.equal(warning.skill.damage, Math.round(skill.damage * 1.45))
+      assert.equal(warning.skill.recovery, skill.recovery * [.65, .52, .4][phase - 1])
+      assert.deepEqual(rush.tick(skill.windup - .01, field), [])
+      const [cast] = rush.tick(.01, field)
+      assert.ok(cast.type === 'cast' && cast.warning === warning)
+      assert.deepEqual(rush.tick(warning.skill.recovery - .01, field), [])
+      const [next] = rush.tick(.01, field)
+      assert.ok(next.type === 'warning')
+      assert.equal(next.warning.partId, rush.parts[0].id)
+      assert.equal(next.warning.skill.recovery, bosses[id].phases[0].recovery * [.65, .52, .4][phase - 1])
+    }
+    // A high scale alone must never activate rush timing or mutate the catalog.
+    assert.equal(prepare(normal, new Field()).skill, bosses[id].phases[0])
+  })
+
+  test('accelerated casts still respect blocks, interrupts and the full weak-point window', () => {
+    const field = new Field(), boss = new BossEncounter('storm', 5, true)
+    field.blocked.add(2)
+    const events = boss.tick(1.25 + bosses.storm.phases[0].windup, field)
+    assert.deepEqual(events.map(e => e.type), ['warning', 'cast'])
+    assert.deepEqual(field.units.map(u => u.hp), [200 - Math.round(46 * 1.45), 200])
+    boss.damage(boss.max * .7)
+    boss.tick(.5 + bosses.storm.phases[2].windup - .01, field)
+    const part = boss.parts[2]
+    assert.equal(boss.warning?.partId, part.id)
+    assert.deepEqual(boss.damage(part.max * .7, part.id).map(e => e.type), ['hit', 'interrupt', 'break'])
+    assert.equal(boss.warning, undefined)
+    assert.deepEqual(boss.tick(1.99, field), [])
+    const later = boss.tick(20, field).filter(e => e.type === 'cast')
+    assert.ok(later.length > 0 && later.every(e => e.warning.partId !== part.id))
+  })
+
+  test('large ticks deliver more casts without exceeding reinforcement caps', () => {
+    const regular = new BossEncounter('machine'), rush = new BossEncounter('machine', 1, true)
+    const field = new Field()
+    const casts = rush.tick(30, field).filter(e => e.type === 'cast')
+    assert.ok(casts.length > regular.tick(30, new Field()).filter(e => e.type === 'cast').length)
+    assert.equal(field.livingSummons, 3)
+    const crowded = new Field()
+    crowded.population = 69
+    new BossEncounter('machine', 1, true).tick(30, crowded)
+    assert.equal(crowded.population, 70)
+  })
+})
+
 describe('boss roster', () => {
   test('the eight bosses have 24 independent parts and signature skills', () => {
     assert.deepEqual(Object.fromEntries(bossIds.map(id => [id, bosses[id].name])), {

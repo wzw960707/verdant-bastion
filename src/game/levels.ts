@@ -58,6 +58,12 @@ export const pursuitMultiplier=(level:Level)=>isCampaign(level.mode)?pursuitByCh
 const storyWaves=(index:number)=>index<5?10:15
 export function waveScale(level:Level,wave:number){
  if(level.mode==='endless')return 1+wave*.095
+ // Rush keeps the player's board and boons. Ramp from 1× to 12×, with
+ // most of the growth after the party has had time to build out its lanes.
+ if(level.mode==='rush'){
+  const progress=clamp(wave/Math.max(1,level.waves.length-1),0,1)
+  return 1+2*progress+9*progress**2
+ }
  if(level.world||!isCampaign(level.mode))return 1
  const progress=Math.min(1,wave/(storyWaves(level.index)-1))
  const depth=level.index/47

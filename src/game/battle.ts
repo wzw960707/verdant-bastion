@@ -19,7 +19,7 @@ import {ReactionFields,type Reaction} from './reactions'
 import {Terrain} from './terrain'
 import {Disaster,offThemePercent,poisonDps,scorchDps} from './disaster'
 import {Festival} from './festival'
-import {BOARD_COLS,counters,elements,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
+import {BOARD_COLS,BOARD_ROWS,counters,elements,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
 import {campaignPattern,challengeRules,isCampaign,isChallenge,pursuitMultiplier,waveFor,waveScale,type Level} from './levels'
 import {guardBonuses,stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'draft'|'pause'|'won'|'lost'
@@ -246,6 +246,13 @@ export class Battle {
  if(this.energy<cost)return '灵露不足，还需 '+Math.ceil(cost-this.energy)
  return cost
  }
+ // A discounted tile may still be affordable after spending the card price.
+ canDeployAgain(id:number){
+  for(let row=0;row<BOARD_ROWS;row++)for(let col=0;col<BOARD_COLS;col++){
+   if(typeof this.deploymentQuote(id,col,row)==='number')return true
+  }
+  return false
+ }
  deploy(id:number,col:number,row:number){
  const cost=this.deploymentQuote(id,col,row)
  if(typeof cost==='string')return cost
@@ -319,15 +326,17 @@ export class Battle {
  }
  spawn(id:number,y:number,x=9.4,child=false,parent?:Enemy){
  const m=monsterFor(id)
+ const rush=this.level.mode==='rush'
  const factor=this.level.scale*waveScale(this.level,this.wave)*(this.level.mod===4?1.2:1)
+ const attackMultiplier=rush?1.4:this.challenge?.attack??1
  const max=Math.round(m.hp*factor*(child?.45:1))
- const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*(this.challenge?.attack??1)*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1)*(1+.18*this.build.stacks.rush),
+ const e:Enemy={uid:++this.nextId,id,y,x,hp:max,max,hit:0,action:0,timer:.5,attack:m.atk*Math.sqrt(factor)*attackMultiplier*(child?.55:1),speed:m.speed*(this.level.mod===1?1.16:1)*(1+.18*this.build.stacks.rush),
  age:0,shield:this.level.mod===2||m.rank===2?.23*max:0,slow:0,root:0,burn:0,mark:-1,markTime:0,shifted:false,stage:0,skill:3,child,hidden:m.family===10||m.family===16&&['disguise','river','starpath'].includes(m.eventRole??'')&&x>5&&!this.festival?.lane(y)}
  if(this.world&&m.boss){
-  e.encounter=new BossEncounter(bossForm(id),factor)
+  e.encounter=new BossEncounter(bossForm(id),factor,rush)
   e.max=e.hp=e.encounter.max
   e.shield=e.encounter.shield=this.level.mod===2?.23*e.max:0
-  e.attack=e.encounter.attack*Math.sqrt(factor)*(this.challenge?.attack??1)
+  e.attack=e.encounter.attack*Math.sqrt(factor)*attackMultiplier
   e.speed=e.encounter.speed*(this.level.mod===1?1.16:1)*(1+.18*this.build.stacks.rush)
  }
  this.world?.register(e,parent)

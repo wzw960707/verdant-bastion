@@ -1,6 +1,6 @@
 import {exerciseArtEdges} from './art.browser.mjs'
 import {exerciseDisasters} from './disaster.browser.mjs'
-import {boardGeometry,checkPortraitOpening} from './board.browser.mjs'
+import {boardGeometry,checkPortraitOpening,exercisePlacement} from './board.browser.mjs'
 import {chooseBoon,exerciseDraft,exerciseCompanions,exerciseEndlessDraft} from './draft.browser.mjs'
 import {exerciseEvolution,exerciseEvolutionFrames} from './evolution.browser.mjs'
 import {exerciseSkillText} from './skills.browser.mjs'
@@ -624,25 +624,6 @@ async function exerciseBattleDialogs(page, label) {
   }
 }
 
-async function selectAndDeploy(page,touch){
- const card=await page.locator('.dock .gcard').first().boundingBox()
- assert(card,'battle guard card missing')
- const pointer = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
- await pointer(card.x+card.width/2,card.y+card.height/2)
- const {cells}=await boardGeometry(page)
- const [x,y]=cells[2]
- const energy=page.locator('.energy strong')
- const before=Number(await energy.textContent())
- const cost=Number(await page.locator('.hand .gcard .cost').first().textContent())
- await pointer(x,y)
- await page.waitForTimeout(80)
- assert.equal(Number(await energy.textContent()),before-cost,'deployment cost did not match')
- await pointer(x,y)
- await page.waitForTimeout(80)
- const toast=await page.locator('.toast').textContent()
- assert(toast&&toast.includes('芽弓手'),`deployment did not select a guard ${toast||''}`)
-}
-
 async function exerciseMeteor(page,label,touch){
  const skill=button(page,'^星雨$')
  const keyboard=page.viewportSize().width===667
@@ -692,7 +673,7 @@ async function exerciseBattle(page,label,touch=true){
   await assertFirstView(page,label,'战斗')
   await exerciseBattleDialogs(page,label)
  }
- await selectAndDeploy(page,touch)
+ await exercisePlacement(page,touch)
  await button(page,'开始战斗')[touch?'tap':'click']()
  await page.locator('.kills').waitFor()
  await page.waitForTimeout(100)

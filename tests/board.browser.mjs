@@ -95,3 +95,75 @@ export async function checkPortraitOpening(page){
  assert.match(await page.locator('.fieldTip').innerText(),/第 4 行 第 4 列/)
  await page.keyboard.press('Escape')
 }
+
+// Exercise real mouse/touch events because a double tap can produce two
+// separate clicks with detail=1. Leave the same opening archer for the wave.
+export async function exercisePlacement(page,touch){
+ const {cells}=await boardGeometry(page)
+ const card=page.locator('.hand .gcard').first()
+ const armed=async expected=>{
+  assert.equal(await card.getAttribute('aria-pressed'),String(expected))
+  assert.equal(await page.locator('.world.aiming').count(),Number(expected))
+ }
+ const tap=touch?page.touchscreen.tap.bind(page.touchscreen):page.mouse.click.bind(page.mouse)
+ const twice=async(x,y)=>{
+  if(touch){await tap(x,y);await tap(x,y)}
+  else await page.mouse.dblclick(x,y)
+ }
+ const dew=async()=>Number(await page.locator('.energy strong').textContent())
+ const before=await dew(),cost=Number(await card.locator('.cost').textContent())
+ const scale=()=>page.evaluate(()=>visualViewport.scale)
+ const initialScale=await scale()
+ for(const el of [card,page.locator('canvas.world')]){
+  const styles=await el.evaluate(node=>{
+   const css=getComputedStyle(node)
+   return [css.touchAction,css.userSelect]
+  })
+  assert.deepEqual(styles,['manipulation','none'])
+ }
+ const box=await card.boundingBox()
+ await twice(box.x+box.width/2,box.y+box.height/2)
+ await armed(true)
+ await twice(...cells[2])
+ await armed(true)
+ assert.equal(await dew(),before-cost)
+ assert.equal(await page.locator('.toast').count(),0,'double placement produced an occupied-cell error')
+ await tap(...cells[3])
+ assert.equal(await dew(),before-2*cost)
+ await armed(false)
+ await twice(...cells[2])
+ assert.match(await page.locator('.toast').innerText(),/芽弓手/)
+ assert.equal(await page.getByRole('dialog').count(),0)
+ assert.equal(await page.evaluate(()=>getSelection().toString()),'')
+ assert.equal(await scale(),initialScale)
+
+ const press=locator=>touch?locator.tap():locator.click()
+ await press(page.getByRole('button',{name:'回收',exact:true}))
+ await tap(...cells[3])
+ assert.equal(await dew(),before-cost)
+ await press(card)
+ await tap(...cells[2])
+ assert.match(await page.locator('.toast').innerText(),/已有守卫/)
+ await armed(true)
+ await press(card)
+ await armed(false)
+ await page.keyboard.press('1')
+ await armed(true)
+ await page.keyboard.press('Escape')
+ await armed(false)
+ await press(card)
+ await armed(true)
+ await page.mouse.click(...cells[3],{button:'right'})
+ await armed(false)
+ assert.equal(await dew(),before-cost)
+ assert.equal(await page.getByRole('dialog').count(),0)
+
+ // The second click must not activate a route or dismiss the new dialog.
+ await press(page.getByRole('button',{name:'进化',exact:true}))
+ await twice(...cells[2])
+ const panel=page.getByRole('dialog',{name:'芽弓手进化'})
+ assert.equal(await panel.count(),1)
+ assert.equal(await panel.locator('.branch[aria-pressed=true]').count(),0)
+ await press(panel.locator('.close'))
+ assert.equal(await dew(),before-cost)
+}

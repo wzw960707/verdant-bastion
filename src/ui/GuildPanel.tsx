@@ -2,7 +2,7 @@ import {useMemo,useState,type ReactNode} from 'react'
 import {Check,Gift,Lock,Medal,Shield,ShoppingBag,Swords,Tag,Users} from 'lucide-react'
 import {type Profile} from '../game/profile'
 import {
- attackGuildBoss,buyGuildItem,claimGuildBossReward,claimGuildTask,guildState,type GuildState
+ attackGuildBoss,buyGuildItem,claimGuildBossReward,claimGuildTask,guildName,guildRaid,guildState,type GuildState
 } from '../game/guild'
 import {achievements,claimAchievement,equipTitle,equippedTitle,playerTitles} from '../game/achievements'
 import {Icon,Portrait,Progress} from './common'
@@ -39,7 +39,7 @@ export function GuildPanel({p,update,toast}:GuildPanelProps){
  const title=equippedTitle(p)
  return <><style>{guildStyles}</style><div className="split equal guildPanel">
   <section className="panel guildHero">
-   <div className="row between"><div><small className="eyebrow">LOCAL COVENANT · {p.day||'本期'}</small><h2><Users/> {stateName()}</h2></div><strong>{state.contribution} 贡献</strong></div>
+   <div className="row between"><div><small className="eyebrow">本地模拟 · {p.day||'本期'}</small><h2><Users/> {guildName}</h2></div><strong>{state.contribution} 贡献</strong></div>
    <div className="tabs" role="tablist" aria-label="公会内容">
     <button className={tab==='guild'?'active':''} aria-selected={tab==='guild'} onClick={()=>setTab('guild')}>公会大厅</button>
     <button className={tab==='achievements'?'active':''} aria-selected={tab==='achievements'} onClick={()=>setTab('achievements')}>成就</button>
@@ -52,28 +52,25 @@ export function GuildPanel({p,update,toast}:GuildPanelProps){
  </div></>
 }
 
-function stateName(){return '森誓公会'}
-
 function GuildOverview({state,onAction}:{state:GuildState;onAction:(fn:(p:Profile)=>boolean,msg:string)=>void}){
  const b=state.boss
- const damage=b.maxHp-b.hp
  return <div className="guildOverview">
   <div className="panel bossCard">
    <div className="row between"><div><small>本周公会首领</small><h2>{b.monster.name}</h2></div><span className="badge">{b.defeated?'讨伐完成':'第 '+b.next?.phase+' 阶段'}</span></div>
    <div className="row center"><Portrait enemy id={b.monster.id} size={150}/><div className="grow">
     <div className="row between"><strong>首领生命</strong><span>{b.hp.toLocaleString()} / {b.maxHp.toLocaleString()}</span></div>
-    <Progress value={damage} max={b.maxHp}/>
+    <Progress value={b.hp} max={b.maxHp}/>
     <small>个人伤害 {b.personal}　协同伤害 {b.support}</small>
    </div></div>
-   {b.next&&<p className="guildHint">下一击由「{b.next.ally.name}」协同，预计造成 {b.next.damage} 伤害。</p>}
+   {b.next&&<p className="guildHint">下一击由「{b.next.ally.name}」协同，预计造成 {b.next.damage} 伤害。每次出击 +{guildRaid.contribution} 贡献。</p>}
    <ActionButton disabled={!b.attackId} onClick={()=>onAction(p=>attackGuildBoss(p,b.attackId!), '已完成公会出击')}>
-    <Swords/> {b.attackId?'出击 · 讨伐':'等待击杀数解锁'}
+    <Swords/> {b.defeated?'本周讨伐完成':b.attackId?'出击 · 讨伐 × '+b.remaining:'再击退 '+b.killsNeeded+' 名敌军可出击'}
    </ActionButton>
   </div>
   <div className="panel taskList">
    <div className="row between"><h2>公会任务</h2><span>{state.tasks.filter(t=>t.claimed).length} / {state.tasks.length}</span></div>
    {state.tasks.map(task=><div className="listItem guildTask" key={task.id}>
-    <Icon name={task.period==='daily'?'sun':'moon'} size={43}/><div className="grow"><div className="row between"><b>{task.name}</b><small>{task.period==='daily'?'每日':'每周'}</small></div><small>{task.goal} · {Math.min(task.value,task.need)} / {task.need}</small><Progress value={task.value} max={task.need}/></div>
+    <Icon name={task.period==='daily'?'sun':'moon'} size={43}/><div className="grow"><div className="row between"><b>{task.name}</b><small>{task.period==='daily'?'每日':'每周'} +{task.contribution} 贡献</small></div><small>{task.goal} · {Math.min(task.value,task.need)} / {task.need}</small><Progress value={task.value} max={task.need}/></div>
     <ActionButton disabled={!task.ready} onClick={()=>onAction(p=>claimGuildTask(p,task.id),'已领取公会贡献')}>
      {task.claimed?<Check/>:task.ready?<Gift/>:<Lock/>}{task.claimed?'已领取':task.ready?'领取':'进行中'}
     </ActionButton>
@@ -126,9 +123,11 @@ const guildStyles=`
 .guildHero>.row:first-child{padding:4px 4px 10px;border-bottom:1px solid #dcb97455}
 .guildHero h2,.guildSide h2{display:flex;align-items:center;gap:10px}
 .guildHero h2 svg,.guildSide h2 svg{color:var(--guild-line);width:30px}
-.eyebrow{color:var(--guild-line);font-size:14px;letter-spacing:2px}
+.guildPanel .eyebrow{color:var(--guild-line);font-size:14px;letter-spacing:2px}
 .guildPanel .tabs{margin-top:2px}
 .guildOverview{display:flex;flex-direction:column;gap:18px;min-height:0;overflow:auto;padding:2px 6px 10px 2px}
+.guildOverview>*,.guildSide>*,.achievementList>*,.titleList>*{flex-shrink:0}
+.guildPanel .bossCard{display:flex;flex-direction:column;gap:10px}
 .bossCard{padding:24px 26px;background:radial-gradient(ellipse at 80% 0%,#dcae4b25,transparent 55%),linear-gradient(145deg,#255d4d,#102f30)}
 .bossCard h2{font-size:31px}
 .bossCard .row.center{gap:20px;align-items:center}
@@ -138,7 +137,7 @@ const guildStyles=`
 .badge{padding:5px 11px;border:1px solid #f0cc78;border-radius:20px;color:#ffe79d;background:#6b452a99;white-space:nowrap}
 .guildHint{padding:9px 12px;border-left:3px solid var(--guild-line);background:#08252199;border-radius:5px;font-size:18px}
 .bossCard>.gold{align-self:stretch}
-.taskList{padding:22px 24px}
+.guildPanel .taskList{padding:22px 24px}
 .guildTask{min-height:84px;padding:10px 0;border-bottom:1px solid #b9ddaa2b;gap:12px}
 .guildTask:last-child{border-bottom:0}
 .guildTask>.icon{filter:drop-shadow(0 0 6px #85efad88)}
@@ -181,7 +180,8 @@ const guildStyles=`
  .guildPanel{gap:11px}
  .guildPanel>section{gap:10px}
  .guildOverview,.achievementList,.titleList{overflow:visible;padding:0}
- .bossCard,.taskList,.guildSide{padding:12px 11px}
+ .bossCard,.guildPanel .taskList,.guildSide{padding:12px 11px}
+ .guildTask .row{flex-wrap:wrap;gap:2px}
  .bossCard h2{font-size:18px}
  .bossCard .row.center{gap:8px}
  .bossCard .portrait{--art:82px}

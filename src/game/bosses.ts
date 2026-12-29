@@ -146,6 +146,7 @@ export class EnemyBehavior {
 
 export type BossPhase = 1 | 2 | 3
 export const phaseThresholds = [.68, .34] as const
+const rushRecovery = [.65, .52, .4] as const
 export type BossCell = { readonly col: number; readonly row: number }
 type Pattern = 'point' | 'pair' | 'sweep' | 'cross' | 'diagonal' | 'lane' | 'column' | 'axes' | 'board'
 type Status = 'frozen' | 'jam' | 'scorch' | 'poison'
@@ -419,14 +420,16 @@ export class BossEncounter {
   hitUntil = 0
   warning?: BossWarning
   private bindings: Binding[] = []
-  private nextAt = 2
+  private nextAt: number
   private cursor = 0
 
-  constructor(readonly id: BossId, scale = 1) {
+  constructor(readonly id: BossId, scale = 1, private readonly rush = false) {
     if (!valid(scale)) throw new RangeError('Boss scale must be positive and finite')
     this.definition = bosses[id]
+    this.nextAt = rush ? 1.25 : 2
     const scaled = (hp: number) => Math.max(1, Math.round(hp * scale))
-    this.max = this.hp = scaled(this.definition.hp)
+    // Reinforce the body separately so breaking a part is still worth the time.
+    this.max = this.hp = scaled(this.definition.hp * (rush ? 1.8 : 1))
     this.parts = this.definition.phases.map(({ part }) => {
       const hp = scaled(part.hp)
       return { ...part, max: hp, hp, hitUntil: 0 }
@@ -491,7 +494,7 @@ export class BossEncounter {
       this.cancel(events)
       this.phase = this.phase === 1 ? 2 : 3
       this.cursor = this.phase - 1
-      this.nextAt = this.time + 1
+      this.nextAt = this.time + (this.rush ? .5 : 1)
       events.push({ type: 'phase', phase: this.phase })
     }
     return events
@@ -507,7 +510,13 @@ export class BossEncounter {
       this.cursor = (index + 1) % this.phase
       const part = this.parts[index]
       if (!part.hp) continue
-      const skill = this.definition.phases[index]
+      // Keep the full warning and interrupt windows. Surviving earlier
+      // attacks also accelerate as the boss enters its later phases.
+      const base = this.definition.phases[index]
+      const skill = this.rush ? {
+        ...base, recovery: base.recovery * rushRecovery[this.phase - 1],
+        damage: Math.round(base.damage * 1.45),
+      } : base
       this.nextAt = this.time + skill.windup
       this.warning = { partId: part.id, skill, cells: footprint(skill, this.targets(field)), endsAt: this.nextAt }
       events.push({ type: 'warning', warning: this.warning })

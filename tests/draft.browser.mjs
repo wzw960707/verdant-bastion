@@ -184,8 +184,8 @@ export async function exerciseEndlessDraft(page){
  await page.getByRole('button',{name:/无尽深渊/}).click()
  await page.locator('.challengePage .details .gold').click()
  const bounds=await page.locator('.world').boundingBox()
+ await page.locator('.hand .gcard').first().click()
  for(let row=0;row<5;row++){
-  await page.locator('.gcard').first().click()
   await page.mouse.click(bounds.x+bounds.width*(226+65)/1600,bounds.y+bounds.height*(151+114*(row+.5))/940)
  }
  await page.locator('.speed').click()
