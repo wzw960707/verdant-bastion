@@ -7,6 +7,19 @@ const bells=[
  ['鸣潮法铃',110,16,16,'五川共振',4],
 ]
 const paths=[['风羽游侠',90],['棘矛猎卫',110],['月藤缚手',80]]
+const walls=[['磐岩壁垒',100,'山岳叠甲','树甲',4],['荆棘反卫',105,'森怒回刺','72%',3],['根脉战将',95,'古根横扫','自愈 30',4]]
+
+const foam=[
+ ['珠贝医使',90,52,'明珠绽放','解除干扰',3],
+ ['回音螺使',95,52,'潮音涤毒','落点整行回复 14',4],
+ ['珊瑚炮使',100,32,'绯礁怒放','60% 溅射',4]
+]
+
+const ranged=[
+ ['焰尾狐',2,1,[['燎原赤狐',90,'焚林花火','点燃'],['陨日玄狐',110,'坠日','穿透'],['双焰灵狐',100,'并蒂红莲','燃烧']]],
+ ['霜翼龙',2,3,[['雾凇灵龙',90,'寒雾封林','1.35 格'],['晶棱翼龙',105,'千晶裂','定身'],['极光雪龙',100,'雪幕庇护','治疗']]],
+ ['星咒鸮',1,2,[['岚电星鸮',100,'雷蛇狂舞','多跳'],['蚀月夜鸮',110,'晦月穿心','削去'],['星环灵鸮',95,'五星连珠','减速']]]
+]
 
 async function checkPanel(panel){
  const problems=await panel.evaluate(async el=>{
@@ -60,7 +73,7 @@ async function checkReadout(page){
  assert.deepEqual(problems,[],JSON.stringify(page.viewportSize()))
 }
 
-export async function exerciseEvolution(browser,url,touch=false,finish=false){
+async function evolutionHarness(browser,touch){
  const viewport=touch?{width:667,height:375}:{width:1280,height:720}
  const page=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1})
  page.setDefaultTimeout(9000)
@@ -70,7 +83,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
  const click=el=>touch?el.tap():el.click()
  const button=name=>page.getByRole('button',{name,exact:true})
  const energy=()=>page.locator('.energy strong').innerText()
- const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵)进化$/})
+ const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇)进化$/})
  const cards=panel.locator('.branch'),confirm=panel.locator('.confirmEvolution')
  const tip=page.locator('.fieldTip')
  const keys=async(...list)=>{for(const key of list)await page.keyboard.press(key)}
@@ -83,7 +96,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
  async function open(col=2,row=0,guard='芽弓手'){
   if(touch){await click(button('进化'));await point(col,row)}
   else{
-   await keys('u',...Array(4-col).fill('ArrowLeft'),...Array(2-row).fill('ArrowUp'),'Enter')
+   await keys('u',...Array(Math.abs(4-col)).fill(col>4?'ArrowRight':'ArrowLeft'),...Array(Math.abs(2-row)).fill(row>2?'ArrowDown':'ArrowUp'),'Enter')
   }
   await panel.waitFor()
   assert.equal(await panel.getAttribute('aria-label'),guard+'进化')
@@ -93,11 +106,19 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   }
   assert.equal(await page.locator('.arena[inert]').count(),1)
  }
+ return {viewport,page,errors,click,button,energy,panel,cards,confirm,tip,keys,point,open}
+}
+
+export async function exerciseEvolution(browser,url,touch=false,finish=false){
+ const {viewport,page,errors,click,button,energy,panel,cards,confirm,tip,keys,point,open}=await evolutionHarness(browser,touch)
  try{
   await page.goto(url,{waitUntil:'networkidle'})
-  if(touch){
-   await click(button('设置'));await click(page.locator('.switch').first());await click(button('关闭'))
-  }
+  // Saving preferences initializes local storage on a brand-new desktop
+  // profile too. Leave particles on for keyboard and off for touch.
+  await click(button('设置'))
+  await click(page.locator('.switch').first())
+  if(!touch)await click(page.locator('.switch').first())
+  await click(button('关闭'))
   await click(page.locator('.welcome button'))
   await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
   if(touch){await click(button('进化'));await point(2,2)}
@@ -105,7 +126,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await keys('u','ArrowLeft','ArrowLeft','Enter')
    assert.match(await tip.innerText(),/第 3 行 第 3 列/)
   }
-  assert.match(await page.locator('.toast').innerText(),/芽弓手或日铃灵/)
+  assert.match(await page.locator('.toast').innerText(),/请点高亮守卫/)
   await checkReadout(page)
   assert.equal(await panel.count(),0)
   await point(1,0)
@@ -221,6 +242,83 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    }
    assert.equal(await energy(),'200')
   }
+  for(const [i,[name,cost,ultimate,passive,period]] of walls.entries()){
+   await click(button('部署岩木卫'));await point(2,0)
+   assert.equal(await energy(),'100')
+   await open(2,0,'岩木卫')
+   assert(await confirm.isDisabled())
+   assert.match(await panel.innerText(),/反弹敌方攻击力的 35%/)
+   if(touch)await click(cards.nth(i))
+   else await keys(String(i+1))
+   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
+   const text=await cards.nth(i).innerText()
+   for(const word of [name,ultimate,passive,'每 '+period+' 轮'])assert(text.includes(word),text)
+   if(touch)await page.setViewportSize({width:568,height:320})
+   await checkPanel(panel)
+   // Two dew prices total 205. Check a rejected keyboard confirmation,
+   // then buy this branch on the free centre guard instead.
+   const free=cost>100,col=free?4:2,row=free?2:0
+   if(free){
+    assert(await confirm.isDisabled())
+    assert.match(await confirm.innerText(),/还差 5 灵露/)
+    await keys('Enter')
+    assert.equal(await energy(),'100')
+    await click(button('关闭'))
+    await click(button('回收'));await point(2,0)
+    await open(col,row,'岩木卫')
+    if(touch)await click(cards.nth(i))
+    else await keys(String(i+1))
+   }
+   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+   if(touch)await click(confirm)
+   else await keys('Enter')
+   await panel.waitFor({state:'detached'})
+   assert.equal(await energy(),String((free?200:100)-cost))
+   await point(col,row)
+   const detail=await feedback.innerText()
+   for(const value of [name,passive,ultimate+' 0/'+period,'35%'])assert(detail.includes(value),detail)
+   await checkReadout(page)
+   await open(col,row,'岩木卫')
+   assert.equal(await panel.locator('.branch:disabled').count(),3)
+   assert.equal(await confirm.count(),0)
+   assert.match(await panel.innerText(),new RegExp('蓄力 0 / '+period))
+   await checkPanel(panel)
+   await click(button('返回战场'))
+   if(touch){await click(button('回收'));await point(col,row)}
+   else{
+    await keys('r',...Array(4-col).fill('ArrowLeft'),...Array(2-row).fill('ArrowUp'))
+    assert((await tip.innerText()).includes('返还 '+(free?cost:100+cost)+' 灵露'))
+    await keys('Enter')
+   }
+   assert.equal(await energy(),'200')
+   if(touch)await page.setViewportSize(viewport)
+   if(free){await click(button('暂停'));await click(button('重新挑战'))}
+  }
+  for(const [guard,col,row,forms] of ranged){
+   for(const [i,[name,cost,ultimate,passive]] of forms.entries()){
+    await open(col,row,guard)
+    if(touch)await click(cards.nth(i))
+    else await keys(String(i+1))
+    const text=await cards.nth(i).innerText()
+    for(const word of [name,ultimate,passive])assert(text.includes(word),text)
+    assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+    if(touch)await page.setViewportSize({width:568,height:320})
+    await checkPanel(panel)
+    if(touch)await click(confirm)
+    else await keys('Enter')
+    await panel.waitFor({state:'detached'})
+    assert.equal(await energy(),String(200-cost))
+    await point(col,row)
+    const detail=await feedback.innerText()
+    for(const word of [name,ultimate,passive])assert(detail.includes(word),detail)
+    await checkReadout(page)
+    await click(button('回收'));await point(col,row)
+    assert.equal(await energy(),'200')
+    if(touch)await page.setViewportSize(viewport)
+    await click(button('暂停'));await click(button('重新挑战'))
+    await page.locator('.start').waitFor()
+   }
+  }
   // Two 75-dew guards leave exactly 50 dew. The quote must update as
   // natural income arrives, even before the next attempt to deploy.
   await click(button('部署芽弓手'));await point(2,0)
@@ -309,9 +407,319 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await click(button('关闭'))
    assert.equal(await energy(),'200')
   }
+  if(finish){
+   await open(4,2,'岩木卫')
+   await click(cards.first());await click(confirm)
+   await click(button('部署芽弓手'));await point(2,0)
+   assert.equal(await energy(),'25')
+   await click(page.locator('.speed'));await click(page.locator('.speed'))
+   await click(page.locator('.start'))
+   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   const report=page.getByRole('dialog',{name:'守护成功'})
+   await report.waitFor({timeout:30000})
+   assert.match(await report.innerText(),/岩木卫进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
+   await click(button('再来一局'))
+   await open(4,2,'岩木卫')
+   assert.equal(await panel.locator('.branch:enabled').count(),3)
+   await click(button('关闭'))
+   assert.equal(await energy(),'200')
+  }
+  if(finish){
+   for(const [guard,col,row] of ranged.slice(0,2)){
+    await open(col,row,guard)
+    await click(cards.first());await click(confirm)
+   }
+   assert.equal(await energy(),'20')
+   await click(page.locator('.speed'));await click(page.locator('.speed'))
+   await click(page.locator('.start'))
+   for(let i=0;i<4;i++){
+    await chooseBoon(page,!touch)
+    if(i===0){
+     await page.waitForFunction(()=>Number(document.querySelector('.energy strong').innerText)>=95)
+     await open(1,2,'星咒鸮')
+     await click(cards.last());await click(confirm)
+    }
+   }
+   const report=page.getByRole('dialog',{name:'守护成功'})
+   await report.waitFor({timeout:30000})
+   const summary=await report.innerText()
+   for(const [name] of ranged)assert(summary.includes(name+'进化 1 次'),summary)
+   assert.match(summary,/终技发动\s+[1-9]\d* 次/)
+   await click(button('再来一局'))
+   await open(1,2,'星咒鸮')
+   assert.equal(await panel.locator('.branch:enabled').count(),3)
+   await click(button('关闭'))
+   assert.equal(await energy(),'200')
+  }
+  // This guard is absent from the tutorial formation. Recruit at the
+  // roster, replace a starter and pay for a real empty cell on each run.
+  await click(page.locator('.homeButton'))
+  await click(button('守卫殿堂'))
+  await click(page.locator('.rosterGrid .gcard').filter({hasText:'泡沫使'}))
+  const skills=await page.locator('.skillInfo').innerText()
+  for(const [name] of foam)assert(skills.includes(name),skills)
+  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
+  const before=await save()
+  assert.equal(before.levels[6],0)
+  await click(page.getByRole('button',{name:/^招募/}))
+  await click(button('替换出战'))
+  await click(page.locator('.swaps .gcard').filter({hasText:'星咒鸮'}))
+  const bought=await save()
+  assert.equal(bought.coins,before.coins-300)
+  assert.equal(bought.levels[6],1)
+  assert.deepEqual(bought.team,[0,1,2,3,4,6])
+  assert.equal(bought.settings.effects,!touch)
+  await click(button('返回'))
+  await click(page.locator('.welcome button'))
+  await click(page.locator('.stages .stage').first())
+  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  async function deployFoam(){
+   if(touch){await click(button('部署泡沫使'));await point(2,2)}
+   else await keys('6','ArrowLeft','ArrowLeft','Enter')
+   assert.equal(await energy(),'100')
+   await open(2,2,'泡沫使')
+  }
+  for(const [i,[name,cost,heal,ultimate,passive,period]] of foam.entries()){
+   await deployFoam()
+   assert.match(await panel.innerText(),/2.4 格.*同轮只蓄力一次/)
+   assert(!/加射/.test(await panel.innerText()))
+   if(touch)await click(cards.nth(i))
+   else await keys(String(i+1))
+   const text=await cards.nth(i).innerText()
+   for(const part of [name,'主疗 '+heal,ultimate,passive,'每 '+period+' 轮'])assert(text.includes(part),text)
+   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+   if(touch)await page.setViewportSize({width:568,height:320})
+   await checkPanel(panel)
+   if(touch)await click(confirm)
+   else await keys('Enter')
+   await panel.waitFor({state:'detached'})
+   assert.equal(await energy(),String(100-cost))
+   await point(2,2)
+   const detail=await feedback.innerText()
+   for(const part of [name,'主疗 '+heal,passive,ultimate+' 0/'+period])assert(detail.includes(part),detail)
+   await checkReadout(page)
+   await open(2,2,'泡沫使')
+   assert.equal(await panel.locator('.branch:disabled').count(),3)
+   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
+   await checkPanel(panel)
+   await click(button('返回战场'))
+   if(touch){await click(button('回收'));await point(2,2)}
+   else{
+    await keys('r','ArrowLeft','ArrowLeft')
+    assert((await tip.innerText()).includes('返还 '+(100+cost)+' 灵露'))
+    await keys('Enter')
+   }
+   assert.equal(await energy(),'200')
+   if(touch)await page.setViewportSize(viewport)
+  }
+  await deployFoam()
+  await click(cards.nth(1));await click(confirm)
+  assert.equal(await energy(),'5')
+  await click(page.locator('.speed'));await click(page.locator('.speed'))
+  await click(page.locator('.start'))
+  if(finish){
+   for(let i=0;i<4;i++)await chooseBoon(page,!touch)
+   const report=page.getByRole('dialog',{name:'守护成功'})
+   await report.waitFor({timeout:30000})
+   assert.match(await report.innerText(),/泡沫使进化\s+1 次\s+终技发动\s+[1-9]\d* 次/)
+   await click(button('再来一局'))
+  }else{
+   await click(button('暂停'));await click(button('重新挑战'))
+  }
+  await page.locator('.start').waitFor()
+  assert.equal(await energy(),'200')
+  await deployFoam()
+  assert.equal(await panel.locator('.branch:enabled').count(),3)
+  await click(button('关闭'))
+  assert.deepEqual((await save()).team,bought.team)
+  // The first escort is 2-3. Only unlock existing stages in this isolated
+  // browser save. Both the escort and a real wall are then targeted via UI.
+  await page.evaluate(()=>{
+   const k='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(k))
+   p.stars.fill(3,0,10)
+   localStorage.setItem(k,JSON.stringify(p))
+  })
+  await page.reload({waitUntil:'networkidle'})
+  await click(page.locator('.welcome button'))
+  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await point(2,2)
+  assert.match(await feedback.innerText(),/护送古树.*不能进化或回收/)
+  const initial=await energy()
+  if(touch){await click(button('进化'));await point(2,2)}
+  else await keys('u','ArrowLeft','ArrowLeft','Enter')
+  assert.equal(await panel.count(),0)
+  assert.match(await feedback.innerText(),/古树/)
+  await checkReadout(page)
+  if(touch){await click(button('回收'));await point(2,2)}
+  else await keys('r','ArrowLeft','ArrowLeft','Enter')
+  assert.match(await feedback.innerText(),/古树/)
+  assert.equal(await energy(),initial)
+  await click(button('部署岩木卫'));await point(1,2)
+  await open(1,2,'岩木卫')
+  await click(cards.first());await click(confirm)
+  assert.equal(await energy(),String(Number(initial)-200))
+  await point(2,2)
+  assert.match(await feedback.innerText(),/护送古树.*不能进化或回收/)
   if(touch)await checkEventHand(page)
   assert.deepEqual(errors,[])
-  console.log('Six evolution paths, field geometry, refund, freeze and reset passed',viewport,{finish})
+  console.log('Twenty-one evolution paths, field geometry, refund, freeze and reset passed',viewport,{finish})
+ }finally{await page.close()}
+ await exerciseMine(browser,url,touch)
+}
+
+// Use a separate new profile so the same starting coins cannot buy both
+// recruits. Two genuine clears yield the draft stream for the third game.
+export async function exerciseMine(browser,url,touch=false){
+ const {viewport,page,errors,click,button,energy,panel,cards,confirm,tip,keys,point,open}=await evolutionHarness(browser,touch)
+ const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
+ const feedback=page.locator('.toast'),hand=button('部署赤伞菇')
+ const routes=[
+  ['熔核伞菇',85,'裂甲喷发','直击无视护盾与甲壳','180%'],
+  ['织雾伞菇',80,'蔓延菌幕','再减速 3 秒','2.1 格'],
+  ['飞星伞菇',95,'流火星径','点燃主目标 3 秒','沿途敌人']
+ ]
+ async function deploy(col){
+  if(touch){await click(hand);await point(col,2)}
+  else await keys('6',...Array(Math.abs(col-4)).fill(col>4?'ArrowRight':'ArrowLeft'),'Enter')
+  assert.equal(await energy(),'150')
+ }
+ async function base(col,seconds){
+  const pattern=new RegExp('定身 '+seconds+' 秒')
+  await point(col,2)
+  assert.match(await feedback.innerText(),pattern)
+  await checkReadout(page)
+  assert.match(await hand.getAttribute('aria-description'),pattern)
+  if(touch)await click(hand)
+  else await hand.hover()
+  assert.match(await tip.innerText(),pattern)
+  await checkReadout(page)
+  if(touch)await click(hand)
+  else await page.mouse.move(2,2)
+ }
+ async function preview(col,seconds){
+  await open(col,2,'赤伞菇')
+  assert(await confirm.isDisabled())
+  const all=await panel.innerText()
+  assert.match(all,/引爆后退场.*1\.48 格.*62%/)
+  assert.doesNotMatch(all,/加射|蓄力|每 1 轮/)
+  for(const [i,[name,cost,ultimate,passive,power]] of routes.entries()){
+   const info=await cards.nth(i).innerText()
+   for(const part of [name,String(cost),ultimate,'引爆时',passive,power,'定身 '+seconds+' 秒'])assert(info.includes(part),info)
+  }
+  await checkPanel(panel)
+ }
+ async function buy(i){
+  if(touch)await click(cards.nth(i))
+  else await keys(String(i+1))
+  assert.match(await confirm.innerText(),new RegExp(routes[i][1]+' 灵露'))
+  if(touch)await click(confirm)
+  else await keys('Enter')
+  await panel.waitFor({state:'detached'})
+ }
+ async function detail(col,i,seconds){
+  await point(col,2)
+  const text=await feedback.innerText(),[name,,ultimate,passive]=routes[i]
+  for(const part of [name,passive,'定身 '+seconds+' 秒',ultimate])assert(text.includes(part),text)
+  assert.doesNotMatch(text,/0\/1\b|蓄力/)
+  await checkReadout(page)
+ }
+ async function fast(){
+  await click(page.locator('.speed'));await click(page.locator('.speed'))
+  assert.equal(await page.locator('.speed').innerText(),'3×')
+ }
+ async function finish(picks){
+  for(let i=0;i<picks;i++)await chooseBoon(page,!touch)
+  const report=page.getByRole('dialog',{name:'守护成功'})
+  await report.waitFor({timeout:30000})
+  assert.match(await report.innerText(),/赤伞菇进化\s+1 次\s+终技发动\s+1 次/)
+  await click(button('再来一局'))
+  await page.locator('.start').waitFor()
+  assert.equal(await energy(),'200')
+ }
+ try{
+  await page.goto(url,{waitUntil:'networkidle'})
+  await click(button('设置'))
+  await click(page.locator('.switch').first())
+  if(!touch)await click(page.locator('.switch').first())
+  await click(button('关闭'))
+  await click(button('守卫殿堂'))
+  await click(page.locator('.rosterGrid .gcard').filter({hasText:'赤伞菇'}))
+  const info=await page.locator('.skillInfo').innerText()
+  for(const [name] of routes)assert(info.includes(name),info)
+  assert.match(info,/定身 2 秒/)
+  const before=await save()
+  assert.equal(before.levels[7],0)
+  await click(page.getByRole('button',{name:/^招募/}))
+  await click(button('替换出战'))
+  await click(page.locator('.swaps .gcard').filter({hasText:'星咒鸮'}))
+  const paid=await save()
+  assert.equal(paid.coins,before.coins-300)
+  assert.equal(paid.levels[7],1)
+  assert.deepEqual(paid.team,[0,1,2,3,4,7])
+  assert.equal(paid.settings.effects,!touch)
+  await click(button('返回'))
+  await click(page.locator('.welcome button'))
+  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  for(const [i,[,cost]] of routes.entries()){
+   await deploy(2)
+   await base(2,2)
+   await preview(2,2)
+   if(touch){
+    await page.setViewportSize({width:568,height:320})
+    await checkPanel(panel)
+   }
+   await buy(i)
+   assert.equal(await energy(),String(150-cost))
+   await detail(2,i,2)
+   await open(2,2,'赤伞菇')
+   assert.equal(await panel.locator('.branch:disabled').count(),3)
+   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
+   assert.match(await panel.innerText(),/已进化 · 引爆即施放终技/)
+   await checkPanel(panel)
+   await click(button('返回战场'))
+   if(touch){await click(button('回收'));await point(2,2)}
+   else{
+    await keys('r','ArrowLeft','ArrowLeft')
+    assert((await tip.innerText()).includes('返还 '+(50+cost)+' 灵露'))
+    await keys('Enter')
+   }
+   assert.equal(await energy(),'200')
+   if(touch)await page.setViewportSize(viewport)
+  }
+  for(const i of [0,1]){
+   await deploy(6)
+   await preview(6,2)
+   await buy(i)
+   await fast();await click(page.locator('.start'))
+   await finish(4)
+  }
+  assert.equal((await save()).kills,74)
+  // The wave-one enemy is already past column 9. A base mine waits
+  // there until wave two. Upgrade it during the actual intermission.
+  await deploy(8)
+  await base(8,2)
+  await click(page.locator('.start'))
+  const offer=page.locator('.boon').filter({hasText:'菌丝网'})
+  await offer.waitFor({timeout:20000})
+  assert.match(await offer.innerText(),/从 2 秒延长至 4 秒/)
+  await click(offer)
+  await click(page.locator('.confirmBoon'))
+  await page.locator('.draft').waitFor({state:'detached'})
+  await base(8,4)
+  await preview(8,4)
+  await buy(2)
+  await detail(8,2,4)
+  await fast();await finish(3)
+  await deploy(2)
+  await base(2,2)
+  await preview(2,2)
+  assert.equal(await panel.locator('.branch:enabled').count(),3)
+  await click(button('关闭'))
+  const saved=await save()
+  assert.deepEqual(saved.team,paid.team)
+  assert.equal(saved.wins,3)
+  assert.deepEqual(errors,[])
+  console.log('Mushroom recruitment, three paid evolutions, three single finishers, spore and restart passed',viewport)
  }finally{await page.close()}
 }
 
@@ -324,6 +732,7 @@ export async function exerciseEvolutionFrames(page){
   const {Battle}=await import('/src/game/battle.ts')
   const {campaign}=await import('/src/game/levels.ts')
   const {fresh}=await import('/src/game/profile.ts')
+  const {squadFor}=await import('/tests/battleActions.ts')
   const {evolutionIds,evolutions}=await import('/src/game/evolution.ts')
   const {worldX,worldY}=await import('/src/art/scene.ts')
   const sample=document.createElement('canvas')
@@ -343,13 +752,13 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const groups=new Map(),shapes=[],poses=[],motion=[]
+  const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
   const clipped=[]
   for(const id of evolutionIds){
    const guard=evolutions[id].guard
    if(!groups.has(guard))groups.set(guard,[raster(undefined,0,false,guard)])
    const masks=groups.get(guard)
-   if(guard===1||guard===2)for(let frame=0;frame<=10;frame++){
+   if(guard>=1)for(let frame=0;frame<=10;frame++){
     const pixels=raster(id,frame)
     let edge=0
     for(let i=0;i<160;i++)for(const p of [i,159*160+i,i*160,i*160+159]){
@@ -362,8 +771,14 @@ export async function exerciseEvolutionFrames(page){
    masks.push(idle)
    poses.push([difference(idle,raster(id,1)),difference(idle,attack),difference(idle,raster(id,0,true)),
     difference(attack,cast),difference(cast,raster(id,8)),difference(raster(id,9),raster(id,10))])
-   const b=new Battle(campaign[0],fresh()),r=new Renderer(document.createElement('canvas'),b)
-   const u=b.units.find(unit=>unit.id===guard&&!unit.tree)
+   const b=new Battle(campaign[0],squadFor(guard))
+   const recruited=guard===6||guard===7
+   if(recruited){
+    const price=guard===6?100:50
+    if(b.at(2,2)||b.deploy(guard,2,2)||b.energy!==200-price)throw Error('paid deployment failed '+id)
+   }
+   const r=new Renderer(document.createElement('canvas'),b)
+   const u=recruited?b.at(2,2):b.units.find(unit=>unit.id===guard&&!unit.tree)
    if(!u)throw Error(`missing guard ${guard} for ${id}`)
    const draw=dt=>{
     r.draw(dt,null,null,false)
@@ -374,21 +789,83 @@ export async function exerciseEvolutionFrames(page){
    const error=b.evolve(u,id)
    if(error)throw Error(`upgrade failed for ${id}: ${error}`)
    const crouch=draw(0),lift=draw(.38),rest=draw(.5)
-   u.action=.3;u.evolution.rounds=1
-   const fire=draw(0)
-   u.evolution.rounds=evolutions[id].period
-   const ultimate=draw(0)
+   let fire,ultimate
+   if(guard===7){
+    // Let the real actor leave in a fixed step. Never manufacture a second
+    // attack frame by leaving a dead mine in the battle or faking its charge.
+    for(const ally of b.units)if(ally!==u)ally.timer=60
+    const victim=b.spawn(0,2,3.2)
+    victim.hp=victim.max=2000;victim.speed=0
+    b.start();b.advance(.2)
+    if(b.at(2,2)||u.casts!==1||b.ultimates!==1)throw Error('missing single detonation '+id)
+    fire=draw(0)
+    ultimate=draw(.17)
+    const frozen=draw(0),follow=draw(.19),gone=draw(.2),stillGone=draw(.2)
+    detonations.push([difference(ultimate,frozen),difference(ultimate,follow),difference(follow,gone),difference(gone,stillGone)])
+   }else{
+    u.action=.3;u.evolution.rounds=1
+    fire=draw(0)
+    u.evolution.rounds=evolutions[id].period
+    ultimate=draw(0)
+   }
    motion.push([difference(crouch,lift),difference(lift,rest),difference(base,rest),difference(fire,ultimate)])
+   if(guard===6){
+    // Fire from the paid cell and isolate the live projectile in the
+    // effects-off renderer, with the same simulation time in both draws.
+    for(const ally of b.units)ally.timer=60
+    u.evolution.rounds=evolutions[id].period-1
+    u.timer=0
+    b.spawn(0,2,6.5)
+    b.start();b.advance(.4)
+    const shot=b.shots.find(s=>s.from===u)
+    if(shot?.flight?.id!==id||!shot.flight.burst)throw Error('missing foam projectile '+id)
+    const capture=()=>{
+     r.draw(0,null,null,false)
+     const d=r.canvas.width/1600
+     return r.c.getImageData((worldX(shot.x)-32)*d,(worldY(shot.y)-42)*d,64*d,50*d).data
+    }
+    const fired=capture()
+    b.shots.splice(b.shots.indexOf(shot),1)
+    foamShots.push(difference(fired,capture()))
+   }
    r.canvas.width=0;r.bg.width=0
   }
-  return {shapes,poses,motion,clipped}
+  const b=new Battle(campaign[10],fresh())
+  if(b.deploy(2,0,2))throw Error('escort deployment')
+  const r=new Renderer(document.createElement('canvas'),b)
+  const wall=b.at(0,2),tree=b.at(2,2)
+  const tile=(u,sel=null)=>{
+   r.draw(0,sel,null,false)
+   const d=r.canvas.width/1600
+   return r.c.getImageData((worldX(u.x)-55)*d,(worldY(2)-48)*d,110*d,96*d).data
+  }
+  const escort=difference(tile(tree),tile(tree,'evolve')),eligible=difference(tile(wall),tile(wall,'evolve'))
+  b.evolve(wall,'bastion')
+  const none=tile(wall)
+  b.wallBlock(wall,1)
+  const one=tile(wall)
+  b.wallBlock(wall,1)
+  const two=tile(wall)
+  r.canvas.width=0;r.bg.width=0
+  return {shapes,poses,motion,foamShots,detonations,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,9)
+ assert.equal(data.poses.length,24)
+ assert.equal(data.detonations.length,3)
+ for(const [frozen,follow,gone,cleared] of data.detonations){
+  assert.equal(frozen,0,'detonation advanced while paused')
+  assert(Math.min(follow,gone)>300,'no visible detonation with particles off')
+  assert.equal(cleared,0,'detonation remained after the animation ended')
+ }
+ assert.equal(data.foamShots.length,3)
+ assert(Math.min(...data.foamShots)>100,'foam shots invisible without particles')
+ assert.equal(data.escort,0,'tree highlighted as an eligible wall')
+ assert(data.eligible>100,'eligible wall missing highlight')
+ assert(Math.min(...data.armour)>20,'tree armour invisible without particles')
  assert.deepEqual(data.clipped,[],JSON.stringify(data))
  assert(Math.min(...data.shapes)>300,JSON.stringify(data))
  assert(Math.min(...data.poses.flat())>120,JSON.stringify(data))
  assert(Math.min(...data.motion.flat())>300,JSON.stringify(data))
- console.log('Archer, bell and wall silhouettes, idle, attack, hit, skill and upgrade frames',data)
+ console.log('Starter and recruited guard silhouettes, idle, attack, hit, skill and upgrade frames',data)
 }
 
 

@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef,type ReactNode,type KeyboardEventHandler, type CSSProperties} from 'react'
 import {Pause,X,ChevronLeft,Check,Lock} from 'lucide-react'
+import {festivalIcons} from '../art/festival'
 import {type IconName,iconCanvas,elementIcons} from '../art/items'
 import type {EvolutionId} from '../game/evolution'
 import {sprite} from '../art/sprites'
@@ -69,7 +70,7 @@ export function LevelInfo({level:l}:{level:Level}){
  return <div className="lvlInfo">
  {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
- {event&&<><p><strong>{event.mechanicName}</strong>　{event.mechanicDesc}</p><p><strong>技艺挑战</strong>　{masteryGoal(event.mechanic)}并通关。</p></>}
+ {event&&<><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{event.mechanicDesc}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{masteryGoal(event.mechanic)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
  <div className="fact"><Icon name="flag"/><strong>目标</strong>{goals[l.goal]}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
  <div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>

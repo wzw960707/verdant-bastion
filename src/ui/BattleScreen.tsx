@@ -6,11 +6,11 @@ import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {recipes,reactionIds} from '../game/reactions'
 import {EvolutionPanel} from './EvolutionPanel'
-import {canEvolve,evolutions,evolutionText,type EvolutionId} from '../game/evolution'
+import {canEvolve,canEvolveUnit,escortHint,evolutionHint,wallStatus,evolutions,evolutionText,type EvolutionId} from '../game/evolution'
 import {type Battle,type Enemy,type Unit} from '../game/battle'
 import {type Reward,settle,masteryKey,masteryBonus} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
-import {eventItemIcons} from '../art/items'
+import {festivalIcons} from '../art/festival'
 import {worldX,worldY,H,W,CW,CH} from '../art/scene'
 import {label,makeLevel,pursuitMultiplier} from '../game/levels'
 import {BOARD_COLS,BOARD_ROWS,isBoardCell,guards,goods,weathers,goals,monsterFor} from '../game/content'
@@ -35,8 +35,9 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
    return m.name+' · '+health+'　'+m.desc
   }
   if(b.at(col,row)!==actor)return ''
-  const trait=!actor.tree&&b.build.traits.get(actor.id)
-  const name=guards[actor.id].name+(trait?' · '+boons[trait].name:'')
+  if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能进化或回收。'
+  const trait=b.build.traits.get(actor.id)
+  const name=guards[actor.id].name+(trait?' · '+boons[trait].name:'')+wallStatus(actor)
   const detail=actor.evolution?evolutionText(actor.evolution,b.build.stacks):b.skillText(actor.id)
   const site=b.terrain.describe(col,row,b.waveTime,actor.id)
   return name+' · '+health+'　'+detail+(site?'　'+site:'')
@@ -71,7 +72,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const dragging=useRef<null|(()=>void)>(null)
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
- const hasEvolution=p.team.some(canEvolve)||b.units.some(u=>!u.tree&&canEvolve(u.id))
+ const hasEvolution=p.team.some(canEvolve)||b.units.some(canEvolveUnit)
  const l=b.level,ready=b.phase==='ready', endless=l.mode==='endless'
  function aimAt(cell:Aim|null){
   inform(undefined)
@@ -130,7 +131,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  fast.current=speed===1?2:speed===2?3:1;setSpeed(fast.current)
  }
  function choose(id:Selection,keyboard=false){
- if(id==='evolve'&&!hasEvolution){warn('请先让芽弓手或日铃灵出战');return}
+ if(id==='evolve'&&!hasEvolution){warn('请先让可进化的守卫出战');return}
  if(id==='event'){
   if(!festival)return
   if(ready){modal('level');return}
@@ -163,7 +164,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const {col,row}=a,id=selected.current
  if(id==='evolve'){
   const u=b.at(col,row)
-  if(!u||u.tree||!canEvolve(u.id)){warn('请选择场上的芽弓手或日铃灵');return}
+  if(!canEvolveUnit(u)){warn(u?.tree?escortHint:evolutionHint);return}
   select(null)
   setUpgrade({unit:u})
   modal('evolve')
@@ -312,8 +313,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const site=aim&&typeof sel==='number'?b.terrain.describe(aim.col,aim.row,b.waveTime,sel):''
  const target=aim&&b.at(aim.col,aim.row)
  const refund=sel==='recycle'&&target&&!target.tree?'返还 '+b.refund(target)+' 灵露（'+(ready?'备战全额':b.combatRefund+'%')+'）':''
- const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+' · 查看终技与蓄力':'选择芽弓手或日铃灵 · 预览三条路线'):''
- const targetHint=evolveHint||refund
+ const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+(target.id===7?' · 引爆即施放终技':' · 查看终技与蓄力'):'选择高亮守卫 · 预览三条路线'):''
+ const targetHint=target?.tree&&(sel==='evolve'||sel==='recycle')?escortHint:evolveHint||refund
  const error=feedback&&'error' in feedback?feedback.error:''
  const detail=feedback&&'cell' in feedback?inspect(b,feedback):typeof error==='function'?error():error
  const upgraded=feedback&&'upgraded' in feedback&&feedback.upgraded
@@ -380,9 +381,9 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  })}
  </div>
  <div className="tools">
- {festival&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
+ {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
  title={festival.action.name+' E · '+festival.action.aim} onClick={e=>choose('event',e.detail===0)}>
- <span><Icon name={eventItemIcons[l.index]} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
+ <span><Icon name={festivalIcons[event.id].action} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
  <button onClick={e=>choose('rain',e.detail===0)} className={'skill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-pressed={sel==='rain'}>
  <span><Icon name="meteor" size={68}/>{b.starCD>0&&<i>{Math.ceil(b.starCD)}</i>}</span>星雨</button>
  {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill '+(sel==='evolve'?'active':'')} title="进化 U" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="seed" size={68}/></span>进化</button>}
@@ -432,7 +433,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {reward.badgeXp>0&&!reward.xp&&<><Icon name="star"/>+{reward.badgeXp} 徽章经验</>}</div>
  {reward.xp>0&&reward.badgeXp>0&&<p>通行证已满级 · 另获 {reward.badgeXp} 徽章经验</p>}
  {reward.newBadges.length>0&&<p><strong>收藏年轮徽章 · {reward.newBadges.join('、')}</strong></p>}
- {event&&win&&<p className="festivalReward"><strong>{event.currency} +{reward.tokens}</strong>{reward.mastery&&'（含技艺奖励 +'+masteryBonus+'）'}{reward.first&&'　'+event.badge+' · '+event.items[0]}{reward.unlocked&&'　解锁 '+guards[event.guard].name}</p>}
+ {event&&win&&<p className="festivalReward"><Icon name={festivalIcons[event.id].currency} size={34}/><strong>{event.currency} +{reward.tokens}</strong>{reward.mastery&&'（含技艺奖励 +'+masteryBonus+'）'}{reward.first&&<><Icon name={festivalIcons[event.id].badge} size={34}/>{event.badge} · {event.items[0]}</>}{reward.unlocked&&'　解锁 '+guards[event.guard].name}</p>}
  {win&&l.mode==='story'&&l.index===47&&<p>树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
  <div className="row center"><button className="btn" onClick={home}><House/>返回家园</button>
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>

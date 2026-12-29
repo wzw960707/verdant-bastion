@@ -8,9 +8,16 @@ export type SkillText=(cd:number,stacks?:Stacks)=>string
 export const volleySize=(s?:Stacks)=>2+(s?.volley??0)
 export const bellDew=(s?:Stacks,id?:EvolutionId)=>24+12*(s?.pollen??0)+(id==='nectar'?10:id==='tide'?-8:0)
 export const bellHeal=(s?:Stacks,id?:EvolutionId)=>16+20*(s?.bell??0)-(id==='nectar'?8:0)
-export const remedyHeal=(s?:Stacks)=>52+45*(s?.remedy??0)
+export const remedyRadius=2.4,coralPenalty=20
+export const remedyHeal=(s?:Stacks,id?:EvolutionId,burst=false)=>52+45*(s?.remedy??0)-(id==='coral'&&!burst?coralPenalty:0)
+export const mineRadius=1.48,mineSplash=.62,sporeBonus=2
+export const mineRoot=(s?:{spore:number})=>2+sporeBonus*(s?.spore??0)
 export const drainHeal=(s?:Stacks)=>8+20*(s?.siphon??0)
 export const barkReflect=.35,thornReflect=.5
+export const reflectRate=(s?:Stacks)=>barkReflect+(s?.wall?thornReflect:0)
+export const wallDefense=(s?:Stacks)=>`受击反弹敌方攻击力的 ${Math.round(reflectRate(s)*100)}%，每秒基础自愈 6。`
+export const fireRadius=(s?:Stacks)=>(148+70*(s?.wildfire??0))/100
+export const frostDuration=(s?:Stacks)=>2.6+2*(s?.hoarfrost??0)
 export const chainLimit=(s?:Stacks)=>3+(s?.jump??0)
 export const refundPercent=(s?:Stacks)=>s?.rebate?85:60
 export const markSeconds=(s?:Stacks)=>3+2*(s?.memory??0)
@@ -18,7 +25,10 @@ export const relayMultiplier=(s?:Stacks)=>s?.relay?1.7:1.28
 
 export const bowText:SkillText=(_,s)=>`沿本行射击，每第三轮连射${volleySize(s)===3?'三':'两'}箭。`
 export const bellText:SkillText=(cd,s)=>`每次产露 ${bellDew(s)}、邻格基础治疗 ${bellHeal(s)}，附潮或接续森、雷印。基础间隔 ${+cd.toFixed(2)} 秒。`
-export const wallText:SkillText=(_,s)=>`阻拦近身敌军，反弹攻击力的 ${Math.round((barkReflect+(s?.wall?thornReflect:0))*100)}%，扎根后自愈。`
+export const wallText:SkillText=(_,s)=>'近战阻拦本行敌军，'+wallDefense(s)
+export const fireText:SkillText=(_,s)=>`火球溅射半径 ${fireRadius(s)} 格，点燃主目标 3 秒，每秒伤害 ${10+12*(s?.burn??0)}。`
+export const iceText:SkillText=(_,s)=>`霜息减速 48%，持续 ${frostDuration(s)} 秒。每第三轮击中已减速者时冻结 1 秒。`
 export const boltText:SkillText=(_,s)=>`可锁定邻行目标，闪电连锁至多命中 ${chainLimit(s)} 名敌人。`
-export const healText:SkillText=(_,s)=>`为附近受伤最重的友军治疗，基础回复 ${remedyHeal(s)}，同时射出水弹。`
+export const healText:SkillText=(_,s)=>`治疗 ${remedyRadius} 格内生命比例最低的伤员，基础回复 ${remedyHeal(s)}，同时射出水弹。`
+export const mineText:SkillText=(_,s)=>`本行接敌自爆，半径 ${mineRadius} 格，溅射 ${mineSplash*100}%，定身 ${mineRoot(s)} 秒。`
 export const bladeText:SkillText=(_,s)=>`近距离横扫本行和邻行，每击基础吸血 ${drainHeal(s)} 点。`

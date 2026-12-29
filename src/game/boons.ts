@@ -1,3 +1,4 @@
+import {mineRoot,sporeBonus} from './skills'
 import type {IconName} from '../art/items'
 import type {Battle} from './battle'
 import {rng,guards,monsterFor,type Role} from './content'
@@ -73,7 +74,7 @@ export const boons={
  rescue:card('单位',1,'heart','驰援','守誓盾已碎的行，守卫行动加快 35%。'),
  nimble:card('单位',0,'wind','顺风箭','射出的弹丸飞行速度提高 60%。',{available:role('bow','heal','wind','ice','fire')}),
  cover:card('单位',2,'shield','援护','部署新守卫时，给相邻八格守卫套盾。'),
- parry:card('单位',1,'shield','反震','格挡或伪装生效时，额外反击 80 点。',{available:(b):boolean=>b.build.stacks.watch>0||b.build.stacks.cover>0||roster(b).some(id=>id===15||id===16)||['ice','disguise'].includes(b.festival?.kind??'')}),
+ parry:card('单位',1,'shield','反震','格挡或伪装生效时，额外反击 80 点。',{available:(b):boolean=>b.units.some(u=>u.evolution?.id==='bastion')||b.build.stacks.watch>0||b.build.stacks.cover>0||roster(b).some(id=>id===15||id===16)||['ice','disguise'].includes(b.festival?.kind??'')}),
  // Each role changes an action instead of merely rescaling its attack.
  volley:card('单位',1,'leaf','三叶矢','芽弓手每第三轮再多射一箭。',{available:role('bow')}),
  bell:card('单位',0,'sun','暖铃','日铃灵产露时，邻近治疗从 16 提高到 36。',{available:role('sun')}),
@@ -81,8 +82,8 @@ export const boons={
  wildfire:card('单位',1,'fire','漫山火','火球波及半径扩大 0.7 格。',{available:role('fire')}),
  hoarfrost:card('单位',1,'frost','白霜','霜翼龙的减速延长 2 秒。',{available:role('ice')}),
  jump:card('单位',1,'bolt','弧光','连锁守卫多跳 1 敌，最大跳跃距离增加一格。',{available:role('bolt')}),
- remedy:card('单位',1,'potion','回潮','治疗守卫单次治疗额外恢复 45 点生命。',{available:role('heal')}),
- spore:card('单位',1,'seed','菌丝网','赤伞菇引爆的定身延长 2 秒。',{available:role('mine')}),
+ remedy:card('单位',1,'potion','回潮','治疗守卫施法时多回复 45 点，命中时的额外治疗不变。',{available:role('heal')}),
+ spore:card('单位',1,'seed','菌丝网',`赤伞菇及其进化引爆时，定身从 ${mineRoot()} 秒延长至 ${mineRoot()+sporeBonus} 秒。`,{available:role('mine')}),
  lance:card('单位',1,'swords','日蚀','贯穿长矛击中时额外削去敌人 60 点护盾。',{available:role('pierce')}),
  gust:card('单位',1,'wind','飓风','击退型守卫的推力提高 45%。',{available:role('wind')}),
  halo:card('单位',1,'sun','环鸣','光环型守卫的近身攻击半径扩大一格。',{available:role('aura')}),

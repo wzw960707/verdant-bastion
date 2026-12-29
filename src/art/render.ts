@@ -1,10 +1,15 @@
-import {canEvolve,evolutions,ultimateReady,type Evolution} from '../game/evolution'
+import type {MineId} from '../game/mine'
+import {drawDetonation} from './mine'
+import {isFoam} from '../game/foam'
+import {foamShot} from './foam'
+import {canEvolveUnit,evolutions,ultimateReady,type Evolution} from '../game/evolution'
 import {drawSpirits} from './spirits'
 import {environmentGround,environmentMarkers} from './environment'
 import {type Battle,type Effect} from '../game/battle'
 import {clamp,colors,guards,isBoardCell,monsterFor,rng} from '../game/content'
 import {harvestYield,lanternCenter,type Cell} from '../game/festival'
-import {iconCanvas,eventItemIcons,elementIcons} from './items'
+import {festivalIcons} from './festival'
+import {iconCanvas,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
 import {W,H,L,T,CW,CH,landscape,worldX,worldY,drawPortal} from './scene'
@@ -103,7 +108,7 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
   const {row,col}=f.zone
   const x=worldX((f.kind==='lantern'?col-1:0)+.23),y=worldY(row)+22
   dot(x,y,26,dark,light,3)
-  c.drawImage(iconCanvas(eventItemIcons[b.level.index]),x-20,y-20,40,40)
+  c.drawImage(iconCanvas(festivalIcons[event.id].action),x-20,y-20,40,40)
   c.beginPath()
   c.arc(x,y,26,-tau/4,tau*(f.zoneFraction-.25))
   c.strokeStyle='#fffef1';c.lineWidth=5;c.stroke()
@@ -136,7 +141,7 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
   if(ripe)glow(x,y,61,'#ffdf7099')
   if(aiming||ripe)box(x-CW/2+5,y-CH/2+5,CW-10,CH-10,15,'#f6bb342b',light,4)
   dot(cx,cy,r,dark+'ea',ripe?'#fffce1':light,3)
-  c.drawImage(iconCanvas('grain'),cx-r,cy-r,2*r,2*r)
+  c.drawImage(iconCanvas(festivalIcons[event.id].items[0]),cx-r,cy-r,2*r,2*r)
   if(ripe)star(cx+r-3,cy-r+3,11+2*Math.sin(t*4))
   box(x-44,y+23,88,26,12,dark,light,2)
   for(let i=0;i<3;i++)box(x-35+i*25,y+30,20,12,5,i<p.age?'#ffdf62':'#201827',i<p.age?'#fff5cc':'#99714a',1.5)
@@ -159,6 +164,7 @@ export class Renderer{
  c:Ink
  bg:HTMLCanvasElement
  particles=Array.from({length:PARTICLE_POOL_SIZE},()=>new Particle())
+ private readonly detonations:{id:MineId;start:number;x:number;y:number;tx:number;ty:number}[]=[]
  private readonly unfurl=new WeakMap<Evolution,number>()
  head=0;t=0
  recent:{e:Effect;t:number}[]=[]
@@ -228,7 +234,7 @@ export class Renderer{
  }
  draw(dt:number,select:Selection,hover:Aim|null,rich=true){
  const c=this.c,b=this.b,t=this.t+=dt
- const {box,oval,move,star,glow,grad,line,shade}=painter(c)
+ const brush=painter(c),{box,oval,move,star,glow,grad,line,shade}=brush
  c.drawImage(this.bg,0,0,W,H)
  if(b.dark)box(0,0,W,H,0,'#150c5a65')
  if(b.level.weather===1||b.level.weather===4)box(0,0,W,H,0,'#0d417036')
@@ -247,7 +253,7 @@ export class Renderer{
  environmentGround(c,b,rich?t:0,rich)
  if(b.festival)festivalGround(c,b,select==='event',hover,rich?t:0)
  if(select==='evolve'&&b.playable){
-  for(const u of b.units)if(!u.tree&&canEvolve(u.id)){
+  for(const u of b.units)if(canEvolveUnit(u)){
    const col=Math.floor(u.x),aimed=hover?.col===col&&hover.row===u.y
    const hue=u.evolution?evolutions[u.evolution.id].color:'#ffec88'
    box(worldX(col)+4,T+u.y*CH+4,CW-8,CH-8,18,hue+(aimed?'77':'36'),hue,aimed?6:3)
@@ -261,6 +267,17 @@ export class Renderer{
  const offset=select==='rain'?1:0
  box(x-offset*CW,y-offset*CH,CW*(1+2*offset),CH*(1+2*offset),13,tint+'68',tint,4)
  if(typeof select==='number'&&ok){c.globalAlpha=.65;c.drawImage(sprite(select),x+3,y-12,124,124);c.globalAlpha=1}
+ }
+ // These short poses are independent of particles and cannot keep an
+ // exploded guard targetable. Draw behind live units and their status bars.
+ for(const e of b.effects)if(e.mine&&e.toX!==undefined&&e.toY!==undefined){
+  this.detonations.push({id:e.mine,start:t,x:worldX(e.x),y:worldY(e.y),tx:worldX(e.toX),ty:worldY(e.toY)})
+ }
+ for(let i=this.detonations.length-1;i>=0;i--){
+  const {id,start,x,y,tx,ty}=this.detonations[i],progress=(t-start)/.48
+  if(progress>=1){this.detonations.splice(i,1);continue}
+  const frame=progress<.24?4:progress<.65?7:8
+  drawDetonation(c,id,sprite(7,false,frame,false,id),evolutions[id].color,x,y,tx,ty,progress)
  }
  const actors=[...b.units,...b.enemies]
  for(let row=0;row<5;row++){
@@ -314,8 +331,21 @@ export class Renderer{
    star(x+50*Math.cos(angle),base-36+36*Math.sin(angle)-42*(1-rise),10*rise,color)
   }
   box(x-26,base-6,52,12,6,'#10282e',charged?'#fffbd1':color,2)
-  for(let i=0;i<period;i++)oval(x+(i-(period-1)/2)*9,base,3.2,3.2,
+  if(period===1)star(x,base,6,color)
+  else for(let i=0;i<period;i++)oval(x+(i-(period-1)/2)*9,base,3.2,3.2,
    skill?'#fffce1':i<form.rounds%period?color:'#536366')
+ }
+ // Keep defensive charges separate from the ultimate meter and the
+ // ordinary blue shield. These marks remain visible with particles off.
+ if(a.wallBlocks||a.counterPower){
+  const left=x-45,cy=base-53
+  box(left-11,cy-13,22,26,9,'#172834','#ffdc8a',2)
+  if(a.counterPower){
+   line(`M${left-5} ${cy+7}l9-14m-7 0h7v7`,'#ff9660',4)
+  }else for(let i=0;i<a.wallBlocks;i++){
+   const sy=cy+5-10*i
+   line(`M${left-6} ${sy-2}l6 4 6-4`,'#ffe299',4)
+  }
  }
  if(!a.tree&&b.build.traits.has(a.id))star(x+36,base-14,13,'#ffdf8d')
  if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
@@ -339,7 +369,28 @@ export class Renderer{
  }
  }
  for(const s of b.shots){
- const x=worldX(s.x),y=worldY(s.y)-17,color=s.binding?evolutions.moon.color:choice[guards[s.id].el]
+ const x=worldX(s.x),y=worldY(s.y)-17,color=s.flight?evolutions[s.flight.id].color:s.binding?evolutions.moon.color:choice[guards[s.id].el]
+ if(s.flight){
+  const {id,burst}=s.flight
+  const angle=Math.atan2((s.to.y-s.y)*CH,(s.to.x-s.x)*CW)
+  move(x,y,angle,()=>{
+   if(rich)glow(0,0,burst?32:22,color+'b0')
+   if(isFoam(id))foamShot(brush,id,color)
+   else if(id==='aurora'||id==='mist'){
+    line('M-24 -5L-8 -2M-24 5L-8 2',color,3)
+    line('M-9 0L0 -8L13 0L0 8Z','#1a3f61',6)
+    line('M-9 0L0 -8L13 0L0 8Z',color,3)
+    star(1,0,7)
+   }else{
+    line('M-19 -4Q-7 0 -7 6L-26 5',color,4)
+    oval(0,0,12,11,shade(-11,11,'#fff',color,'#b43944'),'#663453',2)
+    if(id==='sunfall')oval(2,-1,7,8,'#402758')
+    else star(-3,-2,7)
+   }
+   if(burst)oval(0,0,16,16,'','#fff0ae',2)
+  })
+  continue
+ }
  glow(x,y,31,color+'ca');line(`M${x-26} ${y}h26`,color,6)
  oval(x,y,11,7,shade(y-7,y+7,'#fff',color), '#ffffee',2)
  }

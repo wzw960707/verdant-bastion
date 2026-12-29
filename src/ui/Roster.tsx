@@ -1,3 +1,4 @@
+import {evolutions,pathsFor} from '../game/evolution'
 import {useRef,useState} from 'react'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
@@ -47,7 +48,7 @@ export function Roster({p,update}:Actions){
  <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
  <div className="tabs">{['技能','天赋','圣物'].map((t,i)=><button className={tab===i?'active':''} key={i} onClick={()=>choose(i)}>{t}</button>)}</div>
  <div className="grow scroll">
- {tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p><p>进阶可提高基础生命和攻击力，最高 10 级。</p><p>已装备　{slot<0?'无':relics[slot].name}</p></div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
+ {tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>进阶可提高基础生命和攻击力，最高 10 级。</p><p>已装备　{slot<0?'无':relics[slot].name}</p></div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
  {[['锐意','攻击 +15%，行动速度 +8%'],['坚毅','最大生命 +40%']].map(([name,effect],i)=><button className={'listItem '+(p.talents[id]===i+1?'highlight':'')} key={name} disabled={lv<2} onClick={()=>update(d=>{d.talents[id]=i+1},'天赋已激活')}><Icon name={i?'shield':'swords'} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>{p.talents[id]===i+1?<Check/>:lv<2?<Lock/>:null}</button>)}</>:<>
  {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下圣物':'圣物已装备')}>
  <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}

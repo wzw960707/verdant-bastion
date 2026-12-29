@@ -1,6 +1,9 @@
+import {actMine,minePaths} from './mine'
+import {actHealer,foamPaths} from './foam'
 import type {Battle,Enemy,Unit} from './battle'
+import {actRanged,rangedAttack,rangedPaths} from './ranged'
 import {BOARD_ROWS} from './content'
-import {bellDew,bellHeal,volleySize} from './skills'
+import {bellDew,bellHeal,mineRoot,remedyHeal,volleySize,wallDefense} from './skills'
 import {near,chime} from './powers'
 import type {Build} from './boons'
 
@@ -53,22 +56,25 @@ export const evolutions={
  },
  bastion:{
   guard:2,name:'磐岩壁垒',cost:100,color:'#d8b58a',period:4,ultimate:'山岳叠甲',
-  attack:`近战阻拦并维持最多 ${bastionMaxBlocks} 层树甲。`,
-  passive:'每层树甲格挡一次直接攻击，格挡后仍可继续叠加。',
-  burst:'本次行动获得两层树甲，并令相邻守卫获得一层护盾。',
+  attack:`每轮叠 1 层树甲，上限 ${bastionMaxBlocks} 层，空场也能蓄力。`,
+  passive:'每层挡一次直击，减速敌人 1.5 秒。',
+  burst:'近战 120%，叠 2 层树甲，邻格守卫获盾。',
  },
  bramble:{
   guard:2,name:'荆棘反卫',cost:105,color:'#c5e37b',period:3,ultimate:'森怒回刺',
-  attack:'近战命中前方敌人，挨打时反刺攻击者。',
-  passive:`受到直接攻击时反击自身攻击力的 ${brambleCounter*100}%，并定身 ${brambleRoot} 秒。`,
-  burst:`本次近战攻击威力提高，反击威力提高至 ${brambleBurst*100}%。`,
+  attack:'近战攻击本行前敌。',
+  passive:`直击受伤后反刺自身攻击力的 ${brambleCounter*100}%，并定身 ${brambleRoot} 秒。`,
+  burst:`近战 130%，下次反刺升至 ${brambleBurst*100}%。`,
  },
  root:{
   guard:2,name:'根脉战将',cost:95,color:'#9fe08b',period:4,ultimate:'古根横扫',
-  attack:`近战横扫本行与邻行 ${rootReach} 格内敌人。`,
-  passive:`每次近战命中自愈 ${rootHeal}，不依赖目标数量。`,
-  burst:`横扫范围内全部敌人，并额外治疗自身与相邻守卫 ${rootBurstHeal}。`,
+  attack:`近击本行或邻行前方 ${rootReach} 格内一敌。`,
+  passive:`命中自愈 ${rootHeal}，每轮一次。`,
+  burst:`改为横扫全体，自己与邻格守卫再回复 ${rootBurstHeal}。`,
  },
+ ...rangedPaths,
+ ...foamPaths,
+ ...minePaths,
 } as const
 export type EvolutionId=keyof typeof evolutions
 export const evolutionIds=Object.keys(evolutions) as EvolutionId[]
@@ -82,18 +88,53 @@ for(const id of evolutionIds){
  if(!routes.has(guard))routes.set(guard,[])
  routes.get(guard)!.push(id)
 }
-export const canEvolve=(guard:number)=>routes.has(guard)
+export const escortHint='护送古树是保护目标，不能进化或回收'
+export const evolutionHint='请点高亮守卫，初始六人、泡沫使和赤伞菇均可进化'
+type Candidate=Pick<Unit,'id'|'tree'> & Partial<Pick<Unit,'hp'>>
+export function canEvolve(value:number|Candidate){
+ return typeof value==='number'?routes.has(value):canEvolveUnit(value)
+}
 export function pathsFor(guard:number):readonly EvolutionId[]{
  return routes.get(guard)??[]
+}
+export function canEvolveUnit(unit:Candidate|undefined|null):unit is Candidate & {tree:false}{
+ return !!unit&&!unit.tree&&(unit.hp===undefined||unit.hp>0)&&routes.has(unit.id)
+}
+export function pathsForUnit(unit:Candidate|undefined|null):readonly EvolutionId[]{
+ return canEvolveUnit(unit)?pathsFor(unit.id):[]
+}
+
+// Evolution dispatch is deliberately explicit. A newly added route must pick
+// its own action here instead of falling through to the archer implementation.
+export function actEvolution(b:Battle,u:Unit,form:Evolution,blind:boolean){
+ const id=form.id
+ switch(id){
+ case 'wind':case 'thorn':case 'moon':return actArcher(b,u,form,blind)
+ case 'nectar':case 'lotus':case 'tide':return actBell(b,u)
+ case 'bastion':case 'bramble':case 'root':return actWall(b,u,form)
+ case 'magma':case 'silk':case 'comet':return actMine(b,u,id)
+ case 'pearl':case 'conch':case 'coral':return actHealer(b,u,blind,id,ultimateReady(form))
+ case 'blaze':case 'sunfall':case 'twins':
+ case 'mist':case 'shard':case 'aurora':
+ case 'arc':case 'quasar':case 'orbit':
+  return actRanged(b,u,id,blind,ultimateReady(form))
+ default:return id satisfies never
+ }
+}
+export function wallStatus(u:Unit){
+ if(u.evolution?.id==='bastion')return ' · 树甲 '+u.wallBlocks+'/'+bastionMaxBlocks
+ if(u.counterPower)return ' · 强化反刺就绪'
+ return ''
+}
+function isRanged(id:EvolutionId):id is keyof typeof rangedPaths{
+ return id in rangedPaths
 }
 export function evolutionAttack(id:EvolutionId,s:Build['stacks']){
  const path=evolutions[id]
  if(path.guard===1)return `产露 ${bellDew(s,id)}、治疗 ${bellHeal(s,id)}。${path.attack}`
- if(path.guard===2){
-  if(id==='bastion')return `树甲最多 ${bastionMaxBlocks} 层。${path.attack}`
-  if(id==='bramble')return `反击 ${Math.round(brambleCounter*100)}% 攻击力。${path.attack}`
-  return `命中自愈 ${rootHeal}。${path.attack}`
- }
+ if(path.guard===6)return `主疗 ${remedyHeal(s,id)}。${path.attack}`
+ if(path.guard===7)return `${path.attack}定身 ${mineRoot(s)} 秒。`
+ if(isRanged(id))return rangedAttack(id,s)
  return path.attack
 }
 
@@ -102,7 +143,8 @@ export function ultimateReady({id,rounds}:Evolution){
 }
 export function evolutionText({id,rounds}:Evolution,s:Build['stacks']){
  const path=evolutions[id]
- return `${path.name} · ${evolutionAttack(id,s)}${path.passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
+ if(path.guard===7)return `${path.name} · ${evolutionAttack(id,s)}${path.passive}引爆即施放${path.ultimate}。`
+ return `${path.name} · ${path.guard===2?wallDefense(s):''}${evolutionAttack(id,s)}${path.passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
 }
 
 // Only evolved archers enter this path. Skip the per-lane array and sorting
@@ -226,36 +268,36 @@ export function actBell(b:Battle,u:Unit){
  b.fx('gain',u.x,u.y,form?1:0,(burst?evolutions[form.id].ultimate+' ':'')+'+'+dew)
 }
 
-// Evolved walls stay on the ground and resolve their attack immediately. The
-// normal wall has no action target allocation here, so this path is called
-// only for the three evolved forms and can safely use the smaller snapshot.
-export function actWall(b:Battle,u:Unit,form:Evolution){
+// Only the root ultimate needs a target snapshot. In particular, waiting
+// for a melee target cannot arm or spend the bramble counter.
+function actWall(b:Battle,u:Unit,form:Evolution){
  const id=form.id,burst=ultimateReady(form)
- let targets:Enemy[]=[]
+ let first:Enemy|undefined,sweep:Enemy[]|undefined
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55)continue
   const dx=e.x-u.x,dy=Math.abs(e.y-u.y)
-  if(dx<-.4)continue
-  if(id==='root'?(dx<=rootReach&&dy<=1):(dx<=.95&&dy===0))targets.push(e)
+  if(dx<-.4||(id==='root'?dx>rootReach||dy>1:dx>.95||dy!==0))continue
+  if(!first||first.x>e.x)first=e
+  if(id==='root'&&burst)(sweep??=[]).push(e)
  }
- targets.sort((a,z)=>a.x-z.x)
- if(id!=='bastion'&&!targets.length)return
+ if(!first&&id!=='bastion')return
  form.rounds++;u.casts++;u.timer=u.cd;u.action=burst?.55:.3
- b.fx('cast',u.x,u.y,0)
+ b.fx('cast',u.x,u.y)
  if(burst){b.ultimates++;b.fx('gain',u.x,u.y,0,evolutions[id].ultimate)}
- if(id==='bastion'){
-  b.wallBlock(u,burst?2:1)
-  const target=targets[0]
-  if(target)b.strike(u,target,u.atk*(burst?1.2:1))
-  return
- }
- const power=id==='bramble'&&burst?1.3:1
- const hitTargets=id==='root'&&burst?targets:targets.slice(0,1)
- for(const e of hitTargets){
+ if(id==='bastion')b.wallBlock(u,burst?bastionMaxBlocks:1)
+ if(id==='bramble'&&burst)u.counterPower=brambleBurst
+ if(!first)return
+ const hit=(e:Enemy,power=1)=>{
+  b.fx('ray',u.x,u.y,0,undefined,e)
   b.strike(u,e,u.atk*power)
-  if(id==='root')b.heal(u,rootHeal+(burst?rootBurstHeal:0))
  }
- if(id==='root'&&burst)for(const ally of b.units)if(ally!==u&&near(ally,u))b.heal(ally,rootBurstHeal)
+ if(sweep){
+  for(const e of sweep)if(e.hp>0)hit(e)
+ }else hit(first,burst?(id==='bastion'?1.2:1.3):1)
+ if(id==='root'){
+  b.heal(u,rootHeal+(burst?rootBurstHeal:0))
+  if(burst)for(const a of b.units)if(a!==u&&!a.tree&&near(a,u))b.heal(a,rootBurstHeal)
+ }
 }
 
 function restore(b:Battle,source:Unit,ally:Unit){

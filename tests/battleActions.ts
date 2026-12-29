@@ -1,5 +1,16 @@
 import type {Battle,Enemy} from '../src/game/battle'
 import {BOARD_COLS,clamp} from '../src/game/content'
+import {decode,fresh,upgrade} from '../src/game/profile'
+
+// Buy a regular guard with the starting coins and replace the sixth slot,
+// exactly as in the roster. Never widen the starter squad or grant levels.
+export function squadFor(guard:number){
+ const p=fresh()
+ if(p.team.includes(guard))return p
+ if(!upgrade(p,guard))throw Error('Cannot recruit guard '+guard)
+ p.team[5]=guard
+ return decode(JSON.stringify(p))
+}
 
 // Enemies enter at x=9.4 and can move just past x=0 before leaving the field.
 export const targetColumn=(x:number)=>clamp(Math.floor(x),0,BOARD_COLS-1)

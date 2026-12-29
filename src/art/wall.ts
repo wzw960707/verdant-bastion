@@ -42,6 +42,22 @@ export function wallArmor(c:Ink,id:EvolutionId,wing:number,pose:number,skill:boo
     line('M-15 3L-7 15L0 7L13 16M-11 -10Q-8 -20 9 -20','#71efb4',3)
     leaf(0,-21,30,.53,jade,ink)
    }
+   // Fold the shield, flare the spines, or unfurl a curling tendril.
+   // Each ultimate reads at board scale even without ambient effects.
+   if(skill){
+    if(stone){
+     path('M-16 13L2 23L16 12L13 22L2 30L-13 23Z','#ffe5a0',ink,2)
+     line('M-18 -13L-1 -22L16 -13','#fff8c1',4)
+    }else if(briar){
+     move(2,-16,.35*pose,()=>{
+      path('M-10 7Q-4 -12 14 -24L9 -7L19 -9L11 4Z',shade(-24,6,...thorn),ink,2.7)
+      line('M-4 2L8 -14','#fff5ad',3)
+     })
+    }else{
+     const vine='M-15 12Q-6 35 11 25Q29 13 18 0Q12 -6 8 3Q6 9 13 9'
+     line(vine,ink,8);line(vine,'#8cffba',4)
+    }
+   }
    gem(-5,-3,skill?13:9,pal)
    if(skill){
     glow(-5,-3,27,pal[1]+'be')

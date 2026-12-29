@@ -1,7 +1,10 @@
+import {actMine,mineBlast,type MineId} from './mine'
+import {actHealer} from './foam'
+import {rangedImpact,type Flight} from './ranged'
 import {actionFactor,attackFactor,defenseFactor,near,startWave} from './powers'
 import {tickSpirits} from './spirits'
-import {barkReflect,thornReflect,chainLimit,drainHeal,markSeconds,refundPercent,relayMultiplier,remedyHeal,volleySize} from './skills'
-import {actArcher,actBell,actWall,bindArrow,canEvolve,pathsFor,evolutions,type Evolution,type EvolutionId} from './evolution'
+import {reflectRate,thornReflect,fireRadius,frostDuration,chainLimit,drainHeal,markSeconds,refundPercent,relayMultiplier,volleySize} from './skills'
+import {actBell,actEvolution,bindArrow,pathsForUnit,escortHint,evolutionHint,bastionMaxBlocks,evolutions,type Evolution,type EvolutionId,brambleCounter,brambleRoot} from './evolution'
 import {Build,type Choice} from './boons'
 import {ReactionFields,type Reaction} from './reactions'
 import {Terrain} from './terrain'
@@ -11,10 +14,10 @@ import {campaignPattern,pursuitMultiplier,waveFor,type Level} from './levels'
 import {stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'draft'|'pause'|'won'|'lost'
 type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:number;hit:number;action:number}
-export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number}
+export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number;counterPower:number}
 export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;summoner?:number;stage:number;skill:number;child:boolean;hidden:boolean}
-export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom'}
-export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
@@ -114,7 +117,10 @@ export class Battle {
  }
  notify(msg:string){this.message=msg;this.messageTime=2.6}
  fx(kind:Effect['kind'],x:number,y:number,el=0,text?:string,target?:Actor,reaction?:Reaction){
- if(this.effects.length<MAX_EFFECTS)this.effects.push({kind,x,y,el,text,reaction,toX:target?.x,toY:target?.y})
+ if(this.effects.length>=MAX_EFFECTS)return
+ const effect:Effect={kind,x,y,el,text,reaction,toX:target?.x,toY:target?.y}
+ this.effects.push(effect)
+ return effect
  }
  tile(col:number,row:number){
  return this.level.tiles.includes(row*BOARD_COLS+col)?this.level.terrain:0
@@ -130,7 +136,7 @@ export class Battle {
  }
  private addUnit(id:number,col:number,row:number,paid:number,tree=false){
  const {hp,cd,atk}=stats(this.profile,id),x=col+.5,max=tree?1800:hp
- const u:Unit={id,uid:++this.nextId,x,y:row,hp:max,max,cd,atk,casts:0,poison:0,jam:0,timer:guards[id].role==='sun'?cd:.15,hit:0,action:0,paid,tree,shielded:false,cloaked:id===15,wallBlocks:0}
+ const u:Unit={id,uid:++this.nextId,x,y:row,hp:max,max,cd,atk,casts:0,poison:0,jam:0,timer:guards[id].role==='sun'?cd:.15,hit:0,action:0,paid,tree,shielded:false,cloaked:id===15,wallBlocks:0,counterPower:0}
  this.units.push(u)
  if(this.active)this.grantShields(u)
  if(this.profile.equipment[id]===2)this.units.filter(a=>near(a,u)).forEach(a=>this.heal(a,120))
@@ -157,9 +163,10 @@ export class Battle {
  }
  evolve(u:Unit,id:EvolutionId){
   if(!this.playable)return '当前无法进化'
-  if(!u||!this.units.includes(u)||!alive(u)||u.tree||!canEvolve(u.id))return '请选择场上的芽弓手或日铃灵'
+  if(u?.tree)return escortHint
+  if(!this.units.includes(u)||!alive(u))return evolutionHint
   if(u.evolution)return '这位守卫已经进化'
-  if(!pathsFor(u.id).includes(id))return '芽弓手与日铃灵的进化路线不同，请重新选择'
+  if(!pathsForUnit(u).includes(id))return '所选路线不属于这位守卫，请重新选择'
   const path=evolutions[id]
   if(this.energy<path.cost)return '灵露不足，还需 '+Math.ceil(path.cost-this.energy)
   this.energy-=path.cost
@@ -169,6 +176,7 @@ export class Battle {
   return ''
  }
  refund(u:Unit){
+  if(u.tree)return 0
   const paid=u.paid+(u.evolution?evolutions[u.evolution.id].cost:0)
   return Math.floor(paid*(this.phase==='ready'?1:this.combatRefund/100))
  }
@@ -289,12 +297,13 @@ export class Battle {
   if(consumed||fresh||u.evolution)this.fx('ray',u.x,u.y,el,undefined,e)
   return consumed
  }
- shoot(u:Unit,to:Enemy,atk:number,index=0,binding?:Shot['binding']){
-  if(this.shots.length>=MAX_SHOTS)return
+ get canShoot(){return this.shots.length<MAX_SHOTS}
+ shoot(u:Unit,to:Enemy,atk:number,index=0,binding?:Shot['binding'],flight?:Flight){
+  if(!this.canShoot)return
   const speed=6*(1+.6*this.build.stacks.nimble)*(this.level.mod===8?.75:1)
-  this.shots.push({id:u.id,x:u.x+.2-index*.5,y:u.y,from:u,to,speed,atk,binding})
+  this.shots.push({id:u.id,x:u.x+.2-index*.5,y:u.y,from:u,to,speed,atk,binding,flight})
  }
- strike(u:Unit,e:Enemy,damage=u.atk,pierce=false){
+ strike(u:Unit,e:Enemy,damage=u.atk,pierce=false,ignite=0){
  if(!alive(e))return
  const g=guards[u.id],el=g.el,m=monsterFor(e.id),tile=this.tile(Math.floor(u.x),u.y)
  const mul=counters(el,m.el),s=this.build.stacks
@@ -312,26 +321,30 @@ export class Battle {
  if(combo==='relay')damage*=relayMultiplier(s)
  if(s.thunder&&el===4)this.arc(e,damage*.45,el,2)
  if(s.winter&&el===3&&e.slow>0)e.root=Math.max(e.root,1.5)
+ // A core can kill a splitter before the blast. Its new children were
+ // never in this detonation, even when the core killed the main target.
+ const victims=g.role==='mine'?this.enemies.slice():undefined
  if(s.inferno&&e.burn>0){
   for(const a of this.enemies.slice())if(distance(a,e)<=1)this.hurt(a,26,2)
   this.fx('boom',e.x,e.y,2)
  }
  if(s.eclipse&&e.mark>=0)this.hurt(e,damage*.35,4,true)
  if(s.lance&&g.role==='pierce')e.shield=Math.max(0,e.shield-60)
- if(combo==='shock'||g.role==='fire'||g.role==='mine'||g.role==='wind'){
- const area=(combo==='shock'?1.85:1.48)+(g.role==='fire'?.7*s.wildfire:0)
+ if(victims)mineBlast(this,u,e,victims,damage,combo==='shock')
+ else if(combo==='shock'||g.role==='fire'||g.role==='wind'){
+ const area=(g.role==='fire'?fireRadius(s):1.48)+(combo==='shock'?.37:0)+(ignite===6?.7:0)
  for(const a of this.enemies.slice()){
  if(!alive(a)||distance(a,e)>area)continue
  if(combo==='shock')a.shield*=s.shatter?0:.5
- if(g.role==='mine')a.root=Math.max(a.root,2+2*s.spore)
  if(g.role==='wind')a.x=Math.min(9.7,a.x+((monsterFor(a.id).boss?.15:.88)*(1+.45*s.gust)*(u.id===17&&f?.kind==='waterpark'&&f.lane(u.y)?2:1)))
+ if(ignite&&a!==e)a.burn=Math.max(a.burn,ignite)
  if(a!==e)this.hurt(a,damage*(combo==='shock'?.95:.62),el)
  }
  this.fx('boom',e.x,e.y,el)
  }
  if(combo==='relay'||combo==='shock')this.fx('gain',e.x,e.y,el,combo==='relay'?'接力':'震爆')
- if(g.role==='fire')e.burn=3
- if(g.role==='ice'){if(e.slow>0&&u.casts%3===0)e.root=Math.max(e.root,1);e.slow=Math.max(e.slow,2.6+2*s.hoarfrost)}
+ if(g.role==='fire')e.burn=Math.max(e.burn,ignite||3)
+ if(g.role==='ice'){if(e.slow>0&&u.casts%3===0)e.root=Math.max(e.root,1);e.slow=Math.max(e.slow,frostDuration(s))}
  if(g.role==='blade')this.heal(u,drainHeal(s))
  e.mark=el;e.markTime=this.markDuration
  this.hurt(e,damage,el,pierce||g.role==='pierce'||!!s.ruins&&this.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='ruins')
@@ -358,21 +371,21 @@ export class Battle {
  if(this.build.total)aura*=actionFactor(this,u)
  u.timer-=dt*this.terrain.speed(this,u)*(this.level.weather===3?.88:1)*(tile===3?1.32:1)*aura*(u.jam>0?.5:1)
  if(u.timer>0)return
- if(role==='sun')return actBell(this,u)
- if(role==='heal'){
- const target=this.units.filter(a=>distance(u,a)<=2.4&&a.hp<a.max).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
- if(target){this.heal(target,remedyHeal(s));u.timer=u.cd;u.action=.3}
+ const blind=f?.eclipse&&!f.lane(u.y)
+ // Resolve each evolved family before the base role switch. This keeps wall
+ // routes out of the archer fallback and makes future routes fail loudly at
+ // their own dispatch branch.
+ if(u.evolution){
+  if((u.evolution.id==='wind'||u.evolution.id==='moon')&&!this.canShoot)return
+  return actEvolution(this,u,u.evolution,!!blind)
  }
+ if(role==='mine')return actMine(this,u)
+ if(role==='sun')return actBell(this,u)
+ if(role==='heal')return actHealer(this,u,!!blind)
  // Idle shooters usually have no target. Avoid allocating and sorting a
  // full target list on every tick unless the attack hits the entire group.
- const close=role==='blade'||role==='wall'||role==='mine'||role==='aura'
+ const close=role==='blade'||role==='wall'||role==='aura'
  const sweep=role==='blade'||role==='aura'
- const blind=f?.eclipse&&!f.lane(u.y)
- if(u.evolution){
-  if(guards[u.id].role==='wall')return actWall(this,u,u.evolution)
-  if(u.evolution.id!=='thorn'&&this.shots.length>=MAX_SHOTS)return
-  return actArcher(this,u,u.evolution,!!blind)
- }
  let t:Enemy|undefined,targets:Enemy[]|undefined
  for(const e of this.enemies){
   if(!alive(e)||e.hidden||e.x>=9.55||blind&&e.x-u.x>3.5)continue
@@ -384,12 +397,11 @@ export class Battle {
    if(dy||Math.abs(dx)>=.95)continue
   }else if(dx<-.4||dy>(role==='bolt'?1:0))continue
   if(!t||e.x<t.x)t=e
-  if((close&&role!=='mine')||role==='pierce')(targets??=[]).push(e)
+  if(close||role==='pierce')(targets??=[]).push(e)
  }
  if(!t)return
  u.timer=u.cd;u.casts++;u.action=.3
  this.fx('cast',u.x,u.y,el)
- if(role==='mine'){this.strike(u,t);u.hp=0;return}
  if(targets){
  targets.sort((a,b)=>a.x-b.x)
  for(const a of targets){this.strike(u,a);this.fx('ray',u.x,u.y,el,undefined,a)}
@@ -405,11 +417,12 @@ export class Battle {
  this.shoot(u,t,u.atk,i)
  }
  }
- private damageUnit(u:Unit,value:number,attacker?:Enemy){
+ private damageUnit(u:Unit,value:number,attacker?:Enemy,direct=true){
  if(!alive(u))return false
  const s=this.build.stacks
  if(attacker&&s.earth)this.hurt(attacker,attacker.attack*.9,0)
- if(attacker&&u.wallBlocks>0){
+ if(attacker&&direct&&u.wallBlocks>0){
+  if(s.parry)this.hurt(attacker,80,0)
   u.wallBlocks--
   attacker.slow=Math.max(attacker.slow,1.5)
   this.fx('block',u.x,u.y,0,undefined,attacker)
@@ -431,13 +444,25 @@ export class Battle {
  }
  if(this.build.total)value*=defenseFactor(this,u)
  u.hp-=value;if(value>=1)u.hit=.16
+ // Bramble's thorn counter is resolved after damage so a direct hit can
+ // still be answered on the same fixed step. Blocked or shielded hits return
+ // above and never trigger this passive.
+ if(attacker&&direct&&value>0&&u.evolution?.id==='bramble'&&alive(u)&&alive(attacker)){
+  const power=u.counterPower||brambleCounter
+  u.counterPower=0
+  attacker.root=Math.max(attacker.root,brambleRoot)
+  this.hurt(attacker,u.atk*power,0)
+  this.fx('ray',u.x,u.y,0,undefined,attacker)
+ }
  if(u.hp<=0)this.fx('down',u.x,u.y,0)
  return true
  }
  wallBlock(u:Unit,count:number){
-  u.wallBlocks=Math.min(2,u.wallBlocks+Math.max(0,count))
-  if(count>1)for(const ally of this.units)if(ally!==u&&near(ally,u))ally.shielded=true
-  this.fx('block',u.x,u.y,0,`${u.wallBlocks} 层树甲`)
+  if(u.tree||u.evolution?.id!=='bastion'||!alive(u)||!Number.isInteger(count)||count<=0)return
+  const prior=u.wallBlocks
+  u.wallBlocks=Math.min(bastionMaxBlocks,prior+count)
+  if(count>1)for(const ally of this.units)if(ally!==u&&!ally.tree&&alive(ally)&&near(ally,u))ally.shielded=true
+  if(prior!==u.wallBlocks)this.fx('block',u.x,u.y,0,`${u.wallBlocks} 层树甲`)
  }
  private advanceEnemy(e:Enemy,dt:number){
  if(!alive(e))return
@@ -492,11 +517,11 @@ export class Battle {
  const hit=this.damageUnit(target,e.attack,e)
  this.fx('ray',e.x,e.y,m.el,undefined,target)
  if(!hit)return
- if(target.id===2)this.hurt(e,e.attack*barkReflect,0)
- if(this.build.stacks.wall&&guards[target.id].role==='wall'&&!target.tree)this.hurt(e,e.attack*thornReflect,0)
+ if(target.id===2)this.hurt(e,e.attack*reflectRate(target.tree?undefined:this.build.stacks),0)
+ else if(this.build.stacks.wall&&guards[target.id].role==='wall')this.hurt(e,e.attack*thornReflect,0)
  if(f===7||mechanic==='river'&&m.rank===2&&!this.festival?.lane(e.y))target.poison=3
  if(f===14)this.heal(e,e.attack*.65)
- if(f===5)for(const a of this.units)if(a!==target&&near(a,target))this.damageUnit(a,e.attack*.55,e)
+ if(f===5)for(const a of this.units)if(a!==target&&near(a,target))this.damageUnit(a,e.attack*.55,e,false)
  }
  }else e.x-=dt*e.speed*(e.slow>0?.52:1)*(this.dark?1.12:1)*(this.level.weather===3?.88:1)*(f===1&&e.age%4<1?1.65:1)
  if(e.x<=-.05){
@@ -527,7 +552,8 @@ export class Battle {
   if(!alive(s.to)||d<=travel){
   if(alive(s.to)){
    // The shot, not the shooter's current form, owns its impact effect.
-   this.strike(s.from,s.to,s.atk)
+   if(s.flight)rangedImpact(this,s.from,s.to,s.atk,s.flight)
+   else this.strike(s.from,s.to,s.atk)
    if(s.binding)bindArrow(this,s.to,s.atk,s.binding==='bloom')
   }
   this.shots.splice(i,1)

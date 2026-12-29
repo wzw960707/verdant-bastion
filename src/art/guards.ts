@@ -1,5 +1,10 @@
+import {isMine} from '../game/mine'
+import {mushroom} from './mine'
+import {isFoam} from '../game/foam'
+import {foamMantle,foamRelic} from './foam'
 import {drawFestivalActor} from './festival'
 import {painter,outline as ink,wood,lime,gold,violet,jade,ice,flame,type Ink} from './paint'
+import {foxTails,foxCharm,dragonWings,dragonClaw,owlHat} from './ranged'
 import {wallArmor} from './wall'
 import {petals,bells} from './bell'
 import {crest,bowArm} from './archer'
@@ -129,7 +134,8 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  dot(0,1,4,'#5aeec1',ink,2)
  })
  }else if(id===3||id===8){
- move(57,126,wing*.1-pose*.3,()=>{
+ if(form)foxTails(c,form,wing,pose)
+ else move(57,126,wing*.1-pose*.3,()=>{
  path('M7 9C-43 31 -61 -24 -32 -54L-38 -34Q-14 -50 -27 -84Q10 -64 -5 -36L2 -41Q-10 -21 13 -14Z',shade(-82,10,...flame),ink,3.6)
  path('M-20 9Q-45 -5 -30 -28L-25 -18L-14 -41Q-10 -11 1 -12Z',shade(-40,12,'#fffddb','#ffdd43','#ff6e1c'),'')
  })
@@ -143,14 +149,18 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  face(89,77,true)
  gem(89,60,5,gold,'#a04529')
  paw(58,119);paw(113+pose*8,114-pose*11)
- if(id===8)staff(127,52,gold)
+ if(form)foxCharm(c,form,wing,pose,skill)
+ else if(id===8)staff(127,52,gold)
  else{glow(131,110,32,'#ffab1a99');move(130+pose*9,103-pose*10,wing*.1,()=>item(c,'fire'),.43)}
  }else if(id===4||id===6){
+ const foam=id===6&&form&&isFoam(form)?form:undefined
  move(57,120,-.55+wing*.22,()=>{
  path('M14 6Q-9 -5 -18 -51Q-38 -30 -25 12Q-16 0 -7 22Z',shade(-53,20,...pal),ink,3.6)
  line('M-17 -41L-11 4L-25 7','#cfedff',2.2)})
  body()
- for(const i of [-1,1])move(81+34*i,56,0,()=>{
+ if(foam)foamMantle(c,foam,wing,pose)
+ else if(id===4&&form)dragonWings(c,form,wing,pose,skill)
+ else for(const i of [-1,1])move(81+34*i,56,0,()=>{
  if(id===4){
  path('M-2 12L-30 -4L-11 -6L-25 -45L-1 -25L3 -14L19 4Z',shade(-44,9,'#ffffff','#afffff','#5273d7'),ink,3)
  line('M-20 -34L-4 -7L-6 -22','#42c6fe',2)
@@ -158,14 +168,17 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  },-i,1)
  path('M36 83Q26 24 85 36Q125 31 127 76Q148 83 133 100Q108 120 66 109Q40 102 36 83Z',color,ink,3.7)
  path('M48 86Q80 97 101 82Q139 70 136 91Q132 111 94 111Q59 111 48 86',milk,'')
- if(id===4)gem(81,42,12,ice)
- else{glow(84,39,24,'#aafffc');star(84,38,15)}
+ if(id===4&&form)gem(81,42,11,form==='shard'?violet:form==='mist'?ice:jade)
+ else if(id===4)gem(81,42,12,ice)
+ else if(!foam){glow(84,39,24,'#aafffc');star(84,38,15)}
  line('M48 59Q56 42 72 42','#efffff',4)
  eye(74,72,1.13);eye(113,69,.97);line('M99 96Q108 100 118 94',ink,2)
  dot(117,87,2,'#43788d');dot(128,86,1.7,'#43788d')
  for(let i=0;i<3;i++)dot(52+i*6,79+i%2*6,2.2,'#cdfaff')
  paw(62,119);paw(108+pose*9,120)
- if(id===6)staff(130,59)
+ if(foam)foamRelic(c,foam,wing,pose,skill)
+ else if(id===4&&form)dragonClaw(c,form,wing,pose,skill)
+ else if(id===6)staff(130,59)
  }else if(id===5){
  body()
  oval(80,83,48,39,shade(49,118,'#b471d7','#703e97','#322c5e'),ink,3.4)
@@ -175,20 +188,24 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  oval(x,83,15,17,shade(69,99,'#ffe150','#ffac27','#ba592c'),ink,2.4);eye(x+2,82,1.07)
  }
  path('M79 94L94 93L87 104Z','#ffb939',ink,2)
- move(78,54,wing*.045-pose*.16,()=>{
+ if(form)owlHat(c,form,wing,pose,skill)
+ else move(78,54,wing*.045-pose*.16,()=>{
  path('M-46 -8Q-32 -61 15 -45L41 -25L16 -29Q28 -16 35 -4Q74 0 63 11Q45 28 -43 14Q-100 4 -46 -8Z',shade(-50,18,'#deb6fc','#9e5cdb','#59308a','#341f60'),ink,3.7)
  path('M-41 -15Q-15 -4 31 -14L39 0Q13 11 -48 -2Z',shade(-14,4,...gold),ink,2)
  gem(4,-5,11,violet);star(-18,-31,8);star(-37,6,4)
  line('M-51 -2Q-77 4 -44 10M-32 -24Q-21 -40 -4 -40','#efc6ff',3)
  })
- paw(55,120);staff(130,64)
+ paw(55,120);staff(form?121:130,64,form==='arc'?gold:form==='orbit'?ice:violet)
  }else if(id===7){
  body()
  oval(81,90,40,34,milk,ink);face(84,90)
+ if(form&&isMine(form))mushroom(c,form,wing,pose,skill)
+ else{
  path('M23 78C3 46 42 12 78 14Q137 12 142 64Q144 83 110 76Q78 68 60 78Q27 88 23 78Z',shade(14,81,'#ffb848','#ff5e38','#d12839','#8f2542'),ink,4)
  for(const [x,y,r] of [[50,44,15],[86,23,8],[111,52,12],[29,65,5]])oval(x,y,r,r*.82,'#fffad5','#ffdec4',2,-.55)
  move(130,96,pose*.8-.3,()=>{line('M0 -20V39',ink,11);line('M0 -20V39','#bd7130',6);oval(0,-20,21,15,shade(-35,-4,...wood),ink)})
  paw(122,116)
+ }
  }else if(id===9){
  body()
  for(const i of [-1,1])move(77+i*20,63,.55*i+wing*.1,()=>{

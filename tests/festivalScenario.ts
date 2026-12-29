@@ -6,9 +6,9 @@ import {makeLevel} from '../src/game/levels'
 import {fresh,decode,settle} from '../src/game/profile'
 import {pickBoon,castMeteor,targetColumn} from './battleActions'
 
-export function playFestival(i:number){
+export function playFestival(i:number,p=fresh()){
  const event=eventDefinitions[i]
- const p=fresh(),b=new Battle(makeLevel('event',i),p),f=b.festival!
+ const b=new Battle(makeLevel('event',i),p),f=b.festival!
  let masteryTime:number|undefined,masteryWave:number|undefined
  function recordMastery(){
   if(masteryTime===undefined&&f.mastered){

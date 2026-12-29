@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {Battle,MAX_SHOTS,STEP} from '../src/game/battle'
-import {evolutions,pathsFor,ultimateReady,type EvolutionId} from '../src/game/evolution'
+import {canEvolveUnit,evolutions,pathsFor,pathsForUnit,ultimateReady,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {fresh,stats} from '../src/game/profile'
 import {pickBoon} from './battleActions'
@@ -123,7 +123,7 @@ test('invalid evolution commands are side-effect free, including stale and forei
  expect(b.evolve(bow,'moon')).toContain('还需 1')
  expect(b.evolve(bow,'constructor' as EvolutionId)).not.toBe('')
  expect(b.evolve({...bow},'wind')).not.toBe('')
- expect(b.evolve(b.at(0,1)!,'wind')).toContain('芽弓手')
+ expect(b.evolve(b.at(0,1)!,'wind')).toContain('不属于')
  expect(b.evolve(new Battle(campaign[0],fresh()).at(1,0)!,'wind')).not.toBe('')
  expect(snapshot()).toBe(before)
  b.energy=80;b.pause()
@@ -219,4 +219,123 @@ test('wind side arrows advance from finite launch points and actually hit their 
  b.advance(.6)
  expect(b.shots).toHaveLength(0)
  expect(targets.map(e=>e.max-e.hp)).toEqual([u.atk*.85,u.atk*.6,u.atk*.6])
+})
+
+function wallRange(id?:EvolutionId){
+ const b=new Battle({...campaign[1],weather:0,mod:0,goal:0,terrain:0,tiles:[],
+  waves:[[{at:999,row:2,id:0}]]},fresh())
+ b.enemies=[];b.units=[];b.energy=2000
+ expect(b.deploy(2,2,2)).toBe('')
+ const u=b.at(2,2)!
+ b.start()
+ if(id)expect(b.evolve(u,id)).toBe('')
+ const foe=(row=u.y,x=u.x+.55,hp=5000)=>{
+  const e=b.spawn(0,row,x);e.hp=e.max=hp;e.speed=0;e.timer=99
+  return e
+ }
+ const step=()=>b.advance(STEP)
+ return {b,u,foe,step}
+}
+
+test('the escort ancient tree is never an evolution target or recyclable guard',()=>{
+ const b=new Battle({...campaign[1],goal:2,weather:0,mod:0,terrain:0,tiles:[],
+  waves:[[{at:999,row:2,id:0}]]},fresh())
+ const tree=b.units.find(u=>u.tree)!
+ expect(tree.id).toBe(2)
+ expect(canEvolveUnit(tree)).toBe(false)
+ expect(pathsForUnit(tree)).toEqual([])
+ const snapshot=structuredClone([b.energy,b.effects,b.evolved])
+ expect(b.evolve(tree,'bastion')).toContain('古树')
+ expect(b.recycle(2,2)).toContain('古树')
+ expect(b.refund(tree)).toBe(0)
+ expect([b.energy,b.effects,b.evolved]).toEqual(snapshot)
+})
+
+test('wall routes dispatch to melee actions and keep their own local state',()=>{
+ for(const id of ['bastion','bramble','root'] as const){
+  const {b,u,foe,step}=wallRange(id),e=foe()
+  u.timer=0
+  step()
+  expect(e.hp).toBeLessThan(e.max)
+  expect(u.casts).toBe(1)
+  if(id==='bastion')expect(u.wallBlocks).toBe(1)
+  else expect(u.wallBlocks).toBe(0)
+  expect(b.shots).toHaveLength(0)
+ }
+})
+
+test('bastion layers cap at two and each direct hit consumes exactly one layer',()=>{
+ const {b,u,foe,step}=wallRange('bastion'),e=foe()
+ u.evolution!.rounds=3
+ u.timer=0
+ step()
+ expect(u.wallBlocks).toBe(2)
+ expect(e.hp).toBeLessThan(e.max)
+ for(const left of [1,0]){
+  e.timer=0
+  const before=u.hp
+  step()
+  expect(u.wallBlocks).toBe(left)
+  expect(u.hp).toBeGreaterThanOrEqual(before)
+ }
+ e.timer=0
+ const before=u.hp
+ step()
+ expect(u.wallBlocks).toBe(0)
+ expect(u.hp).toBeLessThan(before)
+ b.wallBlock(u,5)
+ expect(u.wallBlocks).toBe(2)
+})
+
+test('bramble takes a direct hit, roots the attacker and counterattacks once',()=>{
+ const {u,foe,step}=wallRange('bramble'),e=foe()
+ u.timer=0
+ step()
+ expect(e.hp).toBeLessThan(e.max)
+ const before=e.hp
+ e.timer=0
+ u.hp=500
+ step()
+ expect(u.hp).toBeLessThan(500+1)
+ expect(e.hp).toBeCloseTo(before-u.atk*.72-e.attack*.35,5)
+ expect(e.root).toBeGreaterThan(.7)
+})
+
+test('root sweeps adjacent lanes and heals itself once per melee round',()=>{
+ const {u,foe,step}=wallRange('root')
+ const own=foe(2,u.x+.7),side=foe(1,u.x+.7)
+ u.evolution!.rounds=3;u.hp=500;u.timer=0
+ step()
+ expect(own.hp).toBeLessThan(own.max)
+ expect(side.hp).toBeLessThan(side.max)
+ expect(u.hp).toBeGreaterThan(590)
+})
+
+test('root ultimate adds the burst heal to nearby allies without reviving anyone',()=>{
+ const {b,u,foe,step}=wallRange('root')
+ expect(b.deploy(0,1,2)).toBe('')
+ const ally=b.at(1,2)!;ally.hp=80
+ const own=foe(2,u.x+.7),side=foe(1,u.x+.7)
+ u.evolution!.rounds=3;u.hp=500;u.timer=0
+ const dead=b.deploy(0,0,2)=== ''?b.at(0,2)!:undefined
+ if(dead)dead.hp=0
+ step()
+ expect(own.hp).toBeLessThan(own.max)
+ expect(side.hp).toBeLessThan(side.max)
+ expect(u.hp).toBeGreaterThan(500+90)
+ expect(ally.hp).toBeGreaterThan(80)
+ if(dead)expect(dead.hp).toBe(0)
+ expect(b.ultimates).toBe(1)
+})
+
+test('wall evolution fee is included once in combat recycling and retains its route count',()=>{
+ const {b,u}=wallRange()
+ const start=b.energy
+ expect(b.evolve(u,'root')).toBe('')
+ const before=b.energy
+ expect(b.recycle(2,2)).toBe('')
+ expect(b.energy-before).toBe(Math.floor((100+evolutions.root.cost)*.6))
+ // Combat reports retain a route that was used before recycling.
+ expect(b.evolutionCounts.get(2)).toBe(1)
+ expect(b.energy-start).toBe(Math.floor((100+evolutions.root.cost)*.6)-evolutions.root.cost)
 })

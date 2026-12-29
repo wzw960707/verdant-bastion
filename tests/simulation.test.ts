@@ -1,21 +1,34 @@
 import {describe,expect,test} from 'vitest'
+import {BOARD_COLS} from '../src/game/content'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {badgeProgress,claim,fresh,grow,harvestXp,rollover,settle,tasks,upgrade} from '../src/game/profile'
-import {pickBoon,castMeteor} from './battleActions'
+import {pickBoon,castMeteor,squadFor} from './battleActions'
 
 const positions:[number,number][]=[
  [0,0],[0,1],[0,2],[0,3],[0,4],[1,2],[1,0],[1,1],[1,3],[1,4],
  [2,2],[2,0],[2,1],[2,3],[2,4]
 ]
 
-function deployNext(b:Battle,columns?:number[],priorityGuard?:number){
+function deployNext(b:Battle,columns?:number[]){
  for(const id of b.profile.team){
   for(const [col,row] of positions){
-   if(columns&&columns[col]!==id&&id!==priorityGuard)continue
+   if(columns&&columns[col]!==id)continue
    if(!b.at(col,row)&&b.deploy(id,col,row)==='')return true
   }
+ }
+ return false
+}
+
+// An expendable trap belongs in the path of a visible enemy. Use the same
+// placement and timing for all three branches, with no future wave lookup.
+function deployMine(b:Battle){
+ for(const e of b.enemies){
+  // Skip near-dead enemies that may fall before the trap can arm.
+  if(e.hidden||e.hp<e.max*.25)continue
+  const col=Math.floor(e.x)-1,dx=e.x-(col+.5)
+  if(col>=0&&col<BOARD_COLS&&dx>=.54&&dx<.95&&b.deploy(7,col,e.y)==='')return true
  }
  return false
 }
@@ -34,17 +47,28 @@ const timings:Controls[]=[
 /** A deliberately conservative player model that only uses the normal UI actions. */
 function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInterval,meteorInterval,columns,evolution}=timings[0]){
  const b=new Battle(level,profile)
+ const guard=evolution===undefined?undefined:evolutions[evolution].guard
+ // The three original columns must stay intact. Add exactly one frontline
+ // guard for a route that isn't part of the usual bow / bell / fox formation.
+ const extra=guard!==undefined&&columns&&!columns.includes(guard)
  let nextDeploy=0,nextMeteor=0
  b.start()
  while(b.active&&b.time<900){
   if(b.time>=nextDeploy){
-   deployNext(b,columns,evolution===undefined?undefined:evolutions[evolution].guard)
+   let deployed=false
+   if(extra&&b.build.total&&b.energy>=260+b.cost(guard)&&!b.evolved&&!b.units.some(u=>u.id===guard&&!u.tree)){
+    if(guard===7)deployed=deployMine(b)
+    else for(const col of [6,5,4,3])if(!b.deploy(guard,col,2)){deployed=true;break}
+   }
+   if(!deployed)deployNext(b,columns)
    nextDeploy=b.time+deployInterval
    // Keep at least 150 dew in reserve for a replacement after the first draft.
-   const guard=evolution===undefined?undefined:evolutions[evolution].guard
-   if(evolution&&!b.evolved&&b.energy>=260&&(b.build.total||guard===2)){
+   if(evolution&&!b.evolved&&b.energy>=260&&b.build.total){
     const unit=b.units.find(u=>u.id===guard&&!u.tree&&u.y===2)??b.units.find(u=>u.id===guard&&!u.tree)
-    if(unit?.id===evolutions[evolution].guard)b.evolve(unit,evolution)
+    if(unit){
+     const error=b.evolve(unit,evolution)
+     if(error)throw Error(level.key+' '+evolution+' '+error)
+    }
    }
   }
   if(b.time>=nextMeteor&&tryMeteor(b))nextMeteor=b.time+meteorInterval
@@ -113,12 +137,17 @@ describe('measured campaign and event balance',()=>{
  })
 
  test.each(evolutionIds)('one %s evolution per stage in the mixed formation',evolution=>{
-  const runs=campaign.map(level=>simulate(level,fresh(),{...timings[0],columns:[0,1,3],evolution}))
+  const guard=evolutions[evolution].guard
+  const runs=campaign.map(level=>simulate(level,squadFor(guard),{...timings[0],columns:[0,1,3],evolution}))
+  expect(runs).toHaveLength(48)
   console.info('evolution campaign',{evolution,ultimates:runs.reduce((n,b)=>n+b.ultimates,0),
    maxSeconds:Math.max(...runs.map(b=>b.time)).toFixed(1),
    averageSeconds:(runs.reduce((sum,b)=>sum+b.time,0)/runs.length).toFixed(1)})
+  expect(runs.some(b=>b.ultimates>0),evolution+' never activated a finisher').toBe(true)
   for(const b of runs){
    expect(b.evolved,b.level.key).toBe(1)
+   if(guard===7)expect(b.ultimates,b.level.key).toBe(1)
+   expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)
    expect(b.time,b.level.key).toBeLessThanOrEqual(180)
