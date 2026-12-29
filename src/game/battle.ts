@@ -1,3 +1,4 @@
+import {passiveMultiplier} from './advancement'
 import {WorldRun} from './worldRun'
 import {BossEncounter,bossForm,enemyTypes,type BossEvent,type BossPartId,type BossField} from './bosses'
 import {squadBonuses} from './loadout'
@@ -39,7 +40,7 @@ export class Battle {
  readonly bonuses:Bonuses
  private readonly guardStats:ReturnType<typeof stats>[]
  private readonly slots:Bonuses[]
- private network=energyNetwork([],{})
+ private network=energyNetwork([],{},0)
  private networkDirty=true
  private readonly networkEnabled:boolean
  readonly challenge?:typeof challengeRules[keyof typeof challengeRules]
@@ -51,7 +52,7 @@ export class Battle {
  effects:Effect[]=[]
  seen=new Set<number>()
  ward=[true,true,true,true,true]
- energy=175; hp=5;time=0;wave=0;kills=0;escaped=0;placed=0;starCD=0
+ energy=175; hp=5;bossKills=0;time=0;wave=0;kills=0;escaped=0;placed=0;starCD=0
  readonly evolutionCounts=new Map<number,number>()
  ultimates=0
  get evolved(){
@@ -137,7 +138,7 @@ export class Battle {
   const total=combineBonuses(slot,local,{[key]:linked})
   return (100+(total[key]??0))/(100+(slot[key]??0))
  }
- dewFactor(id:number){return this.festival?.dewFactor(id)??1}
+ dewFactor(id:number){return (this.festival?.dewFactor(id)??1)*(1+this.guardStats[id].dew/100)}
  // Snapshot the attack stat once for all attacks, evolutions and projectiles.
  // Independent sources such as reactions, fixed damage and healing keep their values.
  guardAttackFactor(id:number){
@@ -372,6 +373,7 @@ export class Battle {
  if(value>=6)this.fx('hit',e.x,e.y,el)
  if(e.hp<=0){
  this.kills++
+ if(m.boss)this.bossKills++
  if(this.world)this.world.kills.set(e.id,(this.world.kills.get(e.id)??0)+1)
  const s=this.build.stacks
  this.energy+=(this.bonuses.killDew??0)+(this.level.weather===5?9:5)+3*s.bounty-4*s.loan+(m.rank===2?42*s.guild:0)
@@ -429,6 +431,7 @@ export class Battle {
  const ignite=impact?.ignite??0,splashLimit=impact?.splashLimit
  const impactCount=this.enemies.length
  const mul=counters(el,m.el),s=this.build.stacks
+ if(!u.tree&&this.guardStats[u.id].passive.unlocked)damage*=passiveMultiplier(this.guardStats[u.id].passive,e,m.rank,distance(u,e))
  damage*=this.siteMultiplier(u,'attack')*mul*(this.level.mod===5&&mul>1?1.5:1)*(tile===4?1.45:1)*attackFactor(this,u,e,tile,mul)*(this.level.weather===1&&el===1?1.4:1)
  const f=this.festival
  if(f?.kind==='moonphase'){
@@ -810,6 +813,6 @@ export class Battle {
  // A large frame must never fast-forward past a player's choice.
  if(!this.active)this.pending=0
  }
- result():Result{return {run:this.run,level:this.level,won:this.phase==='won',wave:this.wave+1,kills:this.kills,placed:this.placed,hp:this.hp,seen:Array.from(this.seen),time:this.time,escaped:this.escaped,mastered:this.festival?.mastered}}
+ result():Result{return {run:this.run,level:this.level,won:this.phase==='won',wave:this.wave+1,kills:this.kills,bossKills:this.bossKills,placed:this.placed,hp:this.hp,seen:Array.from(this.seen),time:this.time,escaped:this.escaped,mastered:this.festival?.mastered}}
 }
 

@@ -1,3 +1,5 @@
+import {partIds,partNames} from '../game/advancement'
+import {bossTarget} from '../art/worldMap'
 import {boons,type Choice} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
@@ -14,8 +16,8 @@ import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {festivalHome,festivalPenalty} from '../game/festival'
 import {festivalIcons} from '../art/festival'
 import {BoardView,landscapeView} from '../art/board'
-import {isChallenge,label,makeLevel,modeNames,pursuitMultiplier} from '../game/levels'
-import {BOARD_COLS,BOARD_ROWS,elements,guards,goods,weathers,goals,monsterFor} from '../game/content'
+import {isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
+import {BOARD_COLS,BOARD_ROWS,elements,guards,goods,weathers,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
 import {battleText,Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
 type Dialog='pause'|'bag'|'exit'|'level'|'weather'|'evolve'|'build'|'pauseBuild'|null
@@ -35,6 +37,7 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
   const health=Math.ceil(actor.hp)+'/'+actor.max
   if('stage' in actor){
    const m=monsterFor(actor.id)
+   if(actor.encounter)return actor.encounter.definition.name+' · '+health+' · 阶段 '+actor.encounter.phase+' · 点击发光部位集火'
    return m.name+' · '+health+'　'+m.desc
   }
   if(b.at(col,row)!==actor)return ''
@@ -322,7 +325,12 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  useEffect(()=>{audio.setEventTheme(l.mode==='event'?l.event:undefined)},[l.mode,l.event])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
- const win=b.phase==='won'
+ const win=b.phase==='won',nextLevel=nextStoryLevel(l)
+ const leader=b.boss,encounter=leader?.encounter
+ const bossWarning=encounter?.warning
+ const worldHint=b.world?.progress(b)
+ const chiefHint=encounter?(bossWarning?bossWarning.skill.name+' · '+Math.max(0,bossWarning.endsAt-encounter.time).toFixed(1)+' 秒 · '+bossWarning.skill.hint:
+  encounter.definition.name+' · 阶段 '+encounter.phase+' · '+(encounter.parts.find(part=>part.id===leader?.focus)?.name??'点选部位集火')):''
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const {theme,warning,impact}=b.disaster
  const remaining=warning?Math.ceil(warning.at-b.waveTime-1e-9):0
@@ -356,14 +364,16 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const contextHint=screenCell?`${action} · 第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
  targetHint?targetHint:sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 '+b.combatRefund+'%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
  site?action+' · '+site:info>=0?guards[info].name+' · '+b.skillText(info):
+ chiefHint?chiefHint:
  disasterHint?disasterHint:
  festival?(challenge&&!ready?status+'　'+challenge:status):b.messageTime>0?b.message:
+ worldHint?worldHint:
  reaction?reaction.name+' · '+reaction.description:
  b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
  ready&&b.challenge?modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制':
  ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备圣物，善用局内进化与赐福':
- ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+goals[l.goal]+' · 点天气查看地形'):''
- const showTheme=ready&&sel===null&&info===-1&&!success
+ ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+levelObjective(l,portrait)+' · 点天气查看地形'):''
+ const showTheme=ready&&!encounter&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
@@ -375,7 +385,15 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
      event so the same tap cannot also select a newly mounted branch. */}
  <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label={portrait?'战场 · 九行五列，敌人从上方进攻，树心在下方':'战场 · 五行九列'} aria-describedby={hint||detail?'fieldTip':undefined}
  onPointerMove={e=>{hover.current=point(e)}} onPointerLeave={()=>hover.current=null}
- onClick={e=>{if(e.button===0&&!dragging.current)place(point(e))}}
+ onClick={e=>{
+  if(e.button!==0||dragging.current)return
+  if(leader?.encounter&&selected.current===null){
+   const r=e.currentTarget.getBoundingClientRect()
+   const part=bossTarget(leader,view,(e.clientX-r.left)*view.width/r.width,(e.clientY-r.top)*view.height/r.height)
+   if(part&&b.focusPart(part.id)){inform(undefined);redraw(n=>n+1);return}
+  }
+  place(point(e))
+ }}
  onContextMenu={e=>{e.preventDefault();select(null)}}/>
  {cursorPoint&&<span className="aimCursor" aria-hidden="true" style={{
   left:cursorPoint.x/view.width*100+'%',top:cursorPoint.y/view.height*100+'%',
@@ -389,7 +407,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  <div className="battleTop">
  <button className="round homeButton" aria-label="返回家园" title="返回家园" onClick={leave}><House fill="#fff0bf" strokeWidth={2.2}/></button>
- <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.name}<Info size={21}/></div>
+ <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.mode==='rush'?'十二王座':l.name}<Info size={21}/></div>
  <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=b.hp?'spent':''}/>)}</div></button>
  <button className={'wave hud'+(warning?' danger':'')} onClick={()=>modal('level')}>
  <div className="waveText" aria-live="polite" aria-atomic="true">{warning?
@@ -408,7 +426,13 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {(portrait||hint||detail)&&<div className="fieldReadout">
   {portrait&&weatherButton}
   <div id="fieldTip" className="fieldMessages" aria-live={cursor||detail?'polite':'off'}>
-  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
+  {encounter&&!detail&&sel===null&&<div className="partTargets" role="group" aria-label="首领部位">
+  {encounter.parts.map(part=><button key={part.id} aria-pressed={leader?.focus===part.id} disabled={!part.hp}
+   className={bossWarning?.partId===part.id?'charging':''}
+   onClick={()=>{b.focusPart(part.id);redraw(n=>n+1)}}>
+   {part.name}<span>{part.hp?Math.ceil(part.hp/part.max*100)+'%':'已破'}</span></button>)}
+ </div>}
+ {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
   {detail&&<div className="toast" role="status">{battleText(detail,portrait)}</div>}
   </div>
   {portrait&&guideButton}
@@ -424,7 +448,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  return <button key={id} className={'gcard '+(event?.guard===id?'homeGuard ':'')+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
  onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0)choose(id,true)}} aria-pressed={sel===id}
  onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={battleText(b.skillText(id),portrait)}>
- <Portrait id={id} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
+ <Portrait id={id} profile={b.profile} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
  {g.name.length<4?<b>{tag}{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}>{tag}<span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>
  })}
  </div>
@@ -480,13 +504,19 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <div className="prizes">{reward.first&&<strong>首次通关</strong>}<Icon name="coin"/>+{reward.coins}<Icon name="crystal"/>+{reward.gems}
  {reward.xp>0&&<><Icon name="book"/>+{reward.xp} 赛季经验</>}
  {reward.badgeXp>0&&!reward.xp&&<><Icon name="star"/>+{reward.badgeXp} 徽章经验</>}</div>
+ {(reward.prismStones>0||partIds.some(id=>reward.parts[id]))&&<div className="materialDrops">
+  {reward.prismStones>0&&<strong>彩石 +{reward.prismStones}</strong>}
+  {partIds.map(id=>reward.parts[id]>0&&<span key={id}>{partNames[id]} +{reward.parts[id]}</span>)}
+ </div>}
+ {reward.newAchievements.length>0&&<p>解锁成就 · {reward.newAchievements.join('、')}</p>}
+ {reward.guildTasks.length>0&&<p>公会任务可领取 · {reward.guildTasks.join('、')}</p>}
  {reward.xp>0&&reward.badgeXp>0&&<p>通行证已满级 · 另获 {reward.badgeXp} 徽章经验</p>}
  {reward.newBadges.length>0&&<p><strong>收藏年轮徽章 · {reward.newBadges.join('、')}</strong></p>}
  {event&&win&&<p className="festivalReward"><Icon name={festivalIcons[event.id].currency} size={34}/><strong>{event.currency} +{reward.tokens}</strong>{reward.mastery&&'（含技艺奖励 +'+masteryBonus+'）'}{reward.first&&<><Icon name={festivalIcons[event.id].badge} size={34}/>{event.badge} · {event.items[0]}</>}{reward.unlocked&&'　解锁 '+guards[event.guard].name}</p>}
- {win&&l.mode==='story'&&l.index===47&&<p>树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
+ {win&&l.mode==='story'&&!nextLevel&&<p>树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
  <div className="row center"><button className="btn" onClick={home}><House/>返回家园</button>
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
- {win&&l.mode==='story'&&l.index<47&&<button className="gold" onClick={()=>play(makeLevel('story',l.index+1))}>下一关<ChevronRight/></button>}</div></div>
+ {win&&l.mode==='story'&&nextLevel&&<button className="gold" onClick={()=>play(nextLevel)}>下一关<ChevronRight/></button>}</div></div>
  </Pop>}
  </div>
 }

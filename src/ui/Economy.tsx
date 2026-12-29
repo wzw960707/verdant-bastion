@@ -1,3 +1,4 @@
+import {teamHue} from '../game/skins'
 import {relicPrice,relics as designs} from '../game/relics'
 import {squadBonuses} from '../game/loadout'
 import {useEffect,useRef,useState} from 'react'
@@ -131,11 +132,11 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  <div className="row between"><div className="tabs">{['补给道具','圣物','守卫外观'].map((t,i)=><button key={i} className={tab===i?'active':''} onClick={()=>choose(i)}>{t}</button>)}</div>
  <button className="btn" onClick={()=>go(shop?'bag':'shop')}><Icon name={shop?'bag':'chest'}/>{shop?'查看背包':'前往商店'}</button></div>
  {tab===1&&<button className="btn" onClick={()=>go('relics')}><Icon name="book"/>全部遗物与套装</button>}
- <p>{tab===2?'外观改变场上守卫配色，不影响战斗属性。':shop?'使用战斗与任务获得的金币购买物品。':tab===1?'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':'在战斗中点击灵露图标使用补给，月华肥可用于温室。'}</p>
+ <p>{tab===2?'全队配色仅对未穿戴专属皮肤的守卫生效。':shop?'使用战斗与任务获得的金币购买物品。':tab===1?'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':'在战斗中点击灵露图标使用补给，月华肥可用于温室。'}</p>
  <div className={'wares '+(tab===0?'supplies':'')}>
  {tab===2?skinNames.map((name,i)=>{
  const owned=i===0||p.skins.includes(i),inUse=p.skin===i
- return <div className="ware" key={name}><div style={{filter:'hue-rotate('+[0,-38,94,206][i]+'deg)'}}><Portrait id={0} size={191}/></div>
+ return <div className="ware" key={name}><div style={{filter:'hue-rotate('+teamHue[i]+'deg)'}}><Portrait id={0} size={191}/></div>
  <h3>{name}</h3><p>{owned?'已拥有':'未解锁'}</p>
  <button className="gold" disabled={inUse||!owned&&p.gems<35} onClick={()=>update(s=>{if(!owned)return buy(s,'skin',i);s.skin=i},'已应用 '+name)}>{inUse?'使用中':owned?'使用':<><Icon name="crystal"/>35 兑换</>}</button></div>
  }):items.map((it,i)=>{
@@ -174,7 +175,7 @@ export function EventCenter({p,play,update}:Actions){
    <p>{event.story}</p>
    <ThemeInfo level={level}/>
    <div className="eventMechanic"><Icon name={festivalIcons[event.id].action} size={48}/><div><b>{event.mechanicName}</b><p>{event.mechanicDesc}</p></div></div>
-   <div className="eventMechanic festivalAdvice"><Portrait id={event.guard} size={76}/><div>
+   <div className="eventMechanic festivalAdvice"><Portrait profile={p} id={event.guard} size={76}/><div>
     <b>{guards[event.guard].name} · {p.team.includes(event.guard)?'已出战':p.levels[event.guard]?'可在守卫殿堂编队':'首通解锁'}</b>
     <p>{festivalAdvice(event)}</p>
    </div></div>

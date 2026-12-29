@@ -1782,3 +1782,158 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   .evolution .draftFooter button { margin-left:auto }
   .draftLead span { min-width:0 }
 }
+
+/* Guard advancement uses the same panel and tap targets as skills and talents. */
+.heroInfo .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:4px}
+.heroInfo .tabs button{padding-inline:2px;min-width:0}
+.heroInfo .heroHead strong{flex-wrap:wrap;align-items:center}
+.advancement{display:grid;gap:.51em;color:#e7f4de;font-size:18px;line-height:1.35}
+.rankHeader,.rankAction,.rankChanges,.materialDrops{display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+.rankHeader,.rankAction{justify-content:space-between}
+.rankHeader>span:last-child,.advancement>small{font-size:.9em;color:#c6decf}
+.rankMarks{display:flex;gap:.38em;padding:.12em .32em}
+.rankMarks i{width:.66em;aspect-ratio:1;transform:rotate(45deg);border:1px solid #9fb8a0;border-radius:.12em;background:#112f2d}
+.rankMarks i.lit{background:linear-gradient(125deg,#fff3a7,#ed9c32);border-color:#fff4be;box-shadow:0 0 8px #ffc3587d}
+.rankMaterials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.36em}
+.rankMaterials>span{min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.18em .35em;padding:.42em .18em;border-radius:.72em;border:1px solid #98d48269;background:linear-gradient(152deg,#215145,#0c2f2f)}
+.rankMaterials svg,.rankMaterials .icon{width:1.15em;height:1.15em;color:#93f5b5}
+.rankMaterials>span:nth-child(2) svg{color:#e2abff}
+.rankMaterials b{width:100%;color:#c0fcaa;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rankMaterials .short{border-color:#f8a0747a}
+.rankMaterials .short b{color:#ffb497}
+.rankChanges{font-size:.93em;justify-content:space-between;color:#cff9d4}
+.rankChanges span{white-space:nowrap}
+.rankPassive{padding:.4em .62em;border-radius:.45em;background:#0d2e3199;border-left:3px solid #9dd7cd}
+.rankAction .gold{font-size:1.07em;padding:.38em .9em;min-height:2.5em}
+.rankAction small{font-size:.98em;color:#ffdfa6}
+.materialDrops{justify-content:center;font-size:.9em;margin:.35em auto}
+.materialDrops span,.materialDrops strong{padding:.18em .6em;border-radius:.65em;background:#092f2bb8;color:#bcf5cc}
+.materialDrops strong{color:#edc6ff}
+
+/* The four expansion destinations occupy the right bank of the haven. */
+.outposts{position:absolute;right:72px;top:210px;width:290px;display:grid;gap:20px}
+.outposts button,.atlasClassic{border:2px solid #dfbd76;border-radius:25px;background:linear-gradient(115deg,#28604efa,#0a3430ed);box-shadow:inset 0 2px #ffffff28,inset 0 -4px #061b1e66,0 5px 10px #06201e47}
+.outposts button{min-height:92px;font-size:26px;gap:18px;color:#ffedb8;justify-content:flex-start;padding:8px 0 8px 20px}
+.outposts button:first-child{background:linear-gradient(118deg,#2a776d,#146463,#203350);border-color:#8fefcb;color:#fdffdf}
+.outposts small{display:block;color:#bdf4d6;font-size:16px}
+.outposts i{position:absolute;top:6px;right:9px;width:15px;aspect-ratio:1;border-radius:50%;background:#ef6a46;border:2px solid #ffe2a3}
+.page>.worldAtlas{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);min-height:0}
+.worldAtlas>section.panel{padding:24px;min-width:0;min-height:0;gap:14px;overflow:auto;scrollbar-width:thin;scrollbar-color:#dab771 #193e38}
+.worldAtlas>section>*{flex-shrink:0}
+.atlasTitle,.atlasTitle h2,.atlasRoute,.atlasRoute span,.atlasFacts{display:flex;align-items:center;gap:.4em}
+.atlasTitle,.atlasRoute{justify-content:space-between;flex-wrap:wrap}
+.atlasTitle h2,.atlasDetails h2{font-size:1.3em}
+.atlasTitle h2{color:var(--region)}
+.atlasTitle strong,.atlasRoute,.atlasFacts,.atlasClassic{font-size:.88em}
+.atlasClassic{padding:.3em .68em;min-height:40px;gap:2px;border-radius:.7em}
+.atlasRegions,.specialNodes,.routeNodes,.thrones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.atlasRegions button,.routeNode,.specialNodes button,.thrones>div{border:1.5px solid #aed4805e;border-radius:.78em;background:radial-gradient(ellipse at 42% 15%,#36674e,#143a35 85%);box-shadow:inset 0 -3px #0b302993;min-width:0;color:#e3eed9}
+.atlasRegions button,.specialNodes button{padding:.32em;gap:.32em;font-size:.9em}
+.atlasRegions span,.specialNodes span{display:grid;text-align:left;line-height:1.27}
+.atlasRegions small,.specialNodes small,.thrones small{font-size:.8em;color:#c4dccc}
+.worldAtlas :is(.atlasRegions,.routeNodes,.specialNodes) [aria-pressed=true]{background:linear-gradient(136deg,color-mix(in srgb,var(--region) 30%,#214c3f),#173a33);border-color:var(--region);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--region) 45%,transparent),0 0 10px #a3ea7530;color:#fff6bf}
+.atlasModes.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,.84fr)) repeat(2,minmax(0,1.3fr));gap:4px;flex-shrink:0}
+.atlasModes.tabs button{padding-inline:0;min-width:0}
+.atlasRoute .round{width:2.15em;height:2.15em}
+.atlasRoute svg,.atlasClassic svg,.nodeMeta svg{width:1.1em;height:1.1em}
+.routeNodes{flex:1 0 auto;grid-auto-rows:minmax(108px,1fr)}
+.routeNode{position:relative;display:grid;grid-template-columns:35% 1fr;grid-template-rows:auto auto;gap:.1em;font-size:.88em;padding:1.32em .26em .42em;justify-items:center;line-height:1.2}
+.routeNode>.icon,.routeNode>.portrait{grid-column:1;grid-row:1/3;max-width:100%;height:auto;aspect-ratio:1}
+.routeNode .nodeName{white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+.routeNumber,.routeNode small{position:absolute;top:.24em;font-size:.78em;line-height:1.25;letter-spacing:.6px}
+.routeNumber{left:.58em;color:#d5ecce}
+.routeNode small{right:.55em;color:#ffca78}
+.routeNode.boss{background:radial-gradient(ellipse at 20% 35%,#733d50,#2e2636 95%);border-color:#e69e71}
+.nodeMeta{display:flex;color:#e6d7a2;font-size:.86em;min-height:1em}
+.specialNodes{grid-template-columns:repeat(2,minmax(0,1fr));flex:1}
+.specialNodes button{min-height:80px;gap:.8em}
+.thrones{grid-template-columns:repeat(4,minmax(0,1fr));flex:1}
+.thrones>div{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.2em;text-align:center}
+.thrones small{color:#ffe4ae}
+.atlasDetails{align-items:stretch}
+.atlasDetails h2,.atlasFacts{text-align:center}
+.atlasFacts{justify-content:center;flex-wrap:wrap}
+.atlasDetails .lvlInfo{flex:1 1 auto;overflow:auto;min-height:0;scrollbar-width:thin}
+.atlasDetails .lvlInfo p{font-size:.86em;line-height:1.44}
+.atlasDetails>.gold{width:100%}
+.worldAtlas .mapQuick{display:none}
+
+.partTargets{display:flex;align-items:stretch;pointer-events:auto;gap:5px;flex-shrink:0}
+.partTargets button{font-size:17px;min-height:42px;padding:3px 12px;gap:6px;color:#fff4cd;border:1.5px solid #efca84;border-radius:12px;background:#203533f5}
+.partTargets button span{color:var(--mint);font-size:.84em}
+.partTargets button.charging{background:#8f302f;border-color:#ffbb6b}
+.partTargets button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd957;border-color:#ffe882}
+.partTargets button:disabled{opacity:.75}
+@media (max-width:1099px),(max-height:649px),(orientation:portrait){
+ .advancement{font-size:var(--body-size);gap:.63em}
+ .rankAction .gold{min-height:40px}
+ .heroInfo .tabs{gap:2px}
+ .homeView{grid-template-rows:auto auto minmax(min-content,1fr) auto auto;row-gap:clamp(10px,2dvh,21px)}
+ .outposts{position:relative;inset:auto;display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .outposts button{flex-direction:column;justify-content:center;min-height:57px;font-size:12px;border-radius:13px;border-width:1.5px;padding:4px 1px;gap:3px}
+ .outposts button .icon{--art:28px}
+ .outposts small{display:none}
+ .outposts i{width:10px;top:4px;right:6px;border-width:1px}
+ .page>.worldAtlas{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+ .worldAtlas>section.panel{gap:9px;padding:11px;overflow:visible}
+ .worldAtlas .atlasDetails .lvlInfo{overflow:visible}
+ .worldAtlas .mapQuick{display:flex;width:100%}
+ .atlasTitle,.atlasRoute,.atlasFacts,.atlasClassic,.atlasRegions button,.routeNode,.specialNodes button{font-size:var(--body-size)}
+ .atlasTitle h2,.atlasDetails h2{font-size:var(--heading-size)}
+ .atlasTitle strong,.atlasRoute,.atlasClassic{font-size:var(--caption-size)}
+ .atlasClassic{min-height:36px;padding:.22em .4em}
+ .atlasTitle .icon,.atlasRoute .icon,.atlasFacts .icon{--art:19px}
+ .atlasRoute .round{width:36px;height:36px}
+ .atlasRegions,.routeNodes,.specialNodes,.thrones{gap:5px}
+ .atlasRegions .icon{--art:clamp(23px,7cqi,37px)}
+ .atlasRegions button{font-size:var(--caption-size);min-height:47px;gap:4px;padding:3px 1px}
+ .atlasModes.tabs{gap:1px;padding:3px}
+ .atlasModes.tabs button{font-size:var(--caption-size);letter-spacing:0;border-width:1px}
+ .routeNodes{grid-auto-rows:minmax(69px,1fr)}
+ .routeNode{font-size:var(--caption-size);grid-template-columns:1fr;grid-template-rows:auto 1fr auto;padding:1.2em .16em .22em;gap:2px}
+ .routeNode>.icon,.routeNode>.portrait{--art:30px;grid-column:1;grid-row:auto}
+ .nodeMeta .icon{--art:13px}
+ .thrones .portrait{--art:clamp(45px,14cqi,70px)}
+ .specialNodes button{font-size:var(--caption-size);min-height:60px;gap:3px}
+ .specialNodes .icon{--art:32px}
+ .specialNodes button svg{width:15px}
+ .atlasDetails .lvlInfo p{font-size:var(--body-size)}
+ .partTargets{gap:3px}
+ .partTargets button{min-height:36px;font-size:12px;gap:2px;border-radius:9px;padding:2px 5px}
+ .partTargets button span{font-size:11px}
+ .portraitBattle .fieldMessages:has(.partTargets){flex-direction:column;justify-content:flex-start;align-items:stretch;gap:3px}
+ .portraitBattle .partTargets button{flex:1;flex-direction:column;padding:1px}
+ .portraitBattle:has(.partTargets){--tip-height:75px}
+ .portraitBattle .fieldMessages:has(.partTargets) .fieldTip{width:100%;font-size:11px;justify-content:center}
+}
+@media (orientation:landscape) and (min-width:600px) and ((max-width:1099px) or (max-height:649px)){
+ .homeView{grid-template-columns:minmax(0,1.13fr) minmax(0,1fr) minmax(100px,.5fr);grid-template-rows:auto minmax(min-content,1fr) auto;gap:10px}
+ .outposts{grid-template-columns:minmax(0,1fr);align-self:center;gap:6px}
+ .outposts button{flex-direction:row;min-height:40px;gap:4px}
+ .outposts button .icon{--art:24px}
+ .homeView .welcome .gold{font-size:clamp(15px,2.6vw,21px);padding-inline:5px;gap:5px}
+ .homeView .welcome p{padding-inline:4px;font-size:12px}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:620px){
+ .page>.worldAtlas{grid-template-columns:minmax(0,1.09fr) minmax(0,1fr)}
+ .worldAtlas>section.panel{overflow-y:auto;padding:8px}
+ .atlasDetails .lvlInfo{flex:none}
+ .worldAtlas .mapQuick{display:none}
+ .worldAtlas .atlasDetails h2{order:-2}
+ .worldAtlas .atlasDetails>.gold{order:-1}
+ .page-relics .rc-frame{padding:6px;gap:5px}
+ .page-relics .rc-head{padding-bottom:5px}
+ .page-relics .rc-browser{overflow:auto}
+ .page-relics .rc-list{flex-shrink:0;overflow:visible}
+}
+@media(max-width:359px){
+ .outposts button{font-size:11px}
+ .rankHeader,.rankMaterials,.rankChanges{font-size:12px}
+}
+
+@media (orientation:portrait) and (max-height:625px) {
+ .homeView{row-gap:8px;padding-block:calc(7px + var(--safe-top)) calc(7px + var(--safe-bottom))}
+ .homeView .modeLink{min-height:44px;padding-block:3px}
+ .homeView .party .portrait{--art:60px}
+ .homeView .party .portrait:nth-child(2){--art:78px}
+}

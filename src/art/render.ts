@@ -1,3 +1,4 @@
+import {teamHue} from '../game/skins'
 import {drawBoss,drawBossWarning} from './bosses'
 import {bossFrame,worldGround,worldMarkers} from './worldMap'
 import {drawSlash,type Slash} from './blade'
@@ -331,7 +332,7 @@ export class Renderer{
   const {id,start,x,y,tx,ty}=this.detonations[i],progress=(t-start)/.48
   if(progress>=1){this.detonations.splice(i,1);continue}
   const frame=progress<.24?4:progress<.65?7:8
-  drawDetonation(c,id,sprite(7,false,frame,false,id),evolutions[id].color,x,y,tx,ty,progress)
+  drawDetonation(c,id,sprite(7,false,frame,false,id,0,b.profile.guardSkins.equipped[7]),evolutions[id].color,x,y,tx,ty,progress)
  }
  const actors=[...b.units.filter(u=>!b.swallowed(u)),...b.enemies]
  // A new defender can share the exact centre of a cell with an enemy.
@@ -382,12 +383,13 @@ export class Renderer{
  oval(x,base-4,size*.31,9,'#21442658')
  c.save()
  if(enemy&&a.hidden)c.globalAlpha=.35
- if(!enemy&&b.profile.skin)c.filter='hue-rotate('+[0,-38,94,206][b.profile.skin]+'deg)'
+ const skin=enemy||a.tree?null:b.profile.guardSkins.equipped[a.id]
+ if(!enemy&&!skin&&b.profile.skin)c.filter='hue-rotate('+teamHue[b.profile.skin]+'deg)'
  const lift=rise>.68?-4:Math.sin(rise/.68*Math.PI)*12
  const recoil=festival&&rich&&a.hit>.015?(enemy?-1:1)*Math.min(1,a.hit/(enemy?.12:.16))*7:form&&a.hit>.015?5:0
  const thrust=(action?(enemy?-5:4):0)-recoil
  move(x+(portrait?0:thrust),y-lift-(portrait?thrust:0),(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015)-recoil*.015,()=>{
- c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id,stage),-size*.5,-size*.906,size,size)
+ c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id,stage,skin),-size*.5,-size*.906,size,size)
  },1+(action?.036:0),1+sway*.019-(rise>.68?.09:0))
  c.restore()
  if(enemy){
@@ -450,7 +452,7 @@ export class Renderer{
  if(preview&&hover&&typeof select==='number'){
   const center=view.point(hover.col+.5,hover.row)
   c.globalAlpha=.7
-  c.drawImage(sprite(select),center.x-62,center.y-69,124,124)
+  c.drawImage(sprite(select,false,0,false,undefined,0,b.profile.guardSkins.equipped[select]),center.x-62,center.y-69,124,124)
   c.globalAlpha=1
  }
  for(const s of b.shots){

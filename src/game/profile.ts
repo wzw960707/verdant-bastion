@@ -1,3 +1,5 @@
+import {advancementEffects,emptyParts,grantAdvancementDrops,MAX_ADVANCEMENT,readParts} from './advancement'
+import {createGuardSkins,unlockGuardSkins,validGuardSkins} from './skins'
 import {allMonsters,clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
 import {calendar,isChallenge,worldRecordKeys,type Level} from './levels'
 import {mainLevels} from './worlds'
@@ -8,7 +10,7 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=3
+export const SAVE_VERSION=4
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
@@ -32,10 +34,12 @@ const eventItems=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,[0,0,0]]))
 const eventProgress=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 export interface Plant{crop:number;time:number}
 export function fresh(){
- return {v:SAVE_VERSION,baseLevels:createBaseLevels(),relicState:createRelicState(),
+ const levels=guards.map((_,i):number=>i<6?1:0)
+ return {guardSkins:createGuardSkins(levels),v:SAVE_VERSION,baseLevels:createBaseLevels(),relicState:createRelicState(),
  worldStars:Array<number>(mainLevels.length).fill(0),unlockedAchievements:[] as string[],
+ prismStones:0,parts:emptyParts(),advancementRanks:guards.map(()=>0),
  coins:420,gems:35,team:[0,1,2,3,4,5],
- levels:guards.map((_,i):number=>i<6?1:0),talents:guards.map(()=>0),equipment:guards.map(()=>-1),
+ levels,talents:guards.map(()=>0),equipment:guards.map(()=>-1),
  bag:[2,1,2],relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
  seen:[] as number[],skins:[] as number[],skin:0,claims:[] as string[],cleared:[] as string[],
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
@@ -79,7 +83,7 @@ export function rollover(p:Profile,date=new Date()){
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||![1,2,3,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
  // v1 and early v2 saves predate the eight festival guards. Only extend
@@ -92,7 +96,10 @@ export function decode(raw:string){
    x[key]=x[key].concat(p[key].slice(legacySize))
   }
  }
- const optionalFields=new Set(['baseLevels','relicState','worldStars','unlockedAchievements','eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])
+ const optionalFields=new Set(['guardSkins','baseLevels','relicState','worldStars','unlockedAchievements','eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])
+ // v1–v3 have no advancement inventory. A missing v4 field signals
+ // truncation and must not silently erase already earned materials.
+ if(x.v<4)for(const key of ['parts','prismStones','advancementRanks'])optionalFields.add(key)
  for(const key of Object.keys(p) as (keyof Profile)[]){
  if(x[key]===undefined&&(x.v===1||optionalFields.has(key)))continue
  const value=x[key], def=p[key]
@@ -106,8 +113,10 @@ export function decode(raw:string){
  const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
  if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
  if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
- const arrays:[number[],number,number?][]=[[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
+ const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
+ p.parts=readParts(p.parts)
+ if(p.advancementRanks.some((rank,id)=>rank>0&&!p.levels[id]))invalid()
  p.baseLevels=readBaseLevels(p.baseLevels)
  // v1/v2 already deducted equipped copies from the bag. Import exactly once.
  setRelicState(p,x.v<3||x.relicState===undefined?createRelicState(p):readRelicState(x.relicState))
@@ -139,6 +148,13 @@ export function decode(raw:string){
   }
   if(!validInt(p.eventEarned[e.id]))invalid()
   p.eventEarned[e.id]=Math.max(p.eventEarned[e.id],p.eventTokens[e.id])
+ }
+ // Older profiles only have the team-wide skin. Grant level rewards after
+ // reconciling festival recruits, and never infer ownership of a paid skin.
+ if(x.guardSkins===undefined)p.guardSkins=createGuardSkins(p.levels)
+ else{
+  if(!validGuardSkins(p))invalid()
+  guards.forEach((_,id)=>unlockGuardSkins(p,id))
  }
  const s=p.settings
  if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
@@ -179,7 +195,7 @@ export function openProfile(storage?:Storage){
  return {...load(storage),write(p:Profile){snapshot=save(p,storage,snapshot)}}
 }
 
-export type Result={run:string;level:Level;won:boolean;wave:number;kills:number;placed:number;hp:number;seen:number[];time:number;escaped:number;mastered?:boolean}
+export type Result={run:string;level:Level;won:boolean;wave:number;kills:number;placed:number;hp:number;seen:number[];time:number;escaped:number;bossKills?:number;mastered?:boolean}
 export const masteryBonus=20
 function earnTokens(p:Profile,id:EventId,amount:number){
  p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
@@ -223,9 +239,10 @@ export function settle(p:Profile,r:Result){
    earnTokens(p,eventReward.id,tokens)
    p.eventItems[eventReward.id][0]+=first?1:0
    if(first&&!p.eventBadges.includes(eventReward.badge))p.eventBadges.push(eventReward.badge)
-   if(first&&!p.eventGuards.includes(eventReward.guard)){unlocked=true;p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard])}
+   if(first&&!p.eventGuards.includes(eventReward.guard)){unlocked=true;p.eventGuards.push(eventReward.guard);p.levels[eventReward.guard]=Math.max(1,p.levels[eventReward.guard]);unlockGuardSkins(p,eventReward.guard)}
  }
  p.wins+=+won;p.kills+=kills;p.placed+=r.placed;p.coins+=coins;p.gems+=gems
+ const materials=grantAdvancementDrops(p,r)
  const experience=addSeasonXp(p,xp)
  p.seen=[...new Set([...p.seen,...r.seen])];p.tutorial=false
  for(const period of [p.daily,p.weekly]){period[0]+=kills;period[1]+=+won;period[2]+=r.placed}
@@ -234,7 +251,7 @@ export function settle(p:Profile,r:Result){
  const after=guildState(p)
  const guildTasks=after.tasks.filter((t,i)=>t.ready&&!before.tasks[i].ready).map(t=>t.name)
  const newAchievements=syncAchievements(p,after)
- return {coins,gems,...experience,guildTasks,newAchievements,stars,score,first,tokens,unlocked,mastery,event:eventReward?.id}
+ return {coins,gems,...materials,...experience,guildTasks,newAchievements,stars,score,first,tokens,unlocked,mastery,event:eventReward?.id}
 }
 export type Reward=NonNullable<ReturnType<typeof settle>>
 export type EventTask={id:string;event:EventId;name:string;value:number;need:number;tokens:number;item:number}
@@ -303,7 +320,7 @@ export function upgradeCost(lv:number){return lv===0?300:70*lv}
 export function upgrade(p:Profile,g:number){
  const lv=p.levels[g],cost=upgradeCost(lv)
  if(!validInt(lv,9)||!lv&&guards[g].event||p.coins<cost)return false
- p.coins-=cost;p.levels[g]++;return true
+ p.coins-=cost;p.levels[g]++;unlockGuardSkins(p,g);return true
 }
 export function cropSeconds(p:Profile,index:number){
  return growthTime(crops[index].time,squadBonuses(p).team)
@@ -331,13 +348,15 @@ export function guardBonuses(p:Profile,i:number,squad=squadBonuses(p)):Bonuses{
  const item=legacy??(worn?relicById(worn):undefined)
  return item?.scope==='wearer'?combineBonuses(squad.team,item.effects):squad.team
 }
-export function stats(p:Profile,i:number,bonuses=guardBonuses(p,i)){
+export function stats(p:Profile,i:number,bonuses=guardBonuses(p,i),rank=p.advancementRanks[i]){
  const g=guards[i],t=p.talents[i],lv=clamp(p.levels[i]-1,0,9)
- return applyGuardBonuses({
-  hp:g.hp*(1+lv*.085)*(t===2?1.4:1),
-  atk:g.atk*(1+lv*.075)*(t===1?1.15:1),
-  cd:g.cd/(t===1?1.08:1),cost:g.cost
- },bonuses)
+ const growth=advancementEffects(i,rank)
+ const result=applyGuardBonuses({
+  hp:g.hp*(1+lv*.085)*(t===2?1.4:1)*(1+growth.health/100),
+  atk:g.atk*(1+lv*.075)*(t===1?1.15:1)*(1+growth.attack/100),
+  cd:g.cd/(t===1?1.08:1)/(1+growth.haste/100),cost:g.cost
+ },combineBonuses(bonuses,{discount:growth.discount,armor:growth.armor,entryHeal:growth.entryHeal}))
+ return {...result,passive:growth.passive,dew:growth.dew}
 }
 
 export function claimBonus(p:Profile,tier:number){

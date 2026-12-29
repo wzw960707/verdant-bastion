@@ -6,16 +6,17 @@ import {exerciseEvolution,exerciseEvolutionFrames} from './evolution.browser.mjs
 import {exerciseSkillText} from './skills.browser.mjs'
 import {exerciseEnvironment,exerciseTunnels} from './environment.browser.mjs'
 import {strict as assert} from 'node:assert'
-import {spawn} from 'node:child_process'
+import {createServer} from 'vite'
+import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 
-const root=new URL('../',import.meta.url).pathname
-const port=5173
-const url=`http://127.0.0.1:${port}/`
-const server=spawn('npm',['run','dev','--','--host','127.0.0.1','--port',String(port)],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true})
-let serverLog=''
-server.stdout.on('data',chunk=>{serverLog+=chunk})
-server.stderr.on('data',chunk=>{serverLog+=chunk})
+// Each run owns its server. A developer's open port or a hot reload must
+// not replace the page halfway through a multi-wave battle.
+const server=await createServer({
+ root:fileURLToPath(new URL('../',import.meta.url)),
+ server:{host:'127.0.0.1',port:5173,open:false,hmr:false,watch:null},
+})
+let url
 
 const viewports=[
  {name:'390x700-short-portrait',width:390,height:700,touch:true},
@@ -28,14 +29,6 @@ const hubPages=[
  '主线战役','节日活动','每日秘境','周常试炼','无尽深渊','主题赛季',
  '守卫殿堂','潮群图鉴','温室','任务与成就','背包','林间商店','排行榜',
 ]
-
-async function waitForServer(){
- for(let i=0;i<60;i++){
-  try{const response=await fetch(url);if(response.ok)return}catch{}
-  await new Promise(resolve=>setTimeout(resolve,250))
- }
- throw new Error(`开发服务器未启动\n${serverLog}`)
-}
 
 function button(page,name){
  return page.getByRole('button',{name:new RegExp(name)})
@@ -932,7 +925,8 @@ async function exerciseSeasonRollover(browser){
 }
 
 try{
- await waitForServer()
+ await server.listen()
+ url=server.resolvedUrls.local[0]
  const browser=await chromium.launch({headless:true})
  try{
   await exerciseSeasonRollover(browser)
@@ -1011,5 +1005,5 @@ try{
   }
  }finally{await browser.close()}
 }finally{
- try{if(server.pid)process.kill(-server.pid,'SIGTERM')}catch{server.kill('SIGTERM')}
+ await server.close()
 }

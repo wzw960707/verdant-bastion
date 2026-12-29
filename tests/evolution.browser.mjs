@@ -763,7 +763,8 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
      await click(choice)
      await page.locator('.draft').waitFor({state:'detached'})
     }
-    await click(page.locator('.speed'))
+    // Keep 3× through wave three, including the slow armoured enemies.
+    // Return to 1× during the following intermission for the purchase checks.
     const offer=page.locator('.boon').filter({hasText:boon})
     await offer.waitFor({timeout:25000})
     assert.match(await page.locator('.draftLead').innerText(),/第 3 波已守住/)
@@ -771,6 +772,8 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     checkSkill(await hand.getAttribute('aria-description'),false)
     await click(offer)
     await page.locator('.draft').waitFor({state:'detached'})
+    await click(page.locator('.speed'))
+    assert.equal(await page.locator('.speed').innerText(),'1×')
     checkSkill(await hand.getAttribute('aria-description'),true)
     if(touch)await click(hand)
     else await hand.hover()

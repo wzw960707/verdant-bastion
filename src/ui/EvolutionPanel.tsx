@@ -37,7 +37,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
       style={{'--accent':path.color} as CSSProperties} disabled={!!current}
       aria-keyshortcuts={String(i+1)} onClick={()=>select(id)}>
       <span className="branchHeading">
-       <Portrait id={u.id} size={124} form={id}/>
+       <Portrait profile={b.profile} id={u.id} size={124} form={id}/>
        <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{b.evolutionCost(id)}</span></span>
       </span>
       <span>{battleText(u.id>=8&&u.id<=11?path.attack:evolutionAttack(id,s,dewFactor),view.portrait)}</span>

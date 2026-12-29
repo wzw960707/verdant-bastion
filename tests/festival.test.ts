@@ -193,9 +193,9 @@ describe('player-directed festival mechanics',()=>{
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
-  // One slide shield block suffices. Full moon arrives after two clears,
-  // ripe wheat after three, and the other challenges require two waves.
-  const expectedWave=run.kind==='ice'?1:run.kind==='harvest'?3:2
+  // One ice shield block suffices. With the starter squad's normal dew
+  // rate the first successful block occurs in wave two.
+  const expectedWave=run.kind==='harvest'?3:2
   expect(run.masteryWave).toBe(expectedWave)
   expect(run.tokens).toBe(107)
   expect(run.hp).toBe(5)

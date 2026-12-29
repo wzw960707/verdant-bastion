@@ -11,16 +11,16 @@ import {bossForm,bosses} from '../game/bosses'
 import {BossPortrait} from './BossPortrait'
 import {worlds} from '../game/worlds'
 import {mapNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
-export type Page='base'|'relics'|'guild'|'classic'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
+export type Page='base'|'relics'|'guild'|'worlds'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export {Icon,Portrait}
 export function El({el}:{el:number}){
  return <span className="el" style={{color:colors[el]}}><Icon name={elementIcons[el]} size={28}/>{elements[el]}</span>
 }
-export function GuardCard({id,active,onClick,level,children}:{id:number;active?:boolean;onClick?:()=>void;level?:number;children?:ReactNode}){
+export function GuardCard({id,active,onClick,level,children,profile}:{profile?:Profile;id:number;active?:boolean;onClick?:()=>void;level?:number;children?:ReactNode}){
  const g=guards[id]
  return <button className={'gcard '+(active?'active':'')} style={{'--theme':g.theme} as CSSProperties} onClick={onClick}>
- <Portrait id={id}/><b>{g.name}</b>
+ <Portrait id={id} profile={profile}/><b>{g.name}</b>
  {level!==undefined&&<span className="cost">{level?'Lv.'+level:<Lock size={21}/>}</span>}{children}</button>
 }
 export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{title:string;close:()=>void;children:ReactNode;wide?:boolean;pause?:boolean;onKeyDown?:KeyboardEventHandler<HTMLElement>}){

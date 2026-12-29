@@ -1,5 +1,5 @@
 import {describe,expect,test} from 'vitest'
-import {BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
+import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
 import {campaign,makeLevel} from '../src/game/levels'
 const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
@@ -63,7 +63,7 @@ describe('progression and persistence',()=>{
  expect(load(s).warning).toContain('备份')
  save(p,s);expect(decode(s.getItem(BACKUP)!).coins).toBe(420)
  expect(()=>decode('{}')).toThrow()
- expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(3)
+ expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(SAVE_VERSION)
  for(const data of [{levels:[1]},{team:[0,0,0,0,0,0]},{seen:[500]},{coins:-10},{v:6},{settings:{}},{bag:[1,2,'3']},{records:{abc:'bad'}},{plots:[null,null,{}]}])expect(()=>decode(JSON.stringify({...p,...data}))).toThrow()
  expect(load({getItem:()=>{throw Error()}} as unknown as Storage).warning).not.toBe('')
  })

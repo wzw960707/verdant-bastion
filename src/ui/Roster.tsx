@@ -1,7 +1,10 @@
+import {advanceGuard,MAX_ADVANCEMENT,partNames,PASSIVE_RANK,previewAdvancement,specialties} from '../game/advancement'
+import type {Profile} from '../game/profile'
+import {SkinPanel} from './SkinPanel'
 import {relicById} from '../game/relics'
 import {evolutions,pathsFor} from '../game/evolution'
 import {useRef,useState} from 'react'
-import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords} from 'lucide-react'
+import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Gem,Cog,Leaf,Hexagon,ChevronsUp} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
 import {equip,stats,upgrade,upgradeCost} from '../game/profile'
 import {audio} from '../audio/sound'
@@ -30,27 +33,63 @@ function useDetailPanel(){
  return {ref,reveal}
 }
 
+const partArt={sproutCore:Leaf,elementCore:Hexagon,mithrilGear:Cog}
+function Advancement({p,id,update}:{p:Profile;id:number;update:Actions['update']}){
+ const {rank,cost,reason,canAdvance,current,next}=previewAdvancement(p,id)!
+ const part=specialties[id].part,Part=partArt[part]
+ const now=stats(p,id),after=next&&stats(p,id,undefined,rank+1)
+ const passive=current.passive
+ function advance(){
+  const unlock=rank+1===PASSIVE_RANK?' · 解锁「'+passive.name+'」':rank+1===MAX_ADVANCEMENT?' · 强化「'+passive.name+'」':''
+  if(update(d=>advanceGuard(d,id,rank),guards[id].name+' 已进阶至 '+(rank+1)+' 阶'+unlock))audio.play('claim')
+ }
+ return <div className="advancement">
+  <div className="rankHeader"><strong>突破 {rank} / {MAX_ADVANCEMENT} 阶</strong>
+   <span className="rankMarks" aria-hidden="true">{Array.from({length:MAX_ADVANCEMENT},(_,i)=><i key={i} className={i<rank?'lit':''}/>)}</span>
+   <span>{cost?'库存 / 所需':'当前库存'}</span>
+  </div>
+  <div className="rankMaterials">
+   <span className={cost&&p.coins<cost.coins?'short':''}><Icon name="coin" size={25}/>金币<b>{p.coins}{cost&&' / '+cost.coins}</b></span>
+   <span className={cost&&p.prismStones<cost.prismStones?'short':''}><Gem/>彩石<b>{p.prismStones}{cost&&' / '+cost.prismStones}</b></span>
+   <span className={cost&&p.parts[part]<cost.parts?'short':''}><Part/>{partNames[part]}<b>{p.parts[part]}{cost&&' / '+cost.parts}</b></span>
+  </div>
+  {after&&<div className="rankChanges"><span>生命 {now.hp} → {after.hp}</span>
+   {now.atk>0&&<span>攻击 {now.atk} → {after.atk}</span>}
+   <span>间隔 {now.cd.toFixed(2)} → {after.cd.toFixed(2)} 秒</span>
+  </div>}
+  <div className="rankPassive"><strong>{passive.name}</strong> · {passive.unlocked?rank===MAX_ADVANCEMENT?'已强化':'已解锁，五阶强化':'二阶解锁'}　{passive.description}
+   {next&&rank+1===MAX_ADVANCEMENT&&<span> → {next.passive.description}</span>}
+  </div>
+  <div className="rankAction"><small>{reason||'材料齐备'}</small>
+   <button className="gold" disabled={!canAdvance} onClick={advance}><ChevronsUp/>{cost?'一键进阶至 '+(rank+1)+' 阶':'已达最高阶'}</button>
+  </div>
+  <small>通关可得彩石与三种零件，精英、深渊及击败首领可获得更多。</small>
+ </div>
+}
+
 export function Roster({p,update}:Actions){
  const info=useDetailPanel()
+ const [skins,showSkins]=useState(false)
  const [id,set]=useState(0),[swap,show]=useState(false),[tab,choose]=useState(0)
  const g=guards[id],s=stats(p,id),lv=p.levels[id],owned=lv>0,team=p.team.includes(id),cost=upgradeCost(lv),slot=p.equipment[id]
  const worn=relicById(p.relicState.equipment[id]??'')
  const requiresClear=!owned&&!!g.event
  function enhance(){
- if(update(d=>upgrade(d,id),g.name+(lv?'进阶成功':'已加入守卫殿堂')))audio.play('claim')
+ if(update(d=>upgrade(d,id),g.name+(lv?'升级成功':'已加入守卫殿堂')))audio.play('claim')
  }
  return <div className="split roster">
  <section className="panel">
  <div className="row between"><h2>守卫名册</h2><strong>{p.levels.filter(Boolean).length} / {guards.length}</strong></div>
- <div className="rosterGrid">{guards.map((_,i)=><GuardCard key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
+ <div className="rosterGrid">{guards.map((_,i)=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
  <p>勾选标记为出战守卫。活动守卫在对应主题首通后解锁，可加入六人编队。</p>
  </section>
  <section ref={info.ref} className="panel heroInfo">
- <div className="heroHead"><Portrait id={id} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv:'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
+ <div className="heroHead"><Portrait id={id} profile={p} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv+' · '+p.advancementRanks[id]+' 阶':'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
  <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
- <div className="tabs">{['技能','天赋','圣物'].map((t,i)=><button className={tab===i?'active':''} key={i} onClick={()=>choose(i)}>{t}</button>)}</div>
- <div className="grow scroll">
- {tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>进阶可提高基础生命和攻击力，最高 10 级。</p><p>已装备　{worn?.name??'无'}</p></div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
+ <div className="tabs">{['技能','天赋','圣物','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>choose(i)}>{t}</button>)}
+ <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button></div>
+ <div key={id+'-'+tab} className="grow scroll">
+ {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
  {[['锐意','攻击 +15%，行动速度 +8%'],['坚毅','最大生命 +40%']].map(([name,effect],i)=><button className={'listItem '+(p.talents[id]===i+1?'highlight':'')} key={name} disabled={lv<2} onClick={()=>update(d=>{d.talents[id]=i+1},'天赋已激活')}><Icon name={i?'shield':'swords'} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>{p.talents[id]===i+1?<Check/>:lv<2?<Lock/>:null}</button>)}</>:<>
  {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下遗物')}>
  <Icon name={worn.icon} size={47}/><div className="grow"><strong>{worn.name}</strong><small>{worn.desc}</small></div>卸下</button>}
@@ -58,9 +97,10 @@ export function Roster({p,update}:Actions){
  <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}
  </div>
  <div className="row between"><button className="btn" disabled={!owned||team} onClick={()=>show(true)}><ArrowLeftRight/>{team?'已出战':'替换出战'}</button>
- <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫进阶':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
+ <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
  </section>
- {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard key={k} id={k} onClick={()=>{update(d=>{d.team[i]=id},'阵容更新成功');show(false)}}/>)}</div></Pop>}
+ {skins&&<SkinPanel id={id} p={p} update={update} close={()=>showSkins(false)}/>}
+ {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard profile={p} key={k} id={k} onClick={()=>{update(d=>{d.team[i]=id},'阵容更新成功');show(false)}}/>)}</div></Pop>}
  </div>
 }
 
