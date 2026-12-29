@@ -46,14 +46,14 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="guideBody">
  {i===0?<><div className="row center guideArt"><Portrait id={1}/><Icon name="dew" size={66}/><ArrowRight/><Portrait id={0}/><Icon name="swords" size={72}/><Portrait id={64} enemy/></div>
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。你需要率领六位守卫，将它们安全送回家。</p>
- <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。日铃灵持续产出灵露，芽弓手守住一行，岩木卫挡在前方。试着在薄弱的战线补一位焰尾狐。</p>
- <p>点击已部署的守卫或敌人可以查看技能。初始六人、泡沫使和赤伞菇均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
- <p>沿箭头攻击基础倍率为 145%，逆向为 {s?.adapt?120:80}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给本行无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
+ <p><strong>先布阵，再开战。</strong> 点击或拖动底部守卫到草甸。日铃灵持续产出灵露，芽弓手守住一条战线，岩木卫挡在前方。试着在薄弱的战线补一位焰尾狐。</p>
+ <p>点击已部署的守卫或敌人可以查看技能。初始六人、泡沫使、赤伞菇和曦鬃狮均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
+ <p>沿箭头攻击基础倍率为 145%，逆向为 {s?.adapt?120:80}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
  <div className="fact"><Icon name="star"/>普通接力追加 {Math.round((relayMultiplier(s)-1)*100)}% 伤害，烬霜震爆可{s?.shatter?'清空护盾':'削盾'}并波及邻线。</div>
  <div className="fact"><Icon name="fire"/>把焰尾狐放上风眼、岩石或暗影遗迹，打出三种不同的火系反应。试试把霜翼龙放上风眼。</div>
- <div className="fact"><Icon name="book"/>点击战场右上角的天气，查看地块位置与八种反应。每波第 6 秒地形会变化，活动关沿用主题机关。</div></>:<>
+ <div className="fact"><Icon name="book"/>点击战场上的天气按钮，查看地块位置与八种反应。每波第 6 秒地形会变化，活动关沿用主题机关。</div></>:<>
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
- <p>每行守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
+ <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
  <p>波间赐福三选一。点击卡片或按 1–3 预选，确认后有 4 秒整备，也可以直接迎击。暂停时可查看本局构筑。</p>
  <p>1–6 选守卫　Q 星雨　E 活动技能　U 进化　R 回收　F 倍速<br/>方向键选格，Enter 确认，Esc 取消。战场上按空格开始或暂停，聚焦按钮时按空格或 Enter 操作按钮。</p></>}

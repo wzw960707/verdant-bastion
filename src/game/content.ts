@@ -1,4 +1,4 @@
-import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,mineText,wallText,type SkillText} from './skills'
+import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,lionText,mineText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
 export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
@@ -17,7 +17,7 @@ guard('霜翼龙',3,'ice',100,180,24,1.38,'霜息',iceText,'北海最后一缕�
 guard('星咒鸮',4,'bolt',150,165,43,1.7,'跃迁电弧',boltText,'她把夜空的裂纹抄在了帽檐内侧。','#9556c7'),
 guard('泡沫使',1,'heal',100,240,18,1.5,'回潮之歌',healText,'她在海螺里养了一场只下在伤口的雨。','#35bdad'),
 guard('赤伞菇',2,'mine',50,110,195,1,'喷发孢子',mineText,'伞下的星火总在最需要时绽开。','#d84a40'),
-guard('曦鬃狮',2,'pierce',175,280,44,1.8,'穿云日矛','日矛贯穿整条战线，穿透护盾与甲壳。','上一位守种人留给他的长矛仍然温热。','#e78832'),
+guard('曦鬃狮',2,'pierce',175,280,44,1.8,'穿云日矛',lionText,'上一位守种人留给他的长矛仍然温热。','#e78832'),
 guard('雪耳兔',3,'wind',125,165,22,2,'逆流','以冰风击退前方敌人，风压也能波及邻线。','从前逆风送信，现在为大家送来逆风。','#629ed9'),
 guard('磁甲兽',4,'aura',125,480,13,1.2,'雷鸣阵','相邻守卫攻速提高 30%，自身向四周释放电场。','吸住了星舟上最后一枚指南针。','#7260b8'),
 guard('青刃客',0,'blade',100,430,70,.83,'回旋斩',bladeText,'曾在群岛间独行三百日，寻找一片不会枯黄的叶子。','#37a67b')

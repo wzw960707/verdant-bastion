@@ -16,18 +16,6 @@ strong{color:var(--gold);font-weight:900}
 small{font-size:19px;font-weight:600}
 p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
 .game{position:absolute;left:50%;top:50%;width:1600px;height:940px;overflow:hidden;isolation:isolate;box-shadow:0 0 130px #122b24;transform-origin:center;transform:translate(-50%,-50%) scale(var(--frame-scale))}
-.orientationGuard{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at 50% 40%,#28594d,#082a29 72%,#041b20);color:#fff5d7;text-align:center}
-.orientationCard{width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:34px 28px 38px;border:3px solid #e5c878;border-radius:30px;background:linear-gradient(155deg,#295c4c,#103934 72%,#0d302e);box-shadow:inset 0 2px 1px #ffffff35,0 12px 32px #031517a8}
-.orientationCard svg{margin:0 auto 12px;color:#ffdf84;transform:rotate(90deg)}
-.orientationCard h2{font-size:38px;margin-bottom:12px}
-.orientationCard p{max-width:34ch;margin-inline:auto;font-size:22px;line-height:1.6}
-@media (orientation:landscape) and (max-height:620px){
- .orientationCard{display:grid;grid-template-columns:78px minmax(0,1fr);column-gap:18px;align-items:center;padding:22px 24px;border-radius:24px}
- .orientationCard svg{grid-row:span 2;width:66px;height:66px;margin:0}
- .orientationCard h2,.orientationCard p{text-align:left}
- .orientationCard h2{font-size:31px;margin-bottom:4px}
- .orientationCard p{font-size:18px;line-height:1.45}
-}
 .field,.arena,.scene,.world,.hub,.haven,.homeView,.scrim{position:absolute;inset:0;width:100%;height:100%}
 .field{animation:appear .38s}
 .arena{touch-action:none}
@@ -88,7 +76,8 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
  border-width:1px;text-align:center;white-space:normal;text-wrap:pretty
 }
 .fieldReadout .toast{background:var(--deep);color:#fff1b2}
-.incoming{position:absolute;border-radius:50%;height:43px;width:43px;background:#ba3528;text-align:center;border:2px solid #fff998;line-height:39px;color:white;font-size:29px;animation:pulse .6s infinite alternate;pointer-events:none}
+.fieldMessages{display:contents}
+.incoming{position:absolute;translate:-50% -50%;border-radius:50%;height:43px;width:43px;background:#ba3528;text-align:center;border:2px solid #fff998;line-height:39px;color:white;font-size:29px;animation:pulse .6s infinite alternate;pointer-events:none}
 .dock{position:absolute;bottom:17px;left:34px;right:34px;height:169px;padding:0 22px 0 17px;display:flex;align-items:center;border:4px solid #d6a65b;border-radius:45px;gap:18px;background:radial-gradient(ellipse at 50% 0,#307350,#153d31 61%,#11342c),var(--deep);box-shadow:inset 0 3px #ffec9a,inset 0 -6px #0a2927,inset 0 0 0 8px #6a512c,0 0 0 4px #162c25,0 7px 18px #071f20aa}
 .dock:before,.dock:after{content:"";position:absolute;top:18px;bottom:18px;border-radius:20px;background:#d9ba6978;width:2px;box-shadow:1px 0 #031813}
 .dock:before{left:1015px}.dock:after{left:1233px}
@@ -1330,13 +1319,7 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
     :is(.festivalArena,.withEvolution) .tools { gap:3px }
     :is(.festivalArena,.withEvolution) .hand .gcard b { font-size:11px }
   }
-  @media (orientation:portrait) { .arena[inert] > :not(.scene) { display:none } }
-  .orientationCard { width:min(100%,354px); max-height:100%; padding:20px 16px; border-width:var(--stroke); border-radius:15px }
-  .orientationCard>svg { width:44px; height:44px; margin-bottom:9px }
-  .orientationCard h2 { font-size:var(--title-size); margin-bottom:8px }
-  .orientationCard p { font-size:var(--body-size); line-height:1.48 }
-  .orientationCard .gold { margin-top:14px; width:min(100%,180px) }
-  .orientationCard .gold svg { margin:0; transform:none }
+
 }
 
 /* The field guide shares the standard modal's focus, scrolling and safe area. */
@@ -1482,4 +1465,134 @@ p{font-size:22px;line-height:1.64;color:#e2efd9;font-weight:500}
   .branchHeading b{font-size:13px}
   .branch .boonCheck{width:15px;height:15px;top:2px;right:2px}
  }
+}
+
+/* The canvas, message strip and two command rows have independent bounds.
+   Container units exclude the notch and the home indicator. */
+.portraitBattle {
+  --hud-height:clamp(40px,6.3cqh,48px);
+  --tip-height:50px;
+  --dock-height:clamp(124px,20cqh,148px);
+  --side:clamp(5px,1.5cqw,14px);
+  --control-gap:clamp(3px,1.2cqw,9px);
+  --control:clamp(36px,10cqw,44px);
+  background:linear-gradient(#103b36,#0e2f2e 56%,#123a30);
+}
+.portraitBattle .scene {
+  --space-y:calc(100cqh - var(--hud-height) - var(--dock-height) - var(--tip-height) - 17px);
+  height:min(var(--space-y),200cqw);
+  width:min(100cqw,var(--space-y) * 1.06);
+  top:calc(var(--hud-height) + 8px + max(0px,(var(--space-y) - 200cqw) / 2));
+  aspect-ratio:auto;
+}
+.portraitBattle .aimCursor { border-width:2px }
+.portraitBattle .battleTop { top:4px }
+.portraitBattle .topright { align-items:center }
+.portraitBattle .battleTop .round,.portraitBattle .speed,
+.portraitBattle .fieldReadout button {
+  width:var(--control);
+  height:var(--control);
+  min-width:0;
+  flex:none;
+  padding:0;
+}
+.portraitBattle .hud { font-size:13px }
+.portraitBattle .stageTag,.portraitBattle .wave {
+  min-width:0;
+  padding:2px 3px;
+  line-height:1.15;
+}
+.portraitBattle .stageTag { flex:1.45 }
+.portraitBattle .stageTag svg,.portraitBattle .wave .icon,.portraitBattle .speed svg { display:none }
+.portraitBattle .hearts .icon { --art:clamp(14px,4.35cqw,20px) }
+.portraitBattle .wave { flex:1; gap:4px; padding-inline:5px }
+.portraitBattle .waveText { font-size:12px }
+.portraitBattle .speed { font-size:14px; border-radius:12px }
+.portraitBattle .fieldReadout {
+  inset:auto var(--side) calc(var(--dock-height) + 6px);
+  gap:var(--control-gap);
+}
+.portraitBattle .fieldReadout button { pointer-events:auto }
+.portraitBattle .weather svg { width:21px; height:21px }
+.portraitBattle .fieldMessages {
+  display:flex;
+  justify-content:center;
+  flex:1;
+  min-width:0;
+  max-height:100%;
+  overflow-y:auto;
+  scrollbar-width:thin;
+  pointer-events:auto;
+  touch-action:pan-y;
+}
+.portraitBattle .fieldMessages :is(.fieldTip,.toast) {
+  flex:none;
+  padding:2px 4px;
+  border:0;
+  background:none;
+  box-shadow:none;
+  font-size:12px;
+  line-height:1.24;
+  overflow-wrap:anywhere;
+}
+.portraitBattle .fieldTip svg { display:none }
+.arena.portraitBattle .dock {
+  grid-template-columns:clamp(56px,17cqw,94px) minmax(0,1fr) clamp(69px,23cqw,140px);
+  grid-template-rows:minmax(0,1fr) clamp(46px,7.6cqh,56px);
+  gap:5px;
+  padding:5px;
+}
+.portraitBattle .hand { grid-column:1/-1; grid-row:1; gap:clamp(4px,1.25cqw,8px) }
+.portraitBattle .hand .gcard:is(:hover,.active) { transform:none }
+.portraitBattle .hand .cost { height:16px }
+.portraitBattle .hand .gcard .portrait { top:5px; max-height:calc(100% - 22px) }
+.portraitBattle .hand .gcard .portrait:has(~ .longLabel) { max-height:calc(100% - 33px) }
+.portraitBattle .energy {
+  display:grid;
+  grid-template-columns:auto auto;
+  grid-template-rows:auto auto;
+  justify-content:center;
+  align-content:center;
+  gap:1px;
+  background:#092c2873;
+  border-radius:9px;
+}
+.portraitBattle .energy .icon { --art:19px }
+.portraitBattle .energy strong { font-size:16px }
+.portraitBattle .energy small { grid-column:1/-1; line-height:1.25 }
+.arena.portraitBattle .tools { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px }
+.portraitBattle .skill { gap:1px; font-size:12px; line-height:1.15 }
+.portraitBattle .skill span,.portraitBattle .skill i {
+  width:clamp(31px,5cqh,39px);
+  height:clamp(31px,5cqh,39px);
+}
+.portraitBattle .skill.active span { box-shadow:0 0 7px 2px #ffe07e }
+.portraitBattle .gold.start { flex-direction:column; line-height:1.12; gap:2px; padding:2px; font-size:15px }
+.portraitBattle .kills { gap:2px; padding:2px; font-size:12px }
+@container (max-width:360px) {
+  .portraitBattle .stageTag>div,.portraitBattle .waveText { font-size:11px; gap:2px }
+  .portraitBattle .wave { padding-inline:2px }
+  .portraitBattle .waveText strong { font-size:12px }
+  .portraitBattle .stageTag .hearts { gap:0 }
+  .arena.portraitBattle .dock { padding-inline:3px; gap:3px }
+  .portraitBattle .gold.start { font-size:14px }
+  .portraitBattle .energy .icon { --art:15px }
+  .portraitBattle .energy strong { font-size:14px }
+  .portraitBattle .skill { font-size:11px }
+}
+@container (max-width:46px) {
+  .portraitBattle .hand .gcard .portrait:has(~ .mediumLabel) { max-height:calc(100% - 33px) }
+}
+@container (min-width:500px) {
+  .portraitBattle .gold.start { flex-direction:row }
+  .portraitBattle .hand .gcard .portrait:has(~ .longLabel) { max-height:calc(100% - 22px) }
+}
+@media (orientation:portrait) and (max-width:590px) {
+  .branchHeading { flex-direction:column }
+  .branchCost { justify-content:center }
+  .evolution .draftFooter,.draftLead { flex-wrap:wrap }
+  .evolution .draftFooter div { flex-basis:100% }
+  .evolution .draftFooter button { margin-left:auto }
+  .draftLead span { min-width:0 }
+  .boonFoot { text-align:center }
 }

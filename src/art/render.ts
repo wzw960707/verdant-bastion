@@ -1,3 +1,5 @@
+import type {LionId} from '../game/lion'
+import {drawLance} from './lion'
 import type {MineId} from '../game/mine'
 import {drawDetonation} from './mine'
 import {isFoam} from '../game/foam'
@@ -6,19 +8,17 @@ import {canEvolveUnit,evolutions,ultimateReady,type Evolution} from '../game/evo
 import {drawSpirits} from './spirits'
 import {environmentGround,environmentMarkers} from './environment'
 import {type Battle,type Effect} from '../game/battle'
-import {clamp,colors,guards,isBoardCell,monsterFor,rng} from '../game/content'
+import {clamp,colors,guards,monsterFor,rng} from '../game/content'
 import {harvestYield,lanternCenter,type Cell} from '../game/festival'
 import {festivalIcons} from './festival'
 import {iconCanvas,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
-import {W,H,L,T,CW,CH,landscape,worldX,worldY,drawPortal} from './scene'
+import {landscape,drawPortal} from './scene'
+import {L,T,CW,CH,worldX,worldY,landscapeView,type BoardView} from './board'
+export {cellAt} from './board'
 export type Aim=Cell
 export type Selection=number|'rain'|'recycle'|'event'|'evolve'|null
-export function cellAt(x:number,y:number):Aim|null{
- const col=Math.floor((x-L)/CW),row=Math.floor((y-T)/CH)
- return isBoardCell(col,row)?{col,row}:null
-}
 // These are tactical markings. They use the same cell coordinates and target
 // checks as input and stay visible with ambient effects disabled.
 function festivalGround(c:Ink,b:Battle,aiming:boolean,hover:Aim|null,t:number){
@@ -98,7 +98,7 @@ function festivalGround(c:Ink,b:Battle,aiming:boolean,hover:Aim|null,t:number){
 
 // Draw small, high-contrast markers above actors. A guard on a harvest plot
 // must not hide maturity or make a ripe plot look unavailable.
-function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
+function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number,view:BoardView){
  const f=b.festival,event=b.event
  if(!f||!event)return
  const {box,line,dot,star,glow}=painter(c)
@@ -106,7 +106,8 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
  c.save()
  if(f.zone){
   const {row,col}=f.zone
-  const x=worldX((f.kind==='lantern'?col-1:0)+.23),y=worldY(row)+22
+  const anchor=view.point((f.kind==='lantern'?col-1:0)+.23,row)
+  const x=anchor.x+(view.portrait?22:0),y=anchor.y+(view.portrait?0:22)
   dot(x,y,26,dark,light,3)
   c.drawImage(iconCanvas(festivalIcons[event.id].action),x-20,y-20,40,40)
   c.beginPath()
@@ -114,22 +115,22 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
   c.strokeStyle='#fffef1';c.lineWidth=5;c.stroke()
  }
  if(f.kind==='moonphase'){
-  // Keep the moon off the deployment grid, above the tree on the left bank.
-  const x=L-116,y=T+40
+  // Keep the moon off the deployment grid.
+  const x=view.portrait?42:L-116,y=view.portrait?view.bottom+71:T+40
   dot(x,y,32,dark,light,3)
   dot(x,y,24,f.phase===0?base:light)
   if(f.phase===1||f.eclipse)dot(x+(f.eclipse?0:9),y,20,dark)
   if(f.fullMoon)star(x-16,y-15,12,'#fff')
  }
  for(const [i,n] of f.visibleNodes.entries()){
-  const x=worldX(n.col+.5),y=worldY(n.row)
+  const {x,y}=view.point(n.col+.5,n.row)
   glow(x,y,49,base+'b5')
   dot(x,y,24,dark,light,4)
   star(x,y,21+Math.sin(t*4+i)*2,light)
   for(let j=0;j<=i;j++)dot(x+(j-i/2)*12,y+32,5,light,dark,2)
  }
  for(const p of f.plots){
-  const x=worldX(p.col+.5),y=worldY(p.row)
+  const {x,y}=view.point(p.col+.5,p.row)
   if(!p.available){
    box(x-32,y+24,64,21,10,'#281821b8','#d69068',2)
    line(`M${x-13} ${y+34}h26`,'#e8c6aa',4)
@@ -139,7 +140,7 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number){
   const occupied=b.at(p.col,p.row)||b.enemies.some(e=>e.y===p.row&&Math.abs(e.x-p.col-.5)<.65)
   const cx=occupied?x-38:x,cy=occupied?y+4:y-10,r=occupied?23:32
   if(ripe)glow(x,y,61,'#ffdf7099')
-  if(aiming||ripe)box(x-CW/2+5,y-CH/2+5,CW-10,CH-10,15,'#f6bb342b',light,4)
+  if(aiming||ripe)box(x-view.cw/2+5,y-CH/2+5,view.cw-10,CH-10,15,'#f6bb342b',light,4)
   dot(cx,cy,r,dark+'ea',ripe?'#fffce1':light,3)
   c.drawImage(iconCanvas(festivalIcons[event.id].items[0]),cx-r,cy-r,2*r,2*r)
   if(ripe)star(cx+r-3,cy-r+3,11+2*Math.sin(t*4))
@@ -164,24 +165,26 @@ export class Renderer{
  c:Ink
  bg:HTMLCanvasElement
  particles=Array.from({length:PARTICLE_POOL_SIZE},()=>new Particle())
+ private readonly lances:{id:LionId;start:number;x:number;y:number;tx:number;burst:boolean}[]=[]
  private readonly detonations:{id:MineId;start:number;x:number;y:number;tx:number;ty:number}[]=[]
  private readonly unfurl=new WeakMap<Evolution,number>()
  head=0;t=0
  recent:{e:Effect;t:number}[]=[]
  random=rng(194)
- constructor(readonly canvas:HTMLCanvasElement,readonly b:Battle){
- const d=clamp(devicePixelRatio*Math.max(window.innerWidth,window.innerHeight)/W,1,1.65)
- canvas.width=W*d;canvas.height=H*d
+ constructor(readonly canvas:HTMLCanvasElement,readonly b:Battle,readonly view=landscapeView){
+ const d=clamp(devicePixelRatio*Math.max(window.innerWidth,window.innerHeight)/Math.max(view.width,view.height),1,1.65)
+ canvas.width=view.width*d;canvas.height=view.height*d
  this.c=canvas.getContext('2d',{alpha:false})!
- this.c.scale(d,d)
- this.bg=landscape(b.level,d)
+ this.c.scale(canvas.width/view.width,canvas.height/view.height)
+ this.bg=landscape(b.level,d,view)
  }
  private burst(e:Effect){
+ const {x,y}=this.view.point(e.x,e.y)
  const n=e.kind==='rain'?52:['spawn','boom','down','block'].includes(e.kind)?21:e.kind==='hit'?6:3
  for(let i=0;i<n;i++){
  const p=this.particles[this.head++%this.particles.length]
  const a=this.random()*tau,s=(n===52?480:n>10?180:96)*(.24+this.random())
- p.x=worldX(e.x);p.y=worldY(e.y)-15;p.dx=Math.cos(a)*s;p.dy=Math.sin(a)*s-65
+ p.x=x;p.y=y-15;p.dx=Math.cos(a)*s;p.dy=Math.sin(a)*s-65
  p.life=p.duration=.25+this.random()*.48;p.size=2+this.random()*5
  p.color=this.random()<.4?'#fffed3':choice[e.el]
  p.star=this.random()>.54
@@ -190,7 +193,7 @@ export class Renderer{
  private events(dt:number,fx:Effect[]){
  const c=this.c,{line,box,star,dot,glow,oval}=painter(c)
  for(const e of fx){
- if(e.kind!=='wave'&&e.kind!=='cast'&&e.kind!=='reaction'){
+ if(!e.lion&&e.kind!=='wave'&&e.kind!=='cast'&&e.kind!=='reaction'){
  this.recent.push({e,t:0})
  this.burst(e)
  }
@@ -198,7 +201,7 @@ export class Renderer{
  }
  const remaining:typeof this.recent=[]
  for(const f of this.recent){
- const {e,t}=f,x=worldX(e.x),y=worldY(e.y)-18,color=choice[e.el]
+ const {e,t}=f,origin=this.view.point(e.x,e.y),x=origin.x,y=origin.y-18,color=choice[e.el]
  const length=e.text?.length?.85:e.kind==='ray'?.21:.48
  f.t+=dt
  if(t>=length)continue
@@ -206,20 +209,25 @@ export class Renderer{
  const progress=t/length
  c.globalAlpha=1-progress
  if(e.kind==='ray'){
- const ex=worldX(e.toX!),ey=worldY(e.toY!)-18
+ const end=this.view.point(e.toX!,e.toY!),ex=end.x,ey=end.y-18
  const seg=e.el===4?9:1
  let lineData='M'+x+' '+y
- for(let k=1;k<=seg;k++){lineData+='L'+(x+(ex-x)*k/seg)+' '+(y+(ey-y)*k/seg+(k===seg?0:(this.random()-.5)*33))}
+ for(let k=1;k<=seg;k++){
+  const jitter=k===seg?0:(this.random()-.5)*33
+  lineData+='L'+(x+(ex-x)*k/seg+(this.view.portrait?jitter:0))+' '+(y+(ey-y)*k/seg+(this.view.portrait?0:jitter))
+ }
  line(lineData,color,9);line(lineData,'#fff',3)
  }else if(e.text){
  c.font='900 24px sans-serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#154032';c.fillStyle='#fff9af'
- c.strokeText(e.text,x,y-29-t*49);c.fillText(e.text,x,y-29-t*49)
+ const margin=this.view.portrait?c.measureText(e.text).width/2+4:0
+ const tx=margin?clamp(x,margin,this.view.width-margin):x,ty=Math.max(24,y-29-t*49)
+ c.strokeText(e.text,tx,ty);c.fillText(e.text,tx,ty)
  }else if(e.kind==='rain'){
  const px=x+120,py=y-500
  line(`M${px} ${py}L${x} ${y}`,color,32*(1-progress));line(`M${px} ${py}L${x} ${y}`,'#ffffff',12*(1-progress))
  glow(x,y,194,color+'bd');star(x,y,110*(1-progress))
  oval(x,y,65+progress*140,36+progress*110,'',color,6)
- }else if(e.kind==='warning'){box(0,0,W,H,0,'#ee28701f')}
+ }else if(e.kind==='warning'){box(0,0,this.view.width,this.view.height,0,'#ee28701f')}
  else if(e.kind==='hit')star(x,y,23*(1-progress),color)
  else{glow(x,y,80,color+'9a');oval(x,y+25,35+progress*63,14+progress*34,'',color,4)}
  }
@@ -233,24 +241,35 @@ export class Renderer{
  c.globalAlpha=1
  }
  draw(dt:number,select:Selection,hover:Aim|null,rich=true){
- const c=this.c,b=this.b,t=this.t+=dt
+ const c=this.c,b=this.b,t=this.t+=dt,view=this.view
+ const {width:W,height:H,portrait}=view
  const brush=painter(c),{box,oval,move,star,glow,grad,line,shade}=brush
  c.drawImage(this.bg,0,0,W,H)
  if(b.dark)box(0,0,W,H,0,'#150c5a65')
  if(b.level.weather===1||b.level.weather===4)box(0,0,W,H,0,'#0d417036')
  if(rich){
- glow(72,worldY(2)-22,97+Math.sin(t*2)*13,'#36ffdb65')
- star(69+Math.sin(t)*19,worldY(2)-40+Math.cos(t)*18,12+Math.sin(t*3)*4)
+ const x=portrait?W/2:72,y=portrait?view.bottom+56:worldY(2)-22
+ glow(x,y,(portrait?62:97)+Math.sin(t*2)*13,'#36ffdb65')
+ star(x-3+Math.sin(t)*19,y-18+Math.cos(t)*18,12+Math.sin(t*3)*4)
  }
  for(let i=0;i<5;i++){
- drawPortal(c,1493,worldY(i)-7,t+i)
+ const {x:lane}=view.point(0,i)
+ drawPortal(c,portrait?lane:1493,portrait?view.top-58:worldY(i)-7,t+i,portrait)
+ if(portrait){
+  const arrow=`M${lane-14} ${view.top-30}l14 8 14-8`
+  line(arrow,'#42214d',10);line(arrow,'#ffc4fa',5)
+ }
  if(b.ward[i]){
- const y=worldY(i)-12+Math.sin(t*2+i)*3
- glow(181,y,36,'#acfff670');c.drawImage(iconCanvas('shield'),156,y-25,50,50)
+ const x=portrait?lane:181,y=(portrait?view.bottom+30:worldY(i)-12)+Math.sin(t*2+i)*3
+ glow(x,y,36,'#acfff670');c.drawImage(iconCanvas('shield'),x-25,y-25,50,50)
  }
  }
- if(b.build.spirits.length)drawSpirits(c,b.build.spirits,t,rich)
- environmentGround(c,b,rich?t:0,rich)
+ if(b.build.spirits.length)drawSpirits(c,b.build.spirits,t,rich,view)
+ environmentGround(c,b,rich?t:0,rich,view)
+ let preview=false
+ c.save()
+ view.projectGround(c)
+ c.beginPath();c.rect(L,T,9*CW,5*CH);c.clip()
  if(b.festival)festivalGround(c,b,select==='event',hover,rich?t:0)
  if(select==='evolve'&&b.playable){
   for(const u of b.units)if(canEvolveUnit(u)){
@@ -266,12 +285,32 @@ export class Renderer{
  if(select!=='rain')box(L,y,CW*9,CH,13,tint+'38')
  const offset=select==='rain'?1:0
  box(x-offset*CW,y-offset*CH,CW*(1+2*offset),CH*(1+2*offset),13,tint+'68',tint,4)
- if(typeof select==='number'&&ok){c.globalAlpha=.65;c.drawImage(sprite(select),x+3,y-12,124,124);c.globalAlpha=1}
+ preview=ok
+ }
+ c.restore()
+ if(preview&&hover&&typeof select==='number'){
+  const center=view.point(hover.col+.5,hover.row)
+  c.globalAlpha=.65
+  c.drawImage(sprite(select),center.x-62,center.y-69,124,124)
+  c.globalAlpha=1
  }
  // These short poses are independent of particles and cannot keep an
  // exploded guard targetable. Draw behind live units and their status bars.
- for(const e of b.effects)if(e.mine&&e.toX!==undefined&&e.toY!==undefined){
-  this.detonations.push({id:e.mine,start:t,x:worldX(e.x),y:worldY(e.y),tx:worldX(e.toX),ty:worldY(e.toY)})
+ for(const e of b.effects){
+  if(e.toX===undefined||e.toY===undefined)continue
+  if(e.mine){
+   const from=view.point(e.x,e.y),to=view.point(e.toX,e.toY)
+   this.detonations.push({id:e.mine,start:t,...from,tx:to.x,ty:to.y})
+  }
+  if(e.lion)this.lances.push({id:e.lion,start:t,x:worldX(e.x),y:worldY(e.toY)-12,tx:worldX(e.toX),burst:!!e.burst})
+ }
+ for(let i=this.lances.length-1;i>=0;i--){
+  const {id,start,x,y,tx,burst}=this.lances[i],progress=(t-start)/(burst?.36:.28)
+  if(progress>=1){this.lances.splice(i,1);continue}
+  c.save()
+  view.projectGround(c)
+  drawLance(c,id,x,y,tx,progress,evolutions[id].color,burst,rich)
+  c.restore()
  }
  for(let i=this.detonations.length-1;i>=0;i--){
   const {id,start,x,y,tx,ty}=this.detonations[i],progress=(t-start)/.48
@@ -280,9 +319,9 @@ export class Renderer{
   drawDetonation(c,id,sprite(7,false,frame,false,id),evolutions[id].color,x,y,tx,ty,progress)
  }
  const actors=[...b.units,...b.enemies]
- for(let row=0;row<5;row++){
+ // Paint far actors first, so the near side of a melee stays in front.
+ actors.sort(portrait?(a,b)=>b.x-a.x:(a,b)=>a.y-b.y)
  for(const a of actors){
- if(a.y!==row)continue
  const enemy='stage' in a,m=enemy?monsterFor(a.id):null
  const festival=enemy?m?.event:guards[a.id].event
  const stage=enemy&&m?.event&&m.boss?a.stage:0
@@ -291,7 +330,7 @@ export class Renderer{
  const size=m?m.boss?(festival?176+stage*6:168):'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:festival?125:119
  const pace=festival?(enemy?5.4+stage*.6:3.6)+(a.id%4)*.25:4
  const walk=Math.sin(t*(festival?pace*Math.PI/2:enemy?6:3)+seed),sway=rich?walk:0
- const base=worldY(row)+43,x=worldX(a.x)
+ const center=view.point(a.x,a.y),base=center.y+43,x=center.x
  const y=base-(flying?22:0)-sway*(flying?7:enemy?3:2)
  const action=a.action>0
  const form=!enemy?a.evolution:undefined
@@ -311,7 +350,8 @@ export class Renderer{
  if(!enemy&&b.profile.skin)c.filter='hue-rotate('+[0,-38,94,206][b.profile.skin]+'deg)'
  const lift=rise>.68?-4:Math.sin(rise/.68*Math.PI)*12
  const recoil=festival&&rich&&a.hit>.015?(enemy?-1:1)*Math.min(1,a.hit/(enemy?.12:.16))*7:form&&a.hit>.015?5:0
- move(x+(action?(enemy?-5:4):0)-recoil,y-lift,(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015)-recoil*.015,()=>{
+ const thrust=(action?(enemy?-5:4):0)-recoil
+ move(x+(portrait?0:thrust),y-lift-(portrait?thrust:0),(action?-.062:0)*(enemy?-1:1)+sway*(enemy?.039:.015)-recoil*.015,()=>{
  c.drawImage(sprite(a.id,enemy,frame,a.hit>.015,form?.id,stage),-size*.5,-size*.906,size,size)
  },1+(action?.036:0),1+sway*.019-(rise>.68?.09:0))
  c.restore()
@@ -347,12 +387,16 @@ export class Renderer{
    line(`M${left-6} ${sy-2}l6 4 6-4`,'#ffe299',4)
   }
  }
+ if(portrait&&!a.tree){
+  const d=`M${x-13} ${center.y-40}l13-8 13 8`
+  line(d,'#194637',9);line(d,action?'#fff9ad':'#c0f988',4)
+ }
  if(!a.tree&&b.build.traits.has(a.id))star(x+36,base-14,13,'#ffdf8d')
  if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
  if(b.canPursue(a)){
   const left=x-49,cy=base-11
   box(left-6,cy-13,35,26,12,'#11362e','#ffdc75',2)
-  line(`M${left+2} ${cy-6}l6 6-6 6m11-12 6 6-6 6`,'#ffeb8e',4)
+  line(portrait?`M${left+5} ${cy-1}l6-6 6 6m-12 9 6-6 6 6`:`M${left+2} ${cy-6}l6 6-6 6m11-12 6 6-6 6`,'#ffeb8e',4)
  }
  if(a.shielded||a.cloaked){
  const hue=a.cloaked?'#ffc354':'#a7faff'
@@ -361,18 +405,18 @@ export class Renderer{
  }
  }
  if(a.hp<a.max||action||m?.boss){
- const w=m?.boss?108:64,top=y-size*(festival?.938:.87)
+ const w=m?.boss?108:64,top=portrait?Math.max(3,enemy?y-size*(festival?.938:.87):base+4):y-size*(festival?.938:.87)
  box(x-w/2-2,top-2,w+4,10,5,'#152634cf')
  box(x-w/2,top,w*Math.max(a.hp,0)/a.max,6,3,enemy?'#ff6264':'#66f185')
  if(festival&&m?.boss)for(const threshold of [.34,.68])box(x+w*(threshold-.5)-1,top,2,6,1,'#fff5c1')
  }
  }
- }
  for(const s of b.shots){
- const x=worldX(s.x),y=worldY(s.y)-17,color=s.flight?evolutions[s.flight.id].color:s.binding?evolutions.moon.color:choice[guards[s.id].el]
+ const origin=view.point(s.x,s.y),target=view.point(s.to.x,s.to.y)
+ const angle=Math.atan2(target.y-origin.y,target.x-origin.x)
+ const x=origin.x,y=origin.y-17,color=s.flight?evolutions[s.flight.id].color:s.binding?evolutions.moon.color:choice[guards[s.id].el]
  if(s.flight){
   const {id,burst}=s.flight
-  const angle=Math.atan2((s.to.y-s.y)*CH,(s.to.x-s.x)*CW)
   move(x,y,angle,()=>{
    if(rich)glow(0,0,burst?32:22,color+'b0')
    if(isFoam(id))foamShot(brush,id,color)
@@ -391,15 +435,17 @@ export class Renderer{
   })
   continue
  }
- glow(x,y,31,color+'ca');line(`M${x-26} ${y}h26`,color,6)
- oval(x,y,11,7,shade(y-7,y+7,'#fff',color), '#ffffee',2)
+ move(x,y,angle,()=>{
+  glow(0,0,31,color+'ca');line('M-26 0h26',color,6)
+  oval(0,0,11,7,shade(-7,7,'#fff',color), '#ffffee',2)
+ })
  }
  const fx=b.effects.splice(0)
  if(rich){
  this.events(dt,fx)
- const w=b.level.weather
+ const w=b.level.weather,span=portrait?H:735
  for(let i=0;i<(w===1||w===4?115:w===0?24:65);i++){
- const x=((i*357+Math.sin(t+i)*19-t*(w===1?175:13))%W+W)%W,y=((i*123+t*(w===1||w===4?600:w===2||w===3?56:-16))%735+735)%735
+ const x=((i*357+Math.sin(t+i)*19-t*(w===1?175:13))%W+W)%W,y=((i*123+t*(w===1||w===4?600:w===2||w===3?56:-16))%span+span)%span
  c.globalAlpha=.58+Math.sin(t*1.7+i)*.33
  if(w===1||w===4)line(`M${x} ${y}l-5 14`,'#d3efff98',1.5)
  else if(w===2||w===3)oval(x,y,w===2?7:3,3,w===2?'#ffbec9':'#f5ffff','',0,t+i)
@@ -411,8 +457,8 @@ export class Renderer{
  this.recent.length=0
  for(const particle of this.particles)particle.life=0
  }
- environmentMarkers(c,b)
- if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0)
+ environmentMarkers(c,b,view)
+ if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0,view)
  return fx
  }
 }

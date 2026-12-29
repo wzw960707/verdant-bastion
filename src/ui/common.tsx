@@ -65,12 +65,21 @@ export function Currencies({p}:{p:Profile}){return <div className="currencies"><
 export function Top({title,back,p}:{title:string;back:()=>void;p:Profile}){return <div className="top"><button className="round" aria-label="返回" onClick={back}><ChevronLeft/></button><h2>{title}</h2><Currencies p={p}/></div>}
 export function Progress({value,max}:{value:number;max:number}){return <div className="progress"><i style={{width:Math.min(100,value/max*100)+'%'}}/></div>}
 export function Checked(){return <span className="checked"><Check size={20} strokeWidth={4}/></span>}
-export function LevelInfo({level:l}:{level:Level}){
+// Only convert lane terms in world-space descriptions. Screen positions
+// (e.g. the keyboard cursor) have already been mapped by BoardView.grid.
+export function battleText(text:string,portrait:boolean){
+ if(!portrait)return text
+ return text.replace(/同排相邻三列|同排三列/g,'同线三格').replaceAll('三列连爆','三格连爆')
+  .replaceAll('第五列','第五行').replaceAll('向左移动','向下移动')
+  .replace(/(本|邻|跨|每|一|三|五|各|该|同|整|不同|龙舟|浮圈)行/g,'$1列')
+}
+
+export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
  const boss=monsterFor(l.boss),event=l.event&&eventById(l.event)
  return <div className="lvlInfo">
  {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
- {event&&<><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{event.mechanicDesc}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{masteryGoal(event.mechanic)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
+ {event&&<><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
  <div className="fact"><Icon name="flag"/><strong>目标</strong>{goals[l.goal]}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
  <div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>

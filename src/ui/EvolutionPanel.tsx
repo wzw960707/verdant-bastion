@@ -1,3 +1,4 @@
+import type {BoardView} from '../art/board'
 import type {CSSProperties} from 'react'
 import {choiceKeys} from './choiceKeys'
 import {Check} from 'lucide-react'
@@ -5,11 +6,12 @@ import type {Battle,Unit} from '../game/battle'
 import {wallStatus,evolutions,evolutionAttack,pathsForUnit,type EvolutionId} from '../game/evolution'
 import {guards} from '../game/content'
 import {bellDew,bellHeal,mineRadius,mineSplash,remedyRadius,volleySize,wallDefense,chainLimit} from '../game/skills'
-import {Icon,Pop,Portrait} from './common'
+import {battleText,Icon,Pop,Portrait} from './common'
 
-type Props={battle:Battle;unit:Unit;selection?:EvolutionId;select:(id:EvolutionId)=>void;close:()=>void;confirm:(id:EvolutionId)=>void}
+type Props={battle:Battle;view:BoardView;unit:Unit;selection?:EvolutionId;select:(id:EvolutionId)=>void;close:()=>void;confirm:(id:EvolutionId)=>void}
 
-export function EvolutionPanel({battle:b,unit:u,selection,select,close,confirm}:Props){
+export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,confirm}:Props){
+ const {row,col}=view.grid(Math.floor(u.x),u.y)
  const current=u.evolution,paths=pathsForUnit(u),s=b.build.stacks
  if(!paths.length)return null
  const selected=current?.id??(selection&&paths.includes(selection)?selection:undefined)
@@ -24,7 +26,7 @@ export function EvolutionPanel({battle:b,unit:u,selection,select,close,confirm}:
  return <Pop title={guards[u.id].name+'进化'} close={close} wide onKeyDown={current?undefined:navigate}>
   <div className="evolution">
    <div className="draftLead">
-    <span>第 {u.y+1} 行第 {Math.floor(u.x)+1} 列 · {current?'已进化 · '+status:'仅此守卫生效，三选一'}</span>
+    <span>第 {row+1} 行第 {col+1} 列 · {current?'已进化 · '+status:'仅此守卫生效，三选一'}</span>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>
    <div className="branches">
@@ -37,9 +39,9 @@ export function EvolutionPanel({battle:b,unit:u,selection,select,close,confirm}:
        <Portrait id={u.id} size={124} form={id}/>
        <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{path.cost}</span></span>
       </span>
-      <span>{evolutionAttack(id,s)}</span>
-      <span><b>被动</b>　{path.passive}</span>
-      <span className="ultimate"><b>{path.ultimate} · {u.id===7?'引爆时':`每 ${path.period} ${u.id===1?'次产露':'轮'}`}</b>{path.burst}</span>
+      <span>{battleText(evolutionAttack(id,s),view.portrait)}</span>
+      <span><b>被动</b>　{battleText(path.passive,view.portrait)}</span>
+      <span className="ultimate"><b>{path.ultimate} · {u.id===7?'引爆时':`每 ${path.period} ${u.id===1?'次产露':'轮'}`}</b>{battleText(path.burst,view.portrait)}</span>
       {selected===id&&<Check className="boonCheck" aria-hidden="true"/>}
      </button>
     })}
@@ -49,9 +51,10 @@ export function EvolutionPanel({battle:b,unit:u,selection,select,close,confirm}:
      u.id===2?wallDefense(s):
      u.id===3?`直击点燃 3 秒，每秒伤害 ${10+12*s.burn}。溅射威力 62%。`:
      u.id===4?'减速 48%，每第三轮击中已减速目标冻结 1 秒。':
-     u.id===5?`前两路从本行或邻行起跳，跳距 ${2.6+s.jump} 格。基础上限 ${chainLimit(s)} 敌。`:
+     u.id===5?`前两路从本线或邻线起跳，跳距 ${2.6+s.jump} 格。基础上限 ${chainLimit(s)} 敌。`:
      u.id===6?`主疗选 ${remedyRadius} 格内生命比例最低的伤员。治疗、射击同轮只蓄力一次。`:
      u.id===7?`引爆后退场。原半径 ${mineRadius} 格，溅射 ${mineSplash*100}%。`:
+     u.id===8?'每轮命中多敌只蓄力一次。无目标时保留蓄力。':
      `每第三轮对主目标加射 ${volleySize(s)-1} 箭。`}进化费计入回收。</div>
     {current?<button className="gold" onClick={close}>返回战场</button>:
      <button className="gold confirmEvolution" disabled={!canBuy} onClick={purchase}>

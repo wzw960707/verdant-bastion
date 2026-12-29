@@ -12,6 +12,9 @@ export const remedyRadius=2.4,coralPenalty=20
 export const remedyHeal=(s?:Stacks,id?:EvolutionId,burst=false)=>52+45*(s?.remedy??0)-(id==='coral'&&!burst?coralPenalty:0)
 export const mineRadius=1.48,mineSplash=.62,sporeBonus=2
 export const mineRoot=(s?:{spore:number})=>2+sporeBonus*(s?.spore??0)
+export const lanceBonus=60
+export const lanceShred=(s?:Stacks)=>s?.lance?lanceBonus:0
+export const lanceText=(s?:Stacks)=>'穿透护盾与甲壳。'+(s?.lance?`日蚀削盾 ${lanceShred(s)} 点。`:'')
 export const drainHeal=(s?:Stacks)=>8+20*(s?.siphon??0)
 export const barkReflect=.35,thornReflect=.5
 export const reflectRate=(s?:Stacks)=>barkReflect+(s?.wall?thornReflect:0)
@@ -31,4 +34,5 @@ export const iceText:SkillText=(_,s)=>`霜息减速 48%，持续 ${frostDuration
 export const boltText:SkillText=(_,s)=>`可锁定邻行目标，闪电连锁至多命中 ${chainLimit(s)} 名敌人。`
 export const healText:SkillText=(_,s)=>`治疗 ${remedyRadius} 格内生命比例最低的伤员，基础回复 ${remedyHeal(s)}，同时射出水弹。`
 export const mineText:SkillText=(_,s)=>`本行接敌自爆，半径 ${mineRadius} 格，溅射 ${mineSplash*100}%，定身 ${mineRoot(s)} 秒。`
+export const lionText:SkillText=(_,s)=>'日矛贯穿本行，'+lanceText(s)
 export const bladeText:SkillText=(_,s)=>`近距离横扫本行和邻行，每击基础吸血 ${drainHeal(s)} 点。`

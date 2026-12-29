@@ -1,4 +1,4 @@
-import {mineRoot,sporeBonus} from './skills'
+import {lanceBonus,mineRoot,sporeBonus} from './skills'
 import type {IconName} from '../art/items'
 import type {Battle} from './battle'
 import {rng,guards,monsterFor,type Role} from './content'
@@ -84,7 +84,7 @@ export const boons={
  jump:card('单位',1,'bolt','弧光','连锁守卫多跳 1 敌，最大跳跃距离增加一格。',{available:role('bolt')}),
  remedy:card('单位',1,'potion','回潮','治疗守卫施法时多回复 45 点，命中时的额外治疗不变。',{available:role('heal')}),
  spore:card('单位',1,'seed','菌丝网',`赤伞菇及其进化引爆时，定身从 ${mineRoot()} 秒延长至 ${mineRoot()+sporeBonus} 秒。`,{available:role('mine')}),
- lance:card('单位',1,'swords','日蚀','贯穿长矛击中时额外削去敌人 60 点护盾。',{available:role('pierce')}),
+ lance:card('单位',1,'swords','日蚀',`曦鬃狮及其进化每次直击额外削去目标 ${lanceBonus} 点护盾。`,{available:role('pierce')}),
  gust:card('单位',1,'wind','飓风','击退型守卫的推力提高 45%。',{available:role('wind')}),
  halo:card('单位',1,'sun','环鸣','光环型守卫的近身攻击半径扩大一格。',{available:role('aura')}),
  siphon:card('单位',1,'leaf','青刃回春','青刃客每击回复从 8 提高到 28。',{available:role('blade')}),

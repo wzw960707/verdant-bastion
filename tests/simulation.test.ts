@@ -51,19 +51,21 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  // The three original columns must stay intact. Add exactly one frontline
  // guard for a route that isn't part of the usual bow / bell / fox formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
+ // The lion costs 175 up front. Keep enough to replace one fox after
+ // paying for the chosen route. Preserve all earlier formations' budgets.
+ const budget=guard===8&&evolution?125+evolutions[evolution].cost:260
  let nextDeploy=0,nextMeteor=0
  b.start()
  while(b.active&&b.time<900){
   if(b.time>=nextDeploy){
    let deployed=false
-   if(extra&&b.build.total&&b.energy>=260+b.cost(guard)&&!b.evolved&&!b.units.some(u=>u.id===guard&&!u.tree)){
+   if(extra&&b.build.total&&b.energy>=budget+b.cost(guard)&&!b.evolved&&!b.units.some(u=>u.id===guard&&!u.tree)){
     if(guard===7)deployed=deployMine(b)
     else for(const col of [6,5,4,3])if(!b.deploy(guard,col,2)){deployed=true;break}
    }
    if(!deployed)deployNext(b,columns)
    nextDeploy=b.time+deployInterval
-   // Keep at least 150 dew in reserve for a replacement after the first draft.
-   if(evolution&&!b.evolved&&b.energy>=260&&b.build.total){
+   if(evolution&&!b.evolved&&b.energy>=budget&&b.build.total){
     const unit=b.units.find(u=>u.id===guard&&!u.tree&&u.y===2)??b.units.find(u=>u.id===guard&&!u.tree)
     if(unit){
      const error=b.evolve(unit,evolution)
@@ -147,6 +149,7 @@ describe('measured campaign and event balance',()=>{
   for(const b of runs){
    expect(b.evolved,b.level.key).toBe(1)
    if(guard===7)expect(b.ultimates,b.level.key).toBe(1)
+   if(guard===8)expect(b.ultimates,b.level.key).toBeGreaterThan(0)
    expect(b.evolutionCounts.get(evolutions[evolution].guard),b.level.key).toBe(1)
    expect(b.phase,b.level.key).toBe('won')
    expect(b.escaped,b.level.key).toBe(0)

@@ -1,3 +1,4 @@
+import {boardGeometry,checkPortraitOpening} from './board.browser.mjs'
 import {chooseBoon,exerciseDraft,exerciseCompanions,exerciseEndlessDraft} from './draft.browser.mjs'
 import {exerciseEvolution,exerciseEvolutionFrames} from './evolution.browser.mjs'
 import {exerciseSkillText} from './skills.browser.mjs'
@@ -92,7 +93,7 @@ async function auditLayout(page, label, selector) {
       const size = (min, max) => {
         if (font < min || font > max) errors.push(name(el) + ' font ' + font + 'px outside ' + min + '–' + max)
       }
-      if (el.matches('.top h1, .top h2, .fancy, .orientationCard h2')) size(17, 18)
+      if (el.matches('.top h1, .top h2, .fancy')) size(17, 18)
       else if (el.matches('h2, h3')) size(15, 16)
       else if (el.matches('p')) {
         size(13, 14)
@@ -585,23 +586,15 @@ async function exerciseHub(page, label) {
 
 async function auditBattle(page,label) {
   await auditLayout(page, label + ' 战场', '.arena')
-  const result = await page.locator('.world').evaluate(canvas => {
-    // The renderer maps the playable nine by five cells into this part of the scene.
-    const rect = canvas.getBoundingClientRect()
-    const x = col => rect.left + (226 + 130 * col) * rect.width / 1600
-    const y = row => rect.top + (151 + 114 * row) * rect.height / 940
-    const blocked = []
-    for (let col = 0; col < 9; col++) {
-      for (let row = 0; row < 5; row++) {
-        if (document.elementFromPoint(x(col + .5),y(row + .5)) !== canvas) blocked.push([col,row])
-      }
-    }
+  const {cells,top,bottom}=await boardGeometry(page)
+  const result = await page.locator('.world').evaluate((canvas,{cells,top,bottom}) => {
+    const blocked=cells.filter(([x,y])=>document.elementFromPoint(x,y)!==canvas)
     const bounds = selector => document.querySelector(selector)?.getBoundingClientRect()
     return {
-      blocked, top: y(0), bottom: y(5), hud: bounds('.battleTop').bottom,
-      dock: bounds('.dock').top, hint: bounds('.fieldTip')?.toJSON(),
+      blocked,top,bottom,hud:bounds('.battleTop').bottom,
+      dock:bounds('.dock').top,hint:bounds('.fieldTip')?.toJSON(),
     }
-  })
+  },{cells,top,bottom})
   assert.deepEqual(result.blocked, [], label + ' blocked deployment cells')
   assert(result.hud <= result.top && result.dock >= result.bottom, label + ' controls obscure the battlefield')
   if (result.hint) assert(result.hint.top >= result.bottom && result.hint.bottom <= result.dock,
@@ -629,16 +622,18 @@ async function selectAndDeploy(page,touch){
  assert(card,'battle guard card missing')
  const pointer = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
  await pointer(card.x+card.width/2,card.y+card.height/2)
- const rect=await page.locator('canvas.world').boundingBox()
- assert(rect,'battle canvas missing')
- const x=rect.x+(226+130*2.5)/1600*rect.width
- const y=rect.y+(151+114*.5)/940*rect.height
+ const {cells}=await boardGeometry(page)
+ const [x,y]=cells[2]
+ const energy=page.locator('.energy strong')
+ const before=Number(await energy.textContent())
+ const cost=Number(await page.locator('.hand .gcard .cost').first().textContent())
  await pointer(x,y)
  await page.waitForTimeout(80)
+ assert.equal(Number(await energy.textContent()),before-cost,'deployment cost did not match')
  await pointer(x,y)
  await page.waitForTimeout(80)
  const toast=await page.locator('.toast').textContent()
- assert(toast&&toast.includes('·'),`deployment did not select a guard ${toast||''}`)
+ assert(toast&&toast.includes('芽弓手'),`deployment did not select a guard ${toast||''}`)
 }
 
 async function exerciseMeteor(page,label,touch){
@@ -649,10 +644,9 @@ async function exerciseMeteor(page,label,touch){
   await page.keyboard.press('ArrowLeft')
   await auditBattle(page,label+' 键盘瞄准')
  }else await (touch?skill.tap():skill.click())
- const rect=await page.locator('canvas.world').boundingBox()
+ const board=await boardGeometry(page)
  const point=(x,y)=>{
-  const left=rect.x+(226+130*x)*rect.width/1600
-  const top=rect.y+(151+114*y)*rect.height/940
+  const [left,top]=board.point(x,y)
   return touch?page.touchscreen.tap(left,top):page.mouse.click(left,top)
  }
  if(keyboard){
@@ -692,7 +686,8 @@ async function exerciseBattle(page,label,touch=true){
   await exerciseBattleDialogs(page,label)
  }
  await selectAndDeploy(page,touch)
- await button(page,'开始战斗').click()
+ await button(page,'开始战斗')[touch?'tap':'click']()
+ await page.locator('.kills').waitFor()
  await page.waitForTimeout(100)
  assert.equal(await button(page,'开始战斗').count(),0,`${label} battle did not start`)
  if (touch) await auditBattle(page,label+' 开战后')
@@ -716,7 +711,8 @@ async function exerciseBattle(page,label,touch=true){
 
 async function enterBattle(page){
  await button(page,'主线战役').first().click()
- await page.locator('.storyPage .details .gold').click()
+ const {width,height}=page.viewportSize()
+ await page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold').click()
  await page.locator('canvas.world').waitFor()
 }
 
@@ -949,21 +945,22 @@ try{
    if(viewport.height>viewport.width)await exerciseMobileBottomActions(page,viewport.name)
 
    await enterBattle(page)
+   assert.equal(await page.locator('.battleOrientation').count(),0,viewport.name+' blocked by orientation prompt')
    if(viewport.height>viewport.width){
-    await page.locator('.battleOrientation').waitFor()
-    assert.equal(await page.locator('.battleOrientation h2').innerText(),'请横屏游玩')
-    await auditLayout(page,viewport.name+' 旋转提示','.battleOrientation')
-    const returnButton=page.locator('.battleOrientation button')
-    assert(await returnButton.isVisible(),`${viewport.name} orientation return button hidden`)
-    await returnButton.click()
-    await page.locator('.homeView').waitFor()
-    await enterBattle(page)
+    await page.locator('.portraitBattle:not([inert])').waitFor()
+    await auditBattle(page,viewport.name+' 竖屏布阵')
+    const safe=await page.addStyleTag({content:'.game{--safe-top:47px;--safe-bottom:34px}'})
+    await auditBattle(page,viewport.name+' 安全区')
+    const hud=await page.locator('.battleTop').boundingBox(),dock=await page.locator('.dock').boundingBox()
+    assert(hud.y>=47&&dock.y+dock.height<=viewport.height-34)
+    await safe.evaluate(el=>el.remove())
+    await checkPortraitOpening(page)
+    await exerciseBattle(page,viewport.name)
     await page.setViewportSize(viewport.height===844 ? {width:844,height:390} : {width:667,height:375})
-    await page.waitForTimeout(120)
-    assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} did not leave portrait battle guard after rotation`)
-    await exerciseBattle(page,`${viewport.name} rotated`)
+    await page.locator('.arena:not(.portraitBattle):not([inert])').waitFor()
+    await auditBattle(page,viewport.name+' 旋转后')
+    assert.equal(await page.locator('.start').count(),0,'rotation restarted combat')
    }else{
-    assert.equal(await page.locator('.battleOrientation').count(),0,`${viewport.name} landscape battle guard unexpectedly visible`)
     await exerciseBattle(page,viewport.name)
     await exerciseSpecialBattles(page,viewport.name)
     if(viewport.width===667)await exerciseDraft(page,true)

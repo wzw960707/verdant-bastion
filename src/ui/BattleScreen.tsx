@@ -1,7 +1,7 @@
 import {boons} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type CSSProperties} from 'react'
-import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Smartphone} from 'lucide-react'
+import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {recipes,reactionIds} from '../game/reactions'
@@ -11,13 +11,14 @@ import {type Battle,type Enemy,type Unit} from '../game/battle'
 import {type Reward,settle,masteryKey,masteryBonus} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {festivalIcons} from '../art/festival'
-import {worldX,worldY,H,W,CW,CH} from '../art/scene'
+import {BoardView,landscapeView} from '../art/board'
 import {label,makeLevel,pursuitMultiplier} from '../game/levels'
-import {BOARD_COLS,BOARD_ROWS,isBoardCell,guards,goods,weathers,goals,monsterFor} from '../game/content'
+import {BOARD_COLS,BOARD_ROWS,guards,goods,weathers,goals,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
-import {Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
+import {battleText,Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
 type Dialog='pause'|'bag'|'exit'|'level'|'weather'|'evolve'|'build'|'pauseBuild'|null
 type Props=Actions&{battle:Battle;home:()=>void;covered:boolean}
+const portraitView=new BoardView(true)
 const centre={col:Math.floor(BOARD_COLS/2),row:Math.floor(BOARD_ROWS/2)}
 const directions:Record<string,[number,number]>={
  ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]
@@ -66,9 +67,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const [hoverCard,setHoverCard]=useState(-1)
  const settled=useRef(false),wasActive=useRef(false)
  const portrait=(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)
+ const [vertical,setVertical]=useState<BoardView>()
+ const view=portrait?(vertical??portraitView):landscapeView
  const effects=p.settings.effects,drafting=b.drafting
- const docRef=useRef({dialog,covered,portrait,effects,cursor})
- docRef.current={dialog,covered,portrait,effects,cursor}
+ const docRef=useRef({dialog,covered,effects,cursor})
+ docRef.current={dialog,covered,effects,cursor}
  const dragging=useRef<null|(()=>void)>(null)
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
@@ -156,10 +159,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  function locate(clientX:number,clientY:number){
  const r=canvas.current!.getBoundingClientRect()
  if(!r.width||!r.height)return null
- return cellAt((clientX-r.left)/r.width*W,(clientY-r.top)/r.height*H)
+ return cellAt((clientX-r.left)/r.width*view.width,(clientY-r.top)/r.height*view.height,view)
  }
  function place(a:Aim|null){
- if(!a||!b.playable||docRef.current.portrait||docRef.current.covered||docRef.current.dialog)return
+ if(!a||!b.playable||docRef.current.covered||docRef.current.dialog)return
  inform(undefined)
  const {col,row}=a,id=selected.current
  if(id==='evolve'){
@@ -219,12 +222,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  target.addEventListener('lostpointercapture',end)
  }
  useLayoutEffect(()=>{
-  if(portrait||covered||dialog||drafting||b.finished){
+  if(covered||dialog||drafting||b.finished){
    dragging.current?.()
    inform(undefined)
+   return
   }
-  if(portrait&&b.active)modal('pause')
-  if(portrait||covered||dialog||b.finished||drafting)return
   if(b.paused){setDialog('pause');return}
   // Pop unmounts while the arena is still inert. Restore only after the
   // last dialog (including settings or help) has released the battlefield.
@@ -241,11 +243,26 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  }
  }
  useLayoutEffect(()=>{
- const renderer=new Renderer(canvas.current!,b)
+ // Measure the actual safe area. Browser chrome may resize it mid-battle.
+ if(!portrait)return
+ const el=canvas.current!
+ function measure(){
+  const {width,height}=el.getBoundingClientRect()
+  if(width&&height)setVertical(prev=>prev&&prev.width===prev.height*(width/height)?prev:new BoardView(true,width/height))
+ }
+ measure()
+ const resize=new ResizeObserver(measure)
+ resize.observe(el)
+ return ()=>resize.disconnect()
+ },[portrait])
+ useLayoutEffect(()=>{
+ if(view===portraitView)return
+ const renderer=new Renderer(canvas.current!,b,view)
+ hover.current=null
  let raf=0,last=performance.now(),lastHud=0
  function frame(now:number){
  const delta=Math.min(.12,Math.max(0,(now-last)/1000));last=now
- const frozen=b.paused||b.drafting||b.finished||docRef.current.portrait||docRef.current.covered||docRef.current.dialog!==null
+ const frozen=b.paused||b.drafting||b.finished||docRef.current.covered||docRef.current.dialog!==null
  if(!frozen)b.advance(delta*fast.current)
  const dt=frozen?0:delta
  if(!frozen||!lastHud||b.effects.length){
@@ -258,10 +275,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  }
  raf=requestAnimationFrame(frame)
  return ()=>{cancelAnimationFrame(raf);dragging.current?.()}
- },[b])
+ },[b,view])
  useEffect(()=>{
  function key(e:KeyboardEvent){
- if(covered||portrait||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
+ if(covered||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.matches('input,textarea,select')))return
  if(b.drafting)return
  if(e.key==='Escape'&&!e.repeat){
@@ -276,8 +293,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(sel!==null&&step){
   e.preventDefault()
   const from=cursor??hover.current??centre
-  const col=from.col+step[0],row=from.row+step[1]
-  aimAt(isBoardCell(col,row)?{col,row}:from)
+  aimAt(view.step(from,...step))
   return
  }
  if(e.repeat)return
@@ -296,7 +312,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  function blur(){if(document.hidden&&b.active)modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
- },[b,covered,dialog,portrait,sel,cursor,ready,speed,p.team,hasEvolution])
+ },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution])
  const climax=!!b.boss||(Number.isFinite(b.total)&&b.wave>=b.total-1)||(l.mode==='endless'&&b.wave%5===4)
  const musicScene=sceneForLevel(l,b.phase==='pause'||b.phase==='draft'?'playing':b.phase,climax)
  const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
@@ -321,33 +337,41 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const success=upgraded&&upgraded.hp>0&&upgraded.evolution?'进化成功 · '+evolutions[upgraded.evolution.id].name:''
  const last=b.fields.last
  const reaction=last&&last.until>b.time?recipes[last.id]:null
- const contextHint=cursor?`${action} · 第 ${cursor.row+1} 行 第 ${cursor.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
+ const screenCell=cursor&&view.grid(cursor.col,cursor.row)
+ const cursorPoint=cursor&&view.point(cursor.col+.5,cursor.row)
+ const contextHint=screenCell?`${action} · 第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
  targetHint?targetHint:sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 '+b.combatRefund+'%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
  site?site:info>=0?guards[info].name+' · '+b.skillText(info):
  festival?(challenge&&!ready?status+'　'+challenge:status):b.messageTime>0?b.message:
  reaction?reaction.name+' · '+reaction.description:
  b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
- ready&&p.settings.guide?(p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+goals[l.goal]+' · 点天气查看地形'):''
- const hint=detail&&sel===null?'':success||contextHint
+ ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+goals[l.goal]+' · 点天气查看地形'):''
+ const hint=detail&&(portrait||sel===null)?'':success||contextHint
+ const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
+ const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
  return <div className="field">
- <div className={'arena'+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={portrait||covered||drafting||!!dialog||!!reward}
+ <div className={'arena'+(portrait?' portraitBattle':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>
  <div className="scene">
  {/* A touch synthesizes click after pointerup. Open the panel on that final
      event so the same tap cannot also select a newly mounted branch. */}
- <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label="战场 · 五行九列" aria-describedby={hint||detail?'fieldTip':undefined}
+ <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label={portrait?'战场 · 九行五列，敌人从上方进攻，树心在下方':'战场 · 五行九列'} aria-describedby={hint||detail?'fieldTip':undefined}
  onPointerMove={e=>{hover.current=point(e)}} onPointerLeave={()=>hover.current=null}
  onClick={e=>{if(e.button===0&&!dragging.current)place(point(e))}}
  onContextMenu={e=>{e.preventDefault();select(null)}}/>
- {cursor&&<span className="aimCursor" aria-hidden="true" style={{
-  left:worldX(cursor.col+.5)/W*100+'%',top:worldY(cursor.row)/H*100+'%',
-  width:CW/W*100+'%',height:CH/H*100+'%'
+ {cursorPoint&&<span className="aimCursor" aria-hidden="true" style={{
+  left:cursorPoint.x/view.width*100+'%',top:cursorPoint.y/view.height*100+'%',
+  width:view.cw/view.width*100+'%',height:view.ch/view.height*100+'%'
  }}/>}
- {b.active&&b.upcoming.slice(0,1).map((s,i)=>s.at-b.waveTime<1.6&&<span className="incoming" key={i} style={{left:(worldX(9)+25)/W*100+'%',top:(worldY(s.row)-21)/H*100+'%'}}>!</span>)}
+ {b.active&&b.upcoming.slice(0,1).map(s=>{
+  if(s.at-b.waveTime>=1.6)return null
+  const entry=view.point(BOARD_COLS+.5,s.row)
+  return <span className="incoming" key={s.row} style={{left:entry.x/view.width*100+'%',top:entry.y/view.height*100+'%'}}>!</span>
+ })}
  </div>
  <div className="battleTop">
  <button className="round homeButton" aria-label="返回家园" title="返回家园" onClick={leave}><House fill="#fff0bf" strokeWidth={2.2}/></button>
- <button className="stageTag hud" onClick={()=>modal('level')}><div><span className={l.mode==='story'?'':'modeName'}>{label(l)}</span>{l.name}<Info size={21}/></div>
+ <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'?'':'modeName'}>{label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.name}<Info size={21}/></div>
  <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=b.hp?'spent':''}/>)}</div></button>
  <button className="wave hud" onClick={()=>modal('level')}>
  <div className="waveText">第 <strong>{b.wave+1}</strong> <i>/</i> {endless?'∞':b.total} 波</div>
@@ -355,16 +379,20 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {Array.from({length:(endless?5:b.total)-1},(_,i)=><i key={i} className={b.wave>i?'past':''} style={{left:(i+1)*100/(endless?5:b.total)+'%'}}/>)}</div>
  <Icon name="flag" size={55}/><Icon name="skull" size={46}/></button>
  <div className="topright">
- <button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{weathers[l.weather]}</button>
+ {!portrait&&weatherButton}
  <button className="speed hud" aria-label="切换倍速" title="切换倍速 F" onClick={cycle}><FastForward size={26} fill="currentColor"/>{speed}×</button>
- <button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
+ {!portrait&&guideButton}
  <button className="round" title="暂停 空格" aria-label="暂停" onClick={pause}><Pause fill="currentColor"/></button>
  <button className="round" aria-label="设置" onClick={openSettings}><Settings/></button>
  </div>
  </div>
- {(hint||detail)&&<div id="fieldTip" className="fieldReadout" aria-live={cursor||detail?'polite':'off'}>
-  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{hint}</div>}
-  {detail&&<div className="toast" role="status">{detail}</div>}
+ {(portrait||hint||detail)&&<div className="fieldReadout">
+  {portrait&&weatherButton}
+  <div id="fieldTip" className="fieldMessages" aria-live={cursor||detail?'polite':'off'}>
+  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
+  {detail&&<div className="toast" role="status">{battleText(detail,portrait)}</div>}
+  </div>
+  {portrait&&guideButton}
  </div>}
  <div className="dock">
  <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包">
@@ -375,14 +403,14 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const g=guards[id],cost=b.cost(id)
  return <button key={id} className={'gcard '+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
  onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0)choose(id,true)}} aria-pressed={sel===id}
- onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={b.skillText(id)}>
+ onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={battleText(b.skillText(id),portrait)}>
  <Portrait id={id} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
  {g.name.length<4?<b>{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}><span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>
  })}
  </div>
  <div className="tools">
  {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
- title={festival.action.name+' E · '+festival.action.aim} onClick={e=>choose('event',e.detail===0)}>
+ title={festival.action.name+' E · '+battleText(festival.action.aim,portrait)} onClick={e=>choose('event',e.detail===0)}>
  <span><Icon name={festivalIcons[event.id].action} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
  <button onClick={e=>choose('rain',e.detail===0)} className={'skill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-pressed={sel==='rain'}>
  <span><Icon name="meteor" size={68}/>{b.starCD>0&&<i>{Math.ceil(b.starCD)}</i>}</span>星雨</button>
@@ -396,11 +424,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  </div>
  </div>
- {drafting&&!portrait&&!covered&&!dialog&&<Draft battle={b} selected={boon} select={pick}
+ {drafting&&!covered&&!dialog&&<Draft battle={b} selected={boon} select={pick}
    confirm={confirmBoon} pause={pause} review={()=>modal('build')}/>}
- {(dialog==='build'||dialog==='pauseBuild')&&!portrait&&
+ {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
- {dialog==='pause'&&!portrait&&<Pop title="战斗暂停" close={()=>modal(null)}>
+ {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>
  <div className="stack">
  <p>{label(l)}　{l.name}　·　第 {b.wave+1} 波</p>
  <button className="gold" onClick={()=>modal(null)}><Play fill="currentColor"/>继续游戏</button>
@@ -411,10 +439,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <button className="btn" onClick={leave}><LogOut/>返回家园</button>
  </div></Pop>}
  {dialog==='exit'&&<Pop title="离开战场" close={()=>modal(null)}><p>离开将放弃本场进度与收益，已使用的道具不会返还。</p><div className="row center"><button className="btn" onClick={home}>放弃对局</button><button className="gold" onClick={()=>modal(null)}>继续守护</button></div></Pop>}
- {dialog==='level'&&<Pop title={label(l)+'　'+l.name} close={()=>modal(null)} wide><LevelInfo level={l}/><button className="gold centerBtn" onClick={()=>modal(null)}><Shield/>返回战线</button></Pop>}
- {dialog==='evolve'&&upgrade&&!portrait&&<EvolutionPanel battle={b} {...upgrade}
+ {dialog==='level'&&<Pop title={label(l)+'　'+l.name} close={()=>modal(null)} wide><LevelInfo level={l} portrait={portrait}/><button className="gold centerBtn" onClick={()=>modal(null)}><Shield/>返回战线</button></Pop>}
+ {dialog==='evolve'&&upgrade&&<EvolutionPanel battle={b} view={view} {...upgrade}
   select={selection=>setUpgrade({...upgrade,selection})} close={closeEvolution} confirm={evolve}/>}
- {dialog==='weather'&&<Environment battle={b} close={()=>modal(null)} rules={()=>modal('level')}/>}
+ {dialog==='weather'&&<Environment battle={b} view={view} close={()=>modal(null)} rules={()=>modal('level')}/>}
  {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)}>
  <p>灵露每秒自动增长，点击背包道具补给。</p>
  {goods.slice(0,2).map((g,i)=><div className="listItem" key={g.name}><Icon name={g.icon} size={68}/><div className="grow"><strong>{g.name} × {p.bag[i]}</strong><p>{g.desc}</p></div>
@@ -439,9 +467,5 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
  {win&&l.mode==='story'&&l.index<47&&<button className="gold" onClick={()=>play(makeLevel('story',l.index+1))}>下一关<ChevronRight/></button>}</div></div>
  </Pop>}
- {portrait&&dialog!=='exit'&&!reward&&<div className="orientationGuard battleOrientation" role="status" aria-live="polite">
- <div className="orientationCard"><Smartphone size={76} aria-hidden="true"/><h2>请横屏游玩</h2><p>战斗需要横屏来完整展示五行战线和触控操作。{ready?'旋转设备后即可布阵。':'战斗已暂停，旋转设备后可继续。'}</p><button className="gold" onClick={leave}><House/>返回家园</button></div>
- </div>}
  </div>
 }
-

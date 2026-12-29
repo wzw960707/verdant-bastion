@@ -1,6 +1,6 @@
 import type {Spirit,SpiritId} from '../game/spirits'
 import {flame,gold,ice,jade,lime,outline,painter,violet,type Ink} from './paint'
-import {worldX,worldY} from './scene'
+import type {BoardView} from './board'
 
 const palettes:Record<SpiritId,string[]>={
  cinder:flame,glint:ice,spark:gold,petal:['#fff2e7','#ff98a4','#cd5189'],
@@ -9,14 +9,14 @@ const palettes:Record<SpiritId,string[]>={
 
 // The margin between the tree and lane wards holds at most four sprites.
 // The wings, ear shapes and crests remain distinct in reduced effects mode.
-export function drawSpirits(c:Ink,all:Spirit[],time:number,rich:boolean){
+export function drawSpirits(c:Ink,all:Spirit[],time:number,rich:boolean,view:BoardView){
  const {move,path,line,dot,oval,leaf,star,shade,glow,gem}=painter(c)
  all.forEach(({id,flash},i)=>{
-  const x=worldX(-.95),y=worldY(i+.5),pal=palettes[id]
+  const {x,y}=view.point(view.portrait?-.72:-.95,i+.5),pal=palettes[id]
   const t=rich?time*4+i:0,hop=rich?Math.sin(t)*4:0
   oval(x,y+28,26,7,'#10292366')
   if(rich)glow(x,y,44+flash*42,pal[1]+'bb')
-  move(x+flash*20,y-7+hop,Math.sin(t)*.05,()=>{
+  move(x+(view.portrait?0:flash*20),y-7+hop-(view.portrait?flash*20:0),Math.sin(t)*.05,()=>{
    const coat=shade(-22,23,...pal)
    if(id==='shade'){
     path('M-22 15Q-48 14 -36 -11Q-32 4 -15 -5M-20 -4L-22 -32L-2 -17L18 -34L20 -2',coat,outline,3)

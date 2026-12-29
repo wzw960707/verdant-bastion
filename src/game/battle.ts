@@ -1,9 +1,10 @@
+import {actLion,type LionId} from './lion'
 import {actMine,mineBlast,type MineId} from './mine'
 import {actHealer} from './foam'
 import {rangedImpact,type Flight} from './ranged'
 import {actionFactor,attackFactor,defenseFactor,near,startWave} from './powers'
 import {tickSpirits} from './spirits'
-import {reflectRate,thornReflect,fireRadius,frostDuration,chainLimit,drainHeal,markSeconds,refundPercent,relayMultiplier,volleySize} from './skills'
+import {reflectRate,thornReflect,fireRadius,frostDuration,chainLimit,drainHeal,lanceShred,markSeconds,refundPercent,relayMultiplier,volleySize} from './skills'
 import {actBell,actEvolution,bindArrow,pathsForUnit,escortHint,evolutionHint,bastionMaxBlocks,evolutions,type Evolution,type EvolutionId,brambleCounter,brambleRoot} from './evolution'
 import {Build,type Choice} from './boons'
 import {ReactionFields,type Reaction} from './reactions'
@@ -17,7 +18,7 @@ type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:nu
 export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number;counterPower:number}
 export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;summoner?:number;stage:number;skill:number;child:boolean;hidden:boolean}
 export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
-export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;lion?:LionId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
@@ -329,7 +330,7 @@ export class Battle {
   this.fx('boom',e.x,e.y,2)
  }
  if(s.eclipse&&e.mark>=0)this.hurt(e,damage*.35,4,true)
- if(s.lance&&g.role==='pierce')e.shield=Math.max(0,e.shield-60)
+ if(s.lance&&g.role==='pierce')e.shield=Math.max(0,e.shield-lanceShred(s))
  if(victims)mineBlast(this,u,e,victims,damage,combo==='shock')
  else if(combo==='shock'||g.role==='fire'||g.role==='wind'){
  const area=(g.role==='fire'?fireRadius(s):1.48)+(combo==='shock'?.37:0)+(ignite===6?.7:0)
@@ -379,6 +380,7 @@ export class Battle {
   if((u.evolution.id==='wind'||u.evolution.id==='moon')&&!this.canShoot)return
   return actEvolution(this,u,u.evolution,!!blind)
  }
+ if(role==='pierce')return actLion(this,u,!!blind)
  if(role==='mine')return actMine(this,u)
  if(role==='sun')return actBell(this,u)
  if(role==='heal')return actHealer(this,u,!!blind)
@@ -397,7 +399,7 @@ export class Battle {
    if(dy||Math.abs(dx)>=.95)continue
   }else if(dx<-.4||dy>(role==='bolt'?1:0))continue
   if(!t||e.x<t.x)t=e
-  if(close||role==='pierce')(targets??=[]).push(e)
+  if(close)(targets??=[]).push(e)
  }
  if(!t)return
  u.timer=u.cd;u.casts++;u.action=.3

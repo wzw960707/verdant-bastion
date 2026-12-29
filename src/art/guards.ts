@@ -1,3 +1,5 @@
+import {isLion} from '../game/lion'
+import {lionMane,lionArms} from './lion'
 import {isMine} from '../game/mine'
 import {mushroom} from './mine'
 import {isFoam} from '../game/foam'
@@ -134,22 +136,28 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  dot(0,1,4,'#5aeec1',ink,2)
  })
  }else if(id===3||id===8){
- if(form)foxTails(c,form,wing,pose)
- else move(57,126,wing*.1-pose*.3,()=>{
+ const lion=id===8&&form&&isLion(form)?form:undefined
+ const fox=id===3&&(form==='blaze'||form==='sunfall'||form==='twins')?form:undefined
+ if(fox)foxTails(c,fox,wing,pose)
+ else if(!lion)move(57,126,id===8?Math.max(-.37,wing*.1-pose*.3):wing*.1-pose*.3,()=>{
  path('M7 9C-43 31 -61 -24 -32 -54L-38 -34Q-14 -50 -27 -84Q10 -64 -5 -36L2 -41Q-10 -21 13 -14Z',shade(-82,10,...flame),ink,3.6)
  path('M-20 9Q-45 -5 -30 -28L-25 -18L-14 -41Q-10 -11 1 -12Z',shade(-40,12,'#fffddb','#ffdd43','#ff6e1c'),'')
  })
  body()
- if(id===8)for(let i=0;i<10;i++)leaf(83,76,66,.63*i,flame,ink)
- ear(58,63,-.31);ear(110,57,.43,true)
+ if(lion)lionMane(c,lion,wing,pose,skill)
+ else{
+  if(id===8)for(let i=0;i<10;i++)leaf(83,76,66,.63*i,flame,ink)
+  ear(58,63,-.31);ear(110,57,.43,true)
+ }
  path('M40 77Q42 37 82 38Q120 33 126 74L137 81L125 87L132 91Q112 114 87 114Q59 114 34 94L43 89L28 80Z',color,ink,3.7)
  path('M33 81Q59 75 88 93Q115 76 134 81L121 88L130 91Q103 116 79 111Q55 110 38 94L47 89Z',milk,'')
  path('M57 52Q66 35 91 25L84 39L105 37L93 49',shade(25,54,...pal),ink,2.7)
  line('M49 62Q58 49 70 48M60 51L71 41','#ffec87',3.4)
  face(89,77,true)
  gem(89,60,5,gold,'#a04529')
+ if(lion){lionArms(c,lion,wing,pose,skill);return}
  paw(58,119);paw(113+pose*8,114-pose*11)
- if(form)foxCharm(c,form,wing,pose,skill)
+ if(fox)foxCharm(c,fox,wing,pose,skill)
  else if(id===8)staff(127,52,gold)
  else{glow(131,110,32,'#ffab1a99');move(130+pose*9,103-pose*10,wing*.1,()=>item(c,'fire'),.43)}
  }else if(id===4||id===6){

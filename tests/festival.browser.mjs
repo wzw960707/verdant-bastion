@@ -1,3 +1,4 @@
+import {boardGeometry} from './board.browser.mjs'
 // Standalone board regression. Run with node tests/festival.browser.mjs.
 import {strict as assert} from 'node:assert'
 import {fileURLToPath} from 'node:url'
@@ -130,7 +131,7 @@ try{
  console.log('Canvas changes [mechanic, target pixels, unrelated pixels]',results)
  await page.close()
 
- for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[667,375,5],[844,390,6],[932,430,1]]){
+ for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[667,375,5],[844,390,6],[932,430,1],[390,700,6],[390,844,7]]){
   const touch=width<1000
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1})
   monitor(p)
@@ -140,19 +141,18 @@ try{
   await press('.eventCard',index)
   await press(touch?'.eventQuickAction':'.eventActions .gold')
   await p.locator('.festivalSkill').waitFor()
-  const geometry=await p.evaluate(async()=>{
+  assert.equal(await p.locator('.battleOrientation').count(),0)
+  const {cells,top,bottom}=await boardGeometry(p)
+  const geometry=await p.evaluate(async({cells,top,bottom})=>{
    await document.fonts.ready
    const box=s=>document.querySelector(s).getBoundingClientRect()
-   const scene=box('.world'),stage=box('.stageTag'),wave=box('.wave'),tip=box('.fieldTip'),dock=box('.dock')
-   const skill=box('.festivalSkill'),x=col=>scene.left+(226+130*(col+.5))*scene.width/1600
-   const y=row=>scene.top+(151+114*(row+.5))*scene.height/940
-   const top=y(-.5),bottom=y(4.5)
-   const cells=Array.from({length:45},(_,i)=>[x(i%9),y(Math.floor(i/9))])
+   const stage=box('.stageTag'),wave=box('.wave'),tip=box('.fieldTip'),dock=box('.dock')
+   const skill=box('.festivalSkill')
    return {cells,blocked:cells.filter(([x,y])=>!document.elementFromPoint(x,y)?.matches('.world')).length,
     titleOverlap:stage.right-wave.left,
     hintClear:tip.bottom<=top+1||tip.top>=bottom-1&&tip.bottom<=dock.top+1,
     skillSize:Math.min(skill.width,skill.height),dockClear:dock.top>=bottom}
-  })
+  },{cells,top,bottom})
   assert.equal(geometry.blocked,0,width+' blocked cells')
   assert(geometry.titleOverlap<=0,width+' title overlap '+geometry.titleOverlap)
   assert(geometry.hintClear&&geometry.dockClear,width+' hint or dock covers board')
@@ -161,14 +161,13 @@ try{
   const checkHint=async(text)=>{
    const hint=p.locator('.fieldTip').filter({hasText:text})
    await hint.waitFor()
-   const clear=await hint.evaluate(el=>{
+   const clear=await hint.evaluate((el,{top,bottom})=>{
     const box=el.getBoundingClientRect()
-    const scene=document.querySelector('.world').getBoundingClientRect()
     const dock=document.querySelector('.dock').getBoundingClientRect()
-    const above=box.bottom<=scene.top+151/940*scene.height+1
-    const below=box.top>=scene.top+721/940*scene.height-1&&box.bottom<=dock.top+1
+    const above=box.bottom<=top+1
+    const below=box.top>=bottom-1&&box.bottom<=dock.top+1
     return (above||below)&&box.left>=0&&box.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1
-   })
+   },{top,bottom})
    assert(clear,width+' challenge hint clipped or covering board')
   }
   if(index!==7)await checkHint('技艺 0/2 波')
@@ -206,11 +205,14 @@ try{
    await press('.listItem button')
    await p.locator('.pop').waitFor({state:'hidden'})
    await p.setViewportSize({width:390,height:844})
-   await p.locator('.battleOrientation').waitFor()
+   await p.locator('.portraitBattle:not([inert])').waitFor()
+   await press('.topright [aria-label="暂停"]')
+   await p.getByRole('dialog',{name:'战斗暂停'}).waitFor()
    const cooldown=await p.locator('.festivalSkill i').textContent()
    await p.waitForTimeout(1200)
    assert.equal(await p.locator('.festivalSkill i').textContent(),cooldown)
    await p.setViewportSize({width,height})
+   await p.locator('.arena:not(.portraitBattle)[inert]').waitFor()
    await p.getByRole('button',{name:'继续游戏'}).tap()
   }
   console.log(width+'×'+height+' passed, '+geometry.skillSize.toFixed(1)+'px min action dimension')

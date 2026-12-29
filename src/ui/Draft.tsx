@@ -52,7 +52,7 @@ export function BuildLog({battle:b,close}:{battle:Battle;close:()=>void}){
   <div className="buildLog">
    <p>{total?'已获得 '+total+' 次赐福。':'尚未获得赐福。'}每波结束三选一，最后一波直接结算。重开后清空。核心与契约各限一种。词条对同名守卫整局生效，每种守卫限一条。</p>
    {b.build.chimes>0&&<p><strong>隐藏组合 · {trioName} ×{b.build.chimes}</strong>　日铃灵毗邻芽弓手和霜翼龙，产露时对本行前敌造成 36 点伤害并减速 2 秒。</p>}
-   {b.build.spirits.length>0&&<p>召唤灵驻守战场左侧，每波战斗时行动，不占部署格。至多三只，森芽灵额外加入。</p>}
+   {b.build.spirits.length>0&&<p>召唤灵驻守树心旁，每波战斗时行动，不占部署格。至多三只，森芽灵额外加入。</p>}
    {boonIds.filter(id=>stacks[id]).map(id=>{
     const c=boons[id],guard=Array.from(b.build.traits).find(([,trait])=>trait===id)?.[0]
     return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60}/>

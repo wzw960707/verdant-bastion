@@ -2,10 +2,9 @@ import {rng,eventById,type EventId} from '../game/content'
 import type {Level} from '../game/levels'
 import {canvas,painter,stops,tau,wood,jade,violet,gold,ice,type Ink} from './paint'
 import {iconCanvas} from './items'
+import {W,H,T,CH,worldY,landscapeView} from './board'
+export {W,H,L,T,CW,CH,worldX,worldY} from './board'
 
-export const W=1600,H=940,L=226,T=151,CW=130,CH=114
-export const worldX=(x:number)=>L+x*CW
-export const worldY=(row:number)=>T+(row+.5)*CH
 const canopies=[
  ['#dcf76a','#97d83d','#45a039','#126648','#094b41','#052f35'],
  ['#97ffe1','#2ec099','#16998c','#116879','#124764','#122c55'],
@@ -22,8 +21,9 @@ const grounds=[
  ['#bbd6d8','#8fcecd','#96c4cd','#75b2c3','#4986a0','#3d5d81'],
  ['#9ee59e','#7fd895','#6dd795','#55be85','#28816e','#23635e']
 ]
-export function landscape(level:Level,scale:number){
- const pic=canvas(W*scale,H*scale)
+export function landscape(level:Level,scale:number,view=landscapeView){
+ const {width,height,left,top,bottom,right,cw,ch,portrait}=view
+ const pic=canvas(width*scale,height*scale)
  const c=pic.getContext('2d')!;c.scale(scale,scale)
  const {oval,box,path,line,dot,move,shade,grad,leaf,gem,star,glow}=painter(c)
  const rand=rng(316+level.chapter),between=(min:number,max:number)=>min+rand()*(max-min),pick=<T,>(list:T[])=>list[Math.floor(rand()*list.length)]
@@ -79,6 +79,36 @@ export function landscape(level:Level,scale:number){
  line('M-8 -2L-12 -8L-5 -5M-1 -5L-4 -13M2 -4L8 -10','#edff8d9c',1.6)
  },s)
  }
+ if(portrait){
+  // A distant canopy behind the five rifts, then the stream and the roots
+  // of the heart below the last playable rank.
+  box(0,0,width,height,0,shade(0,height,trees[5],trees[3],trees[2],trees[4],trees[5]))
+  box(0,0,width,top+8,0,shade(0,top,'#392d65','#a485c5','#fad7ae',trees[3]))
+  glow(width*.55,4,top*1.5,'#fff1c67a')
+  for(let i=0;i<22;i++){
+   const x=i*width/21,h=between(36,98)
+   move(x,top,0,()=>path('M-38 0L-13 -40H-24L0 -96L24 -40H13L38 0Z',trees[4]+'98',''),h/96)
+  }
+  for(let i=0;i<18;i++)bush(i*width/17,between(65,100),between(.72,1.18),1)
+  for(const x of [0,width])for(let y=0;y<height;y+=56){
+   bush(x,y,.86,1)
+   if(y%112===0)fern(x,y,.68)
+   else boulder(x,y,.74)
+  }
+  for(let i=0;i<6;i++){
+   const x=left+i*cw
+   boulder(x,top-23,1.22,true)
+   fern(x,top-28,.82,1,true)
+   move(x,top-52,between(-.35,.35),()=>gem(0,0,14,violet,'#432562'))
+  }
+  box(0,bottom,width,height-bottom,0,shade(bottom,height,'#184d49','#1a928c','#0e5f69','#083a44'))
+  for(let i=0;i<90;i++)oval(rand()*width,bottom+rand()*ch,between(3,22),1.6,'#b5fff953')
+  for(let i=0;i<18;i++){
+   const x=i*width/17
+   boulder(x,bottom+19,between(.73,1.14))
+   if(i%3!==0)bush(x,height+23,between(.63,1.2))
+  }
+ }else{
  // The stream, stone bank and incoming path are set below the meadow.
  box(0,0,W,H,0,shade(0,H,...trees.slice(2,6)))
  box(0,0,194,H,0,stops(c.createLinearGradient(0,0,194,0),['#14454f','#21818b','#55dbd8','#1ca69e','#114f55']))
@@ -126,27 +156,31 @@ export function landscape(level:Level,scale:number){
  for(let j=0;j<3;j++)move(1490+j*20,y-9,between(-.54,.49),()=>gem(0,0,j===1?23:14,violet,'#432562'))
  glow(1508,y-20,57,'#f04cff54')
  }
+ }
  // Grass cells carry two interleaved tones with painted blades, bevels and clover.
- const gw=9*CW,gh=5*CH
- box(L-12,T-12,gw+24,gh+29,27,gr[5],edge,3)
- box(L-7,T-7,gw+14,gh+16,22,gr[4],gr[1],3)
+ const gw=right-left,gh=bottom-top
+ box(left-12,top-12,gw+24,gh+29,27,gr[5],edge,3)
+ box(left-7,top-7,gw+14,gh+16,22,gr[4],gr[1],3)
  for(let j=0;j<5;j++)for(let i=0;i<9;i++){
- const x=L+CW*i,y=T+CH*j
+ const {col,row}=view.grid(i,j)
+ const x=left+cw*col,y=top+ch*row
  const scheme=(i+j)%2*2
  const a=gr[scheme],b=gr[scheme+1]
- box(x+.9,y+1,CW-1.8,CH-2,10,shade(y,y+CH,a,b))
- box(x+3,y+4,CW-6,CH-9,8,grad(x+CW*.35,y+30,99,'#fffbad15','#00402108'))
- line(`M${x+4} ${y+18}q0 -14 12 -14h${CW-32}q12 0 12 14`,'#fffec343',2)
+ box(x+.9,y+1,cw-1.8,CH-2,10,shade(y,y+CH,a,b))
+ box(x+3,y+4,cw-6,CH-9,8,grad(x+cw*.35,y+30,99,'#fffbad15','#00402108'))
+ line(`M${x+4} ${y+18}q0 -14 12 -14h${cw-32}q12 0 12 14`,'#fffec343',2)
  for(let k=0;k<40;k++){
- const xx=x+8+rand()*(CW-16),yy=y+9+rand()*(CH-19)
+ const xx=x+8+rand()*(cw-16),yy=y+9+rand()*(CH-19)
  oval(xx,yy,between(1.5,7),between(.7,2.4),pick(['#ffffbc28','#457f3a1a','#fffcc122','#20622813']),'',0,rand()*.5)
  }
- for(let k=0;k<3;k++)tuft(x+15+rand()*99,y+22+rand()*80,between(.33,.7),true)
+ for(let k=0;k<3;k++)tuft(x+15+rand()*(cw-31),y+22+rand()*80,between(.33,.7),true)
  if(rand()<.42){
- const xx=x+15+rand()*85,yy=y+16+rand()*77
+ const xx=x+15+rand()*(cw-45),yy=y+16+rand()*77
  flower(xx,yy,4.8,'#fffce1');flower(xx+9,yy+6,3.5,'#fff593')
  }
  if(level.tiles.includes(j*9+i)){
+ c.save()
+ c.translate(cw/2-65,0)
  const id=level.terrain
  if(id===2){
  oval(x+65,y+53,58,46,'#25454060')
@@ -159,31 +193,32 @@ export function landscape(level:Level,scale:number){
  c.drawImage(iconCanvas((['leaf','dew','leaf','leaf','crystal','fire','coin'] as const)[id]),x+38,y+29,54,54)
  c.globalAlpha=1
  }
+ c.restore()
  }
  }
  // Broken shadows of the canopy fall on the field's perimeter.
- c.save();c.beginPath();c.roundRect(L,T,gw,gh,13);c.clip()
- box(L,T,gw,gh,0,shade(T,T+gh,'#07402354','#27582604','#fcf6710b','#ebfb7b0a','#1a602c33'))
+ c.save();c.beginPath();c.roundRect(left,top,gw,gh,13);c.clip()
+ box(left,top,gw,gh,0,shade(top,bottom,'#07402354','#27582604','#fcf6710b','#ebfb7b0a','#1a602c33'))
  for(let j=0;j<60;j++){
- const x=j%2?L+rand()*gw:pick([L,L+gw]), y=j%2?pick([T,T+gh]):T+rand()*gh
+ const x=j%2?left+rand()*gw:pick([left,right]), y=j%2?pick([top,bottom]):top+rand()*gh
  glow(x,y,between(42,126),'#11483028')
  }
  for(let i=0;i<9;i++){
- const x=between(170,1400)
+ const x=portrait?between(0,width):between(170,1400)
  move(x,270,.55,()=>box(-60,-520,140,1140,12,stops(c.createLinearGradient(-60,0,80,0),['#ffffb700','#ffffb716','#ffffb700'])))
  }
  c.restore()
  for(let i=0;i<38;i++){
- const x=between(176,1400),y=pick([T-6,T+gh+8])+rand()*7
+ const x=portrait?between(left,right):between(176,1400),y=pick([top-6,bottom+8])+rand()*7
  tuft(x,y,between(.62,1.37))
  if(i%2)flower(x+12,y-5,between(4,9),pick(['#fffde9','#ffd054','#ffadc9']))
  }
- for(let i=0;i<10;i++){
+ if(!portrait)for(let i=0;i<10;i++){
  const x=pick([206,1415]),y=T+i*CH/2
  if(i%2===0)fern(x,y,.65,1,x>1200)
  }
  // Forest heart shrine.
- move(75,worldY(2)+10,0,()=>{
+ move(portrait?width/2:75,portrait?bottom+74:worldY(2)+10,0,()=>{
  for(let j=0;j<5;j++)boulder(-62+j*31,49+rand()*21,1.1)
  oval(0,58,76,28,shade(29,90,...rock),edge,3)
  path('M-64 39L-43 -1L43 -1L64 39L37 60L-37 60Z',shade(0,60,...rock),edge,4)
@@ -198,7 +233,22 @@ export function landscape(level:Level,scale:number){
  gem(0,-38,37,jade,'#fff1aa')
  path('M-53 -34Q-31 3 0 3Q39 -4 53 -34L41 9L0 31L-41 10Z',shade(-23,30,...gold),'#744122',3)
  gem(0,12,12,ice);star(-13,-57,13)
- })
+ },portrait?.46:1)
+ if(portrait){
+  for(let i=0;i<5;i++){
+   const {x}=view.point(0,i)
+   const y=bottom+32
+   oval(x,y+6,37,13,shade(y-6,y+17,...rock),edge,2.7)
+   oval(x,y,33,11,'#24534c','#f8d692',2.5)
+  }
+  if(level.event){
+   c.save()
+   view.projectGround(c)
+   drawEventBackdrop(c,level.event)
+   c.restore()
+  }
+  return pic
+ }
  for(let i=0;i<5;i++){
  const y=worldY(i)
  oval(181,y+12,35,16,shade(y,y+30,...rock),edge,2.7)
@@ -213,9 +263,9 @@ export function landscape(level:Level,scale:number){
  if(level.event)drawEventBackdrop(c,level.event,0)
  return pic
 }
-export function drawPortal(c:Ink,x:number,y:number,t:number){
+export function drawPortal(c:Ink,x:number,y:number,t:number,portrait=false){
  const {oval,glow,star,move}=painter(c)
- move(x,y,0,()=>{
+ move(x,y,portrait?-tau/4:0,()=>{
  glow(0,2,55,'#ac35ff75')
  oval(0,0,17,42,'#421960a6','#b26bd3',3)
  oval(0,0,11,34,'#2a175bb7','#dc84ff',1.7)

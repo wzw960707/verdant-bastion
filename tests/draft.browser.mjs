@@ -48,9 +48,11 @@ export async function exerciseDraft(page,touch=false){
  if(touch){
   await cards.nth(1).tap()
   await page.setViewportSize({width:375,height:667})
-  await page.locator('.battleOrientation').waitFor()
-  assert.equal(await draft.count(),0)
+  await page.locator('.portraitBattle[inert]').waitFor()
+  assert(await draft.isVisible())
+  assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true')
   await page.setViewportSize({width:667,height:375})
+  await page.locator('.arena:not(.portraitBattle)').waitFor()
   await draft.waitFor()
  }else{
   await page.keyboard.press('1')

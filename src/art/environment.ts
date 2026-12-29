@@ -1,22 +1,23 @@
 import type {Battle} from '../game/battle'
-import {BOARD_COLS,BOARD_ROWS,clamp} from '../game/content'
+import {clamp} from '../game/content'
 import {recipes,type Field} from '../game/reactions'
 import {activationTime,changes,stones,tunnelIn,tunnelOut,type Change} from '../game/terrain'
 import {painter,tau,type Ink} from './paint'
 import {iconCanvas,type IconName} from './items'
-import {L,T,CW,CH,worldX,worldY} from './scene'
+import {CW,CH,worldX,worldY,type BoardView} from './board'
 
 export const changeIcon:Record<Change['kind'],IconName>={
  bog:'bog',spring:'dew',vent:'fire',frost:'frost',storm:'bolt',gate:'gate'
 }
 const rim='#163337'
 
-function drawChange(c:Ink,plot:Change,elapsed:number,t:number){
+function drawChange(c:Ink,plot:Change,elapsed:number,t:number,view:BoardView){
  const {move,oval,line,path,dot,shade,star,gem}=painter(c)
  const {col,row,kind,spent}=plot
  const color=changes[kind].color
  const progress=clamp(elapsed/activationTime,0,1)
- move(worldX(col+.5),worldY(row),0,()=>{
+ const {x,y}=view.point(col+.5,row)
+ move(x,y,0,()=>{
   const live=progress===1&&!spent
   if(spent)c.globalAlpha=.42
   const size=live?1:.52+.45*progress
@@ -87,14 +88,15 @@ function drawField(c:Ink,f:Field,rich:boolean){
  },1,CH/CW)
 }
 
-export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean){
+export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean,view:BoardView){
  const {move,oval,path,line,star}=painter(c)
  const {terrain}=b
  c.save()
- c.beginPath();c.rect(L,T,CW*BOARD_COLS,CH*BOARD_ROWS);c.clip()
+ c.beginPath();c.rect(view.left,view.top,view.right-view.left,view.bottom-view.top);c.clip()
  for(const s of terrain.stones){
   const color=stones[s.kind].color
-  move(worldX(s.col+.5),worldY(s.row),0,()=>{
+  const {x,y}=view.point(s.col+.5,s.row)
+  move(x,y,0,()=>{
    const hex='M-54 0L-27 -43H27L54 0L27 43H-27Z'
    path(hex,'#153633aa',rim,6)
    path(hex,color+'52',color,3.5)
@@ -103,7 +105,8 @@ export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean){
    if(rich)for(const sign of [-1,1])star(44*sign,5*Math.sin(t*2+sign),7,color,t)
   })
  }
- if(terrain.change)drawChange(c,terrain.change,b.waveTime,t)
+ if(terrain.change)drawChange(c,terrain.change,b.waveTime,t,view)
+ view.projectGround(c)
  for(const row of terrain.tunnels.keys()){
   const y=worldY(row)+23,x=worldX(tunnelOut)
   move(x,y,0,()=>{
@@ -123,10 +126,10 @@ export function environmentGround(c:Ink,b:Battle,t:number,rich:boolean){
 }
 
 // The lower right corner stays clear of health bars and the pursuit chevrons.
-export function environmentMarkers(c:Ink,b:Battle){
+export function environmentMarkers(c:Ink,b:Battle,view:BoardView){
  const {dot,line,box}=painter(c)
  function badge(col:number,row:number,color:string,icon:IconName,progress:number){
-  const x=worldX(col+.5)+41,y=worldY(row)+31
+  const center=view.point(col+.5,row),x=center.x+view.cw/2-24,y=center.y+31
   dot(x,y,19,rim,'#0b222c',3)
   c.drawImage(iconCanvas(icon),x-15,y-15,30,30)
   c.beginPath();c.arc(x,y,18,-tau/4,tau*(progress-.25))
@@ -143,7 +146,7 @@ export function environmentMarkers(c:Ink,b:Battle){
  if(charge){
   const u=b.units.find(a=>a.uid===charge.uid)
   if(u){
-   const x=worldX(u.x)-42,y=worldY(u.y)-28,sign=charge.factor>1?1:-1,color=sign>0?'#b6ff84':'#ffad87'
+   const center=view.point(u.x,u.y),x=center.x-view.cw/2+23,y=center.y-28,sign=charge.factor>1?1:-1,color=sign>0?'#b6ff84':'#ffad87'
    box(x-18,y-18,36,36,12,rim,color,3)
    for(const offset of [-5,5])line(`M${x-9} ${y+offset+4*sign}l9 ${-8*sign} 9 ${8*sign}`,color,4)
   }
