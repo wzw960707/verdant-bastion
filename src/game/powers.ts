@@ -32,7 +32,7 @@ export function attackFactor(b:Battle,u:Unit,e:Enemy,tile:number,counter:number)
  let factor=1+bonus
  if(s.adapt&&counter<1)factor*=1.5
  if(s.cycle&&counter>1)factor*=1.25
- if(s.overload&&b.energy>=2){b.energy-=2;factor*=1.65}
+ if(s.overload&&b.energy>=2){b.spend(2);factor*=1.65}
  return factor
 }
 

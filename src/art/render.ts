@@ -1,3 +1,5 @@
+import {drawBoss,drawBossWarning} from './bosses'
+import {bossFrame,worldGround,worldMarkers} from './worldMap'
 import {drawSlash,type Slash} from './blade'
 import {isRabbit} from '../game/rabbit'
 import {rabbitShot} from './rabbit'
@@ -271,7 +273,10 @@ export class Renderer{
  }
  }
  if(b.build.spirits.length)drawSpirits(c,b.build.spirits,t,rich,view)
+ worldGround(c,b,view)
  environmentGround(c,b,rich?t:0,rich,view)
+ const encounter=b.boss?.encounter
+ if(encounter)drawBossWarning(c,encounter,view)
  let preview=false
  c.save()
  view.projectGround(c)
@@ -290,7 +295,8 @@ export class Renderer{
  const tint=select==='rain'||!ok?'#ff8e47':'#fff8ae'
  if(select!=='rain')box(L,y,CW*9,CH,13,tint+'38')
  const offset=select==='rain'?1:0
- box(x-offset*CW,y-offset*CH,CW*(1+2*offset),CH*(1+2*offset),13,tint+'68',tint,4)
+ const horizontal=select==='rain'?Math.floor(1.65+(b.bonuses.meteorWidth??0)):0
+ box(x-horizontal*CW,y-offset*CH,CW*(1+2*horizontal),CH*(1+2*offset),13,tint+'68',tint,4)
  preview=ok
  }
  c.restore()
@@ -327,7 +333,7 @@ export class Renderer{
   const frame=progress<.24?4:progress<.65?7:8
   drawDetonation(c,id,sprite(7,false,frame,false,id),evolutions[id].color,x,y,tx,ty,progress)
  }
- const actors=[...b.units,...b.enemies]
+ const actors=[...b.units.filter(u=>!b.swallowed(u)),...b.enemies]
  // A new defender can share the exact centre of a cell with an enemy.
  // Split their silhouettes without moving either collision point.
  const crowded=new Set<number>()
@@ -339,6 +345,19 @@ export class Renderer{
  actors.sort(portrait?(a,b)=>b.x-a.x:(a,b)=>a.y-b.y)
  for(const a of actors){
  const enemy='stage' in a,m=enemy?monsterFor(a.id):null
+ if(enemy&&a.encounter){
+  const boss=a.encounter,{left,top,size}=bossFrame(a,view)
+  c.save()
+  c.translate(left,top);c.scale(size/160,size/160)
+  drawBoss(c,boss,rich)
+  const target=boss.parts.find(p=>p.id===a.focus&&p.hp>0)
+  if(target)oval(target.x,target.y,target.radius+6,target.radius+6,'','#ffed85',3)
+  box(18,-5,124,10,5,'#1e1b33')
+  box(20,-3,120*boss.hp/boss.max,6,3,'#ff6469')
+  for(const threshold of [.34,.68])box(20+120*threshold,-3,2,6,1,'#fff5c1')
+  c.restore()
+  continue
+ }
  const festival=enemy?m?.event:guards[a.id].event
  const stage=enemy&&m?.event&&m.boss?a.stage:0
  const seed=a.uid*4.62
@@ -346,7 +365,7 @@ export class Renderer{
  const size=m?m.boss?(festival?176+stage*6:168):'child' in a&&a.child?78:m.family===0?107:m.family===2?140:123:'tree' in a&&a.tree?137:a.id===2?129:festival?125:119
  const pace=festival?(enemy?5.4+stage*.6:3.6)+(a.id%4)*.25:4
  const walk=Math.sin(t*(festival?pace*Math.PI/2:enemy?6:3)+seed),sway=rich?walk:0
- const center=view.point(a.x,a.y),base=center.y+43,x=center.x+(crowded.has(a.uid)?enemy?20:-20:0)
+ const center=view.point(a.x,enemy?a.displayRow??a.y:a.y),base=center.y+43,x=center.x+(crowded.has(a.uid)?enemy?20:-20:0)
  const y=base-(flying?22:0)-sway*(flying?7:enemy?3:2)
  const action=a.action>0
  const form=!enemy?a.evolution:undefined
@@ -407,6 +426,7 @@ export class Renderer{
   const d=`M${x-13} ${center.y-40}l13-8 13 8`
   line(d,'#194637',9);line(d,action?'#fff9ad':'#c0f988',4)
  }
+ if(!a.tree&&b.powered(a))c.drawImage(iconCanvas('bolt'),x-48,base-27,26,26)
  if(!a.tree&&b.build.traits.has(a.id))star(x+36,base-14,13,'#ffdf8d')
  if(a.tree)c.drawImage(iconCanvas('crown'),x-20,y-134,40,40)
  if(b.canPursue(a)){
@@ -480,6 +500,7 @@ export class Renderer{
  this.recent.length=0
  for(const particle of this.particles)particle.life=0
  }
+ worldMarkers(c,b,view)
  environmentMarkers(c,b,view)
  if(b.festival)festivalMarkers(c,b,select==='event',rich?t:0,view)
  disasterMarkers(c,b,view,rich)

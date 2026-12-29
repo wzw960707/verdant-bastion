@@ -125,9 +125,8 @@ export const goods=[
  {name:'月华肥',desc:'让温室作物提前成熟',icon:'leaf',price:40}
 ] as const
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
-export const BOARD_COLS=9,BOARD_ROWS=5
-export function isBoardCell(col:number,row:number){
- return Number.isInteger(col)&&Number.isInteger(row)&&col>=0&&col<BOARD_COLS&&row>=0&&row<BOARD_ROWS
-}
+export {BOARD_COLS, BOARD_ROWS, isBoardCell} from './grid'
 export function rng(seed:number){let s=seed|0;return ()=>{s=s+0x6D2B79F5|0;let v=Math.imul(s^s>>>15,1|s);v=v+Math.imul(v^v>>>7,61|v)^v;return ((v^v>>>14)>>>0)/4294967296}}
 
+
+export const masteryKey=(id:EventId)=>'event/'+id+'/mastery'

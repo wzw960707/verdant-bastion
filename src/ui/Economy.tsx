@@ -1,8 +1,10 @@
+import {relicPrice,relics as designs} from '../game/relics'
+import {squadBonuses} from '../game/loadout'
 import {useEffect,useRef,useState} from 'react'
 import {Check,ChevronRight,Clock,Gift,Lock,Sparkles} from 'lucide-react'
 import {audio} from '../audio/sound'
 import {festivalAdvice,masteryGoal} from '../game/festival'
-import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,skinNames,tasks,crops,grow} from '../game/profile'
+import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,skinNames,tasks,crops,grow,cropSeconds} from '../game/profile'
 import {badgeProgress,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
 import {goods,guards,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
@@ -107,10 +109,10 @@ export function Garden({p,update}:Actions){
  <div className="row between"><h2>星舟温室</h2><div className="row"><Icon name="leaf"/>月华肥 × {p.bag[2]}　累计收获 {p.harvest}</div></div>
  <p>选择种子后在空花圃种下，离线也能生长。{experienceHint(p,'每次收获',harvestXp)}</p>
  <div className="tabs">{crops.map((c,i)=><button key={c.name} onClick={()=>plant(i)} className={i===seed?'active':''}>
- <span><Icon name={c.icon}/>{c.name}</span><small>{c.time/60} 分钟</small><small>产出 × {c.amount}</small></button>)}</div>
+ <span><Icon name={c.icon}/>{c.name}</span><small>{+(cropSeconds(p,i)/60).toFixed(1)} 分钟</small><small>产出 × {c.amount}</small></button>)}</div>
  <div className="plots">{p.plots.map((v,i)=>{
  const crop=crops[v?.crop??seed]
- const remain=v?Math.max(0,Math.ceil((v.time+crop.time*1000-now)/1000)):0
+ const remain=v?Math.max(0,Math.ceil((v.time+cropSeconds(p,v.crop)*1000-now)/1000)):0
  return <div className="plot" key={i}>
  <div className="plant"><Icon name={v&&!remain?crop.icon:'seed'} size={v?166:108}/></div>
  <h3>{v?crop.name:'空花圃'} · {i+1}</h3>
@@ -124,10 +126,11 @@ export function Garden({p,update}:Actions){
 }
 export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void}){
  const [tab,choose]=useState(0)
- const items=tab===0?goods:relics
+ const items=tab===0?goods:relics,bonuses=squadBonuses(p).team
  return <section className="panel store">
  <div className="row between"><div className="tabs">{['补给道具','圣物','守卫外观'].map((t,i)=><button key={i} className={tab===i?'active':''} onClick={()=>choose(i)}>{t}</button>)}</div>
  <button className="btn" onClick={()=>go(shop?'bag':'shop')}><Icon name={shop?'bag':'chest'}/>{shop?'查看背包':'前往商店'}</button></div>
+ {tab===1&&<button className="btn" onClick={()=>go('relics')}><Icon name="book"/>全部遗物与套装</button>}
  <p>{tab===2?'外观改变场上守卫配色，不影响战斗属性。':shop?'使用战斗与任务获得的金币购买物品。':tab===1?'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':'在战斗中点击灵露图标使用补给，月华肥可用于温室。'}</p>
  <div className={'wares '+(tab===0?'supplies':'')}>
  {tab===2?skinNames.map((name,i)=>{
@@ -136,10 +139,10 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  <h3>{name}</h3><p>{owned?'已拥有':'未解锁'}</p>
  <button className="gold" disabled={inUse||!owned&&p.gems<35} onClick={()=>update(s=>{if(!owned)return buy(s,'skin',i);s.skin=i},'已应用 '+name)}>{inUse?'使用中':owned?'使用':<><Icon name="crystal"/>35 兑换</>}</button></div>
  }):items.map((it,i)=>{
- const count=tab?p.relics[i]:p.bag[i]
+ const count=tab?p.relics[i]:p.bag[i],price=tab?relicPrice(designs[i],bonuses):it.price
  return <div key={it.name} className="ware">
  <Icon name={it.icon as IconName} size={147}/><h3>{it.name} × {count}</h3><p>{it.desc}</p>
- {shop?<button className="gold" disabled={p.coins<it.price} onClick={()=>{if(update(s=>buy(s,tab?'relic':'item',i),it.name+' 已入背包'))audio.play('claim')}}><Icon name="coin"/>{it.price} 购买</button>:
+ {shop?<button className="gold" disabled={p.coins<price} onClick={()=>{if(update(s=>buy(s,tab?'relic':'item',i),it.name+' 已入背包'))audio.play('claim')}}><Icon name="coin"/>{price} 购买</button>:
  <button className="btn" onClick={()=>go(tab?'team':i===2?'garden':'story')}><Sparkles/>{tab?'前往装备':i===2?'前往温室':'前往战役'}</button>}
  </div>})}
  </div>

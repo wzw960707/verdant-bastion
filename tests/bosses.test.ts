@@ -1,0 +1,351 @@
+import { strict as assert } from 'node:assert'
+import { describe, test } from '@vitest/runner'
+import {
+  BossEncounter, bossIds, bosses, bossPartAt, phaseThresholds,
+  type BossField, type BossId, type BossPhase, type BossSkill, type EnemyType,
+} from '../src/game/bosses'
+import { BOARD_COLS, BOARD_ROWS, isBoardCell } from '../src/game/grid'
+
+function guard(uid: number, col = 4, row = 2) {
+  return { uid, x: col + .5, y: row, hp: 200, tree: false, timer: 1, frozen: 0, jam: 0, scorch: 0, poison: 0 }
+}
+
+class Field implements BossField {
+  energy = 100
+  population = 1
+  livingSummons = 0
+  spawns: [EnemyType, number][] = []
+  blocked = new Set<number>()
+  constructor(public units = [guard(1), guard(2, 3)]) {}
+
+  damageUnit(unit: ReturnType<typeof guard>, value: number) {
+    if (this.blocked.has(unit.uid)) return false
+    unit.hp -= value
+    return true
+  }
+
+  summon(type: EnemyType, row: number) {
+    this.spawns.push([type, row])
+    this.population++
+    this.livingSummons++
+  }
+}
+
+function enter(id: BossId, phase: BossPhase) {
+  const boss = new BossEncounter(id)
+  if (phase !== 1) boss.damage(boss.max * (phase === 2 ? .33 : .67))
+  assert.equal(boss.phase, phase)
+  return boss
+}
+
+function prepare(boss: BossEncounter, field: Field) {
+  const delay = boss.phase === 1 ? 2 : 1
+  assert.deepEqual(boss.tick(delay - .01, field), [])
+  const events = boss.tick(.01, field)
+  const warning = boss.warning
+  assert.ok(warning)
+  assert.deepEqual(events, [{ type: 'warning', warning }])
+  assert.equal(warning.endsAt, boss.time + warning.skill.windup)
+  return warning
+}
+
+function cast(boss: BossEncounter, field: Field) {
+  const warning = prepare(boss, field)
+  const events = boss.tick(warning.skill.windup, field)
+  const event = events[0]
+  assert.equal(events.length, 1)
+  assert.ok(event.type === 'cast')
+  assert.equal(event.warning, warning)
+  assert.equal(boss.warning, undefined)
+  return event
+}
+
+const phases = [1, 2, 3] as const
+
+describe('boss roster', () => {
+  test('the eight bosses have 24 independent parts and signature skills', () => {
+    assert.deepEqual(Object.fromEntries(bossIds.map(id => [id, bosses[id].name])), {
+      lava: '熔岩巨兽', storm: '风暴领主', frost: '冰霜女王', void: '虚空吞噬者',
+      machine: '机械母体', tree: '远古树灵', time: '时空旅者', chaos: '混沌之核',
+    })
+    assert.deepEqual(phaseThresholds, [.68, .34])
+    const skills = bossIds.flatMap(id => bosses[id].phases as readonly BossSkill[])
+    assert.equal(new Set(skills.map(s => s.name)).size, 24)
+    assert.equal(new Set(skills.map(s => s.part.id)).size, 24)
+  })
+
+  test('invalid scaling and non-positive or non-finite inputs cannot corrupt encounter state', () => {
+    const boss = new BossEncounter('lava')
+    for (const n of [0, -1, NaN, Infinity]) {
+      assert.throws(() => new BossEncounter('lava', n), RangeError)
+      assert.deepEqual(boss.damage(n), [])
+      assert.deepEqual(boss.tick(n, new Field()), [])
+    }
+    assert.deepEqual(boss.damage(100, 'moon'), [])
+    assert.deepEqual(boss, new BossEncounter('lava'))
+  })
+})
+
+for (const id of bossIds) describe(bosses[id].name, () => {
+  test('stats, scaled parts and hit circles are complete and independent per spawn', () => {
+    const def = bosses[id], boss = new BossEncounter(id, 1.5)
+    assert.ok(def.hp > 0 && def.atk > 0 && def.speed > 0)
+    assert.match(def.color, /^#[0-9a-f]{6}$/i)
+    assert.equal(boss.max, Math.round(def.hp * 1.5))
+    assert.equal(boss.hp, boss.max)
+    assert.equal(def.phases.length, 3)
+    assert.equal(boss.parts.length, 3)
+    for (let i = 0; i < boss.parts.length; i++) {
+      const part = boss.parts[i]
+      const skill = def.phases[i]
+      assert.ok(skill.name.trim() && skill.hint.trim() && part.name.trim())
+      assert.ok(skill.windup > 0 && skill.recovery > 0 && skill.damage >= 0)
+      assert.equal(part.id, skill.part.id)
+      assert.equal(part.max, Math.round(skill.part.hp * 1.5))
+      assert.equal(part.hp, part.max)
+      assert.ok(part.hp > 0 && part.radius > 0)
+      assert.ok([part.x, part.y].every(n => part.radius <= n && n + part.radius <= 160))
+      for (const other of boss.parts.slice(i + 1)) {
+        assert.ok(Math.hypot(part.x - other.x, part.y - other.y) > part.radius + other.radius)
+      }
+      assert.equal(bossPartAt(boss, part.x, part.y), part)
+      assert.equal(bossPartAt(boss, part.x + part.radius, part.y), part)
+      assert.equal(bossPartAt(boss, part.x + part.radius + .01, part.y), undefined)
+      boss.damage(part.hp, part.id)
+      assert.equal(bossPartAt(boss, part.x, part.y), undefined)
+      assert.equal(new BossEncounter(id).parts[i].hp, skill.part.hp)
+    }
+    assert.equal(boss.hp, boss.max)
+    assert.equal(boss.vulnerability, 1.45)
+    assert.deepEqual(boss.tick(30, new Field()), [])
+    boss.damage(100)
+    assert.equal(boss.hp, boss.max - 145)
+  })
+
+  test('crossing 68% and 34% upgrades movement and attack once, including a two-phase hit', () => {
+    const boss = new BossEncounter(id)
+    for (const phase of [2, 3] as const) {
+      const speed = boss.speed, attack = boss.attack
+      const threshold = phase === 2 ? .68 : .34
+      boss.damage(boss.hp - boss.max * threshold - .01)
+      assert.equal(boss.phase, phase - 1)
+      assert.deepEqual(boss.damage(.01).slice(1), [{ type: 'phase', phase }])
+      assert.equal(boss.phase, phase)
+      assert.ok(boss.speed > speed && boss.attack > attack)
+    }
+    const other = new BossEncounter(id)
+    const warning = prepare(other, new Field())
+    assert.deepEqual(other.damage(other.max * .7).slice(1), [
+      { type: 'interrupt', partId: warning.partId }, { type: 'phase', phase: 2 }, { type: 'phase', phase: 3 },
+    ])
+    assert.equal(prepare(other, new Field()).partId, boss.parts[2].id)
+    assert.equal(other.phase, 3)
+  })
+
+  for (const phase of phases) test(`phase ${phase} has an interruptible weak point and skips it after breaking`, () => {
+    const boss = enter(id, phase), field = new Field()
+    const part = boss.parts[phase - 1], hp = boss.hp
+    const warning = prepare(boss, field)
+    assert.equal(warning.partId, part.id)
+    assert.deepEqual(boss.damage(10, warning.skill.part.id), [{ type: 'hit', partId: part.id, damage: 15, absorbed: 0 }])
+    assert.equal(part.hp, part.max - 15)
+    assert.ok(part.hitUntil > boss.time)
+    assert.deepEqual(boss.damage(9999, part.id), [
+      { type: 'hit', partId: part.id, damage: part.max - 15, absorbed: 0 },
+      { type: 'interrupt', partId: part.id }, { type: 'break', partId: part.id },
+    ])
+    assert.equal(boss.warning, undefined)
+    assert.equal(boss.hp, hp)
+    assert.equal(boss.vulnerability, 1.15)
+    assert.deepEqual(boss.damage(1, part.id), [])
+    const events = boss.tick(18, field)
+    if (phase === 1) {
+      assert.deepEqual(events, [])
+      boss.damage(boss.max * .3)
+      assert.equal(prepare(boss, field).partId, boss.parts[1].id)
+    } else {
+      const casts = events.filter(e => e.type === 'cast')
+      assert.equal(casts[0].warning.partId, boss.parts[0].id)
+      assert.ok(casts.every(e => e.warning.partId !== part.id))
+    }
+  })
+})
+
+// Cell numbers are row-major on the 9 × 5 board. Lock the central guard
+// first, then fill the entire board to verify the exact footprint on impact.
+const board = Array.from({ length: BOARD_COLS * BOARD_ROWS }, (_, i) => i)
+const lane = board.slice(18, 27)
+const footprints: Record<BossSkill['pattern'], number[]> = {
+  point: [22], pair: [21, 22], sweep: [21, 22, 23], cross: [13, 21, 22, 23, 31],
+  lane, column: [4, 13, 22, 31, 40], axes: [4, 13, ...lane, 31, 40],
+  diagonal: [2, 6, 12, 14, 22, 30, 32, 38, 42], board,
+}
+type Attack = [BossSkill['pattern'], BossSkill['effect']['kind'], number]
+const attacks: Record<BossId, [Attack, Attack, Attack]> = {
+  lava: [['sweep', 'rupture', 36], ['cross', 'scorch', 28], ['lane', 'rupture', 62]],
+  storm: [['pair', 'strike', 46], ['column', 'jam', 30], ['axes', 'delay', 54]],
+  frost: [['point', 'frozen', 42], ['column', 'rupture', 32], ['board', 'frozen', 26]],
+  void: [['point', 'swallow', 0], ['sweep', 'drain', 24], ['diagonal', 'strike', 76]],
+  machine: [['point', 'summon', 0], ['lane', 'strike', 58], ['cross', 'shield', 38]],
+  tree: [['point', 'summon', 0], ['sweep', 'poison', 30], ['axes', 'leech', 42]],
+  time: [['pair', 'delay', 28], ['column', 'heal', 25], ['diagonal', 'frozen', 46]],
+  chaos: [['diagonal', 'scorch', 30], ['axes', 'drain', 38], ['board', 'jam', 55]],
+}
+
+describe('signature skills', () => {
+  for (const id of bossIds) for (const phase of phases) {
+    const skill = bosses[id].phases[phase - 1]
+    test(`${id} / ${phase} / ${skill.name} locks cells, resolves once and recovers`, () => {
+      const boss = enter(id, phase), field = new Field(), hp = boss.hp
+      const warning = prepare(boss, field)
+      assert.equal(warning.skill, skill)
+      assert.equal(warning.partId, skill.part.id)
+      const [pattern, kind, damage] = attacks[id][phase - 1]
+      assert.deepEqual([skill.pattern, skill.effect.kind, skill.damage], [pattern, kind, damage])
+      const cells = footprints[pattern]
+      assert.ok(warning.cells.every(c => isBoardCell(c.col, c.row)))
+      assert.deepEqual(warning.cells.map(c => c.row * BOARD_COLS + c.col).sort((a, b) => a - b), cells)
+      assert.deepEqual(boss.tick(skill.windup - .01, field), [])
+      assert.deepEqual(field, new Field())
+      field.units = board.map(i => guard(i, i % BOARD_COLS, Math.floor(i / BOARD_COLS)))
+      const hits = kind === 'summon' ? 0 : cells.length
+      assert.deepEqual(boss.tick(.01, field), [{ type: 'cast', warning, hits }])
+      assert.equal(boss.warning, undefined)
+      for (const u of field.units) {
+        const target = cells.includes(u.uid)
+        assert.equal(u.hp, target ? 200 - damage : 200)
+        assert.equal(boss.blocksPlacement(Math.floor(u.x), u.y), target && kind === 'rupture')
+        assert.equal(boss.swallowed(u.uid), target && kind === 'swallow')
+        for (const status of ['scorch', 'frozen', 'jam', 'poison'] as const) {
+          const effect = skill.effect
+          assert.equal(u[status], target && effect.kind === status ? effect.seconds : 0)
+        }
+        assert.equal(u.timer, target && kind === 'delay' ? (id === 'time' ? 2.5 : 2) : 1)
+      }
+      assert.equal(field.energy, kind === 'drain' ? (id === 'void' ? 76 : 64) : 100)
+      assert.deepEqual(field.spawns, kind !== 'summon' ? [] : id === 'tree'
+        ? [['flyer', 2]] : [['raider', 2], ['raider', 3]])
+      assert.equal(boss.shield, kind === 'shield' ? 100 : 0)
+      assert.equal(boss.hp, hp + (kind === 'heal' ? 64 : kind === 'leech' ? 18 * hits : 0))
+      assert.deepEqual(boss.tick(skill.recovery - .01, field), [])
+      const next = boss.tick(.01, field)
+      assert.equal(next.length, 1)
+      assert.ok(next[0].type === 'warning')
+      assert.equal(next[0].warning.partId, boss.parts[0].id)
+    })
+  }
+})
+
+describe('combat edge cases', () => {
+  test('targeting ignores dead, tree and off-board guards, resolves ties by uid and clips at the corner', () => {
+    const field = new Field([
+      { ...guard(1, 8), tree: true }, { ...guard(2, 8), hp: 0 }, guard(3, 9),
+      guard(5, 8, 4), guard(4, 8, 0), guard(6, 7, 0),
+    ])
+    const boss = enter('lava', 2)
+    const { hits, warning } = cast(boss, field)
+    assert.deepEqual(warning.cells, [{ col: 8, row: 0 }, { col: 7, row: 0 }, { col: 8, row: 1 }])
+    assert.equal(hits, 2)
+    assert.deepEqual(field.units.map(u => u.scorch), [0, 0, 0, 0, 3, 3])
+  })
+
+  test('moving out of the locked cells dodges attacks and blocked hits cannot drain or leech', () => {
+    const field = new Field(), boss = enter('void', 2)
+    field.blocked.add(2)
+    const warning = prepare(boss, field)
+    field.units[0].x = 8.5
+    assert.deepEqual(boss.tick(warning.skill.windup, field), [{ type: 'cast', warning, hits: 0 }])
+    assert.equal(field.energy, 100)
+    field.energy = 5
+    cast(enter('chaos', 2), field)
+    assert.equal(field.energy, 0)
+    const tree = enter('tree', 3), hp = tree.hp
+    assert.equal(cast(tree, field).hits, 1)
+    assert.equal(tree.hp, hp + 18)
+    assert.equal(field.units[1].hp, 200)
+  })
+
+  test('blocked, lethal and overlapping status effects respect the guard damage pipeline', () => {
+    const field = new Field([guard(1), guard(2, 3), guard(3, 5)])
+    field.blocked.add(1)
+    field.units[1].hp = 1
+    field.units[2].frozen = 4
+    assert.equal(cast(enter('frost', 3), field).hits, 2)
+    assert.deepEqual(field.units.map(u => u.frozen), [0, 0, 4])
+    assert.equal(field.units[0].hp, 200)
+    assert.ok(field.units[1].hp <= 0)
+  })
+
+  test('the time dial can heal over a threshold without replaying the transition', () => {
+    const boss = enter('time', 2)
+    cast(boss, new Field([]))
+    assert.ok(boss.hp > boss.max * .68)
+    assert.equal(boss.phase, 2)
+    assert.deepEqual(boss.damage(64).map(e => e.type), ['hit'])
+    assert.equal(boss.phase, 2)
+  })
+
+  test('shield absorbs body shots only and breaking the reactor removes the remainder', () => {
+    const boss = enter('machine', 3), hp = boss.hp
+    cast(boss, new Field())
+    assert.deepEqual(boss.damage(75), [{ type: 'hit', damage: 0, absorbed: 75 }])
+    assert.equal(boss.shield, 25)
+    boss.damage(999, 'reactor')
+    assert.equal(boss.hp, hp)
+    assert.equal(boss.shield, 0)
+    assert.equal(boss.tick(20, new Field()).some(e => e.type === 'cast' && e.warning.partId === 'reactor'), false)
+  })
+
+  test('summons use neighbouring lanes at the bottom edge and obey both live caps across large ticks', () => {
+    const field = new Field([guard(1, 0, BOARD_ROWS - 1)])
+    new BossEncounter('machine').tick(30, field)
+    assert.deepEqual(field.spawns, [['raider', 4], ['raider', 3], ['raider', 4]])
+    const crowded = new Field([])
+    crowded.population = 69
+    new BossEncounter('machine').tick(30, crowded)
+    assert.deepEqual(crowded.spawns, [['raider', 2]])
+    assert.equal(crowded.population, 70)
+  })
+
+  for (const mode of ['expires', 'breaks', 'defeat'] as const) {
+    test(`swallow cleanup / ${mode}`, () => {
+      const boss = new BossEncounter('void'), field = new Field()
+      cast(boss, field)
+      assert.ok(boss.swallowed(1))
+      boss.damage(boss.max * .33)
+      const warning = prepare(boss, field)
+      assert.deepEqual(warning.cells[0], { col: 3, row: 2 })
+      boss.tick(3.99, field)
+      assert.ok(boss.swallowed(1))
+      assert.equal(field.units[0].hp, 200)
+      if (mode === 'expires') boss.tick(.01, field)
+      if (mode === 'breaks') boss.damage(999, 'maw')
+      if (mode === 'defeat') boss.damage(boss.max)
+      assert.equal(boss.swallowed(1), false)
+    })
+
+    test(`rupture cleanup / ${mode}`, () => {
+      const boss = new BossEncounter('lava'), field = new Field([])
+      cast(boss, field)
+      boss.tick(3.99, field)
+      assert.ok(boss.blocksPlacement(4, 2))
+      assert.equal(boss.blocksPlacement(4, 1), false)
+      if (mode === 'expires') boss.tick(.01, field)
+      if (mode === 'breaks') boss.damage(999, 'gauntlet')
+      if (mode === 'defeat') boss.damage(boss.max)
+      assert.equal(boss.blocksPlacement(4, 2), false)
+    })
+  }
+
+  test('breaking an unrelated part preserves the current attack and defeat cancels it permanently', () => {
+    const boss = new BossEncounter('frost'), field = new Field()
+    const warning = prepare(boss, field)
+    boss.damage(999, 'mirror')
+    assert.equal(boss.warning, warning)
+    assert.deepEqual(boss.damage(9999).slice(1), [{ type: 'interrupt', partId: 'scepter' }, { type: 'defeat' }])
+    assert.equal(bossPartAt(boss, 27, 61), undefined)
+    assert.deepEqual(boss.tick(20, field), [])
+    assert.deepEqual(boss.damage(10), [])
+    assert.deepEqual(field, new Field())
+  })
+})

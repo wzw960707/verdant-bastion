@@ -75,7 +75,7 @@ export function windBlast(b:Battle,u:Unit,main:Enemy,damage:number,shock:boolean
   if(e!==main&&!through&&!inside)continue
   if(shock&&inside)e.shield*=s.shatter?0:.5
   const push=windPush(s,monsterFor(e.id).boss,id,e===main)
-  e.x=Math.min(9.7,e.x+push*laneBoost)
+  b.push(e,push*laneBoost)
   if(id==='rime'&&(e===main||burst))e.root=Math.max(e.root,burst?rimeBurst:rimeRoot)
   if(e!==main)b.hurt(e,damage*(through?1:splash),el)
  }

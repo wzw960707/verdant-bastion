@@ -63,7 +63,7 @@ describe('progression and persistence',()=>{
  expect(load(s).warning).toContain('备份')
  save(p,s);expect(decode(s.getItem(BACKUP)!).coins).toBe(420)
  expect(()=>decode('{}')).toThrow()
- expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(2)
+ expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(3)
  for(const data of [{levels:[1]},{team:[0,0,0,0,0,0]},{seen:[500]},{coins:-10},{v:6},{settings:{}},{bag:[1,2,'3']},{records:{abc:'bad'}},{plots:[null,null,{}]}])expect(()=>decode(JSON.stringify({...p,...data}))).toThrow()
  expect(load({getItem:()=>{throw Error()}} as unknown as Storage).warning).not.toBe('')
  })

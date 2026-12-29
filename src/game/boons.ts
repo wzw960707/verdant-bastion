@@ -24,7 +24,8 @@ const role=(...roles:Role[])=>(b:Battle)=>roster(b).some(id=>roles.includes(guar
 const elementsOf=(b:Battle)=>new Set(roster(b).map(id=>guards[id].el))
 const element=(el:number)=>(b:Battle)=>elementsOf(b).has(el)
 const pair=(first:number,second:number)=>(b:Battle)=>element(first)(b)&&element(second)(b)
-const ground=(kind:Change['kind'])=>(b:Battle)=>b.terrain.change?.kind===kind
+const ground=(kind:Change['kind'])=>(b:Battle)=>b.terrain.change?.kind===kind||
+ !!b.level.world?.map.tiles.some(t=>t.element===({bog:'bog',spring:'resource',storm:'storm',frost:'frost',vent:'lava',gate:'portal'} as const)[kind])
 const canReact=(b:Battle)=>element(2)(b)||element(3)(b)||pair(0,1)(b)||pair(0,4)(b)||pair(1,4)(b)
 function incoming(b:Battle,test:(m:ReturnType<typeof monsterFor>)=>boolean){
  return b.level.mode==='endless'||b.level.waves.slice(b.wave+1).some(w=>w.some(s=>test(monsterFor(s.id))))
@@ -52,7 +53,7 @@ export const boons={
  fountain:card('经济',0,'dew','灵露喷泉','立即获得 85 灵露。',{max:3,available:b=>b.energy<=9914,take:b=>{b.energy+=85}}),
  renew:card('单位',0,'heart','古树疗愈','立即为全体友军恢复 40% 生命。',{max:3,available:b=>b.units.some(u=>u.hp<u.max),take:b=>{for(const u of b.units)b.heal(u,u.max*.4)}}),
  recharge:card('元素',1,'meteor','星雨充能','立即结束星雨冷却。',{max:3,available:b=>meteor(b)&&b.starCD>0,take:b=>{b.starCD=0}}),
- tithe:card('风险',2,'crystal','铸星契约','支付 120 灵露，守卫攻击伤害提高 24%。',{group:'contract',available:b=>b.energy>=120,take:b=>{b.energy-=120}}),
+ tithe:card('风险',2,'crystal','铸星契约','支付 120 灵露，守卫攻击伤害提高 24%。',{group:'contract',available:b=>b.energy>=120,take:b=>b.spend(120)}),
  haste:card('风险',2,'bolt','疾风契约','自然产露每秒减少 2，守卫行动加快 20%。',{group:'contract'}),
  // Unit powers follow a formation or a target condition, including late deployments.
  vitality:card('单位',0,'heart','新枝','守卫每秒恢复 3 点生命。',{max:3}),
@@ -136,7 +137,7 @@ export const boons={
  storm:card('地形',1,'bolt','引雷台','风暴能量格的行动加速从 25% 提高到 75%。',{available:ground('storm')}),
  gate:card('地形',1,'gate','时空剪','传送门启动时附加 210 点穿透伤害。',{available:b=>ground('gate')(b)&&incoming(b,m=>m.rank===2&&m.family!==3&&m.family!==10)}),
  conductor:card('地形',2,'bolt','避雷针','雷暴不再减速守卫，天气落雷伤害翻倍。',{available:b=>b.level.weather===4}),
- seal:card('地形',1,'gate','封土','掘机无法开通地下通道。',{available:b=>incoming(b,m=>m.family===10)}),
+ seal:card('地形',1,'gate','封土','掘机无法开通地下通道。',{available:b=>!b.world&&incoming(b,m=>m.family===10)}),
  glyph:card('地形',2,'book','灵纹','三种元素格的触发冷却缩短到 2 秒。',{available:b=>element(2)(b)||element(3)(b)}),
  wild:card('地形',0,'leaf','原野','在无元素格、无固定地貌的格子上攻击增伤 10%。'),
  outpost:card('地形',1,'tower','前哨站','在有固定地貌的格子部署费用减半。',{available:b=>b.level.terrain!==0&&b.level.terrain!==2&&b.level.tiles.length>0}),

@@ -1,11 +1,15 @@
+import {worlds,mainLevels,specialChallenges,bossRush,describeObjective,type WorldLevel,type SpecialChallenge,type BossRush} from './worlds'
+import {goals,monsters} from './content'
+import {bossForm,bosses} from './bosses'
 import {bossId,chapters,clamp,mobId,rng,seasons,terrains,weathers,eventDefinitions,eventById,type EventId,type EventMechanic} from './content'
 export const campaignModes=['story','elite','abyss'] as const
 export type CampaignMode=typeof campaignModes[number]
 export type ChallengeMode=Exclude<CampaignMode,'story'>
-export type Mode=CampaignMode|'daily'|'weekly'|'season'|'endless'|'event'
+export type Mode=CampaignMode|'special'|'rush'|'daily'|'weekly'|'season'|'endless'|'event'
 export type Spawn={id:number;row:number;at:number;x?:number}
-export type Level={mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
-export const modeNames={story:'主线战役',elite:'精英挑战',abyss:'深渊挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
+export type Expedition=WorldLevel|SpecialChallenge|BossRush
+export type Level={world?:Expedition;mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
+export const modeNames={special:'特殊挑战',rush:'首领连战',story:'主线战役',elite:'精英挑战',abyss:'深渊挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
 export const isChallenge=(mode:Mode):mode is ChallengeMode=>mode==='elite'||mode==='abyss'
 export const isCampaign=(mode:Mode):mode is CampaignMode=>mode==='story'||isChallenge(mode)
 export const challengeRules={
@@ -54,12 +58,13 @@ export const pursuitMultiplier=(level:Level)=>isCampaign(level.mode)?pursuitByCh
 const storyWaves=(index:number)=>index<5?10:15
 export function waveScale(level:Level,wave:number){
  if(level.mode==='endless')return 1+wave*.095
- if(!isCampaign(level.mode))return 1
+ if(level.world||!isCampaign(level.mode))return 1
  const progress=Math.min(1,wave/(storyWaves(level.index)-1))
  const depth=level.index/47
  return 1+progress*progress*(.2+9*depth*depth)+(isChallenge(level.mode)?wave*.045:0)
 }
 export function waveFor(level:Level,n:number){
+ if(level.world)return level.waves[n]??[]
  const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap),event=level.event&&eventById(level.event)
  const main=isCampaign(mode), first=mode==='story'&&index===0, endless=mode==='endless'
  const challenge=isChallenge(mode)?challengeRules[mode]:undefined
@@ -111,6 +116,7 @@ export function waveFor(level:Level,n:number){
  return wave.sort((a,b)=>a.at-b.at)
 }
 export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
+ if(mode==='special'||mode==='rush')return makeWorldLevel(mode,index,date)
  const {day,serial,week,season,month}=calendar(date)
  const main=isCampaign(mode),daily=mode==='daily',seasonMode=mode==='season',eventMode=mode==='event',endless=mode==='endless'
  index=clamp(Math.floor(index),0,main?47:eventMode?eventDefinitions.length-1:0)
@@ -140,7 +146,52 @@ export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
 }
 export const campaign=Array.from({length:48},(_,i)=>makeLevel('story',i))
 export function label(level:Level){
- const number=(level.chapter+1)+'-'+(level.index%8+1)
+ const number=(level.chapter+1)+'-'+(level.world&&'number' in level.world?level.world.number:level.index%8+1)
  return level.mode==='story'?number:modeNames[level.mode]+(isChallenge(level.mode)?' '+number:'')
 }
 
+
+// The original campaign keeps its keys and balance for existing saves. World
+// IDs are independent of global indices, including across difficulty modes.
+export type WorldMode=CampaignMode|'special'|'rush'
+export function worldKey(mode:WorldMode,stage:Expedition){
+ return isChallenge(mode)?mode+'-'+stage.id:stage.id
+}
+export function makeWorldLevel(mode:WorldMode='story',index=0,date=new Date()):Level{
+ const pool=mode==='special'?specialChallenges:mode==='rush'?[bossRush]:mainLevels
+ index=clamp(Math.floor(index)||0,0,pool.length-1)
+ const stage=pool[index]
+ const chapter='worldId' in stage?worlds.findIndex(w=>w.id===stage.worldId):worlds.length-1
+ const {name,seed,weather,mod}=stage
+ const boss=stage.kind==='boss'?stage.boss:stage.kind==='bossRush'?stage.objective.bosses[0]:-1
+ const rule=isChallenge(mode)?challengeRules[mode]:undefined
+ // Keep every scripted spawn, including a single boss on the final wave.
+ const waves=rule?stage.waves.map((wave,n)=>{
+  const escorts=wave.filter(s=>!monsters[s.id].boss)
+  const extra=Array.from({length:rule.extra},(_,i)=>{
+   const spawn=escorts[(n+i)%escorts.length]
+   return {...spawn,row:(spawn.row+2+i)%5,at:spawn.at+.38}
+  })
+  return [...wave,...extra].map(s=>({...s,at:s.at*rule.pace})).sort((a,b)=>a.at-b.at)
+ }):stage.waves
+ return {world:stage,mode,index,key:worldKey(mode,stage),name,seed,chapter,weather,mod,boss,
+  day:calendar(date).day,goal:0,terrain:0,tiles:[],waves,scale:stage.scale*(rule?.health??1)}
+}
+export const worldCampaign=mainLevels.map(stage=>makeWorldLevel('story',stage.index))
+export const worldRecordKeys=new Set([
+ ...mainLevels.flatMap(stage=>campaignModes.map(mode=>worldKey(mode,stage))),
+ ...specialChallenges.map(stage=>stage.id),bossRush.id,
+])
+export function nextStoryLevel(l:Level){
+ if(l.mode==='story')return (l.world?worldCampaign:campaign)[l.index+1]
+}
+export function levelObjective(l:Level,portrait=false){
+ const goal=l.world?.objective
+ if(!goal)return goals[l.goal]
+ if(goal.kind==='protect'&&portrait)return '禁止敌人踏入'+goal.tiles.map(id=>
+  '第 '+(9-id%9)+' 行第 '+(Math.floor(id/9)+1)+' 列').join('、')
+ if(goal.kind==='kill'&&monsters[goal.enemyId].boss)
+  return '击败'+bosses[bossForm(goal.enemyId)].name+'，守住树心'
+ return describeObjective(goal)
+}
+export const mapNames={hex:'六角林阵',islands:'浮岛栈桥',dynamic:'变轨迷阵'}

@@ -40,7 +40,7 @@ const festivals:Record<EventId,{kind:DisasterKind;name:string;elements:Pair}>={
 export function themeFor(level:Level){
  const event=level.mode==='event'&&level.event?festivals[level.event]:undefined
  // Season modifiers are keyed by calendar month in makeLevel.
- const kind=event?.kind??(level.mode==='season'?seasons[level.mod]:
+ const kind=level.world?(['fog','lava','frost','bolt','surge','rift'] as const)[level.chapter]:event?.kind??(level.mode==='season'?seasons[level.mod]:
   level.mode==='daily'||level.mode==='weekly'?weather[level.weather]:
   level.mode==='endless'?'rift':chapters[level.chapter])
  const rule=hazards[kind]

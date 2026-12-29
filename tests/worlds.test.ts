@@ -1,0 +1,361 @@
+import { describe, expect, test, vi } from 'vitest'
+import { BOARD_COLS, BOARD_ROWS, bossNames, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
+import { campaign } from '../src/game/levels'
+import { react, recipes } from '../src/game/reactions'
+import {
+  bossRush, crossPortal, describeObjective, mainLevels, objectiveStatus, pathsForWave,
+  specialChallenges, tileEffects, tileElements, worlds, worldTileAt,
+  type WorldMap, type WorldProgress, type WorldTile,
+} from '../src/game/worlds'
+
+const encounters = [...mainLevels, ...specialChallenges, bossRush]
+const maps = encounters.map(l => l.map)
+const idAt = (col: number, row: number) => row * BOARD_COLS + col
+const unique = <T>(items: T[]) => new Set(items).size === items.length
+
+describe('six-world campaign', () => {
+  test('200 ordered stages with four boss strongholds and eight elite formations per world', () => {
+    expect(worlds.map(w => w.name)).toEqual(['星芽森林', '烈焰峡谷', '永冻群岛', '雷鸣荒原', '机械遗迹', '虚空边境'])
+    expect(new Set(worlds.map(w => w.id)).size).toBe(6)
+    expect(mainLevels).toHaveLength(200)
+    expect(mainLevels.every((level, index) => level.index === index)).toBe(true)
+    expect(worlds.flatMap(w => w.levels).every((l, i) => mainLevels[i] === l)).toBe(true)
+    for (const world of worlds) {
+      const { levels } = world
+      expect(world.story).toBeTruthy()
+      expect([33, 34]).toContain(levels.length)
+      expect(levels.every((l, i) => l.worldId === world.id && l.number === i + 1)).toBe(true)
+      expect(levels.filter(l => l.kind === 'elite')).toHaveLength(8)
+      expect(levels.filter(l => l.kind === 'boss')).toHaveLength(4)
+      expect(levels.filter(l => l.kind === 'normal')).toHaveLength(levels.length - 12)
+      expect(levels[0].kind).toBe('normal')
+      expect(levels.at(-1)?.kind).toBe('boss')
+      expect(levels.at(-1)!.scale).toBeGreaterThan(levels[0].scale)
+      expect(new Set(levels.map(l => l.map.kind))).toEqual(new Set(['hex', 'islands', 'dynamic']))
+      expect(levels.every(l => l.map.tiles.some(t => t.element === world.theme))).toBe(true)
+      expect(new Set(levels.flatMap(l => l.map.tiles.map(t => t.element)))).toEqual(new Set(Object.keys(tileElements)))
+    }
+  })
+
+  test('story, special and rush keys are independent from each other and the old campaign', () => {
+    expect(encounters).toHaveLength(221)
+    const keys = new Set(campaign.map(l => l.key))
+    for (const field of ['id', 'name', 'seed'] as const) {
+      expect(new Set(encounters.map(l => l[field])).size).toBe(encounters.length)
+    }
+    expect(encounters.every(l => l.name.trim() && l.id && !keys.has(l.id))).toBe(true)
+    expect(unique(maps.map(m => JSON.stringify(m)))).toBe(true)
+    expect(unique(encounters.map(l => JSON.stringify(l.waves)))).toBe(true)
+  })
+
+  test('rebuilding the catalog gives the same maps, objectives and schedules', async () => {
+    vi.resetModules()
+    const rebuilt = await import('../src/game/worlds')
+    expect(rebuilt.mainLevels).not.toBe(mainLevels)
+    expect(JSON.stringify([...rebuilt.mainLevels, ...rebuilt.specialChallenges, rebuilt.bossRush]))
+      .toBe(JSON.stringify(encounters))
+  })
+
+  test('every scheduled spawn has a valid species, lane, time and route', () => {
+    for (const l of encounters) {
+      expect(weathers[l.weather] && mods[l.mod] && describeObjective(l.objective), l.id).toBeTruthy()
+      expect(Number.isSafeInteger(l.seed) && Number.isFinite(l.scale) && l.scale > 0, l.id).toBe(true)
+      expect(l.waves.length, l.id).toBeGreaterThan(0)
+      expect(l.waves.every((wave, n) => {
+        const paths = pathsForWave(l.map, n)
+        return wave.length > 0 && wave.every((s, i) =>
+          monsters[s.id]?.id === s.id && Number.isInteger(s.row) && paths[s.row]?.[0] === idAt(8, s.row)
+          && Number.isFinite(s.at) && s.at >= 0 && (i === 0 || wave[i - 1].at <= s.at))
+      }), l.id).toBe(true)
+    }
+  })
+
+  test('elites deploy in every elite wave and only boss stages spawn a final boss', () => {
+    const species = new Set(mainLevels.flatMap(l => l.waves.flat().map(s => s.id)))
+    expect(monsters.filter(m => !m.boss).every(m => species.has(m.id))).toBe(true)
+    expect([...species].filter(id => monsters[id].boss)).toHaveLength(24)
+    for (const level of mainLevels) {
+      const { waves, kind } = level
+      const leaders = waves.flat().filter(s => monsters[s.id].boss)
+      if (kind === 'elite') {
+        expect(waves).toHaveLength(20)
+        expect(waves.every(w => w.some(s => monsters[s.id].rank === 2)), level.id).toBe(true)
+      } else expect(waves).toHaveLength(level.index < 5 ? 10 : 15)
+      if (kind === 'boss') {
+        expect(leaders.map(s => s.id)).toEqual([level.boss])
+        expect(waves.at(-1)).toContain(leaders[0])
+        expect(level.objective).toEqual({ kind: 'kill', enemyId: level.boss, count: 1 })
+      } else {
+        expect(leaders).toHaveLength(0)
+        expect(level.objective.kind).toBe('defend')
+      }
+    }
+  })
+})
+
+// Independently walk the graph rather than comparing the map to its generator.
+function connected(tiles: Map<number, WorldTile>) {
+  const seen = new Set([0])
+  for (const id of seen) {
+    for (const next of tiles.get(id)!.neighbors) seen.add(next)
+  }
+  return seen.size === tiles.size
+}
+
+function validPaths(map: WorldMap) {
+  const tiles = new Map(map.tiles.map(t => [t.id, t]))
+  return map.phases.every(({ paths }) => paths.length === BOARD_ROWS && paths.every((path, row) =>
+    path[0] === idAt(8, row) && path.at(-1) === idAt(0, row) && unique(path) &&
+    path.every((id, i) => tiles.has(id) && (!i || tiles.get(path[i - 1])!.neighbors.includes(id)))))
+}
+
+describe('board topology and routes', () => {
+  test('every cell is addressable, every edge is reciprocal and every phase reaches the tree', () => {
+    for (const { id, map, waves } of encounters) {
+      const tiles = new Map(map.tiles.map(t => [t.id, t]))
+      expect(tiles.size, id).toBe(map.tiles.length)
+      expect(map.tiles.every(t =>
+        isBoardCell(t.col, t.row) && t.id === idAt(t.col, t.row) && worldTileAt(map, t.col, t.row) === t &&
+        t.element in tileElements && !t.neighbors.includes(t.id) && unique(t.neighbors) &&
+        t.neighbors.every(n => tiles.get(n)?.neighbors.includes(t.id))), id).toBe(true)
+      expect(connected(tiles), id).toBe(true)
+      expect(map.phases[0].fromWave, id).toBe(0)
+      expect(map.phases.every((p, i) => Number.isInteger(p.fromWave) && p.fromWave < waves.length &&
+        (!i || map.phases[i - 1].fromWave < p.fromWave)), id).toBe(true)
+      expect(validPaths(map), id).toBe(true)
+      const reached = new Set(map.phases.flatMap(p => p.paths.flat()))
+      expect(map.tiles.filter(t => t.element !== 'normal').every(t =>
+        reached.has(t.id) && t.col > 0 && t.col < 8 && t.id !== 20), id).toBe(true)
+    }
+  })
+
+  test('hex modules have six true neighbors in odd-column offset coordinates', () => {
+    for (const map of maps) {
+      if (map.kind !== 'hex') continue
+      expect(map.tiles).toHaveLength(45)
+      expect(map.modules).toHaveLength(3)
+      expect(unique(map.modules.flatMap(m => [m.center, ...m.ring]))).toBe(true)
+      for (const { center, ring } of map.modules) {
+        const c = map.tiles[center]
+        const r = c.row + (c.col % 2 ? 1 : -1)
+        expect(new Set(ring)).toEqual(new Set([
+          center - BOARD_COLS, center + BOARD_COLS, center - 1, center + 1,
+          idAt(c.col - 1, r), idAt(c.col + 1, r),
+        ]))
+        expect(c.neighbors).toEqual(ring)
+      }
+      expect(map.phases[0].paths.every((path, row) => path.some(id => map.tiles[id].row !== row))).toBe(true)
+    }
+  })
+
+  test('floating islands span two real gaps with bridges between high and low ground', () => {
+    for (const map of maps) {
+      if (map.kind !== 'islands') continue
+      const tiles = new Map(map.tiles.map(t => [t.id, t]))
+      expect(tiles.size).toBe(35)
+      expect(map.bridges).toHaveLength(4)
+      expect(map.bridges.every(([a, b]) => {
+        const east = tiles.get(a)!, west = tiles.get(b)!
+        return east.neighbors.includes(b) && east.row === west.row && east.col === west.col + 2 &&
+          east.height !== west.height && !worldTileAt(map, east.col - 1, east.row)
+      })).toBe(true)
+      expect(map.tiles.every(t => tileEffects(t).rangeBonus === t.height)).toBe(true)
+      expect(map.phases[0].paths.every(path =>
+        map.bridges.filter(([a, b]) => path.some((id, i) => id === a && path[i + 1] === b)).length === 2)).toBe(true)
+    }
+  })
+
+  test('dynamic forks change every lane only at the scheduled wave boundaries', () => {
+    for (const { map, waves } of encounters) {
+      if (map.kind !== 'dynamic') {
+        expect(map.phases).toHaveLength(1)
+        continue
+      }
+      expect(map.phases).toHaveLength(3)
+      for (let i = 0; i < map.phases.length; i++) {
+        const { fromWave, paths } = map.phases[i]
+        const end = map.phases[i + 1]?.fromWave ?? waves.length
+        expect(pathsForWave(map, fromWave)).toBe(paths)
+        expect(pathsForWave(map, end - 1)).toBe(paths)
+        if (i) expect(paths.every((p, row) => p.join() !== map.phases[i - 1].paths[row].join())).toBe(true)
+      }
+    }
+  })
+
+  test('out-of-bounds coordinates cannot wrap to a valid cell or select a bogus phase', () => {
+    for (const n of [-1, 1.5, NaN, Infinity]) {
+      expect(worldTileAt(maps[0], n, 1)).toBeUndefined()
+      expect(worldTileAt(maps[0], 2, n)).toBeUndefined()
+      expect(() => pathsForWave(maps[0], n)).toThrow(RangeError)
+    }
+    expect(worldTileAt(maps[0], BOARD_COLS, 1)).toBeUndefined()
+    expect(worldTileAt(maps[0], 2, BOARD_ROWS)).toBeUndefined()
+  })
+})
+
+describe('tile effects', () => {
+  test('the nine elements have distinct game effects and use existing reaction recipes', () => {
+    expect(Object.values(tileElements).map(t => t.name)).toEqual([
+      '普通', '能量', '岩石', '熔岩', '冰霜', '风暴', '传送', '资源', '遗迹',
+    ])
+    const tiles = maps.flatMap(m => m.tiles)
+    const effect = (key: keyof typeof tileElements, el?: number) =>
+      tileEffects(tiles.find(t => t.element === key && !t.height)!, el)
+    expect(effect('normal')).toEqual({
+      rangeBonus: 0, damage: 1, actionRate: 1, groundDps: 0, groundSpeed: 1, dewPerSecond: 0, reaction: undefined,
+    })
+    expect(effect('energy').damage).toBe(1.45)
+    expect(effect('rock', 2).reaction).toBe('lava')
+    expect(effect('rock', 1).reaction).toBeUndefined()
+    expect(effect('lava').groundDps).toBe(22)
+    expect(effect('frost').groundSpeed).toBe(0.52)
+    expect(effect('storm', 2)).toMatchObject({ actionRate: 1.25, reaction: 'firestorm' })
+    expect(effect('storm', 3).reaction).toBe('blizzard')
+    expect(effect('resource').dewPerSecond).toBe(3)
+    expect(effect('ruins', 2).reaction).toBe('void')
+  })
+
+  test('a portal rewinds two steps on the active path and can only fire once per wave', () => {
+    const kinds = new Set<string>()
+    for (const map of maps) {
+      for (const tile of map.tiles.filter(t => t.element === 'portal')) {
+        kinds.add(map.kind)
+        const paths = map.phases.flatMap(p => p.paths)
+        const path = paths.find(p => p.includes(tile.id))!
+        const step = path.indexOf(tile.id)
+        const spent = new Set<number>()
+        expect(step).toBeGreaterThanOrEqual(2)
+        expect(crossPortal(tile, [], spent)).toBeUndefined()
+        expect(crossPortal(tile, path, spent)).toBe(path[step - 2])
+        expect(crossPortal(tile, path, spent)).toBeUndefined()
+        expect(crossPortal(tile, path, new Set())).toBe(path[step - 2])
+        expect(crossPortal(map.tiles.find(t => t.id === path[0])!, path, spent)).toBeUndefined()
+      }
+    }
+    expect(kinds).toEqual(new Set(['hex', 'islands', 'dynamic']))
+  })
+})
+
+function result(overrides: Partial<WorldProgress> = {}): WorldProgress {
+  return {
+    outcome: 'won', seconds: 0, spent: 0, peakGuards: 0, breachedTiles: new Set(),
+    kills: new Map(), reactions: new Map(), escortHp: 0, clearedWaves: 0, ...overrides,
+  }
+}
+
+describe('20 special challenges', () => {
+  test('seven kinds of objectives span all worlds with actual targets and achievable prerequisites', () => {
+    expect(specialChallenges).toHaveLength(20)
+    expect(new Set(specialChallenges.map(c => c.worldId))).toEqual(new Set(worlds.map(w => w.id)))
+    expect(new Set(specialChallenges.map(c => c.objective.kind))).toEqual(
+      new Set(['timed', 'escort', 'resources', 'protect', 'kill', 'reaction', 'guards']))
+    for (const { id, map, waves, objective: goal } of specialChallenges) {
+      const spawns = waves.flat()
+      expect(spawns.every(s => !monsters[s.id].boss), id).toBe(true)
+      switch (goal.kind) {
+        case 'timed': {
+          const lastSpawns = waves.reduce((seconds, wave) => seconds + wave.at(-1)!.at, 0)
+          expect(goal.seconds).toBeGreaterThan(lastSpawns + (waves.length - 1) * 4)
+          break
+        }
+        case 'escort':
+          expect(goal.hp).toBeGreaterThan(0)
+          expect(goal.path).toHaveLength(waves.length + 1)
+          expect(pathsForWave(map, 0)).toContainEqual([...goal.path].reverse())
+          break
+        case 'protect': {
+          const traffic = new Set(waves.flatMap((wave, i) => wave.flatMap(s => pathsForWave(map, i)[s.row])))
+          expect(goal.tiles.length).toBeGreaterThan(0)
+          expect(unique(goal.tiles)).toBe(true)
+          expect(goal.tiles.every(t => traffic.has(t) && map.tiles.some(c => c.id === t && c.element !== 'normal')), id).toBe(true)
+          break
+        }
+        case 'kill':
+          expect(goal.count).toBeGreaterThan(0)
+          expect(spawns.filter(s => s.id === goal.enemyId).length).toBeGreaterThanOrEqual(goal.count)
+          break
+        case 'reaction':
+          expect(goal.count).toBeGreaterThan(0)
+          expect(recipes[goal.reaction]).toBeTruthy()
+          expect(guards.some(a => guards.some(b => react(a.el, b.el) === goal.reaction) ||
+            map.tiles.some(t => tileEffects(t, a.el).reaction === goal.reaction)), id).toBe(true)
+          break
+        case 'guards':
+        case 'resources':
+          expect(goal.limit).toBeGreaterThan(0)
+          break
+      }
+    }
+  })
+
+  test.each(specialChallenges)('$name checks success, failure and a still-running defense', ({ objective: goal, waves }) => {
+    let success: Partial<WorldProgress>, failure: Partial<WorldProgress>
+    switch (goal.kind) {
+      case 'timed':
+        success = { seconds: goal.seconds }
+        failure = { seconds: goal.seconds + 1 / 30 }
+        break
+      case 'resources':
+        success = { spent: goal.limit }
+        failure = { spent: goal.limit + 1 }
+        break
+      case 'guards':
+        success = { peakGuards: goal.limit }
+        failure = { peakGuards: goal.limit + 1 }
+        break
+      case 'protect':
+        success = { breachedTiles: new Set([0]) }
+        failure = { breachedTiles: new Set([goal.tiles.at(-1)!]) }
+        break
+      case 'escort':
+        success = { escortHp: 1, clearedWaves: waves.length }
+        failure = { escortHp: 0, clearedWaves: waves.length }
+        expect(objectiveStatus(goal, result({ escortHp: goal.hp, clearedWaves: waves.length - 1 }))).toBe('failed')
+        break
+      case 'kill':
+        success = { kills: new Map([[goal.enemyId, goal.count]]) }
+        failure = { kills: new Map([[goal.enemyId, goal.count - 1], [0, 50]]) }
+        break
+      case 'reaction':
+        success = { reactions: new Map([[goal.reaction, goal.count]]) }
+        failure = { reactions: new Map([[goal.reaction, goal.count - 1], ['life', 50]]) }
+        break
+    }
+    expect(objectiveStatus(goal, result(success))).toBe('won')
+    expect(objectiveStatus(goal, result(failure))).toBe('failed')
+    expect(objectiveStatus(goal, result({ ...success, outcome: 'playing' }))).toBe('pending')
+    expect(objectiveStatus(goal, result({ ...success, outcome: 'lost' }))).toBe('failed')
+    const canRecover = goal.kind === 'kill' || goal.kind === 'reaction'
+    expect(objectiveStatus(goal, result({ ...failure, outcome: 'playing' }))).toBe(canRecover ? 'pending' : 'failed')
+  })
+})
+
+describe('boss rush', () => {
+  test('two strongholds per world, one real boss per wave, all twelve archetypes in succession', () => {
+    const { waves, objective: { bosses } } = bossRush
+    expect(bossRush.kind).toBe('bossRush')
+    expect(waves).toHaveLength(12)
+    expect(bosses).toHaveLength(waves.length)
+    expect(new Set(bosses.map(id => monsters[id].family)).size).toBe(bossNames.length)
+    waves.forEach((wave, i) => {
+      expect(wave.filter(s => monsters[s.id].boss).map(s => s.id)).toEqual([bosses[i]])
+      const world = worlds[Math.floor(i / 2)]
+      expect(world.levels.some(l => l.kind === 'boss' && l.boss === bosses[i])).toBe(true)
+      if (i) expect(wave.length).toBeGreaterThan(waves[i - 1].length)
+    })
+  })
+
+  test('repeated kills and a surviving tree cannot compensate for an escaped boss', () => {
+    const goal = bossRush.objective
+    const kills = new Map(goal.bosses.map(id => [id, 1]))
+    expect(objectiveStatus(goal, result({ kills, outcome: 'playing' }))).toBe('pending')
+    expect(objectiveStatus(goal, result({ kills, outcome: 'lost' }))).toBe('failed')
+    expect(objectiveStatus(goal, result({ kills }))).toBe('won')
+    kills.delete(goal.bosses[5])
+    kills.set(goal.bosses[0], 2)
+    expect(objectiveStatus(goal, result({ kills }))).toBe('failed')
+    for (const l of mainLevels) {
+      expect(objectiveStatus(l.objective, result())).toBe(l.kind === 'boss' ? 'failed' : 'won')
+    }
+  })
+})

@@ -133,6 +133,7 @@ describe('player-directed festival mechanics',()=>{
   b.eventAction(0,1)
   expect(b.at(1,1)).toBe(u)
   expect(u.shielded).toBe(true)
+  expect(b.festival?.mastered).toBe(false)
   const e=b.spawn(317,1,2)
   e.timer=0;b.advance(STEP)
   expect(u.shielded).toBe(false)
@@ -192,8 +193,10 @@ describe('player-directed festival mechanics',()=>{
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
-  // With a matched damage dealer, the first shield hit is in wave two.
-  expect(run.masteryWave).toBe(run.kind==='harvest'?3:2)
+  // One slide shield block suffices. Full moon arrives after two clears,
+  // ripe wheat after three, and the other challenges require two waves.
+  const expectedWave=run.kind==='ice'?1:run.kind==='harvest'?3:2
+  expect(run.masteryWave).toBe(expectedWave)
   expect(run.tokens).toBe(107)
   expect(run.hp).toBe(5)
  })

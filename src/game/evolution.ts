@@ -280,7 +280,7 @@ export function actBell(b:Battle,u:Unit){
  dew*=b.dewFactor(u.id)
  b.energy+=dew
  if(lanes){
-  const damage=burst?tideBurst:tideHit
+  const damage=burst?tideBurst*(1+(b.bonuses.ultimate??0)/100):tideHit
   if(front)b.hurt(front,damage,1)
   for(const other of lanes)if(other&&other.hp>0){
    b.bellMark(u,other)

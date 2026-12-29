@@ -3,13 +3,20 @@ import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,A
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
 import {challengeBonus,tasks} from '../game/profile'
+import {calculateBaseBonuses} from '../game/base'
+import {setRelicState} from '../game/loadout'
 import {havenArt} from '../art/haven'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
 import {Garden,Store,Quests,Season,EventCenter} from './Economy'
+import {RelicCodex} from './RelicCodex'
 import {audio} from '../audio/sound'
-const pages:Record<Page,string>={home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心'}
+const pages:Record<Page,string>={
+ home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',
+ quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心',
+ base:'星芽基地',guild:'森誓公会',relics:'遗物图鉴',classic:'经典战役'
+}
 const menu:[Page,IconName,string][]=[
  ['team','shield','守卫'],['book','book','图鉴'],['garden','seed','温室'],['quests','flag','任务'],
  ['bag','bag','背包'],['shop','chest','商店'],['rank','crown','排行']
@@ -52,7 +59,14 @@ export function Hub(a:Actions){
  </div>:<>
  <Top p={p} title={pages[page]} back={()=>go('home')}/>
  <div className="page" key={page}>
- {page==='story'?<Story {...a} next={next}/>:page==='daily'||page==='weekly'||page==='endless'?<Challenge {...a} mode={page}/>:page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a}/>:page==='book'?<Bestiary {...a}/>:page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:page==='season'?<Season {...a}/>:<Store {...a} shop={page==='shop'} go={go}/>}
+ {page==='story'||page==='classic'?<Story {...a} next={next}/>:
+ page==='daily'||page==='weekly'||page==='endless'?<Challenge {...a} mode={page}/>:
+ page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a}/>:page==='book'?<Bestiary {...a}/>:
+ page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:
+ page==='season'?<Season {...a}/>:
+ page==='relics'?<RelicCodex state={p.relicState} coins={p.coins} team={p.team} baseBonuses={calculateBaseBonuses(p.baseLevels)}
+  onChange={({state,coins})=>a.update(s=>{setRelicState(s,state);s.coins=coins})}/>:
+ <Store {...a} shop={page==='shop'} go={go}/>}
  </div></>}
  </div>
 }

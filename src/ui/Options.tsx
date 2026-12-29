@@ -20,7 +20,7 @@ export function Preferences({p,update,restore,toast,close,saveError}:Actions&{sa
  link.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}))
  link.download='翠境守望-'+p.day+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  }
- if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.stars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
+ if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.stars.filter(Boolean).length+next.worldStars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
  return <Pop title="游戏设置" close={close} wide>
  <div className="preferences">
  <div className="options">

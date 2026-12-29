@@ -87,7 +87,7 @@ export function actRanged(b:Battle,u:Unit,id:RangedId,blind:boolean,burst:boolea
   if(e.hp<=0||e.hidden||e.x>=9.55||e.x-u.x<-.4||blind&&e.x-u.x>3.5)continue
   const dy=Math.abs(e.y-u.y)
   if(path.guard===5)(group??=[]).push(e)
-  if(!global&&dy>(path.guard===5?1:0))continue
+  if(!global&&dy>(path.guard===5?1:0)+b.rangeBonus(u))continue
   if(id==='shard')(group??=[]).push(e)
   if(id==='twins'&&(!last||last.x<=e.x))last=e
   if(first){

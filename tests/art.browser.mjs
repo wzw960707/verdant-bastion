@@ -3,6 +3,7 @@ import {strict as assert} from 'node:assert'
 // Sample source pixels at atlas resolution before any camera transforms.
 // Use the same poses the renderer displays, including the contact frame.
 export async function exerciseArtEdges(page){
+ await exerciseBossArt(page)
  const result=await page.evaluate(async()=>{
   const {sprite}=await import('/src/art/sprites.ts')
   const {evolutionIds,evolutions}=await import('/src/game/evolution.ts')
@@ -88,4 +89,92 @@ export async function exerciseArtEdges(page){
   assert(pixels>1200)
   assert.equal(outside,0)
  }
+}
+
+// Use the real Canvas implementation for Path2D, gradients and clipping.
+export async function exerciseBossArt(page){
+ const result=await page.evaluate(async()=>{
+  const {bossIds,BossEncounter,bossPartAt}=await import('/src/game/bosses.ts')
+  const {drawBoss,drawBossWarning}=await import('/src/art/bosses.ts')
+  const {BoardView}=await import('/src/art/board.ts')
+  const {BOARD_COLS,BOARD_ROWS}=await import('/src/game/grid.ts')
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=160
+  const c=canvas.getContext('2d',{willReadFrequently:true})
+  const field={units:[],population:0,livingSummons:0,energy:0}
+  const views=[new BoardView(),new BoardView(true,.5)]
+  const board=document.createElement('canvas')
+  const ctx=board.getContext('2d',{willReadFrequently:true})
+  const issues=[]
+  let frames=0,forecasts=0
+  function draw(boss,rich=false){
+   c.clearRect(0,0,160,160)
+   drawBoss(c,boss,rich)
+   const pixels=new Uint32Array(c.getImageData(0,0,160,160).data.buffer)
+   frames++
+   if(!boss.hp){
+    if(pixels.some(Boolean))issues.push([boss.id,'defeat'])
+    return
+   }
+   if(pixels.filter(Boolean).length<7000)issues.push([boss.id,'empty'])
+   for(let i=0;i<160;i++){
+    if(pixels[i]||pixels[159*160+i]||pixels[160*i]||pixels[160*i+159]){
+     issues.push([boss.id,boss.phase,'clipped'])
+     break
+    }
+   }
+   return pixels
+  }
+  function difference(a,b,{x=80,y=80,radius=80}={}){
+   let changed=0
+   for(let j=y-radius;j<y+radius;j++)for(let i=x-radius;i<x+radius;i++){
+    if(a[j*160+i]!==b[j*160+i])changed++
+   }
+   return changed
+  }
+  for(const id of bossIds){
+   let previous
+   for(const phase of [1,2,3]){
+    const boss=new BossEncounter(id)
+    if(phase>1)boss.damage(boss.max*(phase===2?.33:.67))
+    const part=boss.parts[phase-1]
+    const key=id+'/'+part.id
+    boss.tick(.25,field)
+    const idle=draw(boss)
+    if(previous&&difference(idle,previous)<100)issues.push([key,'unchanged phase'])
+    previous=idle
+    draw(boss,true)
+    const windup=boss.definition.phases[phase-1].windup
+    boss.tick((phase===1?2:1)-.25+windup*.6,field)
+    draw(boss,true)
+    const charging=draw(boss)
+    if(difference(idle,charging,{...part,radius:part.radius+8})<60)issues.push([key,'no warning'])
+    for(const view of views){
+     board.width=view.width
+     board.height=view.height
+     drawBossWarning(ctx,boss,view)
+     forecasts++
+     for(let row=0;row<BOARD_ROWS;row++)for(let col=0;col<BOARD_COLS;col++){
+      const {x,y}=view.point(col+.5,row)
+      const marked=ctx.getImageData(x,y,1,1).data[3]>0
+      const locked=boss.warning.cells.some(cell=>cell.col===col&&cell.row===row)
+      if(marked!==locked)issues.push([key,view.portrait,'wrong cell',col,row])
+     }
+    }
+    boss.damage(10,part.id)
+    if(difference(charging,draw(boss),part)<100)issues.push([key,'no hit flash'])
+    boss.damage(part.max,part.id)
+    draw(boss,true)
+    const broken=draw(boss)
+    if(difference(idle,broken,part)<100||bossPartAt(boss,part.x,part.y))issues.push([key,'wrong socket'])
+    for(const other of boss.parts)if(other!==part&&difference(idle,broken,other))issues.push([key,'other part moved'])
+    boss.damage(boss.max)
+    draw(boss)
+   }
+  }
+  return {frames,forecasts,issues}
+ })
+ console.log('Boss art',JSON.stringify(result))
+ assert.deepEqual(result.issues,[])
+ assert.equal(result.forecasts,48)
 }

@@ -18,7 +18,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
  const selected=current?.id??(selection&&paths.includes(selection)?selection:undefined)
  const status=current&&(u.id===7?'引爆即施放终技':
   '蓄力 '+current.rounds%evolutions[current.id].period+' / '+evolutions[current.id].period+wallStatus(u))
- const cost=selected?evolutions[selected].cost:0
+ const cost=selected?b.evolutionCost(selected):0
  const canBuy=selected&&!current&&cost<=b.energy
  function purchase(){
   if(canBuy&&selected)confirm(selected)
@@ -38,7 +38,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
       aria-keyshortcuts={String(i+1)} onClick={()=>select(id)}>
       <span className="branchHeading">
        <Portrait id={u.id} size={124} form={id}/>
-       <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{path.cost}</span></span>
+       <span><b>{path.name}</b><span className="branchCost"><Icon name="dew" size={28}/>{b.evolutionCost(id)}</span></span>
       </span>
       <span>{battleText(u.id>=8&&u.id<=11?path.attack:evolutionAttack(id,s,dewFactor),view.portrait)}</span>
       <span><b>被动</b>　{battleText(passive,view.portrait)}</span>

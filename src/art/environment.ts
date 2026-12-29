@@ -64,7 +64,7 @@ function drawChange(c:Ink,plot:Change,elapsed:number,t:number,view:BoardView){
 // Separate motifs keep effects legible even when their colors are similar.
 function drawField(c:Ink,f:Field,rich:boolean){
  const {move,oval,star,line,dot,leaf,grad}=painter(c)
- const {radius,color,duration}=recipes[f.id]
+ const {color}=recipes[f.id],{radius,duration}=f.bonus
  const t=rich?f.age:0,remaining=1-f.age/duration
  move(worldX(f.x),worldY(f.y),0,()=>{
   const r=CW*radius

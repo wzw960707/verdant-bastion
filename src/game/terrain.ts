@@ -1,3 +1,5 @@
+import {terrainBonuses,type Bonuses} from './relics'
+import type {WorldRun} from './worldRun'
 import type {Build} from './boons'
 import {BOARD_COLS,BOARD_ROWS,guards,isBoardCell,monsterFor,rng} from './content'
 import type {Battle,Enemy,Unit} from './battle'
@@ -46,15 +48,22 @@ export class Terrain {
  private readonly plots:Cell[]=[]
  readonly meteorAllowed:boolean
  get tunnelHint(){return this.meteorAllowed?'星雨命中任一洞口即可封闭':'本关禁用星雨，注意后排'}
- get stoneCooldown(){return this.stacks.glyph?2:4}
+ get stoneCooldown(){return (this.stacks.glyph?2:4)*terrainBonuses('rock',this.bonuses).stoneCooldownMultiplier}
  get changeHint(){
   const kind=this.change?.kind
   return kind?(this.stacks[kind]?enhancedHints[kind]:changes[kind].hint):''
  }
- constructor(level:Level,private readonly stacks:Build['stacks']){
+ constructor(level:Level,private readonly stacks:Build['stacks'],private readonly bonuses:Bonuses={},private readonly world?:WorldRun){
   this.meteorAllowed=level.goal!==3
   // Keep weather and map rolls independent of reinforcements and wave gifts.
   this.weatherRoll=rng(level.seed^0x76c1)
+  if(world){
+   for(const {element,col,row} of world.cells.values()){
+    if(element==='rock'||element==='ruins'||element==='storm')
+     this.stones.push({kind:element==='storm'?'wind':element,col,row,readyAt:0})
+   }
+   return
+  }
   const roll=rng(level.seed^0x59ad)
   const opening=level.mode==='story'&&level.index===0
   const available=(col:number,row:number)=>{
@@ -89,6 +98,7 @@ export class Terrain {
 
  stoneAt(col:number,row:number){return this.stones.find(s=>onCell(s,col,row))}
  describe(col:number,row:number,waveTime:number,id?:number){
+  if(this.world)return this.world.describe(col,row)
   if(this.tunnels.has(row)&&(col===Math.floor(tunnelIn)||col===Math.floor(tunnelOut)))return '地下通道 · '+this.tunnelHint
   const s=this.stoneAt(col,row)
   if(s){
@@ -108,12 +118,19 @@ export class Terrain {
   if(this.change)this.change={kind:this.change.kind,...this.plots[wave%this.plots.length],spent:false}
  }
  activeAt(b:Battle,x:number,row:number){
+  if(this.world){
+   const tile=this.world.tile(x,row)
+   if(tile?.element==='storm')return 'storm'
+   if(tile?.element==='resource')return 'spring'
+  }
   const c=this.change
   return c&&!c.spent&&b.waveTime+1e-9>=activationTime&&onCell(c,Math.floor(x),row)?c.kind:undefined
  }
  rate(b:Battle){
   const c=this.change
-  return c?.kind==='spring'&&this.activeAt(b,c.col,c.row)&&b.at(c.col,c.row)?3+6*b.build.stacks.spring:0
+  const count=this.world?b.units.filter(u=>u.hp>0&&this.activeAt(b,u.x,u.y)==='spring'&&!b.swallowed(u)).length:
+   Number(!!(c?.kind==='spring'&&this.activeAt(b,c.col,c.row)&&b.at(c.col,c.row)))
+  return count*(3+6*b.build.stacks.spring+(this.bonuses.springDew??0))
  }
  speed(b:Battle,u:Unit){
   const kind=this.activeAt(b,u.x,u.y)
@@ -132,6 +149,7 @@ export class Terrain {
  }
 
  cross(b:Battle,e:Enemy,dt:number){
+  if(this.world)return this.world.cross(b,e,dt)
   const m=monsterFor(e.id)
   if(m.family===10&&!e.shifted&&e.x<=4.9){
    e.shifted=true
@@ -151,11 +169,11 @@ export class Terrain {
    this.change.spent=true
    e.x=Math.min(9.4,e.x+2)
    b.fx('tunnel',e.x,e.y,1)
-   if(b.build.stacks.gate)b.hurt(e,210,1,true)
+   if(b.build.stacks.gate||this.bonuses.gateDamage)b.hurt(e,210*b.build.stacks.gate+(this.bonuses.gateDamage??0),1,true)
   }
   if(ground==='bog'||ground==='frost')e.slow=Math.max(e.slow,.5)
-  if(ground==='vent')b.hurt(e,(22+60*b.build.stacks.vent)*dt,2)
-  if(ground==='frost'&&b.build.stacks.frost)b.hurt(e,40*dt,3)
+  if(ground==='vent')b.hurt(e,(22+60*b.build.stacks.vent+(this.bonuses.ventDamage??0))*dt,2)
+  if(ground==='frost')b.hurt(e,(40*b.build.stacks.frost+(this.bonuses.frostDamage??0))*dt,3)
  }
 
  seal(col:number,row:number){

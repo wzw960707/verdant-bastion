@@ -75,7 +75,7 @@ export function actAura(b:Battle,u:Unit,id?:MagnetId,burst=false){
    e.slow=Math.max(e.slow,vortexSlow)
    if(burst){
     e.root=Math.max(e.root,vortexRoot)
-    e.x=Math.min(9.7,e.x+(monsterFor(e.id).boss?bossPush:push))
+    b.push(e,monsterFor(e.id).boss?bossPush:push)
    }
   }
  }

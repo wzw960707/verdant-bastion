@@ -1,31 +1,19 @@
 import {useLayoutEffect,useRef,type ReactNode,type KeyboardEventHandler, type CSSProperties} from 'react'
 import {Pause,X,ChevronLeft,Check,Lock} from 'lucide-react'
 import {festivalIcons} from '../art/festival'
-import {type IconName,iconCanvas,elementIcons} from '../art/items'
-import type {EvolutionId} from '../game/evolution'
-import {sprite} from '../art/sprites'
-import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,goals,monsterFor,chapters,eventById} from '../game/content'
+import {type IconName,elementIcons} from '../art/items'
+import {Icon,Portrait} from './Picture'
+import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,monsterFor,chapters,eventById} from '../game/content'
 import {festivalAdvice,masteryGoal} from '../game/festival'
 import {disasterInterval,firstWarning,offThemePercent,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
 import type {Profile} from '../game/profile'
-import {campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
-export type Page='home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
+import {bossForm,bosses} from '../game/bosses'
+import {BossPortrait} from './BossPortrait'
+import {worlds} from '../game/worlds'
+import {mapNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
+export type Page='base'|'relics'|'guild'|'classic'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
-export function Icon({name,size=34,className=''}:{name:IconName;size?:number;className?:string}){
- return <Picture source={iconCanvas(name)} className={'icon '+className} size={size}/>
-}
-function Picture({source,size,className}:{source:HTMLCanvasElement;size:number;className:string}){
- const ref=useRef<HTMLCanvasElement>(null)
- useLayoutEffect(()=>{
- const c=ref.current!
- const w=c.width=c.height=Math.min(448,Math.ceil(size*2))
- c.getContext('2d')!.drawImage(source,0,0,w,w)
- },[source,size])
- return <canvas ref={ref} className={className} style={{'--original-size':size+'px'} as CSSProperties} aria-hidden="true"/>
-}
-export function Portrait({id,size=132,enemy=false,form}:{id:number;size?:number;enemy?:boolean;form?:EvolutionId}){
- return <Picture source={sprite(id,enemy,0,false,form)} size={size} className="portrait"/>
-}
+export {Icon,Portrait}
 export function El({el}:{el:number}){
  return <span className="el" style={{color:colors[el]}}><Icon name={elementIcons[el]} size={28}/>{elements[el]}</span>
 }
@@ -88,19 +76,24 @@ export function ThemeInfo({level}:{level:Level}){
 }
 
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
- const boss=monsterFor(l.boss),event=l.event&&eventById(l.event)
+ const boss=l.boss>=0?monsterFor(l.boss):undefined,event=l.event&&eventById(l.event)
  const challenge=isChallenge(l.mode)?challengeRules[l.mode]:undefined
  return <div className="lvlInfo">
  <ThemeInfo level={l}/>
- {l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
+ {l.world&&<p><strong>{mapNames[l.world.map.kind]}</strong>　{l.world.map.kind==='islands'?'沿桥穿越浮岛，高台增加一格射程。':l.world.map.kind==='hex'?'留意敌人的折线路径与元素石。':'每隔数波切换路径，注意转向。'}</p>}
+ {l.world&&l.mode==='story'&&<p>{worlds[l.chapter].story}</p>}
+ {!l.world&&l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
  {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配圣物、穿透与控制。</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
  {event&&<><p><strong>主场优势</strong>　{festivalAdvice(event)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
- <div className="fact"><Icon name="flag"/><strong>目标</strong>{goals[l.goal]}{l.goal===4?'（树心零漏怪）':''}</div>
+ <div className="fact"><Icon name="flag"/><strong>目标</strong>{levelObjective(l,portrait)}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
- <div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>
+ {!l.world&&<div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>}
  <div className="fact"><Icon name="crystal"/><strong>{mods[l.mod]}</strong>{modInfo[l.mod]}</div>
- <div className="bossInfo"><Portrait id={l.boss} enemy size={114}/><div><strong>首领 · {boss.name}</strong> <El el={boss.el}/><p>{boss.desc}</p></div></div>
+ {boss&&(l.world?<div className="bossInfo"><BossPortrait id={boss.id} size={114}/><div>
+ <strong>首领 · {bosses[bossForm(boss.id)].name}</strong> <El el={boss.el}/><p>{bosses[bossForm(boss.id)].phases.map(s=>s.name).join(' · ')}</p>
+ <p>点选部位集火。蓄力时击破可打断技能，每破坏一处增加 15% 易伤。</p></div></div>:
+ <div className="bossInfo"><Portrait id={l.boss} enemy size={114}/><div><strong>首领 · {boss.name}</strong> <El el={boss.el}/><p>{boss.desc}</p></div></div>)}
  </div>
 }
 

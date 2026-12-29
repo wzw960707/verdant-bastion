@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
+import {syncAchievements} from './game/achievements'
 import {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
 import {newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
@@ -54,6 +55,8 @@ export default function App(){
  const copy=rollover(structuredClone(current.current))
  const before=copy.seasonAlbum[copy.season]??0
  if(fn(copy)===false){toast('当前条件未满足');return false}
+ const honors=syncAchievements(copy)
+ if(msg&&honors.length)msg+=' · 解锁成就「'+honors.join('、')+'」'
  // A bulk task claim can cross a milestone partway through the transaction.
  // Battles show their own unlocks in the result dialog.
  if(msg&&copy.seasonAlbum[copy.season]>before){
