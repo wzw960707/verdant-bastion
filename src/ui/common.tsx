@@ -71,7 +71,7 @@ export function battleText(text:string,portrait:boolean){
  if(!portrait)return text
  return text.replace(/同排相邻三列|同排三列/g,'同线三格').replaceAll('三列连爆','三格连爆')
   .replaceAll('第五列','第五行').replaceAll('向左移动','向下移动')
-  .replace(/(本|邻|跨|每|一|三|五|各|该|同|整|不同|龙舟|浮圈)行/g,'$1列')
+  .replace(/(本|邻|跨|每|一|三|五|各|该|同|整|其他|不同|龙舟|浮圈)行/g,'$1列')
 }
 
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){

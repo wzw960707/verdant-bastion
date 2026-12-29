@@ -47,6 +47,7 @@ for(const lance of [0,1])test('the base lance crosses the visible lane once, ign
  b.advance(.2)
  expect([u.casts,u.atk,b.shots.length,b.ultimates]).toEqual([1,44,0,0])
  expect(b.effects.filter(f=>f.kind==='ray').map(f=>f.toX)).toEqual([2.1,6,9.54])
+ expect(b.effects.filter(f=>f.lion)).toMatchObject([{lion:'dawn',toX:9.54,toY:2}])
  for(const e of [near,shell,back]){
   expect([e.hp,e.mark]).toEqual([956,2])
   expect(e.shield).toBe(Math.max(0,(e===near?30:105)-60*lance))
@@ -420,4 +421,45 @@ test('two lions keep independent forms, cooldowns, charge and report totals',()=
  b.advance(STEP)
  expect([u.evolution!.rounds,other.evolution!.rounds,other.casts,b.ultimates]).toEqual([3,1,1,1])
  expect([...b.evolutionCounts]).toEqual([[8,2]])
+})
+
+for(const reaction of ['shock','inferno'])test('the whole lance shares one victim snapshot across '+reaction+' splash',()=>{
+ const {b,u,enemy}=field()
+ const first=enemy(4,2,6),next=enemy(4.5),side=enemy(4.5,1)
+ first.hp=1
+ if(reaction==='shock'){next.mark=3;next.markTime=3}
+ else{b.build.stacks.inferno=1;next.burn=3}
+ b.build.stacks.lance=1
+ side.shield=200
+ u.timer=0;b.advance(STEP)
+ const children=b.enemies.filter(e=>e.child)
+ expect(children).toHaveLength(2)
+ // The old neighbour remains inside the splash but is not a direct hit.
+ expect(side.mark).toBe(-1)
+ expect(side.shield).toBeCloseTo(reaction==='shock'?100-44*.95:174)
+ expect(children.map(e=>e.max-e.hp)).toEqual([0,0])
+ expect(b.kills).toBe(1)
+ // A second lion takes its own snapshot on the next step.
+ expect(b.deploy(8,1,2)).toBe('')
+ b.at(1,2)!.timer=0
+ b.advance(STEP)
+ expect(children.every(e=>e.hp<e.max)).toBe(true)
+})
+
+test('a core killing a frost-marked splitter cannot add its children to the same shock',()=>{
+ const {b,u,enemy}=field()
+ expect(b.evolve(u,'royal')).toBe('')
+ const split=enemy(4,2,6),side=enemy(4,1)
+ split.hp=1;split.mark=3;split.markTime=3
+ b.build.stacks.eclipse=1
+ u.timer=0;b.advance(STEP)
+ expect(side.hp).toBeCloseTo(1000-44*1.4*.95)
+ const children=b.enemies.filter(e=>e.child)
+ expect(children).toHaveLength(2)
+ expect(children.map(e=>e.max-e.hp)).toEqual([0,0])
+})
+
+test('the winged ultimate describes its actual trigger and the wheel pins its own lane',()=>{
+ expect(evolutions.pinion.burst).toContain('本行或邻行')
+ expect(evolutions.sunwheel.burst).toContain('本行')
 })

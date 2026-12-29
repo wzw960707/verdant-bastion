@@ -1,5 +1,5 @@
 import {isLion} from '../game/lion'
-import {lionMane,lionArms} from './lion'
+import {lionMane,lionArms,sunSpear} from './lion'
 import {isMine} from '../game/mine'
 import {mushroom} from './mine'
 import {isFoam} from '../game/foam'
@@ -139,7 +139,7 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  const lion=id===8&&form&&isLion(form)?form:undefined
  const fox=id===3&&(form==='blaze'||form==='sunfall'||form==='twins')?form:undefined
  if(fox)foxTails(c,fox,wing,pose)
- else if(!lion)move(57,126,id===8?Math.max(-.37,wing*.1-pose*.3):wing*.1-pose*.3,()=>{
+ else if(!lion)move(57,126,id===8?Math.max(-.33,wing*.1-pose*.3):wing*.1-pose*.3,()=>{
  path('M7 9C-43 31 -61 -24 -32 -54L-38 -34Q-14 -50 -27 -84Q10 -64 -5 -36L2 -41Q-10 -21 13 -14Z',shade(-82,10,...flame),ink,3.6)
  path('M-20 9Q-45 -5 -30 -28L-25 -18L-14 -41Q-10 -11 1 -12Z',shade(-40,12,'#fffddb','#ffdd43','#ff6e1c'),'')
  })
@@ -156,9 +156,14 @@ export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:Evolut
  face(89,77,true)
  gem(89,60,5,gold,'#a04529')
  if(lion){lionArms(c,lion,wing,pose,skill);return}
- paw(58,119);paw(113+pose*8,114-pose*11)
+ paw(58,119)
+ if(id===8){
+  sunSpear(c,wing,pose)
+  paw(119+pose*4,115-pose*8)
+  return
+ }
+ paw(113+pose*8,114-pose*11)
  if(fox)foxCharm(c,fox,wing,pose,skill)
- else if(id===8)staff(127,52,gold)
  else{glow(131,110,32,'#ffab1a99');move(130+pose*9,103-pose*10,wing*.1,()=>item(c,'fire'),.43)}
  }else if(id===4||id===6){
  const foam=id===6&&form&&isFoam(form)?form:undefined

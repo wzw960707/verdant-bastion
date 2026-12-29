@@ -1,4 +1,4 @@
-import type {LionId} from '../game/lion'
+import {lionPaths,type LanceId,type LionId} from '../game/lion'
 import {painter,outline as ink,flame,gold,jade,tau,type Ink} from './paint'
 
 const bronze=['#fff1aa','#ed813d','#a43235','#512945']
@@ -17,6 +17,26 @@ function wheel(c:Ink,x:number,y:number,r:number,spin:number){
    line('M-12 -42Q-5 -48 7 -49','#fff1a2',2)
   })
  },r/54)
+}
+
+// The recruit's leaf-shaped spear pivots in its paw. A split silk pennant
+// follows the shaft with a smaller counter-swing during the thrust.
+export function sunSpear(c:Ink,w:number,p:number){
+ const {move,path,line,shade,gem,star}=painter(c)
+ move(119+4*p,115-8*p,.09+.16*p+.014*w,()=>{
+  line('M0 27V-65',ink,9)
+  line('M0 27V-65','#97422f',5)
+  line('M-1 26V-63','#ffdb78',1.7)
+  move(0,-48,w*.14-p*.22,()=>{
+   path('M0 -4Q10 -3 11 8L16 13L10 12L10 19Q5 14 4 7L0 4Z',shade(-4,19,...flame),ink,2)
+   line('M2 0Q8 1 9 8','#ffe28c',2)
+  })
+  path('M0 -91Q5 -76 12 -68L5 -54L0 -49L-5 -54L-12 -68Q-5 -76 0 -91Z',shade(-91,-51,...gold),ink,3)
+  path('M0 -84L0 -58L-8 -68Z','#fffce3','')
+  line('M1 -75L6 -67L2 -61','#b44a2b',2)
+  gem(0,-50,8,flame)
+  if(p>0)star(0,-81,5+3*p)
+ })
 }
 
 export function lionMane(c:Ink,id:LionId,w:number,p:number,skill:boolean){
@@ -116,12 +136,18 @@ export function lionArms(c:Ink,id:LionId,w:number,p:number,skill:boolean){
  }
 }
 
+type Point={x:number;y:number}
+export type LanceTrail={id:LanceId;start:number;from:Point;to:Point;burst:boolean}
+
 // A trail follows the affected lane behind the actors. Removing ambient
 // particles only removes the soft halo, never the direction of the attack.
-export function drawLance(c:Ink,id:LionId,x:number,y:number,tx:number,progress:number,color:string,burst:boolean,rich:boolean){
+export function drawLance(c:Ink,{id,from,to,burst}:LanceTrail,progress:number,rich:boolean){
  const {move,line,path,glow}=painter(c)
- const length=Math.abs(tx-x)
- move(x,y,0,()=>{
+ const color=id==='dawn'?'#ffdb78':lionPaths[id].color
+ // Only project the endpoints. Rotating the weapon preserves round wheels
+ // and feather proportions when portrait lanes have a different width.
+ const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy)
+ move(from.x,from.y-12,Math.atan2(dy,dx),()=>{
   c.globalAlpha=1-progress*progress
   const head=length*(1-(1-progress)**3),tail=head*progress
   const track=`M${tail} 0H${head}`
@@ -131,9 +157,15 @@ export function drawLance(c:Ink,id:LionId,x:number,y:number,tx:number,progress:n
   if(rich)glow(head,0,burst?36:24,color+'ba')
   if(id==='sunwheel')wheel(c,head,0,burst?22:16,progress*tau)
   else move(head,0,0,()=>{
-   path('M11 0L-21 -10L-13 0L-21 10Z',color,ink,2)
+   if(id==='royal'){
+    path('M17 0L-7 -10L-15 -5L-8 -15Q-24 -13 -27 0Q-24 13 -8 15L-15 5L-7 10Z',color,ink,2)
+    path('M11 0L-7 -6L-2 0Z','#fff6cf','')
+   }else if(id==='dawn'){
+    path('M13 0L-8 -8L-21 0L-8 8Z',color,ink,2)
+    path('M8 0L-8 -5L-15 0Z','#fffbe5','')
+   }else path('M11 0L-21 -10L-13 0L-21 10Z',color,ink,2)
    line('M3 0H-10','#fff',2.5)
    if(id==='pinion')line('M-20 -4L-32 -12M-20 4L-32 12',color,4)
   },burst?1.3:1)
- },tx<x?-1:1,1)
+ })
 }

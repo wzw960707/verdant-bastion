@@ -1,4 +1,4 @@
-import {actLion,type LionId} from './lion'
+import {actLion,type LanceId} from './lion'
 import {actMine,mineBlast,type MineId} from './mine'
 import {actHealer} from './foam'
 import {rangedImpact,type Flight} from './ranged'
@@ -18,7 +18,7 @@ type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:nu
 export type Unit=Actor & {evolution?:Evolution;atk:number;cd:number;casts:number;poison:number;jam:number;paid:number;tree:boolean;shielded:boolean;cloaked:boolean;wallBlocks:number;counterPower:number}
 export type Enemy=Actor & {attack:number;speed:number;age:number;shield:number;slow:number;root:number;burn:number;mark:number;markTime:number;shifted:boolean;summoner?:number;stage:number;skill:number;child:boolean;hidden:boolean}
 export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
-export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;lion?:LionId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
+export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
@@ -304,7 +304,7 @@ export class Battle {
   const speed=6*(1+.6*this.build.stacks.nimble)*(this.level.mod===8?.75:1)
   this.shots.push({id:u.id,x:u.x+.2-index*.5,y:u.y,from:u,to,speed,atk,binding,flight})
  }
- strike(u:Unit,e:Enemy,damage=u.atk,pierce=false,ignite=0){
+ strike(u:Unit,e:Enemy,damage=u.atk,pierce=false,ignite=0,splashLimit?:number){
  if(!alive(e))return
  const g=guards[u.id],el=g.el,m=monsterFor(e.id),tile=this.tile(Math.floor(u.x),u.y)
  const mul=counters(el,m.el),s=this.build.stacks
@@ -326,7 +326,7 @@ export class Battle {
  // never in this detonation, even when the core killed the main target.
  const victims=g.role==='mine'?this.enemies.slice():undefined
  if(s.inferno&&e.burn>0){
-  for(const a of this.enemies.slice())if(distance(a,e)<=1)this.hurt(a,26,2)
+  for(const a of this.enemies.slice(0,splashLimit))if(distance(a,e)<=1)this.hurt(a,26,2)
   this.fx('boom',e.x,e.y,2)
  }
  if(s.eclipse&&e.mark>=0)this.hurt(e,damage*.35,4,true)
@@ -334,7 +334,7 @@ export class Battle {
  if(victims)mineBlast(this,u,e,victims,damage,combo==='shock')
  else if(combo==='shock'||g.role==='fire'||g.role==='wind'){
  const area=(g.role==='fire'?fireRadius(s):1.48)+(combo==='shock'?.37:0)+(ignite===6?.7:0)
- for(const a of this.enemies.slice()){
+ for(const a of this.enemies.slice(0,splashLimit)){
  if(!alive(a)||distance(a,e)>area)continue
  if(combo==='shock')a.shield*=s.shatter?0:.5
  if(g.role==='wind')a.x=Math.min(9.7,a.x+((monsterFor(a.id).boss?.15:.88)*(1+.45*s.gust)*(u.id===17&&f?.kind==='waterpark'&&f.lane(u.y)?2:1)))

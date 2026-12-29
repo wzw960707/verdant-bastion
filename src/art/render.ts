@@ -1,5 +1,4 @@
-import type {LionId} from '../game/lion'
-import {drawLance} from './lion'
+import {drawLance,type LanceTrail} from './lion'
 import type {MineId} from '../game/mine'
 import {drawDetonation} from './mine'
 import {isFoam} from '../game/foam'
@@ -165,7 +164,7 @@ export class Renderer{
  c:Ink
  bg:HTMLCanvasElement
  particles=Array.from({length:PARTICLE_POOL_SIZE},()=>new Particle())
- private readonly lances:{id:LionId;start:number;x:number;y:number;tx:number;burst:boolean}[]=[]
+ private readonly lances:LanceTrail[]=[]
  private readonly detonations:{id:MineId;start:number;x:number;y:number;tx:number;ty:number}[]=[]
  private readonly unfurl=new WeakMap<Evolution,number>()
  head=0;t=0
@@ -302,15 +301,12 @@ export class Renderer{
    const from=view.point(e.x,e.y),to=view.point(e.toX,e.toY)
    this.detonations.push({id:e.mine,start:t,...from,tx:to.x,ty:to.y})
   }
-  if(e.lion)this.lances.push({id:e.lion,start:t,x:worldX(e.x),y:worldY(e.toY)-12,tx:worldX(e.toX),burst:!!e.burst})
+  if(e.lion)this.lances.push({id:e.lion,start:t,from:view.point(e.x,e.toY),to:view.point(e.toX,e.toY),burst:!!e.burst})
  }
  for(let i=this.lances.length-1;i>=0;i--){
-  const {id,start,x,y,tx,burst}=this.lances[i],progress=(t-start)/(burst?.36:.28)
+  const trail=this.lances[i],progress=(t-trail.start)/(trail.burst?.36:.28)
   if(progress>=1){this.lances.splice(i,1);continue}
-  c.save()
-  view.projectGround(c)
-  drawLance(c,id,x,y,tx,progress,evolutions[id].color,burst,rich)
-  c.restore()
+  drawLance(c,trail,progress,rich)
  }
  for(let i=this.detonations.length-1;i>=0;i--){
   const {id,start,x,y,tx,ty}=this.detonations[i],progress=(t-start)/.48

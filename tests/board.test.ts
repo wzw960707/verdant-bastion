@@ -2,6 +2,9 @@ import {describe,expect,test} from 'vitest'
 import {BoardView,landscapeView,worldX,worldY} from '../src/art/board'
 import {cellAt} from '../src/art/render'
 import {Battle} from '../src/game/battle'
+import {guards} from '../src/game/content'
+import {lionPaths} from '../src/game/lion'
+import {battleText} from '../src/ui/common'
 import {campaign} from '../src/game/levels'
 import {fresh} from '../src/game/profile'
 
@@ -76,4 +79,11 @@ describe('portrait battlefield',()=>{
    expect(after.y).toBeGreaterThan(y)
   })
  })
+})
+
+test('lion skills describe the lanes as columns in portrait, including passives and finishers',()=>{
+ for(const text of [guards[8].desc,...Object.values(lionPaths).flatMap(path=>[path.attack,path.passive,path.burst])]){
+  expect(battleText(text,false)).toBe(text)
+  expect(battleText(text,true)).toBe(text.replaceAll('行','列'))
+ }
 })
