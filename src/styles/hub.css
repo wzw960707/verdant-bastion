@@ -2,11 +2,11 @@
 .haven{pointer-events:none;z-index:0}
 .hub.inside .haven{filter:brightness(.56) blur(5px)}
 .top{position:absolute;top:24px;left:48px;right:48px;height:90px;display:flex;align-items:center;gap:24px}
-.top h1{font-size:51px;color:#fff0b0;letter-spacing:6px;text-shadow:0 4px #4e3820,0 0 19px #143a20}
+.top h1{font-size:51px;line-height:1.48;color:#fff0b0;letter-spacing:6px;text-shadow:0 4px #4e3820,0 0 19px #143a20}
 .top small{font:800 15px Georgia;letter-spacing:3.7px;text-shadow:0 2px #013329}
 .top h2{font-size:42px}
 .currencies{margin-left:auto;gap:23px}
-.currencies span{display:flex;align-items:center;gap:10px;background:#102e28da;border:2px solid #e8cb7f;border-radius:34px;padding:6px 18px 6px 7px;min-width:150px;font:900 27px Georgia;color:#ffeda8;box-shadow:0 4px 4px #08251f77}
+.currencies span{display:flex;align-items:center;gap:10px;background:#102e28da;border:2px solid #e8cb7f;border-radius:34px;padding:6px 18px 6px 7px;min-width:150px;font:900 27px/1.4 Georgia;color:#ffeda8;box-shadow:0 4px 4px #08251f77}
 .currencies .icon{transform:scale(1.45);margin-left:4px}
 /* Home keeps the two maps together at every size. */
 .homeView{
@@ -22,12 +22,14 @@
  background:linear-gradient(120deg,#173e35e8,#092923f2 72%,#163a34e8);
  box-shadow:inset 0 2px #ffffff1c,inset 0 -8px #031a1d47,0 8px 18px #031b1b66;
 }
-.party{display:flex;align-items:end;justify-content:center;background:radial-gradient(ellipse 52% 13% at 50% 94%,#02271877,transparent);pointer-events:none}
+.party{display:flex;align-items:end;justify-content:center;container-type:inline-size;background:radial-gradient(ellipse 52% 13% at 50% 94%,#02271877,transparent);pointer-events:none}
 .party .portrait,.previewMob .portrait{animation:float 3s ease-in-out infinite;filter:drop-shadow(0 6px 3px #16342a99)}
-.party .portrait:nth-child(2){margin:0 -46px;z-index:2;animation-delay:-1.4s}
+.party .portrait{--art:35cqw}
+.party .portrait:nth-child(2){--art:50cqw;margin:0 calc(-.21 * var(--art));z-index:2;animation-delay:-1.4s}
 .welcome{display:grid;justify-items:start;gap:13px;width:100%;padding:8px 0 8px 18px}
 .welcomeKicker{color:#a9f0c1;font-size:18px;font-weight:900;letter-spacing:3px;text-transform:uppercase;text-shadow:0 2px #082425}
 .welcome .gold{font-size:38px;width:min(100%,414px);border-radius:32px;letter-spacing:4px;gap:18px}
+.welcome .gold span{line-height:1.48}
 .welcome .gold svg{width:1em;height:1em}
 .welcome p,.campaigns p{
  padding:4px 21px;border-radius:40px;background:#052c29e8;color:#ffefbc;

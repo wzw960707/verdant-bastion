@@ -90,6 +90,10 @@ export const icons = [
   'quartz',
   'brassCharm',
   'prismMap',
+  'battleHome',
+  'battleSpeed',
+  'battlePause',
+  'battleSettings',
   ...expeditionIcons,
 ] as const
 export type IconName = (typeof icons)[number]

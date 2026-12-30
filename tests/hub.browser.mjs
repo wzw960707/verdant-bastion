@@ -6,8 +6,9 @@ const groups={
  '家园与补给':['星芽基地','温室','背包','林间商店'],
  '图鉴收藏':['潮群图鉴','秘宝阁'],
 }
-const classic='经典战役 48 关',world='世界远征 200 关'
+const classic='经典战役',world='世界远征'
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
+const mapButton=(page,title)=>button(page,title+'，查看当前进度')
 
 export async function openHubPage(page,name,method='click'){
  const group=Object.keys(groups).find(key=>groups[key].includes(name))
@@ -61,14 +62,58 @@ async function checkSurface(surface,label){
 
 export async function checkHome(page,label){
  const home=page.locator('.homeView')
+ const {width,height}=page.viewportSize()
+ const compact=width<1100||height<650||height>=width
  await checkSurface(home,label)
  assert.equal(await home.locator('button:not(.homeTraining)').count(),10)
  assert(await home.locator('button.homeTraining').count()<=1)
- assert.equal(await home.locator('.menu button').count(),5)
- assert.equal(await home.locator('.menu button span:visible').count(),5)
- const [left,right]=await Promise.all([classic,world].map(name=>button(page,name).boundingBox()))
+ assert.equal(await home.locator('.menu button').count(),compact?3:5)
+ assert.equal(await home.locator('.menu button span:visible').count(),compact?3:5)
+ assert.equal(await home.locator('.sideToggle[aria-expanded=false]').count(),compact?2:0)
+ if(compact){
+  const left=await button(page,'家园与补给').boundingBox()
+  const right=await button(page,'图鉴收藏').boundingBox()
+  const hero=await home.locator('.adventureHero').boundingBox()
+  assert(left.x+left.width<=hero.x&&right.x>=hero.x+hero.width,label+' shortcuts flank the hero')
+ }
+ const [left,right]=await Promise.all([classic,world].map(name=>mapButton(page,name).boundingBox()))
  assert(Math.abs(left.y-right.y)<1&&Math.abs(left.width-right.width)<1&&left.x+left.width+7<=right.x,label+' map pair')
- assert.match(await home.locator('.campaigns').innerText(),/进度独立记录/)
+ assert.match(await home.locator('.campaigns').innerText(),/独立记录进度/)
+}
+
+async function checkShortcuts(page,label){
+ const home=page.locator('.homeView')
+ const resume=button(page,'继续冒险')
+ const before=await resume.boundingBox()
+ const left=button(page,'家园与补给'),right=button(page,'图鉴收藏')
+ for(const name of ['家园与补给','图鉴收藏']){
+  const toggle=button(page,name)
+  await toggle.tap()
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+  assert.equal(await page.getByRole('dialog').count(),0)
+  assert.deepEqual(await home.locator('.sideLinks button').allInnerTexts(),groups[name])
+  await checkSurface(home,label+' '+name)
+  assert.deepEqual(await resume.boundingBox(),before,label+' resume moved')
+  await toggle.tap()
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+  for(const item of groups[name]){
+   await openHubPage(page,item,'tap')
+   assert.equal(await page.locator('.inside .top h2').innerText(),item)
+   await button(page,'返回').tap()
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+  }
+ }
+ await left.tap()
+ await right.tap()
+ assert.equal(await left.getAttribute('aria-expanded'),'false')
+ assert.equal(await right.getAttribute('aria-expanded'),'true')
+ await button(page,'秘宝阁').focus()
+ await page.keyboard.press('Escape')
+ assert.equal(await right.getAttribute('aria-expanded'),'false')
+ assert(await right.evaluate(el=>el===document.activeElement))
+ await left.tap()
+ await home.locator('h1').tap()
+ assert.equal(await left.getAttribute('aria-expanded'),'false')
 }
 
 export async function exerciseCampaigns(browser,url){
@@ -83,7 +128,9 @@ export async function exerciseCampaigns(browser,url){
    await page.goto(url,{waitUntil:'networkidle'})
    await checkHome(page,label)
    assert.match(await page.locator('#destination').innerText(),/经典战役 · 1-1/)
+   if(touch)await checkShortcuts(page,label)
    for(const [name,items] of Object.entries(groups)){
+    if(touch&&['家园与补给','图鉴收藏'].includes(name))continue
     await press(name)
     const pop=page.getByRole('dialog',{name,exact:true})
     await checkSurface(pop,label+' '+name)
@@ -103,9 +150,10 @@ export async function exerciseCampaigns(browser,url){
    })
    await page.reload({waitUntil:'networkidle'})
    await checkHome(page,label)
-   assert.match(await button(page,classic).innerText(),/已通关 2 \/ 48/)
-   assert.match(await button(page,world).innerText(),/已通关 1 \/ 200/)
+   assert.match(await mapButton(page,classic).innerText(),/已完成 2 \/ 8/)
+   assert.match(await mapButton(page,world).innerText(),/已完成 1 \/ 34/)
    assert.match(await page.locator('#destination').innerText(),/世界远征 · 1-2/)
+   if(touch)await press('家园与补给')
    await press('继续冒险')
    await checkSurface(page.locator('.atlasList'),label+' 远征选关')
    await checkLevelStart(page,label+' 远征选关')
@@ -118,7 +166,7 @@ export async function exerciseCampaigns(browser,url){
    assert.equal(await page.locator('.stage.active span').first().innerText(),'1-3')
    await press('返回')
    for(const [name,selector] of [[classic,'.chapter'],[world,'.atlasList']]){
-    await press(name)
+    await mapButton(page,name)[method]()
     await page.locator(selector).waitFor()
     await press('返回')
    }

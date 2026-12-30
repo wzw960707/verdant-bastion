@@ -20,7 +20,10 @@ export function actGuards(b: Battle, modifiers: BattleModifiers, auraSources: Un
   // ally scan the whole formation. Recheck life at the point of use.
   auraSources.length = 0
   for (const u of b.units) if (u.id === 10 || u.id === 12 || u.id === 18) auraSources.push(u)
-  for (const u of b.units) act(b, modifiers, auraSources, u, STEP)
+  for (const u of b.units) {
+    act(b, modifiers, auraSources, u, STEP)
+    if (b.finished) break
+  }
 }
 
 function act(b: Battle, modifiers: BattleModifiers, auraSources: Unit[], u: Unit, dt: number) {

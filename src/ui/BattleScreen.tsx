@@ -3,7 +3,7 @@ import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
-import {Ban,House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
+import {Ban,House,Play,Settings,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {recipes,reactionIds} from '../game/reactions'
@@ -480,7 +480,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  })}
  </div>
  <div className="battleTop">
- <button className="round homeButton" aria-label="返回家园" title="返回家园" onClick={leave}><House fill="#fff0bf" strokeWidth={2.2}/></button>
+ <button className="round homeButton battleControl" aria-label="返回家园" title="返回家园" onClick={leave}><Icon name="battleHome" size={52}/></button>
  <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.mode==='rush'?bossRushTitle:l.name}<Info size={21}/></div>
  <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=b.hp?'spent':''}/>)}</div></button>
  <button className={'wave hud'+(warning?' danger':'')} onClick={()=>modal('level')}>
@@ -491,10 +491,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <Icon name="flag" size={55}/><Icon name="skull" size={46}/></button>
  <div className="topright">
  {!portrait&&weatherButton}
- <button className="speed hud" aria-label="切换倍速" title="切换倍速 F" onClick={cycle}><FastForward size={26} fill="currentColor"/>{speed}×</button>
+ <button className="speed hud battleControl" data-speed={speed} aria-label="切换倍速" aria-description={'当前 '+speed+' 倍速'} aria-keyshortcuts="F" title="切换倍速 F" onClick={cycle}><Icon name="battleSpeed" size={44}/>{speed}×</button>
  {!portrait&&guideButton}
- <button className="round" title="暂停 空格" aria-label="暂停" onClick={pause}><Pause fill="currentColor"/></button>
- <button className="round" aria-label="设置" onClick={openSettings}><Settings/></button>
+ <button className="round battleControl" title="暂停 空格" aria-label="暂停" onClick={pause}><Icon name="battlePause" size={52}/></button>
+ <button className="round battleControl" aria-label="设置" title="设置" onClick={openSettings}><Icon name="battleSettings" size={52}/></button>
  </div>
  </div>
  {(portrait||hint||detail)&&<div className="fieldReadout">

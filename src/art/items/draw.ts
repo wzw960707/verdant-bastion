@@ -2,12 +2,17 @@ import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas
 import {drawFestivalIcon} from './festival'
 import {drawExpeditionIcon,isExpeditionIcon} from './expedition'
 import {meteor,evolution} from './skills'
+import {battleHome,battleSpeed,battlePause,battleSettings} from './controls'
 import type {IconName} from './catalog'
 
 export function item(c:Ink,key:IconName){
  if(isExpeditionIcon(key))return drawExpeditionIcon(c,key,item)
  if(key==='meteor')return meteor(c)
  if(key==='evolution')return evolution(c)
+ if(key==='battleHome')return battleHome(c)
+ if(key==='battleSpeed')return battleSpeed(c)
+ if(key==='battlePause')return battlePause(c)
+ if(key==='battleSettings')return battleSettings(c)
  if(drawFestivalIcon(c,key))return
  const {oval,dot,path,line,star,glow,gem,move,leaf,shade,grad,box}=painter(c)
  const g=shade(-44,45,...gold),k='#60361c'

@@ -102,15 +102,26 @@ export class WorldRun{
    e.y=row(t<.5?a:b)
   }
  }
+ // Check the destination immediately, without applying terrain or escort
+ // damage twice when an enemy moves during this step.
+ checkProtection(b:Battle,e:Enemy){
+  const goal=this.stage.objective
+  if(goal.kind!=='protect')return false
+  const tile=this.tile(e.x,e.y)
+  if(!tile||!goal.tiles.includes(tile.id))return false
+  this.breachedTiles.add(tile.id)
+  return b.checkDefeat()
+ }
  cross(b:Battle,e:Enemy,dt:number){
+  if(this.checkProtection(b,e))return
   const tile=this.tile(e.x,e.y)
   if(!tile)return
   const goal=this.stage.objective
-  if(goal.kind==='protect'&&goal.tiles.includes(tile.id))this.breachedTiles.add(tile.id)
   const r=this.routes.get(e)
   if(!r||e.hidden)return
   if(goal.kind==='escort'&&this.convoy?.id===tile.id){
    this.escortHp=Math.max(0,this.escortHp-e.attack*dt)
+   if(!this.escortHp){b.checkDefeat();return}
   }
   if(tile.element==='portal'){
    const exit=crossPortal(tile,r.path,this.portals)
@@ -129,7 +140,8 @@ export class WorldRun{
   }
  }
  status(b:Battle,finished=false){
-  return objectiveStatus(this.stage.objective,{outcome:finished?'won':'playing',seconds:b.time,
+  const lost=b.phase==='lost'||b.hp<=0
+  return objectiveStatus(this.stage.objective,{outcome:lost?'lost':finished?'won':'playing',seconds:b.time,
    spent:this.spent,peakGuards:this.peakGuards,breachedTiles:this.breachedTiles,kills:this.kills,
    reactions:b.fields.counts,clearedWaves:this.clearedWaves,escortHp:this.escortHp})
  }

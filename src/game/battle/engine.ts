@@ -229,7 +229,7 @@ export class Battle {
   }
 
   start() {
-    if (this.phase === 'ready') {
+    if (this.phase === 'ready' && !this.checkDefeat()) {
       this.phase = 'playing'
       for (const u of this.units) deployment.grantShields(this, u)
       this.notify('第 1 波 · 守住树心')
@@ -361,7 +361,9 @@ export class Battle {
     resolveStrike(this, this.modifiers, u, e, damage, pierce, impact)
   }
   damageUnit(u: Unit, value: number, attacker?: Enemy, direct = true) {
-    return damage.damageUnit(this, this.modifiers, u, value, attacker, direct)
+    const hit = damage.damageUnit(this, this.modifiers, u, value, attacker, direct)
+    if (u.tree && !alive(u)) this.checkDefeat()
+    return hit
   }
   wallBlock(u: Unit, count: number) {
     damage.wallBlock(this, u, count)
@@ -370,8 +372,26 @@ export class Battle {
     return focusPart(this, partId)
   }
 
+  // A breach can end the battle in the middle of an action. Waiting for the
+  // wave cleanup lets later enemies move, summon or change the result.
+  checkDefeat() {
+    if (this.finished) return true
+    const goal = this.level.goal
+    if (this.hp <= 0) this.reason ||= '树心的光熄灭了'
+    else if (goal === 1 && this.hp < 3) this.reason = '树心剩余不足 3 颗'
+    else if (goal === 2 && !this.units.some(u => u.tree && alive(u))) this.reason = '古树倒下了'
+    else if (goal === 4 && this.escaped) this.reason = '有敌军突破了战线'
+    else if (this.world?.status(this) === 'failed') this.reason = '挑战失败 · ' + this.world.progress(this)
+    else return false
+
+    this.phase = 'lost'
+    this.disaster.reset()
+    return true
+  }
+
   private step() {
     this.time += STEP
+    if (this.world?.stage.objective.kind === 'timed' && this.checkDefeat()) return
     this.messageTime -= STEP
     this.starCD = Math.max(0, this.starCD - STEP)
     this.energy = Math.min(maxEnergy, this.energy + this.rate * STEP)
@@ -385,13 +405,18 @@ export class Battle {
     if (this.level.mod === 6 && this.time % 10 < STEP) for (const u of this.units) this.heal(u, 35)
 
     actGuards(this, this.modifiers, this.auraSources)
-    advanceShots(this)
-    for (const e of this.enemies) advanceEnemy(this, this.modifiers, this.random, e, STEP)
+    if (this.active) advanceShots(this)
+    for (const e of this.enemies) {
+      if (!this.active) break
+      advanceEnemy(this, this.modifiers, this.random, e, STEP)
+    }
 
-    this.modifiers.supplies.tick()
     this.enemies = this.enemies.filter(alive)
     this.units = this.units.filter(alive)
-    this.waves.checkOutcome(this)
+    // Other objectives can change during combat, e.g. an attack spending dew.
+    if (this.checkDefeat()) return
+    this.modifiers.supplies.tick()
+    this.waves.checkWaveClear(this)
   }
 
   nextWave() {
@@ -406,7 +431,7 @@ export class Battle {
     }
   }
   advance(seconds: number) {
-    if (!this.active) return
+    if (!this.active || this.checkDefeat()) return
     this.pending += seconds
     while (this.pending + 1e-10 >= STEP && this.active) {
       this.step()

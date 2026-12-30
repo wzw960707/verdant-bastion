@@ -81,21 +81,8 @@ export class WaveSchedule {
     }
   }
 
-  checkOutcome(b: Battle) {
-    const g = b.level.goal
-    if (b.world?.status(b) === 'failed') {
-      b.phase = 'lost'
-      b.reason = '挑战失败 · ' + b.world.progress(b)
-    } else if (
-      b.hp <= 0 ||
-      (g === 1 && b.hp < 3) ||
-      (g === 2 && !b.units.some(u => u.tree)) ||
-      (g === 4 && b.escaped)
-    ) {
-      b.phase = 'lost'
-      b.reason ||=
-        b.hp <= 0 ? '树心的光熄灭了' : g === 1 ? '树心剩余不足 3 颗' : g === 2 ? '古树倒下了' : '有敌军突破了战线'
-    } else if (b.breakTime <= 0 && b.cursor >= this.schedule.length && !b.enemies.length) {
+  checkWaveClear(b: Battle) {
+    if (b.breakTime <= 0 && b.cursor >= this.schedule.length && !b.enemies.length) {
       b.build.endWave()
       if (b.world) b.world.clearedWaves = b.wave + 1
       if (b.wave + 1 >= b.total) {
@@ -120,7 +107,7 @@ export class WaveSchedule {
   }
 
   nextWave(b: Battle) {
-    if (!b.active || b.breakTime <= 0 || b.enemies.length || b.wave + 1 >= b.total) return
+    if (!b.active || b.checkDefeat() || b.breakTime <= 0 || b.enemies.length || b.wave + 1 >= b.total) return
     b.wave++
     b.breakTime = 0
     b.waveTime = 0

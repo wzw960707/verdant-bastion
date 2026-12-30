@@ -57,8 +57,28 @@ export function spawnEnemy(b: Battle, id: number, y: number, x: number, child: b
   return e
 }
 
+const defenseLine = -0.05
+
+function breach(b: Battle, e: Enemy) {
+  const m = monsterFor(e.id)
+  e.hp = 0
+  b.fx('block', 0, e.y, m.el)
+  if (b.ward[e.y]) b.ward[e.y] = false
+  else {
+    b.hp = Math.max(0, b.hp - (m.boss ? 3 : 1))
+    b.escaped++
+  }
+  if (e.encounter) {
+    b.hp = 0
+    b.reason = '首领突破了防线'
+  }
+  b.checkDefeat()
+}
+
 export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () => number, e: Enemy, dt: number) {
   if (!alive(e)) return
+  // An enemy already across the line cannot be held there by a stun.
+  if (e.x <= defenseLine) return breach(b, e)
   const m = monsterFor(e.id),
     f = m.family
   e.age += dt
@@ -70,6 +90,7 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
   e.root -= dt
   if (e.markTime < 0) e.mark = -1
   b.terrain.cross(b, e, dt)
+  if (b.finished) return
   if (e.burn > 0) b.hurt(e, (10 + 12 * b.build.stacks.burn) * dt, 2)
   if (b.tile(Math.floor(e.x), e.y) === 5) b.hurt(e, dt * (24 + (b.bonuses.thornDamage ?? 0)), 0)
   if (b.level.mod === 9) b.heal(e, dt * 2)
@@ -93,7 +114,10 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
           e.shield += e.max * 0.16
           break
         case 1:
-          for (const a of b.units) b.damageUnit(a, 30)
+          for (const a of b.units) {
+            b.damageUnit(a, 30)
+            if (b.finished) return
+          }
           break
         case 2:
           e.speed *= 1.35
@@ -151,13 +175,16 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
       e.action = 0.3
       const hit = b.damageUnit(target, e.attack, e)
       b.fx('ray', e.x, e.y, m.el, undefined, target)
-      if (!hit) return
+      if (!hit || b.finished) return
       if (target.id === 2) b.hurt(e, e.attack * reflectRate(target.tree ? undefined : b.build.stacks), 0)
       else if (b.build.stacks.wall && guards[target.id].role === 'wall') b.hurt(e, e.attack * thornReflect, 0)
       if (f === 7 || (mechanic === 'river' && m.rank === 2 && !b.festival?.lane(e.y))) target.poison = 3
       if (f === 14) b.heal(e, e.attack * 0.65)
       if (f === 5)
-        for (const a of b.units) if (a !== target && near(a, target)) b.damageUnit(a, e.attack * 0.55, e, false)
+        for (const a of b.units) {
+          if (a !== target && near(a, target)) b.damageUnit(a, e.attack * 0.55, e, false)
+          if (b.finished) return
+        }
     }
   } else {
     const distance =
@@ -170,17 +197,6 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
     if (b.world) b.world.move(e, distance)
     else e.x -= distance
   }
-  if (e.x <= -0.05) {
-    if (e.encounter) {
-      b.hp = 0
-      b.reason = '首领突破了防线'
-    }
-    e.hp = 0
-    b.fx('block', 0, e.y, m.el)
-    if (b.ward[e.y]) b.ward[e.y] = false
-    else {
-      b.hp = Math.max(0, b.hp - (m.boss ? 3 : 1))
-      b.escaped++
-    }
-  }
+  if (e.x <= defenseLine) breach(b, e)
+  else b.world?.checkProtection(b, e)
 }

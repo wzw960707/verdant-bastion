@@ -6,7 +6,7 @@ import {GuildPanel} from './GuildPanel'
 import {WorldMap} from './WorldMap'
 import {ChapterBanner,MissionPanel,StageCard} from './Campaign'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Settings,BookOpen,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
+import {Settings,BookOpen,ChevronDown,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
 import {worlds} from '../game/worlds'
@@ -27,14 +27,14 @@ const pages:Record<Page,string>={
  quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心',
  base:'星芽基地',guild:'公会与成就',relics:'秘宝阁'
 }
-type MenuGroup={title:string;short:string;icon:IconName;items:[Page,IconName][]}
+type MenuGroup={title:string;short:string;icon:IconName;items:[Page,IconName][];side?:'left'|'right'}
 const groups:MenuGroup[]=[
  {title:'活动与挑战',short:'活动挑战',icon:'sun',items:[
   ['events','lantern'],['season','crown'],['daily','sun'],['weekly','moon'],['endless','skull'],['rank','flag']
  ]},
  {title:'任务与公会',short:'任务公会',icon:'flag',items:[['quests','flag'],['guild','swords']]},
- {title:'家园与补给',short:'家园补给',icon:'chest',items:[['base','tower'],['garden','seed'],['bag','bag'],['shop','chest']]},
- {title:'图鉴收藏',short:'图鉴',icon:'book',items:[['book','book'],['relics','chest']]}
+ {title:'家园与补给',short:'家园补给',icon:'chest',side:'left',items:[['base','tower'],['garden','seed'],['bag','bag'],['shop','chest']]},
+ {title:'图鉴收藏',short:'图鉴',icon:'book',side:'right',items:[['book','book'],['relics','chest']]}
 ]
 
 function campaignProgress(page:'story'|'worlds',p:Profile){
@@ -62,7 +62,19 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
  go:(page:Page)=>void;train:()=>void;classic:CampaignProgress;expedition:CampaignProgress
 }){
  const goal=trainingGoal(p)
+ // Match the compact stylesheet in style.css. Keep one trigger per group even after rotation.
+ const [layout]=useState(()=>matchMedia('(max-width:1099px), (max-height:649px), (orientation:portrait)'))
+ const [compact,setCompact]=useState(layout.matches)
  const [group,open]=useState<MenuGroup>()
+ const side=compact&&group?.side
+ useEffect(()=>{
+  function resize(){
+   setCompact(layout.matches)
+   open(current=>current?.side?undefined:current)
+  }
+  layout.addEventListener('change',resize)
+  return ()=>layout.removeEventListener('change',resize)
+ },[layout])
  const resume=classic.complete!==expedition.complete
   ?(classic.complete?expedition:classic)
   :(expedition.lastClear>classic.lastClear||!classic.cleared&&expedition.cleared?expedition:classic)
@@ -79,7 +91,14 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
   book:'查看敌军情报',relics:'收集与装备星辉秘宝'
  }
  return <>
- <div className="homeView">
+ <div className="homeView" onClickCapture={e=>{
+  if(side&&!(e.target as Element).closest('.sideNav button'))open(undefined)
+ }} onKeyDown={e=>{
+  if(side&&e.key==='Escape'){
+   e.currentTarget.querySelector<HTMLButtonElement>('.sideToggle[aria-expanded="true"]')?.focus()
+   open(undefined)
+  }
+ }}>
   <div className="top"><Icon name="tower" size={95}/><div><h1>翠境守望</h1><small>{title?'「'+title.name+'」':'VERDANT BASTION'}</small></div><Currencies p={p}/>
    {goal?.beginner&&<button className="homeTraining" onClick={train} title={goal.detail}>
     <Icon name="seed" size={43}/><span><small>{goal.label}</small>{goal.title}</span><ChevronRight/>
@@ -87,6 +106,19 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
    <button className="round" onClick={help} aria-label="战斗指南"><BookOpen/></button><button aria-label="设置" className="round" onClick={settings}><Settings/></button>
   </div>
   <div className="adventure">
+   {compact&&groups.filter(item=>item.side).map(item=>{
+    const expanded=group===item,id='shortcuts-'+item.side
+    return <nav key={item.side} className={'sideNav '+item.side} aria-label={item.title}>
+     <button className="sideToggle" aria-expanded={expanded} aria-controls={id} onClick={()=>open(expanded?undefined:item)}>
+      <Icon name={item.icon} size={42}/><span>{item.title}</span><ChevronDown aria-hidden="true"/>
+     </button>
+     <div className="sideLinks" id={id}>
+      {expanded&&item.items.map(([key,icon])=><button key={key} aria-description={subtitles[key]} onClick={()=>go(key)}>
+       <Icon name={icon} size={36}/><span>{pages[key]}</span>
+      </button>)}
+     </div>
+    </nav>
+   })}
    <section className="adventureHero" aria-labelledby="continueHeading">
     <div className="party" aria-hidden="true">{[p.team[4],p.team[0],p.team[3]].map((i,j)=><Portrait profile={p} key={j} id={i} size={j===1?238:180}/>)}</div>
     <div className="welcome">
@@ -94,7 +126,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
      <button className="gold" aria-describedby="destination" onClick={()=>go(resume.page)}><Icon name="swords" size={64}/><span>继续冒险</span><ChevronRight/></button>
      <p id="destination">{pages[resume.page]} · {resume.complete?'重温 ':''}{label(resume.next)} {resume.next.name}</p>
      <div className="resumeChapter" aria-label={'第 '+resume.chapter+' 章 · '+resume.chapterTitle+' · 本章进度 '+resume.chapterCleared}>
-      <span>第 {resume.chapter} 章 · {resume.chapterTitle}</span><b>本章进度 · {resume.chapterCleared}</b>
+      <span>第 {resume.chapter} 章 · {resume.chapterTitle}</span><b>{compact?resume.chapterCleared+' / '+resume.chapterTotal:'本章进度 · '+resume.chapterCleared}</b>
       <i aria-hidden="true"><em style={{width:resume.chapterCleared/resume.chapterTotal*100+'%'}}/></i>
      </div>
     </div>
@@ -113,7 +145,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
   </div>
   <nav className="menu" aria-label="家园功能">
    <button aria-label={pages.team} onClick={()=>go('team')}><Icon name="shield" size={70}/><span>{pages.team}</span></button>
-   {groups.map(item=>{
+   {groups.filter(item=>!compact||!item.side).map(item=>{
     const reward=item.items.some(([key])=>ready[key])
     return <button key={item.title} aria-label={item.title} aria-haspopup="dialog" aria-description={reward?'有奖励可领取':undefined} onClick={()=>open(item)}>
      <Icon name={item.icon} size={70}/><span className="menuLabel">{item.title}</span><span className="menuShort">{item.short}</span>
@@ -122,7 +154,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
    })}
   </nav>
  </div>
- {group&&<Pop title={group.title} wide close={()=>open(undefined)}>
+ {group&&!side&&<Pop title={group.title} wide close={()=>open(undefined)}>
   <nav className="modeNav" aria-label={group.title}>
    {group.items.map(([key,icon])=><button key={key} className={'modeLink'+(key==='events'?' featured':'')} aria-label={pages[key]}
     aria-description={ready[key]?'有奖励可领取':subtitles[key]} onClick={()=>go(key)}>

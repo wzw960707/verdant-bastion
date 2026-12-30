@@ -61,9 +61,14 @@
 .track { height:7px; border-width:1px }
 .track>i { width:7px; height:7px; border-width:1px; top:-1px }
 .topright { gap:var(--control-gap); margin-left:0; height:100%; flex:none }
-.weather,.speed { gap:4px; min-width:48px; padding-inline:8px }
+.weather { gap:4px; min-width:48px; padding-inline:8px }
 .weather .icon { --art:20px }
-.speed { font-size:14px }
+.battleControl {
+  box-shadow:inset 0 0 0 1px #082c2b,inset 0 3px 1px #bdffdb59,inset 0 -3px 2px #001e20a6,
+    0 0 0 1px #0d302a,0 2px 0 1px #0c2523ad,0 4px 6px #09222055;
+}
+.speed { font-size:14px; gap:2px; padding-inline:6px 9px }
+.speed .icon { --art:calc(var(--hud-height) * .64) }
 .topright .hud svg { width:17px; height:17px }
 .battleHelp { display:inline-flex }
 .fieldReadout {
@@ -167,7 +172,7 @@
 .kills .icon { --art:21px }
 @container (max-width:700px) {
   .wave { padding-inline:14px }
-  .wave>.icon,.speed svg { display:none }
+  .wave>.icon { display:none }
   .stageTag { padding-inline:6px }
   .dock { padding-inline:5px; gap:5px }
   .hand { gap:4px }

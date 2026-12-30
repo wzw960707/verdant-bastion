@@ -3,7 +3,7 @@ import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {boons,boonEvolution} from '../src/game/boons'
 import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
-import {buy,decode,fresh} from '../src/game/profile'
+import {buy,decode,fresh,settle} from '../src/game/profile'
 import {BOARD_COLS,BOARD_ROWS,mobId,bossId,goods,guards} from '../src/game/content'
 function empty(i=0){
  const b=new Battle(campaign[i],fresh())
@@ -291,6 +291,112 @@ describe('battle supplies',()=>{
   }
   expect(b.profile.bag).toEqual(before)
   expect(b.supplyStatus).toBe('')
+ })
+})
+describe('battle defeat',()=>{
+ const atLine=-.049 // one movement step short of the -0.05 exit
+ function lane(goal=0){
+  // Only the first enemy is in the preview. The next one is due on step two.
+  const wave=[{id:0,row:0,at:0},{id:1,row:0,at:2*STEP}]
+  const b=new Battle({...campaign[1],goal,mod:0,weather:0,tiles:[],waves:[wave,wave]},fresh())
+  b.enemies[0].x=atLine
+  b.start()
+  return b
+ }
+ test('the fatal breach stops the same step, pending spawns and future waves',()=>{
+  const b=lane()
+  b.hp=1;b.ward[0]=false
+  const caller=b.spawn(mobId(11,0),1,6)
+  caller.skill=0
+  const next=b.spawn(0,0,atLine)
+  b.advance(60)
+  expect(b.phase).toBe('lost')
+  expect(b.finished).toBe(true)
+  expect(b.reason).toBe('树心的光熄灭了')
+  expect([b.hp,b.escaped,b.time,b.waveTime,b.cursor]).toEqual([0,1,STEP,STEP,1])
+  expect([caller.age,next.age]).toEqual([0,0])
+  expect(b.enemies).toEqual([caller,next])
+  const result=b.result()
+  expect(result).toMatchObject({won:false,wave:1,kills:0,hp:0})
+  b.advance(60);b.nextWave();b.pause();b.start()
+  expect(b.result()).toEqual(result)
+  expect(b.build.choices).toHaveLength(0)
+  expect(settle(b.profile,result)).toMatchObject({stars:0,first:false})
+  expect(settle(b.profile,b.result())).toBeNull()
+ })
+ test('an already destroyed heart cannot admit a due spawn or advance the clock',()=>{
+  const b=lane()
+  b.advance(STEP)
+  expect([b.ward[0],b.hp,b.escaped,b.phase]).toEqual([false,5,0,'playing'])
+  b.hp=0
+  b.advance(60)
+  expect(b.phase).toBe('lost')
+  expect([b.time,b.waveTime,b.cursor,b.enemies.length]).toEqual([STEP,STEP,1,0])
+  expect(b.seen.has(1)).toBe(false)
+ })
+ test('manual wave start cannot bypass a destroyed heart during a break',()=>{
+  const b=new Battle({...campaign[1],waves:[[],[{id:1,row:1,at:0}]]},fresh())
+  b.start();b.advance(STEP);pickBoon(b)
+  expect(b.breakTime).toBeGreaterThan(0)
+  b.hp=0;b.nextWave()
+  expect([b.phase,b.wave,b.enemies.length]).toEqual(['lost',0,0])
+ })
+ test.each([[1,3,2],[4,5,4]])('goal %i stops at the first disallowed leak',(goal,before,after)=>{
+  const b=lane(goal)
+  b.hp=before;b.ward[0]=false
+  b.spawn(0,0,atLine)
+  b.advance(STEP)
+  expect([b.phase,b.escaped,b.hp]).toEqual(['lost',1,after])
+ })
+ test('a lethal attack on the protected tree stops later enemies even at full heart health',()=>{
+  const b=lane(2)
+  b.units.find(u=>u.tree)!.hp=1
+  b.spawn(0,2,3).timer=0
+  const next=b.spawn(0,1,5)
+  b.advance(STEP)
+  expect([b.phase,b.reason,b.hp,next.age]).toEqual(['lost','古树倒下了',5,0])
+ })
+ test('a poisoned tree dying during guard actions stops guards, shots and enemies',()=>{
+  const b=lane(2),tree=b.units.find(u=>u.tree)!
+  tree.hp=.1;tree.poison=1
+  expect(b.deploy(0,0,4)).toBe('')
+  const guard=b.at(0,4)!,timer=guard.timer
+  const arrow=b.shoot(guard,b.enemies[0],10)!,x=arrow.x
+  b.advance(STEP)
+  expect([b.phase,guard.timer,arrow.x,b.ward[0]]).toEqual(['lost',timer,x,true])
+ })
+ test('a world boss breaking through a ward takes priority over clearing the final wave',()=>{
+  const level=makeLevel('rush')
+  const b=new Battle({...level,waves:[[level.waves[0][0]]]},fresh())
+  const boss=b.boss!
+  b.world!.move(boss,30)
+  boss.root=1
+  b.start();b.advance(STEP)
+  expect([b.phase,b.hp,b.reason]).toEqual(['lost',0,'首领突破了防线'])
+  expect(b.world!.clearedWaves).toBe(0)
+  expect(b.world!.status(b)).toBe('failed')
+  expect(b.result()).toMatchObject({won:false,bossKills:0})
+ })
+ test('destroying the convoy stops the attacker before it can summon',()=>{
+  const b=new Battle({...makeLevel('special',1),waves:[[]]},fresh())
+  const run=b.world!,convoy=run.convoy!
+  const caller=b.spawn(mobId(11,0),convoy.y)
+  caller.x=convoy.x;caller.skill=0
+  run.escortHp=.1
+  b.start();b.advance(STEP)
+  expect([b.phase,b.hp,run.escortHp,b.enemies.length]).toEqual(['lost',5,0,1])
+  expect(b.reason).toContain(convoy.name)
+ })
+ test('entering a protected tile fails on the movement step before the next enemy acts',()=>{
+  const b=new Battle({...makeLevel('special',2),waves:[[]]},fresh())
+  const goal=b.world!.stage.objective
+  if(goal.kind!=='protect')throw Error('expected protect')
+  const id=goal.tiles[0]
+  b.spawn(mobId(3,0),Math.floor(id/BOARD_COLS),id%BOARD_COLS+1.001)
+  const next=b.spawn(0,3)
+  b.start();b.advance(STEP)
+  expect(b.world!.breachedTiles.has(id)).toBe(true)
+  expect([b.phase,next.age]).toEqual(['lost',0])
  })
 })
 describe('fixed-step engine',()=>{
