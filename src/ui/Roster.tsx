@@ -138,13 +138,13 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  <section ref={info.ref} className="panel heroInfo">
  <div className="heroHead"><Portrait id={id} profile={p} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv+' · '+p.advancementRanks[id]+' 阶':'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
  <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
- <div className="tabs">{['技能','天赋','圣物','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>{guide(false);choose(i)}}>{t}</button>)}
+ <div className="tabs">{['技能','天赋','秘宝','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>{guide(false);choose(i)}}>{t}</button>)}
  <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button></div>
  <div key={id+'-'+tab} className="grow scroll">
  {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<Talents p={p} id={id} update={update}/>:<>
- {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下遗物')}>
+ {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下秘宝')}>
  <Icon name={worn.icon} size={47}/><div className="grow"><strong>{worn.name}</strong><small>{worn.desc}</small></div>卸下</button>}
- {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下圣物':'圣物已装备')}>
+ {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下秘宝':'秘宝已装备')}>
  <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}
  </div>
  <div className="row between"><button className="btn" disabled={!owned||team} onClick={()=>show(true)}><ArrowLeftRight/>{team?'已出战':'替换出战'}</button>

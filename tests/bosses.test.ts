@@ -243,15 +243,23 @@ describe('boss rush encounters', () => {
 })
 
 describe('boss roster', () => {
-  test('the eight bosses have 24 independent parts and signature skills', () => {
+  test('20 distinct bosses have 60 independent weak points and signature skills', () => {
     assert.deepEqual(Object.fromEntries(bossIds.map(id => [id, bosses[id].name])), {
       lava: '熔岩巨兽', storm: '风暴领主', frost: '冰霜女王', void: '虚空吞噬者',
       machine: '机械母体', tree: '远古树灵', time: '时空旅者', chaos: '混沌之核',
+      magnet: '磁极巨像', dragon: '碧潭蛟王', mantis: '翡翠刀螳', crab: '霜礁巨蟹',
+      whale: '鸣潮天鲸', anchor: '深海潜航者', wolf: '极夜白狼', spore: '梦孢菇皇',
+      tank: '赤铜战车', moth: '幻雪蝶后', scorpion: '雷砂巨蝎', serpent: '碎镜蛇后',
     })
+    assert.equal(new Set(bossIds.map(id => bosses[id].name)).size, 20)
+    assert.equal(new Set(bossIds.map(id => bosses[id].color)).size, 20)
+    const layouts = bossIds.map(id => bosses[id].phases.map(({ part }) => [part.x, part.y].join(',')).sort().join('/'))
+    assert.equal(new Set(layouts).size, 20)
     assert.deepEqual(phaseThresholds, [.68, .34])
     const skills = bossIds.flatMap(id => bosses[id].phases as readonly BossSkill[])
-    assert.equal(new Set(skills.map(s => s.name)).size, 24)
-    assert.equal(new Set(skills.map(s => s.part.id)).size, 24)
+    assert.equal(new Set(skills.map(s => s.name)).size, 60)
+    assert.equal(new Set(skills.map(s => s.part.id)).size, 60)
+    assert.equal(new Set(skills.map(s => s.part.name)).size, 60)
   })
 
   test('invalid scaling and non-positive or non-finite inputs cannot corrupt encounter state', () => {
@@ -359,6 +367,9 @@ const footprints: Record<BossSkill['pattern'], number[]> = {
   point: [22], pair: [21, 22], sweep: [21, 22, 23], cross: [13, 21, 22, 23, 31],
   lane, column: [4, 13, 22, 31, 40], axes: [4, 13, ...lane, 31, 40],
   diagonal: [2, 6, 12, 14, 22, 30, 32, 38, 42], board,
+  fan: [2, 11, 12, 20, 21, 22, 29, 30, 38],
+  burst: [12, 13, 14, 21, 22, 23, 30, 31, 32],
+  diamond: [4, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 40],
 }
 type Attack = [BossSkill['pattern'], BossSkill['effect']['kind'], number]
 const attacks: Record<BossId, [Attack, Attack, Attack]> = {
@@ -370,6 +381,18 @@ const attacks: Record<BossId, [Attack, Attack, Attack]> = {
   tree: [['point', 'summon', 0], ['sweep', 'poison', 30], ['axes', 'leech', 42]],
   time: [['pair', 'delay', 28], ['column', 'heal', 25], ['diagonal', 'frozen', 46]],
   chaos: [['diagonal', 'scorch', 30], ['axes', 'drain', 38], ['board', 'jam', 55]],
+  magnet: [['pair', 'jam', 34], ['lane', 'drain', 35], ['diagonal', 'shield', 50]],
+  dragon: [['column', 'strike', 48], ['cross', 'delay', 31], ['fan', 'leech', 52]],
+  mantis: [['sweep', 'strike', 50], ['pair', 'poison', 36], ['axes', 'rupture', 46]],
+  crab: [['point', 'rupture', 50], ['sweep', 'shield', 37], ['burst', 'frozen', 47]],
+  whale: [['column', 'delay', 31], ['diamond', 'jam', 34], ['board', 'strike', 48]],
+  anchor: [['cross', 'rupture', 32], ['pair', 'drain', 39], ['lane', 'delay', 56]],
+  wolf: [['pair', 'frozen', 32], ['point', 'summon', 0], ['axes', 'poison', 40]],
+  spore: [['cross', 'poison', 28], ['column', 'drain', 30], ['board', 'delay', 35]],
+  tank: [['burst', 'scorch', 38], ['lane', 'jam', 44], ['column', 'shield', 52]],
+  moth: [['fan', 'frozen', 27], ['cross', 'jam', 33], ['diagonal', 'heal', 57]],
+  scorpion: [['point', 'poison', 49], ['pair', 'leech', 42], ['diamond', 'rupture', 55]],
+  serpent: [['diagonal', 'delay', 30], ['lane', 'poison', 39], ['axes', 'scorch', 48]],
 }
 
 describe('signature skills', () => {
@@ -391,22 +414,22 @@ describe('signature skills', () => {
       const hits = kind === 'summon' ? 0 : cells.length
       assert.deepEqual(boss.tick(.01, field), [{ type: 'cast', warning, hits }])
       assert.equal(boss.warning, undefined)
+      const effect = skill.effect
       for (const u of field.units) {
         const target = cells.includes(u.uid)
         assert.equal(u.hp, target ? 200 - damage : 200)
         assert.equal(boss.blocksPlacement(Math.floor(u.x), u.y), target && kind === 'rupture')
         assert.equal(boss.swallowed(u.uid), target && kind === 'swallow')
         for (const status of ['scorch', 'frozen', 'jam', 'poison'] as const) {
-          const effect = skill.effect
           assert.equal(u[status], target && effect.kind === status ? effect.seconds : 0)
         }
-        assert.equal(u.timer, target && kind === 'delay' ? (id === 'time' ? 2.5 : 2) : 1)
+        assert.equal(u.timer, target && effect.kind === 'delay' ? 1 + effect.seconds : 1)
       }
-      assert.equal(field.energy, kind === 'drain' ? (id === 'void' ? 76 : 64) : 100)
+      assert.equal(field.energy, effect.kind === 'drain' ? 100 - effect.amount : 100)
       assert.deepEqual(field.spawns, kind !== 'summon' ? [] : id === 'tree'
-        ? [['flyer', 2]] : [['raider', 2], ['raider', 3]])
-      assert.equal(boss.shield, kind === 'shield' ? 100 : 0)
-      assert.equal(boss.hp, hp + (kind === 'heal' ? 64 : kind === 'leech' ? 18 * hits : 0))
+        ? [['flyer', 2]] : id === 'wolf' ? [['stalker', 2], ['stalker', 3]] : [['raider', 2], ['raider', 3]])
+      assert.equal(boss.shield, effect.kind === 'shield' ? effect.amount : 0)
+      assert.equal(boss.hp, hp + (effect.kind === 'heal' ? effect.amount : effect.kind === 'leech' ? effect.amount * hits : 0))
       assert.deepEqual(boss.tick(skill.recovery - .01, field), [])
       const next = boss.tick(.01, field)
       assert.equal(next.length, 1)
@@ -417,6 +440,16 @@ describe('signature skills', () => {
 })
 
 describe('combat edge cases', () => {
+  test('fans face the tree and local areas clip at the corner without wrapping or double hits', () => {
+    const corner = (id: BossId, phase: BossPhase) => {
+      const { warning } = cast(enter(id, phase), new Field([guard(1, 8, 0)]))
+      return warning.cells.map(c => c.row * BOARD_COLS + c.col).sort((a, b) => a - b)
+    }
+    assert.deepEqual(corner('dragon', 3), [6, 7, 8, 15, 16, 24])
+    assert.deepEqual(corner('crab', 3), [7, 8, 16, 17])
+    assert.deepEqual(corner('whale', 2), [6, 7, 8, 16, 17, 26])
+  })
+
   test('targeting ignores dead, tree and off-board guards, resolves ties by uid and clips at the corner', () => {
     const field = new Field([
       { ...guard(1, 8), tree: true }, { ...guard(2, 8), hp: 0 }, guard(3, 9),

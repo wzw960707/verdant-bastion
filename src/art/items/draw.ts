@@ -1,9 +1,11 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from '../paint'
 import {drawFestivalIcon} from './festival'
+import {drawExpeditionIcon,isExpeditionIcon} from './expedition'
 import {meteor,evolution} from './skills'
 import type {IconName} from './catalog'
 
 export function item(c:Ink,key:IconName){
+ if(isExpeditionIcon(key))return drawExpeditionIcon(c,key,item)
  if(key==='meteor')return meteor(c)
  if(key==='evolution')return evolution(c)
  if(drawFestivalIcon(c,key))return
@@ -195,6 +197,38 @@ export function item(c:Ink,key:IconName){
  case 'crystal':
  move(-13,14,-.58,()=>gem(0,0,21,violet));move(20,14,.58,()=>gem(0,0,19,violet))
  gem(0,-7,27,violet);star(0,-17,15);break
+ case 'prism':
+  path('M-45 32L-9 -41L11 -30L40 35L-24 43Z',shade(-41,43,...violet),outline,4)
+  path('M-45 32L-9 -41L24 32Z',shade(-38,32,...ice),'#e6ffff',2.5)
+  path('M-40 29L-8 -34L-22 29Z','#ffffff9c','')
+  line('M-48 -1H-29L9 7','#fffbd2',5)
+  line('M9 7L45 -17','#ff8292',5);line('M9 7L48 2','#ffe673',5);line('M9 7L47 21','#61ffdd',5)
+  star(9,7,13);star(-17,-18,8);break
+ case 'quartz':
+  for(const [x,y,a,s] of [[-23,4,-.58,.72],[24,5,.47,.8],[-2,-9,.08,1]])move(x,y,a,()=>{
+   path('M-15 25V-17L0 -37L15 -17V25Z',shade(-36,25,...jade),outline,3)
+   path('M-14 -17L0 -35L-4 -10V24H-14Z','#e6fffa','')
+   line('M-14 -17L-4 -10L14 -17M-4 -10V21','#86ffe6',2.5)
+  },s)
+  path('M-44 25L-27 10L-8 18L10 8L36 14L44 30L19 42H-24Z',shade(8,42,'#aec8d4','#526585','#303451'),outline,4)
+  line('M-39 25L-22 23L-8 18L-1 33L16 25L34 17','#9acfd1',3)
+  star(-8,-19,10);star(25,-12,6);break
+ case 'brassCharm':
+  path('M-7 19L-19 46L0 41L17 47L7 19Z',shade(19,46,'#ffac66','#ef4231','#951d46'),outline,3)
+  oval(0,-35,10,12,'',outline,8);oval(0,-35,10,12,'','#f35b42',4)
+  dot(0,-6,33,shade(-39,27,'#ffed9b','#cb7e36','#8e4529'),k,4)
+  dot(0,-6,26,shade(-32,20,'#834323','#dc9248'),'#ffe699',2.5)
+  box(-10,-16,20,20,2,'#143832','#ffda7a',4)
+  for(let i=0;i<4;i++)move(0,-6,i*tau/4,()=>line('M-5 -20H5M0 -20V-15','#ffdc7b',3))
+  box(-9,21,18,10,4,'#f3503c',k,2);star(-22,-28,9);break
+ case 'prismMap':
+  path('M-44 -27L-14 -38L14 -28L43 -38V27L15 38L-14 28L-44 38Z',shade(-36,36,'#fff9c5','#f6d386','#c5783d'),outline,4)
+  path('M-14 -36L14 -26V35L-14 26Z','#9a562655','')
+  line('M-14 -35V26M14 -25V35','#fff0b4',3)
+  line('M-32 16L-27 11M-21 7L-14 5M-7 7L0 11M8 12L15 9M21 5L24 -1','#a53837',4)
+  gem(24,-13,11,violet);star(18,-19,7)
+  path('M-39 -6L-30 -22L-22 -10L-16 -17L-9 -6Z','#53b48b','#236254',2)
+  dot(-33,19,5,'#ed4338',k,2);break
  case 'shield':
  path('M0 -44L40 -28L35 12Q25 35 0 46Q-26 36 -35 12L-40 -28Z',g,k,3)
  path('M0 -34L30 -22L26 8Q18 27 0 36Q-18 25 -26 8L-30 -22Z',shade(-30,35,'#36f0bb','#007561','#004448'),'#fff9b8',2)

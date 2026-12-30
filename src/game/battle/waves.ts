@@ -66,7 +66,8 @@ export class WaveSchedule {
     while (b.cursor < this.schedule.length && this.schedule[b.cursor].at <= b.waveTime) {
       const s = this.schedule[b.cursor++],
         enemy = b.spawn(s.id, s.row, s.x)
-      if (monsterFor(s.id).boss) b.notify('首领现身 · ' + (enemy.encounter?.definition.name ?? monsterFor(s.id).name))
+      if (monsterFor(s.id).boss) b.notify('首领现身 · ' + (s.guardian ?? enemy.encounter?.definition.name ?? monsterFor(s.id).name))
+      else if (s.guardian) b.notify('精英头目现身 · ' + s.guardian)
     }
   }
 

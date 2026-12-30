@@ -433,7 +433,7 @@ async function exercisePageStates(page, label, name) {
     await auditDialog(page, label + ' 赛季远征', '赛季远征')
     await page.locator('.close').tap()
   } else if (name === '守卫殿堂') {
-    for (const tab of ['天赋','圣物']) {
+    for (const tab of ['天赋','秘宝']) {
       await button(page, '^' + tab + '$').tap()
       await check(tab)
     }
@@ -470,7 +470,7 @@ async function exercisePageStates(page, label, name) {
     await button(page,'成就收藏').tap()
     await check('成就')
   } else if (name === '背包' || name === '林间商店') {
-    for (const tab of ['圣物','守卫外观']) {
+    for (const tab of ['星辉秘宝','守卫外观']) {
       await button(page, '^' + tab + '$').tap()
       await check(tab)
     }

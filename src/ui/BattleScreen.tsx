@@ -440,7 +440,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  boosts?boosts:
  b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
  ready&&b.challenge?modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制':
- ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备圣物，善用局内进化与赐福':
+ ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备秘宝，善用局内进化与赐福':
  ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+levelObjective(l,portrait)+' · 点天气查看地形'):''
  const showTheme=ready&&!encounter&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
@@ -578,7 +578,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div></Pop>}
  {reward&&<Pop title={win?'守护成功':endless?'深渊战报':'防线失守'} close={home} wide>
  <div className="result">
- {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　{b.challenge||l.mode==='story'&&l.index>=5?'进阶主力、装备圣物，再尝试新的进化与赐福组合':'试试在薄弱战线增派守卫'}</p>}
+ {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　{b.challenge||l.mode==='story'&&l.index>=5?'进阶主力、装备秘宝，再尝试新的进化与赐福组合':'试试在薄弱战线增派守卫'}</p>}
  <h3>{isChallenge(l.mode)&&label(l)+'　'}{l.name}　·　第 {b.wave+1} 波</h3>
  {win&&isChallenge(l.mode)&&<p>{modeNames[l.mode]}最高分　<strong>{p.records[l.key]}</strong></p>}
  <p>击退 {b.kills}　 部署 {b.placed}　 用时 {Math.floor(b.time)} 秒　 得分 {reward.score}</p>

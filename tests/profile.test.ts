@@ -1,5 +1,5 @@
 import {describe,expect,test,vi} from 'vitest'
-import {careTools,cropCare,previewTalent,setTalent,talentCosts} from '../src/game/profile'
+import {buyPlotExpansion,careTools,cropCare,maxPlots,previewPlotExpansion,previewTalent,setTalent,talentCosts} from '../src/game/profile'
 import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
 import {claimAchievement} from '../src/game/achievements'
 import {trainingGoal} from '../src/game/training'
@@ -328,6 +328,109 @@ describe('guard appearance migration',()=>{
 })
 
 describe('greenhouse',()=>{
+ test.each([1,2,3,4,5,6,7])('v%i gardens retain the original three beds, care and balance without buying a row',v=>{
+  const p=fresh()
+  p.plots[1]={crop:1,time:12345,care:{water:true,feed:false,spray:true}}
+  const migrated=decode(JSON.stringify({...p,v,gardenLevel:undefined}))
+  expect(migrated).toEqual(p)
+  expect(migrated.plots).toHaveLength(3)
+  expect(previewPlotExpansion(migrated)).toEqual({from:3,to:6,cost:60,missing:25})
+ })
+
+ test('expansions charge only gems, keep the original plants and cannot replay a stale offer',()=>{
+  const storage=memory(),p=rollover(fresh())
+  p.gems=180
+  tendPlots(p,{type:'sow',crop:1},1000)
+  tendPlots(p,{type:'feed',slot:2},1000+cropSeconds(p,1)*600)
+  const legacy=JSON.stringify({...p,v:7,gardenLevel:undefined})
+  storage.setItem(KEY,legacy)
+  const first=load(storage).profile
+  expect(grow(first,3,0)).toBe(false)
+  expect(buyPlotExpansion(first,6)).toBe(false)
+  expect(first).toEqual(p)
+  expect(buyPlotExpansion(first,3)).toBe(true)
+  expect(first).toEqual({...p,gardenLevel:1,gems:120,plots:[...p.plots,null,null,null]})
+  save(first,storage)
+  expect(storage.getItem(BACKUP)).toBe(legacy)
+  const second=load(storage).profile
+  expect(previewPlotExpansion(second)).toEqual({from:6,to:9,cost:120,missing:0})
+  expect(buyPlotExpansion(second,3)).toBe(false)
+  expect(second).toEqual(first)
+  expect(buyPlotExpansion(second,6)).toBe(true)
+  expect(second.gems).toBe(0)
+  expect(second.plots).toHaveLength(9)
+  second.gems=500
+  save(second,storage)
+  const full=load(storage).profile
+  expect(full.gardenLevel).toBe(2)
+  expect(maxPlots).toBe(9)
+  expect(previewPlotExpansion(full)).toBeNull()
+  expect(buyPlotExpansion(full,9)).toBe(false)
+  expect(grow(full,9,0)).toBe(false)
+  expect(full).toEqual(second)
+ })
+
+ test('short or invalid balances never change a bed or spend currency at either tier',()=>{
+  const p=fresh()
+  for(const cost of [60,120]){
+   const count=p.plots.length
+   for(const gems of [cost-1,-1,cost+.5,NaN,Infinity,100_000_001]){
+    p.gems=gems
+    const before=structuredClone(p)
+    if(gems===cost-1)expect(previewPlotExpansion(p)?.missing).toBe(1)
+    expect(buyPlotExpansion(p,count)).toBe(false)
+    expect(p).toEqual(before)
+   }
+   p.gems=cost
+   expect(buyPlotExpansion(p,count)).toBe(true)
+   expect(p.gems).toBe(0)
+  }
+ })
+
+ test('expanded beds support batch sowing, individual care and one offline payout per mature plant',()=>{
+  const p=fresh(),storage=memory()
+  p.gems=180
+  expect(buyPlotExpansion(p,3)).toBe(true)
+  expect(tendPlots(p,{type:'sow',crop:1},0)).toEqual([0,1,2,3,4,5])
+  expect(buyPlotExpansion(p,6)).toBe(true)
+  expect(tendPlots(p,{type:'sow',crop:1},0)).toEqual([6,7,8])
+  const seconds=cropSeconds(p,1)
+  for(const type of careTools)expect(tendPlots(p,{type,slot:8},seconds*600)).toEqual([8])
+  save(p,storage)
+  const q=load(storage).profile
+  expect(q.plots).toEqual(p.plots)
+  expect(tendPlots(q,{type:'harvest'},seconds*700)).toEqual([8])
+  expect(q.gems).toBe(2)
+  expect(tendPlots(q,{type:'harvest'},seconds*1000)).toEqual([0,1,2,3,4,5,6,7])
+  expect(tendPlots(q,{type:'harvest'},seconds*1000)).toEqual([])
+  expect([q.gems,q.harvest,q.xp]).toEqual([10,9,9*harvestXp])
+  expect(q.plots).toEqual(Array(9).fill(null))
+ })
+
+ test('missing tiers, mismatched lengths and corrupt added beds fall back to an intact paid garden',()=>{
+  const p=rollover(fresh()),storage=memory()
+  p.gems=180
+  buyPlotExpansion(p,3)
+  buyPlotExpansion(p,6)
+  grow(p,8,2,1000)
+  const raw=save(p,storage)
+  storage.setItem(BACKUP,raw)
+  for(const data of [
+   {gardenLevel:undefined},{gardenLevel:-1},{gardenLevel:1.5},{gardenLevel:3},{gardenLevel:'2'},
+   {v:7},{v:7,gardenLevel:undefined},{gardenLevel:0},{plots:undefined},
+   ...[0,3,6,8,10].map(n=>({plots:Array(n).fill(null)})),
+   {plots:[...p.plots.slice(0,8),{crop:9,time:0}]},
+   {plots:[...p.plots.slice(0,8),{crop:0,time:0,care:{feed:true}}]}
+  ]){
+   const corrupt=JSON.stringify({...p,...data})
+   expect(()=>decode(corrupt)).toThrow()
+   storage.setItem(KEY,corrupt)
+   const restored=load(storage)
+   expect(restored.warning).toContain('备份')
+   expect(restored.profile).toEqual(p)
+  }
+ })
+
  test('the first needs vary across a tray and later needs survive offline time without rerolling',()=>{
   const p=fresh(),start=1_800_000_000_000
   tendPlots(p,{type:'sow',crop:0},start)

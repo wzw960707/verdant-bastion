@@ -2,6 +2,7 @@ import type { BossId } from '../../game/bosses'
 import { type Brush, type Illustration, ink, brass, porcelain, midnight, snow, sea } from '../festival/brush'
 import { flame, ice, violet, lime, wood } from '../paint'
 import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire, crystal } from './primitives'
+import * as strongholds from './strongholds'
 
 function lava(p: Brush) {
   const { pair, path, line, shade, grad, move, oval, wash, glare, dot, wing, pose, stage } = p
@@ -422,4 +423,5 @@ function chaos(p: Brush) {
 
 export const illustrations: Record<BossId, Illustration> = {
   lava, storm, frost, void: devourer, machine, tree, time: traveler, chaos,
+  ...strongholds,
 }

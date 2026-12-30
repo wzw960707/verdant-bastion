@@ -1,5 +1,5 @@
-import { Coins, Gem } from 'lucide-react'
 import { previewRelicPurchase, type Bonuses, type Relic, type RelicId, type RelicState } from '../game/relics'
+import { Icon } from './Picture'
 import './relic-buy.css'
 
 type Props = {
@@ -21,8 +21,14 @@ export function RelicBuyButton({ item, state, coins, gems, bonuses, onBuy, class
   return <button type="button" className={className + ' relicBuy'} disabled={!canBuy}
     aria-label={'购买' + item.name + '，' + price + (reason ? '，' + reason : '')}
     onClick={() => onBuy(item.id)}>
-    <span><Coins aria-hidden/>{cost.coins}{cost.coins < item.price && <s>{item.price}</s>}</span>
-    {cost.gems > 0 && <span><Gem aria-hidden/>{cost.gems} 晶石</span>}
+    <span title="金币">
+      {typeof document === 'undefined' ? '金币' : <Icon name="coin"/>}
+      {cost.coins}{cost.coins < item.price && <s>{item.price}</s>}
+    </span>
+    {cost.gems > 0 && <span title="晶石">
+      {typeof document === 'undefined' ? '晶石' : <Icon name="crystal"/>}
+      {cost.gems}
+    </span>}
     {reason ? <small>{reason}</small> : '购买'}
   </button>
 }

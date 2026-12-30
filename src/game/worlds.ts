@@ -1,3 +1,4 @@
+import type { WorldIcon, WorldMotif } from '../art/items/expedition'
 import { bossForm, bossIds } from './bosses'
 import { BOARD_COLS, BOARD_ROWS, bossId, isBoardCell, mobId, monsters, rng } from './content'
 import type { Spawn } from './levels'
@@ -209,6 +210,16 @@ function makeMap(kind: MapKind, seed: number, waves: number, theme: SpecialTile,
   return { ...layout, tiles }
 }
 
+// A route ends at a boss. The other sites pair a local landmark with a
+// named elite from the bestiary. Neither the art nor the leader depends on RNG.
+type EliteSite = [name: string, motif: WorldMotif, title: string, family: number, element: number]
+type Stronghold = [name: string, motif: WorldMotif, title: string]
+type Guardian = { name: string; enemyId: number }
+
+function eliteGuardian([, , name, family, element]: EliteSite): Guardian {
+  return { name, enemyId: mobId(family, element, 2) }
+}
+
 type WorldPlan = {
   id: string
   name: string
@@ -217,10 +228,10 @@ type WorldPlan = {
   element: number
   weather: readonly number[]
   families: readonly number[]
-  routes: readonly { boss: number; names: string[] }[]
+  routes: readonly { boss: number; sites: [...EliteSite[], Stronghold] }[]
 }
 
-const route = (boss: number, ...names: string[]) => ({ boss, names })
+const route = (boss: number, ...sites: [...EliteSite[], Stronghold]) => ({ boss, sites })
 
 // Each route finishes at a named stronghold. The middle and penultimate
 // encounters are elite formations. Boss and family ids use the base bestiary.
@@ -230,10 +241,32 @@ const worldPlans = [
     story: '晨露沿着树根逆流。循着发光的足迹穿过林海，唤醒守护第一颗星芽的古树。',
     weather: [0, 2, 1], families: [0, 1, 6, 3, 7, 12],
     routes: [
-      route(bossId(0, 1), '星芽初醒', '苔衣小径', '鹿鸣浅滩', '露珠哨所', '萤灯桥', '卷叶溪', '荆棘关', '枯枝庭院'),
-      route(bossId(7, 0), '风信子坡', '蝶翼泉', '林间旧碑', '蜂巢栈道', '蓝莓渡口', '软泥洼', '月桂营地', '雾纱温室'),
-      route(bossId(10, 0), '树梢车站', '琥珀花房', '蕨叶阶梯', '赤伞隘口', '水车磨坊', '空壳村', '巢穴回廊', '守夜岗', '不眠花谷'),
-      route(bossId(0, 0), '星粉河岸', '金穗林场', '旧巢岔路', '禁果篱墙', '根脉暗道', '环木浅井', '落叶祭坛', '树心卫门', '断枝王庭'),
+      route(bossId(0, 1),
+        ['星芽初醒', 'seed', '拾星', 0, 0], ['苔衣小径', 'sign', '伏苔', 1, 0],
+        ['鹿鸣浅滩', 'antlers', '听溪', 0, 1], ['露珠哨所', 'dew', '滴翠', 6, 0],
+        ['萤灯桥', 'lantern', '扑灯', 3, 0], ['卷叶溪', 'leaf', '旋叶', 12, 0],
+        ['荆棘关', 'shield', '刺棘', 7, 0], ['枯枝庭院', 'tree', '澄渊'],
+      ),
+      route(bossId(7, 0),
+        ['风信子坡', 'flower', '逐香', 1, 2], ['蝶翼泉', 'butterfly', '饮虹', 3, 4],
+        ['林间旧碑', 'stone', '铭痕', 0, 2], ['蜂巢栈道', 'honey', '金针', 7, 4],
+        ['蓝莓渡口', 'berries', '酿蓝', 6, 3], ['软泥洼', 'bog', '沼行', 12, 1],
+        ['月桂营地', 'tent', '月爪', 1, 4], ['雾纱温室', 'mist', '纱罗'],
+      ),
+      route(bossId(10, 0),
+        ['树梢车站', 'ticket', '摘梢', 12, 2], ['琥珀花房', 'crystal', '凝珀', 7, 3],
+        ['蕨叶阶梯', 'fern', '卷须', 6, 1], ['赤伞隘口', 'mushroom', '赤斑', 0, 3],
+        ['水车磨坊', 'wheel', '逆流', 1, 1], ['空壳村', 'shell', '缄口', 7, 2],
+        ['巢穴回廊', 'tunnel', '缚丝', 12, 3], ['守夜岗', 'moon', '听夜', 3, 3],
+        ['不眠花谷', 'sun', '眠孢'],
+      ),
+      route(bossId(0, 0),
+        ['星粉河岸', 'star', '采星', 3, 2], ['金穗林场', 'grain', '噬穗', 6, 4],
+        ['旧巢岔路', 'nest', '织巢', 12, 4], ['禁果篱墙', 'apple', '窃果', 1, 3],
+        ['根脉暗道', 'roots', '盘根', 6, 2], ['环木浅井', 'well', '井守', 7, 1],
+        ['落叶祭坛', 'ruins', '祭叶', 3, 1], ['树心卫门', 'heart', '护心', 0, 4],
+        ['断枝王庭', 'crown', '朽冠'],
+      ),
     ],
   },
   {
@@ -241,10 +274,31 @@ const worldPlans = [
     story: '火种正沿裂谷向林地蔓延。截断运煤车队，夺回熔炉里的星舟引擎。',
     weather: [0, 5, 4], families: [2, 5, 1, 7, 10, 13],
     routes: [
-      route(bossId(2, 0), '红砂入口', '余温石床', '炭火营盘', '飞灰岗楼', '燧石古道', '干涸河湾', '硫磺关', '火舌哨塔'),
-      route(bossId(9, 2), '碎陶集市', '玻璃沙丘', '火蚁巢', '赤铜矿口', '黑曜浮桥', '沸泉口', '灼风壁垒', '裂谷侯府'),
-      route(bossId(8, 2), '硝烟驿站', '焦岩坡道', '赤潮堤坝', '煤车岔口', '铁索渡', '熔金水道', '炼钢前庭', '流星坩埚'),
-      route(bossId(2, 2), '余烬营地', '烟柱林', '炉渣山', '爆裂石门', '熔岩瀑', '风箱塔', '火山喉口', '赤焰禁军', '燎原帅帐'),
+      route(bossId(2, 0),
+        ['红砂入口', 'sign', '踏砂', 1, 2], ['余温石床', 'rock', '赤磐', 2, 2],
+        ['炭火营盘', 'tent', '焦鬃', 2, 0], ['飞灰岗楼', 'watch', '熏羽', 7, 2],
+        ['燧石古道', 'fire', '取火', 7, 1], ['干涸河湾', 'river', '饮尘', 10, 2],
+        ['硫磺关', 'skull', '蚀骨', 13, 2], ['火舌哨塔', 'lantern', '飞镰'],
+      ),
+      route(bossId(9, 2),
+        ['碎陶集市', 'pot', '陶牙', 1, 4], ['玻璃沙丘', 'crystal', '砂镜', 7, 0],
+        ['火蚁巢', 'nest', '地火', 10, 0], ['赤铜矿口', 'pickaxe', '凿铜', 2, 3],
+        ['黑曜浮桥', 'bridge', '碎桥', 13, 4], ['沸泉口', 'spring', '沸爪', 1, 1],
+        ['灼风壁垒', 'shield', '障焰', 5, 4], ['裂谷侯府', 'crown', '炎爵'],
+      ),
+      route(bossId(8, 2),
+        ['硝烟驿站', 'flag', '硝烟', 5, 1], ['焦岩坡道', 'stone', '炽砾', 2, 1],
+        ['赤潮堤坝', 'wave', '沉堤', 13, 1], ['煤车岔口', 'cart', '劫煤', 10, 3],
+        ['铁索渡', 'chain', '断索', 7, 4], ['熔金水道', 'coin', '流金', 1, 3],
+        ['炼钢前庭', 'anvil', '铁壁', 13, 3], ['流星坩埚', 'meteor', '铁彗'],
+      ),
+      route(bossId(2, 2),
+        ['余烬营地', 'iceCoal', '拨烬', 10, 1], ['烟柱林', 'mist', '灰幕', 5, 3],
+        ['炉渣山', 'mountain', '熔刺', 7, 3], ['爆裂石门', 'gate', '破门', 2, 4],
+        ['熔岩瀑', 'waterfall', '焚川', 1, 0], ['风箱塔', 'wind', '鼓风', 5, 0],
+        ['火山喉口', 'volcano', '灼心', 10, 4], ['赤焰禁军', 'swords', '烈甲', 13, 0],
+        ['燎原帅帐', 'mask', '焚原'],
+      ),
     ],
   },
   {
@@ -252,10 +306,31 @@ const worldPlans = [
     story: '航海钟冻在海底。护住冰桥，沿着鲸歌逐岛点亮航标，找回北海的春信。',
     weather: [3, 1, 5], families: [3, 9, 13, 4, 8, 11],
     routes: [
-      route(bossId(6, 3), '白帆港', '雪绒沙滩', '浮冰水道', '冰锚前哨', '蓝鲸骨架', '霜花海峡', '海豹礁', '暗礁船坞'),
-      route(bossId(1, 1), '雾凇浅湾', '潮声洞', '驯鹿冰原', '寒潮堤', '海盐冰窟', '风雪渡轮', '冰封钟楼', '沉钟海沟'),
-      route(bossId(7, 3), '极光航线', '雪盲岬', '碎雪码头', '冰镜迷津', '霜羽栈桥', '高悬灯塔', '长雾关', '幻雪冰宫'),
-      route(bossId(3, 3), '松针信箱', '北风邮路', '霜铃广场', '白熊驿站', '浮岛天梯', '寒晶矿脉', '雪幕长廊', '冰刃护城河', '寒冕王座'),
+      route(bossId(6, 3),
+        ['白帆港', 'boat', '追帆', 3, 3], ['雪绒沙滩', 'shell', '吹雪', 9, 3],
+        ['浮冰水道', 'river', '破冰', 13, 3], ['冰锚前哨', 'anchor', '冰锁', 8, 3],
+        ['蓝鲸骨架', 'skull', '沉鲸', 4, 3], ['霜花海峡', 'flower', '霜瓣', 11, 3],
+        ['海豹礁', 'rock', '暗礁', 13, 0], ['暗礁船坞', 'hammer', '盐钳'],
+      ),
+      route(bossId(1, 1),
+        ['雾凇浅湾', 'tree', '结雾', 9, 0], ['潮声洞', 'tunnel', '洞歌', 11, 2],
+        ['驯鹿冰原', 'antlers', '逐鹿', 3, 2], ['寒潮堤', 'wave', '涨潮', 8, 4],
+        ['海盐冰窟', 'crystal', '盐霜', 4, 4], ['风雪渡轮', 'wheel', '破浪', 13, 2],
+        ['冰封钟楼', 'clock', '停摆', 9, 2], ['沉钟海沟', 'bell', '渊钟'],
+      ),
+      route(bossId(7, 3),
+        ['极光航线', 'star', '引航', 4, 0], ['雪盲岬', 'sun', '眩光', 3, 1],
+        ['碎雪码头', 'bridge', '碎雪', 8, 0], ['冰镜迷津', 'mirror', '逐影', 11, 1],
+        ['霜羽栈桥', 'feather', '轻羽', 3, 0], ['高悬灯塔', 'watch', '眺海', 13, 4],
+        ['长雾关', 'mist', '藏雾', 9, 4], ['幻雪冰宫', 'crown', '雪绡'],
+      ),
+      route(bossId(3, 3),
+        ['松针信箱', 'letter', '拦信', 8, 1], ['北风邮路', 'wind', '风笛', 4, 1],
+        ['霜铃广场', 'lantern', '冻灯', 11, 0], ['白熊驿站', 'paw', '白掌', 13, 1],
+        ['浮岛天梯', 'stairs', '凌空', 3, 4], ['寒晶矿脉', 'pickaxe', '凿冰', 8, 2],
+        ['雪幕长廊', 'frost', '雪纱', 9, 1], ['冰刃护城河', 'swords', '寒刃', 4, 2],
+        ['寒冕王座', 'shield', '凛月'],
+      ),
     ],
   },
   {
@@ -263,10 +338,31 @@ const worldPlans = [
     story: '旧天线送来断续的求救声。穿过逐雷群兽，在风暴汇合前接通荒原上的引雷塔。',
     weather: [4, 1, 0], families: [1, 8, 3, 12, 15, 4],
     routes: [
-      route(bossId(4, 1), '野风草浪', '枯木雷痕', '辙印岔道', '沙暴前线', '雨燕营', '风车牧场', '落雷峡口', '惊兽石圈'),
-      route(bossId(6, 4), '磁砂盆地', '轰鸣丘', '黄铜导线', '风筝山寨', '带电湖', '雨幕孤帆', '绝缘石堤', '雷礁高台'),
-      route(bossId(9, 4), '闪光断崖', '风暴信标', '星火长坡', '线圈要塞', '倒悬云河', '青电瀑', '狭光门', '天裂祭场'),
-      route(bossId(4, 4), '无人车队', '霹雳古道', '聚云石阵', '疾风营垒', '云间索桥', '避雷针林', '万钧平台', '风眼卫城', '鸣霆之巅'),
+      route(bossId(4, 1),
+        ['野风草浪', 'grain', '扫野', 1, 4], ['枯木雷痕', 'tree', '枯雷', 4, 4],
+        ['辙印岔道', 'wheel', '风驰', 12, 4], ['沙暴前线', 'wind', '狂沙', 3, 4],
+        ['雨燕营', 'feather', '掠燕', 3, 3], ['风车牧场', 'mill', '逆风', 15, 4],
+        ['落雷峡口', 'bolt', '雷牙', 8, 0], ['惊兽石圈', 'stone', '惊潮'],
+      ),
+      route(bossId(6, 4),
+        ['磁砂盆地', 'magnet', '吸砂', 15, 3], ['轰鸣丘', 'mountain', '鼓鸣', 1, 1],
+        ['黄铜导线', 'chain', '铜丝', 12, 0], ['风筝山寨', 'kite', '断线', 4, 0],
+        ['带电湖', 'dew', '电鳞', 8, 1], ['雨幕孤帆', 'boat', '帆影', 3, 2],
+        ['绝缘石堤', 'rock', '隔雷', 1, 3], ['雷礁高台', 'watch', '震礁'],
+      ),
+      route(bossId(9, 4),
+        ['闪光断崖', 'star', '闪爪', 8, 2], ['风暴信标', 'lantern', '引雷', 15, 2],
+        ['星火长坡', 'fire', '燎星', 4, 1], ['线圈要塞', 'coil', '绕电', 12, 1],
+        ['倒悬云河', 'river', '悬河', 3, 1], ['青电瀑', 'waterfall', '电流', 1, 0],
+        ['狭光门', 'gate', '隙光', 8, 3], ['天裂祭场', 'ruins', '雷尾'],
+      ),
+      route(bossId(4, 4),
+        ['无人车队', 'cart', '无主', 15, 1], ['霹雳古道', 'sign', '追霆', 12, 2],
+        ['聚云石阵', 'mist', '聚云', 4, 2], ['疾风营垒', 'tent', '突风', 1, 2],
+        ['云间索桥', 'bridge', '凌索', 12, 3], ['避雷针林', 'tower', '避电', 4, 3],
+        ['万钧平台', 'hammer', '重霆', 15, 0], ['风眼卫城', 'shield', '风眼', 3, 0],
+        ['鸣霆之巅', 'crown', '霆主'],
+      ),
     ],
   },
   {
@@ -274,10 +370,31 @@ const worldPlans = [
     story: '荒原尽头的工坊仍在制造潮群。重接齿轮，借沉睡的升降机抵达星舟控制室。',
     weather: [4, 5, 2], families: [10, 5, 15, 2, 13, 11],
     routes: [
-      route(bossId(8, 1), '锈蚀大门', '旧履带', '维修井', '巡逻机库', '黄铜隧道', '铁轨转盘', '零件高墙', '星铁货场'),
-      route(bossId(10, 4), '蒸汽街区', '冷凝水槽', '棘轮桥', '装配工位', '回收天井', '深层泵房', '封锁闸', '昼夜工厂'),
-      route(bossId(1, 4), '废弃船台', '钟表大厅', '液压坡道', '齿轮哨站', '回声管线', '发条回廊', '水银阀门', '共振机房'),
-      route(bossId(8, 4), '空轨总站', '磁浮升降梯', '深蓝电池', '脉冲方阵', '信号转台', '断电走廊', '铆钉栈道', '主控内门', '星陨中枢'),
+      route(bossId(8, 1),
+        ['锈蚀大门', 'gate', '锈齿', 10, 4], ['旧履带', 'track', '铁履', 2, 1],
+        ['维修井', 'well', '探井', 11, 1], ['巡逻机库', 'feather', '巡翼', 5, 1],
+        ['黄铜隧道', 'tunnel', '铜管', 15, 1], ['铁轨转盘', 'wheel', '转轮', 13, 1],
+        ['零件高墙', 'shield', '嵌甲', 2, 4], ['星铁货场', 'chest', '铁锚'],
+      ),
+      route(bossId(10, 4),
+        ['蒸汽街区', 'mist', '蒸腾', 5, 3], ['冷凝水槽', 'dew', '冷凝', 11, 0],
+        ['棘轮桥', 'bridge', '锁轮', 10, 2], ['装配工位', 'hammer', '装铆', 2, 2],
+        ['回收天井', 'coil', '回旋', 15, 0], ['深层泵房', 'spring', '泵压', 13, 3],
+        ['封锁闸', 'chain', '落闸', 10, 0], ['昼夜工厂', 'sun', '双极'],
+      ),
+      route(bossId(1, 4),
+        ['废弃船台', 'boat', '残舰', 11, 4], ['钟表大厅', 'clock', '校时', 15, 4],
+        ['液压坡道', 'stairs', '加压', 13, 0], ['齿轮哨站', 'gear', '齿刃', 5, 0],
+        ['回声管线', 'bell', '余音', 11, 3], ['发条回廊', 'key', '发条', 15, 3],
+        ['水银阀门', 'potion', '流银', 2, 0], ['共振机房', 'bolt', '回响'],
+      ),
+      route(bossId(8, 4),
+        ['空轨总站', 'ticket', '末班', 5, 2], ['磁浮升降梯', 'magnet', '磁升', 11, 2],
+        ['深蓝电池', 'battery', '蓄电', 13, 2], ['脉冲方阵', 'swords', '脉冲', 2, 3],
+        ['信号转台', 'signal', '收讯', 15, 2], ['断电走廊', 'lantern', '断路', 5, 4],
+        ['铆钉栈道', 'anvil', '钢钉', 10, 3], ['主控内门', 'lock', '铁卫', 13, 4],
+        ['星陨中枢', 'meteor', '星陨'],
+      ),
     ],
   },
   {
@@ -285,10 +402,32 @@ const worldPlans = [
     story: '星图最后一笔落在裂隙另一端。穿过折叠的航路，在长夜吞没群星前把星芽送回故土。',
     weather: [5, 3, 4], families: [14, 11, 8, 15, 6, 9],
     routes: [
-      route(bossId(11, 3), '黄昏边站', '无重力港', '漂流信笺', '暗星哨卡', '余光石带', '破碎星环', '霜夜回廊', '夜幕城门'),
-      route(bossId(5, 2), '暮色航标', '吞光井', '时差裂缝', '黑潮漩涡', '星砂漏斗', '熄灯长街', '逆行阶梯', '蚀星祭坛'),
-      route(bossId(3, 4), '镜像庭院', '无声瀑布', '倒影山', '棱镜关', '忘却花园', '星海孤岛', '航迹交点', '零时防线', '碎冠圣殿'),
-      route(bossId(11, 4), '失落船歌', '永夜航线', '深空栈道', '裂隙守军', '五脉星图', '往日之门', '归航灯火', '最后的界碑', '长夜尽头'),
+      route(bossId(11, 3),
+        ['黄昏边站', 'sun', '余晖', 14, 2], ['无重力港', 'anchor', '失重', 11, 2],
+        ['漂流信笺', 'letter', '截讯', 8, 2], ['暗星哨卡', 'star', '暗哨', 15, 2],
+        ['余光石带', 'rock', '余烁', 6, 2], ['破碎星环', 'planet', '离轨', 9, 2],
+        ['霜夜回廊', 'frost', '霜夜', 14, 0], ['夜幕城门', 'gate', '苍牙'],
+      ),
+      route(bossId(5, 2),
+        ['暮色航标', 'watch', '暮灯', 11, 1], ['吞光井', 'well', '吞光', 6, 0],
+        ['时差裂缝', 'clock', '夺秒', 15, 1], ['黑潮漩涡', 'vortex', '黑涡', 8, 3],
+        ['星砂漏斗', 'hourglass', '漏砂', 9, 4], ['熄灯长街', 'lantern', '熄焰', 14, 3],
+        ['逆行阶梯', 'stairs', '倒行', 8, 4], ['蚀星祭坛', 'ruins', '逐日'],
+      ),
+      route(bossId(3, 4),
+        ['镜像庭院', 'mirror', '复影', 9, 1], ['无声瀑布', 'waterfall', '静流', 11, 0],
+        ['倒影山', 'mountain', '映峰', 6, 3], ['棱镜关', 'crystal', '折光', 15, 0],
+        ['忘却花园', 'flower', '忘忧', 14, 1], ['星海孤岛', 'boat', '摆渡', 11, 4],
+        ['航迹交点', 'sign', '交错', 8, 0], ['零时防线', 'shield', '归零', 9, 3],
+        ['碎冠圣殿', 'crown', '碎镜'],
+      ),
+      route(bossId(11, 4),
+        ['失落船歌', 'bell', '遗音', 15, 4], ['永夜航线', 'moon', '长眠', 14, 4],
+        ['深空栈道', 'bridge', '星渡', 6, 1], ['裂隙守军', 'swords', '破界', 8, 1],
+        ['五脉星图', 'elementSeal', '星轨', 9, 0], ['往日之门', 'key', '追昔', 15, 3],
+        ['归航灯火', 'firefly', '归火', 11, 3], ['最后的界碑', 'stone', '终碑', 6, 4],
+        ['长夜尽头', 'mask', '永寂'],
+      ),
     ],
   },
 ] as const satisfies readonly WorldPlan[]
@@ -318,8 +457,13 @@ type Encounter = {
   waves: Spawn[][]
 }
 
-export type WorldLevel = Encounter & {
+type GuardedEncounter = Encounter & {
   worldId: WorldId
+  icon: WorldIcon
+  guardian: Guardian
+}
+
+export type WorldLevel = GuardedEncounter & {
   index: number // global, zero based
   number: number // within this world, one based
 } & (
@@ -335,9 +479,8 @@ export type World = {
   levels: WorldLevel[]
 }
 
-export type SpecialChallenge = Encounter & {
+export type SpecialChallenge = GuardedEncounter & {
   kind: 'challenge'
-  worldId: WorldId
   objective: ChallengeObjective
 }
 
@@ -360,7 +503,7 @@ const formations = [
 // The campaign has its own difficulty curve. Passing a new index through
 // makeLevel/waveScale would clamp it to 47 or scale it against only 48 levels.
 function makeWaves(plan: WorldPlan, seed: number, count: number, depth: number,
-  kind: WorldLevel['kind'] | 'challenge', objective: WorldObjective): Spawn[][] {
+  kind: WorldLevel['kind'] | 'challenge', objective: WorldObjective, guardian: Guardian): Spawn[][] {
   const elite = kind === 'elite'
   return Array.from({ length: count }, (_, wave) => {
     const roll = roller(seed + wave * 131)
@@ -385,12 +528,20 @@ function makeWaves(plan: WorldPlan, seed: number, count: number, depth: number,
     if (kind === 'challenge' && objective.kind === 'kill' && wave >= count - objective.count) {
       spawns.push({ id: objective.enemyId, row: offset, at: 4 })
     }
+    if (wave === count - 1) {
+      // Keep the lane, timing and head count. Reuse the scripted boss or prey
+      // when present, otherwise assign the title to an elite slot first.
+      const leader = spawns.find(s => s.id === guardian.enemyId)
+        ?? spawns.find(s => monsters[s.id].rank === 2) ?? spawns[0]
+      leader.id = guardian.enemyId
+      leader.guardian = guardian.name
+    }
     return spawns.sort((a, b) => a.at - b.at)
   })
 }
 
 const mainCount = worldPlans.reduce((sum, plan) =>
-  sum + plan.routes.reduce((n, section) => n + section.names.length, 0), 0)
+  sum + plan.routes.reduce((n, section) => n + section.sites.length, 0), 0)
 const mapKinds: MapKind[] = ['hex', 'islands', 'dynamic']
 
 // Twelve non-boss stages per world use a secondary victory condition. Four
@@ -437,8 +588,11 @@ function buildWorlds(): World[] {
     const levels: WorldLevel[] = []
     let nonBossOrdinal = 0
     for (const section of plan.routes) {
-      const last = section.names.length - 1
-      section.names.forEach((name, i) => {
+      const last = section.sites.length - 1
+      section.sites.forEach((site, i) => {
+        const [name, motif] = site
+        const guardian = site.length === 3
+          ? { name: site[2], enemyId: section.boss } : eliteGuardian(site)
         const number = levels.length + 1
         const id = `world-${plan.id}-${String(number).padStart(2, '0')}`
         const seed = seedFor(id)
@@ -450,16 +604,17 @@ function buildWorlds(): World[] {
         if (kind !== 'boss') nonBossOrdinal++
         const stage = {
           id, name, seed, map, worldId: plan.id, index, number,
+          icon: `${plan.id}/${motif}` as const, guardian,
           mod: index % 12, weather: plan.weather[(number - 1) % plan.weather.length],
           scale: 0.72 + depth * 1.6 + depth ** 3 + (kind === 'normal' ? 0 : 0.15),
         }
         if (kind === 'boss') {
           const objective = { kind: 'kill', enemyId: section.boss, count: 1 } as const
           levels.push({ ...stage, kind, boss: section.boss, objective,
-            waves: makeWaves(plan, seed, count, depth, kind, objective) })
+            waves: makeWaves(plan, seed, count, depth, kind, objective, guardian) })
         } else {
           const objective = mainObjective(plan, chapter, index, map, depth, nonBossOrdinal)
-          levels.push({ ...stage, kind, objective, waves: makeWaves(plan, seed, count, depth, kind, objective) })
+          levels.push({ ...stage, kind, objective, waves: makeWaves(plan, seed, count, depth, kind, objective, guardian) })
         }
         index++
       })
@@ -472,11 +627,14 @@ export const worlds = buildWorlds()
 export const mainLevels = worlds.flatMap(world => world.levels)
 
 type ChallengePlan =
-  | Exclude<ChallengeObjective, { kind: 'escort' | 'protect' }>
+  | Exclude<ChallengeObjective, { kind: 'escort' | 'protect' | 'kill' }>
+  | { kind: 'kill'; count: number }
   | { kind: 'escort'; unit: string; hp: number; row: number }
   | { kind: 'protect'; element: SpecialTile; count: number }
 
-function challenge(worldId: WorldId, key: string, name: string, kind: MapKind, rule: ChallengePlan): SpecialChallenge {
+function challenge(worldId: WorldId, key: string, site: EliteSite, kind: MapKind, rule: ChallengePlan): SpecialChallenge {
+  const [name, motif] = site
+  const guardian = eliteGuardian(site)
   const chapter = worldPlans.findIndex(w => w.id === worldId)
   const plan = worldPlans[chapter]
   const id = 'challenge-' + key, seed = seedFor(id)
@@ -495,45 +653,48 @@ function challenge(worldId: WorldId, key: string, name: string, kind: MapKind, r
     const tiles = map.tiles.filter(t => t.element === rule.element)
       .sort((a, b) => a.col - b.col).slice(0, rule.count).map(t => t.id)
     objective = { kind: 'protect', tiles }
+  } else if (rule.kind === 'kill') {
+    objective = { ...rule, enemyId: guardian.enemyId }
   } else objective = rule
   return {
-    id, worldId, name, kind: 'challenge', seed, map, objective,
+    id, worldId, name, kind: 'challenge', seed, map, objective, icon: `${worldId}/${motif}`, guardian,
     weather: plan.weather[seed % plan.weather.length], mod: seed % 12, scale: 1 + chapter * 0.24,
-    waves: makeWaves(plan, seed, count, (chapter + 1) / worlds.length, 'challenge', objective),
+    waves: makeWaves(plan, seed, count, (chapter + 1) / worlds.length, 'challenge', objective, guardian),
   }
 }
 
 export const specialChallenges: SpecialChallenge[] = [
-  challenge('forest', 'first-light', '晨光竞速', 'hex', { kind: 'timed', seconds: 150 }),
-  challenge('forest', 'dew-cart', '护送采露车', 'islands', { kind: 'escort', unit: '采露车', hp: 900, row: 2 }),
-  challenge('forest', 'nursery', '幼苗保卫战', 'dynamic', { kind: 'protect', element: 'resource', count: 1 }),
-  challenge('canyon', 'ration', '余烬配给', 'islands', { kind: 'resources', limit: 1200 }),
-  challenge('canyon', 'magma', '点燃地脉', 'hex', { kind: 'reaction', reaction: 'lava', count: 4 }),
-  challenge('canyon', 'artillery', '截断炮队', 'dynamic', { kind: 'kill', enemyId: mobId(5, 2, 2), count: 3 }),
-  challenge('isles', 'thin-ice', '薄冰小队', 'islands', { kind: 'guards', limit: 8 }),
-  challenge('isles', 'last-mail', '送春信', 'hex', { kind: 'escort', unit: '雪橇邮差', hp: 1050, row: 1 }),
-  challenge('isles', 'thaw', '解冻倒计时', 'dynamic', { kind: 'timed', seconds: 160 }),
-  challenge('wastes', 'lightning', '雷池接力', 'dynamic', { kind: 'reaction', reaction: 'current', count: 5 }),
-  challenge('wastes', 'beacons', '守住双塔', 'hex', { kind: 'protect', element: 'energy', count: 2 }),
-  challenge('wastes', 'raiders', '追猎影貂', 'islands', { kind: 'kill', enemyId: mobId(8, 4, 2), count: 4 }),
-  challenge('ruins', 'shutdown', '停机检修', 'dynamic', { kind: 'resources', limit: 1100 }),
-  challenge('ruins', 'squad', '精密编组', 'hex', { kind: 'guards', limit: 7 }),
-  challenge('ruins', 'cargo', '核心转运', 'islands', { kind: 'escort', unit: '运芯机', hp: 1200, row: 3 }),
-  challenge('ruins', 'drills', '拆除掘机', 'dynamic', { kind: 'kill', enemyId: mobId(10, 1, 2), count: 5 }),
-  challenge('frontier', 'detonation', '引爆虚空', 'hex', { kind: 'reaction', reaction: 'void', count: 6 }),
-  challenge('frontier', 'eclipse', '日蚀之前', 'dynamic', { kind: 'timed', seconds: 180 }),
-  challenge('frontier', 'anchors', '守护时空锚', 'islands', { kind: 'protect', element: 'ruins', count: 2 }),
-  challenge('frontier', 'outpost', '孤星前哨', 'dynamic', { kind: 'guards', limit: 6 }),
+  challenge('forest', 'first-light', ['晨光竞速', 'clock', '晨哨', 4, 0], 'hex', { kind: 'timed', seconds: 150 }),
+  challenge('forest', 'dew-cart', ['护送采露车', 'cart', '掠露', 10, 0], 'islands', { kind: 'escort', unit: '采露车', hp: 900, row: 2 }),
+  challenge('forest', 'nursery', ['幼苗保卫战', 'spring', '育芽', 13, 0], 'dynamic', { kind: 'protect', element: 'resource', count: 1 }),
+  challenge('canyon', 'ration', ['余烬配给', 'bag', '夺粮', 0, 2], 'islands', { kind: 'resources', limit: 1200 }),
+  challenge('canyon', 'magma', ['点燃地脉', 'earth', '裂脉', 6, 2], 'hex', { kind: 'reaction', reaction: 'lava', count: 4 }),
+  challenge('canyon', 'artillery', ['截断炮队', 'cannon', '轰岩', 5, 2], 'dynamic', { kind: 'kill', count: 3 }),
+  challenge('isles', 'thin-ice', ['薄冰小队', 'iceScroll', '冰裂', 6, 3], 'islands', { kind: 'guards', limit: 8 }),
+  challenge('isles', 'last-mail', ['送春信', 'iceStamp', '迟邮', 15, 3], 'hex', { kind: 'escort', unit: '雪橇邮差', hp: 1050, row: 1 }),
+  challenge('isles', 'thaw', ['解冻倒计时', 'dew', '融雪', 7, 3], 'dynamic', { kind: 'timed', seconds: 160 }),
+  challenge('wastes', 'lightning', ['雷池接力', 'elementSeal', '传雷', 11, 4], 'dynamic', { kind: 'reaction', reaction: 'current', count: 5 }),
+  challenge('wastes', 'beacons', ['守住双塔', 'flag', '灭烽', 5, 4], 'hex', { kind: 'protect', element: 'energy', count: 2 }),
+  challenge('wastes', 'raiders', ['追猎影貂', 'paw', '逐电', 8, 4], 'islands', { kind: 'kill', count: 4 }),
+  challenge('ruins', 'shutdown', ['停机检修', 'hourglass', '刻漏', 4, 1], 'dynamic', { kind: 'resources', limit: 1100 }),
+  challenge('ruins', 'squad', ['精密编组', 'mask', '列阵', 8, 1], 'hex', { kind: 'guards', limit: 7 }),
+  challenge('ruins', 'cargo', ['核心转运', 'cart', '截核', 7, 1], 'islands', { kind: 'escort', unit: '运芯机', hp: 1200, row: 3 }),
+  challenge('ruins', 'drills', ['拆除掘机', 'pickaxe', '裂土', 10, 1], 'dynamic', { kind: 'kill', count: 5 }),
+  challenge('frontier', 'detonation', ['引爆虚空', 'fire', '燧光', 5, 2], 'hex', { kind: 'reaction', reaction: 'void', count: 6 }),
+  challenge('frontier', 'eclipse', ['日蚀之前', 'eclipse', '蔽日', 3, 2], 'dynamic', { kind: 'timed', seconds: 180 }),
+  challenge('frontier', 'anchors', ['守护时空锚', 'chain', '定空', 13, 2], 'islands', { kind: 'protect', element: 'ruins', count: 2 }),
+  challenge('frontier', 'outpost', ['孤星前哨', 'tent', '孤哨', 2, 2], 'dynamic', { kind: 'guards', limit: 6 }),
 ]
 
-export const bossRushTitle = '八大王座'
+export const bossRushTitle = '二十王座'
 
 function buildBossRush(): BossRush {
   const id = 'boss-rush', seed = seedFor(id)
-  // Keep the first stronghold for each form, including its element and escorts.
+  // Preserve the opening rotation, visit both side routes, then finish at
+  // the world capitals. Each form keeps its first stronghold and escorts.
   const remaining = new Set(bossIds)
   const lineup = []
-  for (const route of [1, 3]) {
+  for (const route of [1, 0, 2, 3]) {
     for (const plan of worldPlans) {
       const { boss } = plan.routes[route]
       if (remaining.delete(bossForm(boss))) lineup.push({ plan, boss })
@@ -546,7 +707,8 @@ function buildBossRush(): BossRush {
     const wave: Spawn[] = [{ id: boss, row: bossRow, at: 0 }]
     // Five-lane squads start in the boss's lane, then shift their lead
     // lane. The second half adds a third elite without dropping the fodder.
-    const interval = 2.7 - i * .125
+    // Even the last ten squads arrive within ten seconds, in order.
+    const interval = 2.7 / (1 + .1 * i)
     for (let n = 0; n < 12 + 2 * i; n++) {
       const squad = Math.floor(n / BOARD_ROWS), slot = n % BOARD_ROWS
       const row = (bossRow + squad * 2 + formation[slot] + BOARD_ROWS) % BOARD_ROWS

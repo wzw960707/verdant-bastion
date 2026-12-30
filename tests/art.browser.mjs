@@ -96,6 +96,8 @@ export async function exerciseBossArt(page){
  const result=await page.evaluate(async()=>{
   const {bossIds,BossEncounter,bossPartAt}=await import('/src/game/bosses.ts')
   const {drawBoss,drawBossWarning}=await import('/src/art/bosses.ts')
+  const {illustrations}=await import('/src/art/bosses/bodies.ts')
+  const {brush}=await import('/src/art/festival/brush.ts')
   const {BoardView}=await import('/src/art/board.ts')
   const {BOARD_COLS,BOARD_ROWS}=await import('/src/game/grid.ts')
   const canvas=document.createElement('canvas')
@@ -132,7 +134,16 @@ export async function exerciseBossArt(page){
    }
    return changed
   }
+  const silhouettes=new Set()
   for(const id of bossIds){
+   // Compare body coverage alone, ignoring palettes, weak points and effects.
+   c.clearRect(0,0,160,160)
+   illustrations[id](brush(c,0,0))
+   const body=c.getImageData(0,0,160,160).data
+   let mask=''
+   for(let y=2;y<160;y+=4)for(let x=2;x<160;x+=4)mask+=body[(y*160+x)*4+3]>128?'1':'0'
+   if(silhouettes.has(mask))issues.push([id,'duplicate silhouette'])
+   silhouettes.add(mask)
    let previous
    for(const phase of [1,2,3]){
     const boss=new BossEncounter(id)
@@ -172,9 +183,10 @@ export async function exerciseBossArt(page){
     draw(boss)
    }
   }
-  return {frames,forecasts,issues}
+  return {frames,forecasts,silhouettes:silhouettes.size,issues}
  })
  console.log('Boss art',JSON.stringify(result))
  assert.deepEqual(result.issues,[])
- assert.equal(result.forecasts,48)
+ assert.equal(result.silhouettes,20)
+ assert.equal(result.forecasts,20*3*2)
 }

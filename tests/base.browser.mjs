@@ -54,7 +54,7 @@ async function exercise(viewport,touch,off=false){
    assert.deepEqual(art.map(([id])=>id),Object.keys(motifs))
    for(const [id,names] of art)assert(names.includes(motifs[id]),id+' '+names)
   }
-  const workshop=sites.filter({hasText:'遗物工坊'})
+  const workshop=sites.filter({hasText:'秘宝工坊'})
   if(touch)await click(workshop)
   else await workshop.press('Enter')
   await hero.waitFor()

@@ -50,7 +50,12 @@ export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{tit
  <div className="popBody" key={title}>{children}</div>
  </section></div>
 }
-export function Currencies({p}:{p:Profile}){return <div className="currencies"><span><Icon name="coin"/>{p.coins}</span><span><Icon name="crystal"/>{p.gems}</span></div>}
+export function Currencies({p}:{p:Profile}){
+ return <div className="currencies" role="status" aria-label="当前余额">
+  <span role="group" aria-label="金币余额" title="金币"><Icon name="coin"/>{p.coins}</span>
+  <span role="group" aria-label="晶石余额" title="晶石"><Icon name="crystal"/>{p.gems}</span>
+ </div>
+}
 export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boolean}){
  const bonus=challengeBonus[mode]
  return <>
@@ -90,24 +95,33 @@ export function LevelStart({level,play,lockReason,children}:Pick<Actions,'play'>
 }
 
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
- const boss=l.boss>=0?monsterFor(l.boss):undefined,event=l.event&&eventById(l.event)
+ const guardian=l.world&&'guardian' in l.world?l.world.guardian:undefined
+ const leaderId=guardian?.enemyId??l.boss
+ const leader=leaderId>=0?monsterFor(leaderId):undefined,event=l.event&&eventById(l.event)
+ const form=l.world&&leader?.boss?bosses[bossForm(leader.id)]:undefined
  const challenge=isChallenge(l.mode)?challengeRules[l.mode]:undefined
  return <div className="lvlInfo">
+ {leader&&<div className={guardian?'bossInfo guardianInfo':'bossInfo'}>
+  {form?<BossPortrait id={leader.id} size={114}/>:<Portrait id={leader.id} enemy size={114}/>}
+  <div>
+   <strong>{leader.boss?'首领':'精英头目'} · {guardian?.name??form?.name??leader.name}</strong> <El el={leader.el}/>
+   {guardian&&<p>第 {l.waves.length} 波镇守 · {form?.name??leader.name}</p>}
+   {form?<><p>{form.phases.map(s=>s.name).join(' · ')}</p>
+    <p>点选部位集火。蓄力时击破可打断技能，每破坏一处增加 15% 易伤。</p></>:<p>{battleText(leader.desc,portrait)}</p>}
+  </div>
+ </div>}
  <ThemeInfo level={l}/>
  {l.world&&<p><strong>{mapNames[l.world.map.kind]}</strong>　{l.world.map.kind==='islands'?'沿桥穿越浮岛，高台增加一格射程。':l.world.map.kind==='hex'?'留意敌人的折线路径与元素石。':'每隔数波切换路径，注意转向。'}</p>}
  {l.world&&l.mode==='story'&&<p>{worlds[l.chapter].story}</p>}
  {!l.world&&l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
- {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配圣物、穿透与控制。</p>}
+ {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配秘宝、穿透与控制。</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
  {event&&<><p><strong>主场优势</strong>　{festivalAdvice(event)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}
  <div className="fact"><Icon name="flag"/><strong>目标</strong>{levelObjective(l,portrait)}{l.goal===4?'（树心零漏怪）':''}</div>
  <div className="fact"><Icon name="sun"/><strong>{weathers[l.weather]}</strong>{weatherInfo[l.weather]}</div>
  {!l.world&&<div className="fact"><Icon name="leaf"/><strong>{terrains[l.terrain]}</strong>{terrainInfo[l.terrain]}</div>}
  <div className="fact"><Icon name="crystal"/><strong>{mods[l.mod]}</strong>{modInfo[l.mod]}</div>
- {boss&&(l.world?<div className="bossInfo"><BossPortrait id={boss.id} size={114}/><div>
- <strong>首领 · {bosses[bossForm(boss.id)].name}</strong> <El el={boss.el}/><p>{bosses[bossForm(boss.id)].phases.map(s=>s.name).join(' · ')}</p>
- <p>点选部位集火。蓄力时击破可打断技能，每破坏一处增加 15% 易伤。</p></div></div>:
- <div className="bossInfo"><Portrait id={l.boss} enemy size={114}/><div><strong>首领 · {boss.name}</strong> <El el={boss.el}/><p>{boss.desc}</p></div></div>)}
+
  </div>
 }
 

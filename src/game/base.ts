@@ -8,7 +8,7 @@ export const baseBuildings = [
     price: 120, perLevel: { attack: 3, health: 5 } },
   { id: 'lab', name: '能量研究所', subtitle: '灵露传导', desc: '加快自然回露。日铃灵等网络源点还会持续提供额外灵露。',
     price: 110, perLevel: { dewRate: 4, sourceDew: 0.25 } },
-  { id: 'workshop', name: '遗物工坊', subtitle: '星火锻造', desc: '精炼回收的星砂，降低遗物的金币售价和战中进化的灵露消耗。',
+  { id: 'workshop', name: '秘宝工坊', subtitle: '星火锻造', desc: '精炼回收的星砂，降低秘宝的金币售价和战中进化的灵露消耗。',
     price: 100, perLevel: { forgeDiscount: 3, evolutionDiscount: 2 } },
   { id: 'warehouse', name: '资源仓库', subtitle: '四季丰收', desc: '战斗结算时额外获得金币，温室作物也会更快成熟。',
     price: 90, perLevel: { coins: 3, growth: 3 } },

@@ -1,3 +1,5 @@
+import { expeditionIcons } from './expedition'
+
 export const icons = [
   'dew',
   'coin',
@@ -84,6 +86,11 @@ export const icons = [
   'ragePotion',
   'iceScroll',
   'elementSeal',
+  'prism',
+  'quartz',
+  'brassCharm',
+  'prismMap',
+  ...expeditionIcons,
 ] as const
 export type IconName = (typeof icons)[number]
 export const elementIcons: IconName[] = ['leaf', 'dew', 'fire', 'frost', 'bolt']

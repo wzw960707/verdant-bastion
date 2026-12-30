@@ -283,7 +283,7 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
                     h(
                       'button',
                       { type: 'button', className: 'sb-soft', onClick: onOpenRelics },
-                      '前往遗物图鉴 ',
+                      '前往秘宝阁 ',
                       h(ArrowRight, { size: 18 }),
                     ),
                 ),

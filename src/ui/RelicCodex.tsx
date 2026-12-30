@@ -1,5 +1,5 @@
 import { createElement as h, Fragment, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, BookOpen, Check, Coins, Gem, Layers, Search, Shield, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Box, Check, Layers, Search, Shield, Sparkles, X } from 'lucide-react'
 import { guards } from '../game/content'
 import {
   calculateRelicBonuses,
@@ -42,14 +42,14 @@ const guidance: Record<RelicCategory, string> = {
   network: '日铃灵为源点，沿上下左右相邻守卫传导。连通的其他守卫为中继，每格只计一次。',
   terrain: '需要对应地格生效。元素石包括风眼、岩石和暗影遗迹。',
   reaction: '成功触发领域时生效。持续时间加成不会延长虚空爆燃的蓄力。',
-  resource: '战斗结算、温室或工坊按出战配置计算，同名遗物只生效一次。',
+  resource: '战斗结算、温室或工坊按出战配置计算，同名秘宝只生效一次。',
   skill: '全队共享技能强化。禁用星雨的关卡仍不可施放星雨。',
 }
 function RelicArt({ item, size }: { item: Relic; size: number }) {
   return h(
     'span',
     { className: 'rc-art', style: tint(item) },
-    typeof document === 'undefined' ? h(Gem, { size: size }) : h(Icon, { name: item.icon, size: size }),
+    typeof document === 'undefined' ? h(Box, { size }) : h(Icon, { name: item.icon, size }),
   )
 }
 type Filter = 'all' | 'owned' | 'equipped' | 'missing'
@@ -141,12 +141,12 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
   }
   const switcher = h(
     'div',
-    { className: 'rc-switch', role: 'group', 'aria-label': '图鉴视图' },
+    { className: 'rc-switch', role: 'group', 'aria-label': '秘宝阁视图' },
     h(
       'button',
       { type: 'button', 'aria-pressed': !showSets, onClick: () => switchView(false) },
-      h(Gem, null),
-      '遗物',
+      h(Box, { 'aria-hidden': true }),
+      '单件',
     ),
     h(
       'button',
@@ -162,7 +162,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
     'section',
     {
       className: 'relic-codex',
-      'aria-label': '遗物图鉴',
+      'aria-label': '秘宝阁',
       onKeyDown: event => {
         if (event.key === 'Escape' && inspect && !list.current?.offsetWidth) {
           event.stopPropagation()
@@ -178,18 +178,12 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
         'header',
         { className: 'rc-head' },
         h(BookOpen, { className: 'rc-mark', 'aria-hidden': 'true' }),
-        h('h2', null, '遗物图鉴'),
+        h('h2', null, '星辉秘宝'),
         h(
           'div',
           { className: 'rc-meter' },
           h('span', null, '已收藏 ', h('b', null, owned.size, ' / ', relics.length)),
-          h('progress', { value: owned.size, max: relics.length, 'aria-label': '遗物收藏进度' }),
-        ),
-        h(
-          'div',
-          { className: 'rc-wallet', 'aria-live': 'polite', 'aria-label': '当前余额' },
-          h('span', null, h(Coins, { 'aria-hidden': true }), coins.toLocaleString('zh-CN'), ' 金币'),
-          h('span', { className: 'rc-gems' }, h(Gem, { 'aria-hidden': true }), gems.toLocaleString('zh-CN'), ' 晶石'),
+          h('progress', { value: owned.size, max: relics.length, 'aria-label': '秘宝收藏进度' }),
         ),
         switcher,
       ),
@@ -212,7 +206,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
                   h(Search, { 'aria-hidden': 'true' }),
                   h('input', {
                     type: 'search',
-                    'aria-label': '搜索遗物',
+                    'aria-label': '搜索秘宝',
                     value: query,
                     placeholder: '搜索名称、效果、套装或品质',
                     onChange: event => search(event.target.value),
@@ -240,7 +234,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
               ),
               h(
                 'div',
-                { className: 'rc-tabs', role: 'group', 'aria-label': '遗物类别' },
+                { className: 'rc-tabs', role: 'group', 'aria-label': '秘宝类别' },
                 h(
                   'button',
                   { type: 'button', 'aria-pressed': category === 'all', onClick: () => filterCategory('all') },
@@ -264,7 +258,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
             h(
               'p',
               { className: 'rc-hint' },
-              '出战守卫每人佩戴 1 件。同套不同遗物达到 2 / 4 件时，全队获得对应加成，两档可叠加。',
+              '每位出战守卫可佩戴 1 件秘宝。全队装备同套的 2 件或 4 件不同秘宝，可激活对应加成。两档加成可叠加。',
             ),
           h(
             'div',
@@ -272,7 +266,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
               className: showSets ? 'rc-list rc-sets' : 'rc-list',
               ref: list,
               role: 'group',
-              'aria-label': showSets ? '套装列表' : '遗物列表',
+              'aria-label': showSets ? '套装列表' : '秘宝列表',
             },
             showSets
               ? collections.map(({ id, items }, i) => {
@@ -335,27 +329,27 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
                       h(RelicArt, { item: r, size: 88 }),
                       h('b', null, r.name),
                       h('span', { className: 'rc-collection' }, relicSets[r.setId].name),
-                      r.gemPrice > 0 && h('span', { className: 'rc-gems' }, h(Gem, { 'aria-hidden': true }), '另需 ', r.gemPrice, ' 晶石'),
+                      r.gemPrice > 0 && h('span', { className: 'rc-gems' }, '另需 ', r.gemPrice, ' 晶石'),
                     )
                   })
                 : h(
                     'div',
                     { className: 'rc-empty' },
                     h(Search, null),
-                    h('b', null, '没有符合条件的遗物'),
+                    h('b', null, '没有符合条件的秘宝'),
                     h('button', { type: 'button', className: 'rc-soft', onClick: resetFilters }, '清除筛选'),
                   ),
           ),
         ),
         h(
           'aside',
-          { className: 'rc-detail', 'aria-label': '遗物详情', tabIndex: -1, ref: detail, style: tint(item) },
+          { className: 'rc-detail', 'aria-label': '秘宝详情', tabIndex: -1, ref: detail, style: tint(item) },
           h(
             'button',
             { type: 'button', className: 'rc-back rc-soft', onClick: back },
             h(ArrowLeft, null),
             '返回',
-            showSets ? '套装' : '图鉴',
+            showSets ? '套装' : '秘宝列表',
           ),
           h(
             'div',
@@ -396,7 +390,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
             ),
             h(
               'div',
-              { className: 'rc-members', role: 'group', 'aria-label': '同套遗物' },
+              { className: 'rc-members', role: 'group', 'aria-label': '同套秘宝' },
               group.items.map(r =>
                 h(
                   'button',
@@ -498,7 +492,7 @@ export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, o
             'details',
             { className: 'rc-bonuses' },
             h('summary', null, h(Sparkles, null), '当前全队加成'),
-            h('p', null, '含基地加成，个人佩戴属性另计。相同全队效果每种遗物仅计一次。'),
+            h('p', null, '含基地加成，个人佩戴属性另计。同名秘宝的全队加成只计算一次。'),
             h('p', null, describe(build.team) || '还没有全队加成'),
           ),
         ),
@@ -519,16 +513,13 @@ const styles = `
 .relic-codex :is(h2,h3){font-size:1.45em;line-height:1.25;color:var(--gold)}
 .relic-codex svg{width:1.2em;height:1.2em;flex:none}
 .rc-frame{height:100%;display:flex;flex-direction:column;gap:.85em;padding:1em;background:radial-gradient(ellipse at 24% 0%,#245e53,transparent 60%),linear-gradient(144deg,#113e36,#0a2629);border:2px solid #dbbb79;border-radius:1.5em;box-shadow:inset 0 0 0 5px #092b29,0 10px 30px #041c2080;overflow:auto}
-.rc-head,.rc-switch,.rc-wallet,.rc-filters,.rc-filters label,.rc-tabs,.rc-feature,.rc-effect,.rc-set-title,.rc-actions>div,.rc-bonuses summary{display:flex;align-items:center;gap:.6em}
+.rc-head,.rc-switch,.rc-filters,.rc-filters label,.rc-tabs,.rc-feature,.rc-effect,.rc-set-title,.rc-actions>div,.rc-bonuses summary{display:flex;align-items:center;gap:.6em}
 .rc-head{flex-wrap:wrap;gap:.8em;border-bottom:1px solid var(--line);padding:0 .3em .75em}
 .rc-head .rc-mark{width:1.9em;height:1.9em;color:var(--gold)}
 .rc-meter{display:grid;gap:.26em;color:var(--muted);font-size:.88em;margin-left:.75em}
-.rc-meter b,.rc-wallet{color:var(--gold);font-variant-numeric:tabular-nums}
+.rc-meter b{color:var(--gold);font-variant-numeric:tabular-nums}
 .rc-meter progress{width:100%;height:6px;accent-color:var(--mint)}
-.rc-wallet{margin-left:auto;flex-wrap:wrap;justify-content:flex-end;gap:.2em .9em}
-.rc-wallet span,.rc-gems{display:inline-flex;align-items:center;gap:.22em;white-space:nowrap}
-.rc-gems{color:#9ae7ff}
-.rc-switch{border-radius:.85em;background:#082d2a;border:1px solid var(--line);padding:3px;gap:2px}
+.rc-switch{margin-left:auto;border-radius:.85em;background:#082d2a;border:1px solid var(--line);padding:3px;gap:2px}
 .relic-codex :is(.rc-switch,.rc-tabs) button,.relic-codex .rc-soft{font-size:.94em;min-height:max(40px,2.5em);padding:.38em .75em;border-radius:.68em;color:#d0eee0;border:1px solid transparent}
 .relic-codex .rc-soft,.relic-codex .rc-tabs button{background:#123a33;border-color:var(--line)}
 .relic-codex :is(.rc-switch,.rc-tabs) button[aria-pressed=true]{color:#203c32;background:linear-gradient(#ffe8aa,#f6c36f);border-color:#ffedb4}
@@ -547,11 +538,12 @@ const styles = `
 .rc-list,.rc-detail{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#91b897 #0c332c}
 .rc-list{flex:1;display:grid;gap:.65em;padding:4px 5px 6px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(7.6em,1fr))}
 .relic-codex .rc-card,.relic-codex .rc-set{flex-direction:column;gap:.15em;min-width:0;padding:.8em .25em;border-radius:.9em;box-shadow:0 3px #061e1a;border:2px solid #86b49373;background:linear-gradient(155deg,#235749,#103731)}
-.relic-codex .rc-card{background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--rarity) 22%,transparent),transparent 64%),linear-gradient(145deg,#214c45,#113831)}
+.relic-codex .rc-card{justify-content:flex-start;padding-block:1.2em .4em;background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--rarity) 22%,transparent),transparent 64%),linear-gradient(145deg,#214c45,#113831)}
 .relic-codex :is(.rc-card,.rc-set)[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px #cda95e55,0 3px #061e1a}
 .rc-card b{font-size:1.04em;text-shadow:0 2px 2px #102520}
 .rc-card .rc-collection,.rc-card .rc-gems{font-size:.82em}
 .rc-card .rc-collection{color:var(--muted)}
+.rc-card .rc-gems{color:#e2beff;white-space:nowrap}
 .rc-rank,.rc-count{position:absolute;top:.55em;font-size:.82em;z-index:1}
 .rc-rank{color:var(--rarity);left:.7em;letter-spacing:.06em}
 .rc-count{right:.65em;color:var(--mint)}
@@ -633,11 +625,9 @@ const styles = `
   .rc-browser{width:100%}
   .relic-codex .rc-back{display:inline-flex;align-self:flex-start}
   .rc-head h2{font-size:1.3em}
-  .rc-head .rc-mark{display:block;width:1.46em;height:1.46em}
-  .rc-head{display:grid;grid-template-columns:auto 1fr auto;gap:.4em .55em}
-  .rc-meter{grid-column:1/3;grid-row:2}
-  .rc-switch{grid-column:3;grid-row:2}
-  .rc-wallet{grid-column:3;grid-row:1;font-size:.9em;gap:.15em .5em}
+  .rc-head{display:grid;grid-template-columns:1fr auto;gap:.22em .55em}
+  .rc-meter{grid-column:1;justify-self:start}
+  .rc-switch{grid-column:2;grid-row:1/3}
   .rc-switch button svg{display:none}
   .relic-codex .rc-switch button{padding:.32em .6em;min-height:36px}
   .rc-filters input{font-size:16px}
@@ -647,8 +637,6 @@ const styles = `
 }
 @container codex (max-width:360px){
   .rc-frame{padding:.52em}
-  .rc-head .rc-mark,.rc-switch button svg{display:none}
-  .rc-head h2{grid-column:1/3}
   .rc-head{column-gap:.22em}
   .rc-filters :is(label,select){padding:0 .35em}
   .rc-filters label svg{display:none}

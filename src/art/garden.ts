@@ -4,11 +4,19 @@ import {painter,ice,jade,lime,violet,tau,type Ink} from './paint'
 
 export type CropStage=ReturnType<typeof cropProgress>['stage']
 
+// Keep the numbered marker and rim in the same colour as the row preview.
+const bedTrim=[
+ {rim:'#e9a955',edge:'#ffda79',sign:'#ffec9f'},
+ {rim:'#36a493',edge:'#8becbe',sign:'#deffdb'},
+ {rim:'#9671cc',edge:'#dfacff',sign:'#fff1ff'},
+]
+
 // The bed is painted once. The independent plant layer can spring up from
 // the soil without moving the timber, path or leaves behind it.
 export function paintBed(c:Ink,slot:number,surplusCrop?:number){
  const {box,path,line,shade,oval,dot,leaf,move,glow}=painter(c)
  const random=rng(172+slot),wood='#563226'
+ const trim=bedTrim[Math.floor(slot/3)]??bedTrim[0]
  box(0,0,320,200,0,shade(0,105,'#66bba4','#d6ef9b','#98bc50'))
  // Glass panes, sunlight and a distant hedge.
  for(let x=-40;x<=320;x+=80){
@@ -44,7 +52,7 @@ export function paintBed(c:Ink,slot:number,surplusCrop?:number){
  // Raised plank frame with three tilled rows and a bevel along its front.
  oval(160,167,146,25,'#24492292')
  path('M52 84H268L300 156V176Q300 183 290 183H30Q20 183 20 176V156Z',shade(139,183,'#c27939','#99512d','#733a28'),wood,4)
- path('M56 82H264Q270 82 274 90L301 154Q305 164 296 164H24Q15 164 19 154L46 90Q50 82 56 82Z',shade(82,164,'#e9a955','#ffda79'),wood,3)
+ path('M56 82H264Q270 82 274 90L301 154Q305 164 296 164H24Q15 164 19 154L46 90Q50 82 56 82Z',shade(82,164,trim.rim,trim.edge),wood,3)
  path('M57 91H263L288 155H32Z',shade(92,159,'#522a23','#80452d','#5a2c24'),wood,2)
  for(let j=0;j<3;j++){
   const x=46-j*6,y=108+j*20
@@ -62,7 +70,7 @@ export function paintBed(c:Ink,slot:number,surplusCrop?:number){
  // Each bed has a numbered wooden plant marker.
  move(60,87,-.12,()=>{
   box(-4,-14,8,32,2,'#bd763b',wood,2)
-  box(-21,-36,42,31,5,shade(-36,-5,'#ffec9f','#e8a049'),wood,3)
+  box(-21,-36,42,31,5,shade(-36,-5,trim.sign,trim.edge),wood,3)
   c.fillStyle=wood;c.textAlign='center';c.font='bold 24px sans-serif'
   c.fillText(String(slot+1),0,-12)
  })

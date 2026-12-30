@@ -1,3 +1,4 @@
+import { bossId } from './content'
 import { BOARD_COLS, BOARD_ROWS, isBoardCell } from './grid'
 
 // Families refer to content.behaviors, independent of rank and element. The
@@ -149,6 +150,7 @@ export const phaseThresholds = [.68, .34] as const
 const rushRecovery = [.65, .52, .4] as const
 export type BossCell = { readonly col: number; readonly row: number }
 type Pattern = 'point' | 'pair' | 'sweep' | 'cross' | 'diagonal' | 'lane' | 'column' | 'axes' | 'board'
+  | 'fan' | 'burst' | 'diamond'
 type Status = 'frozen' | 'jam' | 'scorch' | 'poison'
 type Effect =
   | { kind: Status | 'rupture' | 'swallow' | 'delay'; seconds: number }
@@ -304,16 +306,193 @@ export const bosses = {
         windup: 2.4, recovery: 3, damage: 55, effect: { kind: 'jam', seconds: 4 } },
     ],
   },
+  magnet: {
+    name: '磁极巨像', color: '#ff5476', hp: 1040, speed: .16, atk: 48,
+    phases: [
+      { part: part('northPole', '北极线圈', 37, 48, 13, 100),
+        name: '双极干扰', hint: '使两处前线阵地行动减速 2.5 秒', pattern: 'pair',
+        windup: 1.3, recovery: 3.8, damage: 34, effect: { kind: 'jam', seconds: 2.5 } },
+      { part: part('southPole', '南极绕组', 123, 48, 13, 110),
+        name: '磁轨虹吸', hint: '扫过整行，命中后吸走至多 26 灵露', pattern: 'lane',
+        windup: 1.6, recovery: 3.4, damage: 35, effect: { kind: 'drain', amount: 26 } },
+      { part: part('lodestone', '悬磁石', 80, 117, 14, 150),
+        name: '交错力场', hint: '电击两条对角线，重建 112 点护盾', pattern: 'diagonal',
+        windup: 2, recovery: 3.1, damage: 50, effect: { kind: 'shield', amount: 112 } },
+    ],
+  },
+  dragon: {
+    name: '碧潭蛟王', color: '#35eab2', hp: 940, speed: .205, atk: 44,
+    phases: [
+      { part: part('rainPearl', '行雨珠', 80, 27, 12, 95),
+        name: '悬瀑', hint: '水柱贯穿前锋所在的整列', pattern: 'column',
+        windup: 1.5, recovery: 4, damage: 48, effect: { kind: 'strike' } },
+      { part: part('whisker', '缚水龙须', 31, 92, 13, 105),
+        name: '蛟须结', hint: '缠住十字五格，延迟行动 1.3 秒', pattern: 'cross',
+        windup: 1.4, recovery: 3.5, damage: 31, effect: { kind: 'delay', seconds: 1.3 } },
+      { part: part('riverScale', '逆流鳞', 105, 119, 14, 135),
+        name: '百川归海', hint: '朝树心扇形冲刷，每命中一人回复 16 点生命', pattern: 'fan',
+        windup: 2, recovery: 3, damage: 52, effect: { kind: 'leech', amount: 16 } },
+    ],
+  },
+  mantis: {
+    name: '翡翠刀螳', color: '#77ed44', hp: 850, speed: .24, atk: 47,
+    phases: [
+      { part: part('sickle', '断枝镰', 29, 81, 13, 90),
+        name: '掠叶斩', hint: '镰刃横切前锋左右三格', pattern: 'sweep',
+        windup: 1.2, recovery: 3.6, damage: 50, effect: { kind: 'strike' } },
+      { part: part('saw', '毒刃锯', 131, 67, 12, 100),
+        name: '双锋淬毒', hint: '撕裂两处前线阵地，施毒 4 秒', pattern: 'pair',
+        windup: 1.4, recovery: 3.1, damage: 36, effect: { kind: 'poison', seconds: 4 } },
+      { part: part('compoundEye', '千刃复眼', 80, 44, 12, 120),
+        name: '纵横刀痕', hint: '切开整行与整列，封锁部署 4 秒', pattern: 'axes',
+        windup: 1.9, recovery: 2.9, damage: 46, effect: { kind: 'rupture', seconds: 4 } },
+    ],
+  },
+  crab: {
+    name: '霜礁巨蟹', color: '#62caff', hp: 1090, speed: .155, atk: 51,
+    phases: [
+      { part: part('crusher', '裂礁钳', 30, 70, 14, 120),
+        name: '碎礁夹击', hint: '砸碎前锋脚下的地面，封锁部署 5 秒', pattern: 'point',
+        windup: 1.4, recovery: 3.8, damage: 50, effect: { kind: 'rupture', seconds: 5 } },
+      { part: part('carapace', '冰礁背甲', 80, 51, 14, 140),
+        name: '霜壳横推', hint: '横扫三格，重建 90 点护盾', pattern: 'sweep',
+        windup: 1.6, recovery: 3.6, damage: 37, effect: { kind: 'shield', amount: 90 } },
+      { part: part('brine', '寒盐囊', 120, 110, 12, 115),
+        name: '盐冰爆裂', hint: '冻结前锋周围九宫格 2 秒', pattern: 'burst',
+        windup: 2.1, recovery: 3, damage: 47, effect: { kind: 'frozen', seconds: 2 } },
+    ],
+  },
+  whale: {
+    name: '鸣潮天鲸', color: '#759dff', hp: 1000, speed: .175, atk: 45,
+    phases: [
+      { part: part('blowhole', '鲸喷水孔', 73, 45, 12, 95),
+        name: '冲天浪', hint: '整列喷涌，延迟行动 1.4 秒', pattern: 'column',
+        windup: 1.4, recovery: 3.8, damage: 31, effect: { kind: 'delay', seconds: 1.4 } },
+      { part: part('echoFin', '回声长鳍', 31, 111, 13, 110),
+        name: '空谷回声', hint: '两步内的菱形区域行动减速 3 秒', pattern: 'diamond',
+        windup: 1.7, recovery: 3.5, damage: 34, effect: { kind: 'jam', seconds: 3 } },
+      { part: part('baleen', '鸣潮鲸须', 100, 97, 14, 140),
+        name: '鲸落长鸣', hint: '音浪席卷全场，伤害所有守卫', pattern: 'board',
+        windup: 2.3, recovery: 3.3, damage: 48, effect: { kind: 'strike' } },
+    ],
+  },
+  anchor: {
+    name: '深海潜航者', color: '#ffb26b', hp: 1030, speed: .165, atk: 49,
+    phases: [
+      { part: part('fluke', '沉船锚', 32, 110, 14, 115),
+        name: '重锚坠落', hint: '震裂十字五格，封锁部署 3 秒', pattern: 'cross',
+        windup: 1.6, recovery: 4, damage: 32, effect: { kind: 'rupture', seconds: 3 } },
+      { part: part('periscope', '探照潜镜', 98, 31, 12, 100),
+        name: '双束探照', hint: '照射两处阵地，命中后吸走至多 28 灵露', pattern: 'pair',
+        windup: 1.5, recovery: 3.4, damage: 39, effect: { kind: 'drain', amount: 28 } },
+      { part: part('harpoon', '破浪鱼叉', 130, 86, 13, 130),
+        name: '贯流索', hint: '鱼叉贯穿整行，延迟行动 1.8 秒', pattern: 'lane',
+        windup: 1.9, recovery: 3, damage: 56, effect: { kind: 'delay', seconds: 1.8 } },
+    ],
+  },
+  wolf: {
+    name: '极夜白狼', color: '#cad7ff', hp: 910, speed: .225, atk: 48,
+    phases: [
+      { part: part('fang', '冰狼牙', 80, 86, 12, 95),
+        name: '霜牙猎袭', hint: '咬住两处阵地，冻结 1.6 秒', pattern: 'pair',
+        windup: 1.3, recovery: 3.7, damage: 32, effect: { kind: 'frozen', seconds: 1.6 } },
+      { part: part('nightEar', '夜猎耳坠', 39, 44, 12, 105),
+        name: '呼唤影群', hint: '从目标行和邻行唤来两名潜行者', pattern: 'point',
+        windup: 1.8, recovery: 4.2, damage: 0, effect: { kind: 'summon', type: 'stalker', count: 2 } },
+      { part: part('howl', '长啸喉骨', 80, 125, 13, 130),
+        name: '蚀骨狼烟', hint: '毒雾沿整行和整列扩散，施毒 4 秒', pattern: 'axes',
+        windup: 1.9, recovery: 2.9, damage: 40, effect: { kind: 'poison', seconds: 4 } },
+    ],
+  },
+  spore: {
+    name: '梦孢菇皇', color: '#d885ff', hp: 950, speed: .17, atk: 43,
+    phases: [
+      { part: part('toadstool', '迷幻菌伞', 60, 36, 14, 105),
+        name: '斑斓菌雨', hint: '向十字五格散播毒孢，施毒 3 秒', pattern: 'cross',
+        windup: 1.5, recovery: 3.8, damage: 28, effect: { kind: 'poison', seconds: 3 } },
+      { part: part('mycelium', '吸露菌丝', 34, 119, 13, 110),
+        name: '掘地菌网', hint: '菌丝刺穿整列，命中后吸走至多 32 灵露', pattern: 'column',
+        windup: 1.6, recovery: 3.6, damage: 30, effect: { kind: 'drain', amount: 32 } },
+      { part: part('gills', '瘴气菌褶', 122, 72, 12, 125),
+        name: '酣眠瘴气', hint: '所有守卫的下一次行动延迟 1.3 秒', pattern: 'board',
+        windup: 2.2, recovery: 3.1, damage: 35, effect: { kind: 'delay', seconds: 1.3 } },
+    ],
+  },
+  tank: {
+    name: '赤铜战车', color: '#ff5832', hp: 1120, speed: .15, atk: 54,
+    phases: [
+      { part: part('mortar', '余烬重炮', 103, 42, 14, 120),
+        name: '燃烧弹幕', hint: '轰炸前锋周围九宫格，灼烧 3 秒', pattern: 'burst',
+        windup: 1.8, recovery: 4, damage: 38, effect: { kind: 'scorch', seconds: 3 } },
+      { part: part('tread', '熔铜履带', 34, 116, 13, 130),
+        name: '辗压阵线', hint: '碾过整行，行动减速 3.5 秒', pattern: 'lane',
+        windup: 1.6, recovery: 3.5, damage: 44, effect: { kind: 'jam', seconds: 3.5 } },
+      { part: part('ram', '攻城撞角', 83, 98, 14, 145),
+        name: '钢壁冲锋', hint: '撞击整列，重建 128 点护盾', pattern: 'column',
+        windup: 1.9, recovery: 3, damage: 52, effect: { kind: 'shield', amount: 128 } },
+    ],
+  },
+  moth: {
+    name: '幻雪蝶后', color: '#c695ff', hp: 855, speed: .22, atk: 41,
+    phases: [
+      { part: part('dust', '霜粉囊', 35, 54, 12, 90),
+        name: '扑翅飞雪', hint: '朝树心扇形撒粉，冻结 1.8 秒', pattern: 'fan',
+        windup: 1.6, recovery: 3.9, damage: 27, effect: { kind: 'frozen', seconds: 1.8 } },
+      { part: part('ocellus', '迷光眼斑', 121, 94, 14, 110),
+        name: '眩光鳞粉', hint: '十字五格内的守卫行动减速 3 秒', pattern: 'cross',
+        windup: 1.5, recovery: 3.4, damage: 33, effect: { kind: 'jam', seconds: 3 } },
+      { part: part('cocoon', '雪丝茧', 80, 115, 13, 125),
+        name: '冰丝化蛹', hint: '冰丝切过两条对角线，回复 96 点生命', pattern: 'diagonal',
+        windup: 2, recovery: 3.2, damage: 57, effect: { kind: 'heal', amount: 96 } },
+    ],
+  },
+  scorpion: {
+    name: '雷砂巨蝎', color: '#ffd936', hp: 975, speed: .195, atk: 49,
+    phases: [
+      { part: part('sting', '麻痹尾针', 65, 30, 12, 100),
+        name: '蝎尾刺', hint: '刺中前锋，施毒 5 秒', pattern: 'point',
+        windup: 1.2, recovery: 3.7, damage: 49, effect: { kind: 'poison', seconds: 5 } },
+      { part: part('sandPincer', '吸髓螯', 32, 88, 14, 115),
+        name: '双螯夺髓', hint: '夹击两处阵地，每命中一人回复 34 点生命', pattern: 'pair',
+        windup: 1.5, recovery: 3.3, damage: 42, effect: { kind: 'leech', amount: 34 } },
+      { part: part('voltaic', '雷砂晶簇', 104, 117, 14, 135),
+        name: '雷砂地陷', hint: '震裂两步内的菱形区域，封锁部署 4 秒', pattern: 'diamond',
+        windup: 2.1, recovery: 3, damage: 55, effect: { kind: 'rupture', seconds: 4 } },
+    ],
+  },
+  serpent: {
+    name: '碎镜蛇后', color: '#ff86d9', hp: 965, speed: .2, atk: 47,
+    phases: [
+      { part: part('shard', '映光棱片', 120, 55, 13, 100),
+        name: '折光迷阵', hint: '两条对角线上的守卫行动延迟 1 秒', pattern: 'diagonal',
+        windup: 1.5, recovery: 3.7, damage: 30, effect: { kind: 'delay', seconds: 1 } },
+      { part: part('fork', '分叉毒信', 80, 86, 12, 105),
+        name: '蛇毒长河', hint: '毒液贯穿整行，施毒 3 秒', pattern: 'lane',
+        windup: 1.6, recovery: 3.3, damage: 39, effect: { kind: 'poison', seconds: 3 } },
+      { part: part('prism', '万花镜心', 52, 123, 14, 140),
+        name: '焚镜辉光', hint: '聚光灼烧整行与整列 3 秒', pattern: 'axes',
+        windup: 2, recovery: 2.9, damage: 48, effect: { kind: 'scorch', seconds: 3 } },
+    ],
+  },
 } as const satisfies Record<string, BossDefinition>
 
 export type BossId = keyof typeof bosses
 export const bossIds = Object.keys(bosses) as BossId[]
-// Twelve bestiary families share eight forms. A form determines both the
-// portrait and the skills, while sightings and objectives use the full ID.
+// A stronghold can have its own multipart form without changing the bestiary
+// ID used by saves, sightings and kill objectives. Other elements keep the
+// family default. Previews and combat both resolve through bossForm.
 const formsByFamily: readonly BossId[] = ['tree', 'time', 'lava', 'frost', 'storm', 'void',
   'frost', 'tree', 'machine', 'lava', 'time', 'chaos']
+const strongholdForms: Partial<Record<number, BossId>> = {
+  [bossId(0, 1)]: 'dragon', [bossId(10, 0)]: 'spore',
+  [bossId(2, 0)]: 'mantis', [bossId(8, 2)]: 'tank',
+  [bossId(6, 3)]: 'crab', [bossId(7, 3)]: 'moth',
+  [bossId(4, 1)]: 'whale', [bossId(9, 4)]: 'scorpion',
+  [bossId(8, 1)]: 'anchor', [bossId(10, 4)]: 'magnet',
+  [bossId(11, 3)]: 'wolf', [bossId(3, 4)]: 'serpent',
+}
 export function bossForm(monsterId: number): BossId {
-  return formsByFamily[Math.floor((monsterId - 240) / 5)] ?? 'chaos'
+  return strongholdForms[monsterId] ?? formsByFamily[Math.floor((monsterId - 240) / 5)] ?? 'chaos'
 }
 export type BossPartId = (typeof bosses)[BossId]['phases'][number]['part']['id']
 
@@ -384,11 +563,15 @@ function footprint(skill: BossSkill, targets: BossGuard[]): BossCell[] {
       break
     default:
       for (let y = 0; y < BOARD_ROWS; y++) for (let x = 0; x < BOARD_COLS; x++) {
+        const dx = Math.abs(x - col), dy = Math.abs(y - row)
         if (skill.pattern === 'board'
           || (skill.pattern === 'lane' && y === row)
           || (skill.pattern === 'column' && x === col)
           || (skill.pattern === 'axes' && (x === col || y === row))
-          || (skill.pattern === 'diagonal' && Math.abs(x - col) === Math.abs(y - row))) add(x, y)
+          || (skill.pattern === 'diagonal' && dx === dy)
+          || (skill.pattern === 'burst' && Math.max(dx, dy) <= 1)
+          || (skill.pattern === 'diamond' && dx + dy <= 2)
+          || (skill.pattern === 'fan' && x <= col && dx <= 2 && dy <= dx)) add(x, y)
       }
   }
   return cells

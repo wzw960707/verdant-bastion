@@ -6,7 +6,7 @@ export const campaignModes=['story','elite','abyss'] as const
 export type CampaignMode=typeof campaignModes[number]
 export type ChallengeMode=Exclude<CampaignMode,'story'>
 export type Mode=CampaignMode|'special'|'rush'|'daily'|'weekly'|'season'|'endless'|'event'
-export type Spawn={id:number;row:number;at:number;x?:number}
+export type Spawn={id:number;row:number;at:number;x?:number;guardian?:string}
 export type Expedition=WorldLevel|SpecialChallenge|BossRush
 export type Level={world?:Expedition;mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
 export const modeNames={special:'特殊挑战',rush:'首领连战',story:'主线战役',elite:'精英挑战',abyss:'深渊挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
@@ -198,7 +198,8 @@ export function makeWorldLevel(mode:WorldMode='story',index=0,date=new Date()):L
   const escorts=wave.filter(s=>!monsters[s.id].boss)
   const extra=Array.from({length:rule.extra},(_,i)=>{
    const spawn=escorts[(n+i)%escorts.length]
-   return {...spawn,row:(spawn.row+2+i)%5,at:spawn.at+.38}
+   // Reinforcements copy a species, never its unique guardian title.
+   return {id:spawn.id,row:(spawn.row+2+i)%5,at:spawn.at+.38}
   })
   return [...wave,...extra].map(s=>({...s,at:s.at*rule.pace})).sort((a,b)=>a.at-b.at)
  }):stage.waves

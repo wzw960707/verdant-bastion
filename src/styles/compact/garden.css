@@ -9,6 +9,11 @@
 .gardenHead { gap:4px 9px }
 .gardenHead>span { gap:3px; font-size:12px }
 .gardenHead .icon { --art:18px }
+.gardenCapacity { font-size:13px; gap:8px }
+.gardenCapacity button { min-height:38px; padding:4px 9px; font-size:13px }
+.gardenOrder .row { gap:8px }
+.gardenOrder button { min-height:40px; padding-inline:9px }
+.gardenOrder .gold { font-size:14px }
 .seedTray button {
   padding:5px 6px;
   border-radius:12px;
@@ -45,6 +50,7 @@
 .harvestGain { font-size:15px }
 @container (max-width:560px) {
   .gardenHead h2 svg,.gardenTools>span { display:none }
+  .gardenCapacity { width:100%; border:0; padding:0; justify-content:space-between }
   .gardenTools button { flex:1; padding-inline:4px }
   .seedTray,.plots { gap:7px }
   .seedTray button {
@@ -96,6 +102,7 @@
     align-content:start; padding:7px 10px; gap:6px; overflow-y:auto;
   }
   .gardenHead { row-gap:0; margin-right:8px }
+  .gardenCapacity { border:0; padding:0 }
   .gardenTools { grid-area:1/2 }
   .gardenTools>span { display:none }
   .seedTray,.plots,.garden>p { grid-column:1/-1 }

@@ -1,7 +1,7 @@
 import type { BossEncounter, BossPart, BossPartId } from '../../game/bosses'
-import { type Brush, type Illustration, ink, brass, porcelain, midnight, snow, sea } from '../festival/brush'
-import { flame, ice, lime, tau, type Ink } from '../paint'
-import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire } from './primitives'
+import { type Brush, type Illustration, ink, brass, lacquer, porcelain, midnight, snow, sea } from '../festival/brush'
+import { flame, ice, jade, lime, tau, violet, type Ink } from '../paint'
+import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire, crystal } from './primitives'
 
 // Details below are in a local frame of radius 14. No part is baked into
 // its parent sprite, so its intact, charging and ruined states are separable.
@@ -31,6 +31,15 @@ function spiral(p: Brush, colors: string[], n: number) {
     p.path('M0 1Q-9 -6 1 -14Q-3 -7 6 -5Z', p.shade(-14, 0, ...colors), ink, 1.2)
     p.line('M-2 -8Q-3 -6 0 -4', ivory, 1)
   }, p.wing * .17)
+}
+
+function coil(p: Brush, north: boolean) {
+  p.box(-11, -13, 22, 26, 5, p.shade(-13, 13, ...iron), ink, 2)
+  for (const y of [-7, 0, 7]) {
+    p.box(-13, y - 3.5, 26, 7, 3, p.shade(y - 3, y + 3, ...rust), ink, 1.5)
+  }
+  lens(p, 9, north ? lacquer : cobalt)
+  p.line(north ? 'M-4 4V-4L4 4V-4' : 'M4 -4H-2Q-7 0 0 0Q7 0 2 4H-4', ivory, 2.2)
 }
 
 const organs: Record<BossPartId, Illustration> = {
@@ -191,6 +200,219 @@ const organs: Record<BossPartId, Illustration> = {
     }, p.wing * .27)
     p.dot(0, 0, 6, '#0f0924', '#ffd3ef', 1.6)
     p.line('M-15 7Q-1 6 15 -7', ivory, 1.6)
+  },
+  northPole(p) {
+    coil(p, true)
+  },
+  southPole(p) {
+    coil(p, false)
+  },
+  lodestone(p) {
+    p.path('M-13 -6L-4 -14L10 -11L14 4L5 14L-9 10Z', p.shade(-13, 13, ...iron), ink, 2)
+    p.pair(0, side => {
+      p.path('M0 -9L9 -5L7 7L0 11Z', p.shade(-9, 11, ...(side < 0 ? lacquer : cobalt)), ink, 1.5)
+    })
+    p.line('M2 -9L-4 1H3L-2 9', ivory, 2)
+  },
+  rainPearl(p) {
+    lens(p, 13, jade)
+    p.path('M0 -10Q13 4 0 8Q-12 5 0 -10Z', p.shade(-9, 8, ...ice), ink, 1.6)
+    p.star(-2, 3, 4)
+    p.line('M-10 5Q0 15 10 5', ivory, 1.5)
+  },
+  whisker(p) {
+    p.oval(0, 0, 14, 11, p.shade(-10, 11, ...sea), ink, 2, -.5)
+    p.band('M-10 8Q4 16 10 1C17 -17 -11 -15 -7 -2Q-5 5 2 0', 3, '#ffda62')
+    p.dot(2, 0, 3.4, ivory, ink, 1.4)
+  },
+  riverScale(p) {
+    p.path('M-13 -6Q0 -20 13 -6Q12 7 0 15Q-12 8 -13 -6Z', p.shade(-12, 14, ...jade), ink, 2)
+    p.line('M-10 -4L0 3L10 -4M-7 4L0 9L7 4', '#fff7a6', 2)
+    p.star(0, -5, 5)
+  },
+  sickle(p) {
+    p.dot(0, 0, 12, p.shade(-12, 12, ...lime), ink, 2)
+    p.path('M-9 12Q-20 -10 10 -12Q-6 -4 2 10Z', p.shade(-12, 12, ...porcelain), ink, 1.9)
+    p.line('M-9 5Q-11 -3 2 -9', ivory, 1.7)
+    p.dot(-4, 9, 3, '#ffc545', ink, 1.4)
+  },
+  saw(p) {
+    radial(p, 7, () => {
+      p.path('M-6 -6L3 -15L5 -5Z', p.shade(-14, -5, ...lime), ink, 1.5)
+    }, p.wing * .2)
+    lens(p, 8, abyss)
+    p.gem(0, 0, 4, lime)
+  },
+  compoundEye(p) {
+    p.dot(0, 0, 14, dark, ink, 1.8)
+    radial(p, 6, () => p.dot(0, -8.5, 4.3, p.grad(-1, -10, 6, ...rose), ink, 1.2))
+    lens(p, 5.6, lime)
+    p.oval(0, 0, 1.8, 4, ink)
+  },
+  crusher(p) {
+    p.path('M-13 -7L-6 -14L-4 -2L2 1L6 -12Q19 -3 10 9L0 14Q-15 11 -13 -7Z',
+      p.shade(-13, 14, ...ice), ink, 2)
+    p.line('M-9 -7L-8 1L-2 6M7 -4L5 3', ivory, 2)
+    p.dot(0, 9, 3, '#ffc86d', ink, 1.4)
+  },
+  carapace(p) {
+    p.path('M-14 5L-11 -7L0 -14L11 -7L14 5L7 12H-7Z', p.shade(-14, 12, ...cobalt), ink, 2)
+    p.path('M-11 -6L0 -2L11 -6L8 4L0 9L-8 4Z', p.shade(-6, 9, ...ice), ink, 1.6)
+    p.line('M0 -11V6M-7 -2L0 2L7 -2', ivory, 1.7)
+  },
+  brine(p) {
+    lens(p, 13, cobalt)
+    p.line('M-11 0Q-6 -4 0 0T11 0', '#78ffff', 2)
+    for (const [x, y, r] of [[-5, 5, 3], [3, 7, 2], [5, -5, 3.4]]) {
+      p.dot(x, y, r, '#9bfaff', ivory, 1.3)
+    }
+  },
+  blowhole(p) {
+    p.oval(0, 5, 14, 8, p.shade(-3, 13, ...snow), ink, 2)
+    p.oval(0, 4, 10, 5, dark)
+    p.pair(0, () => {
+      p.path('M0 5Q-3 -17 10 -12L14 -6L8 -9L3 5Z', p.shade(-12, 5, ...ice), ink, 1.5)
+      p.dot(10, -2, 2, '#73ffff', ink, 1.2)
+    })
+  },
+  echoFin(p) {
+    p.path('M-13 4Q-13 -9 10 -12L8 0L14 -2Q11 10 -4 13Z', p.shade(-12, 13, ...cobalt), ink, 2)
+    p.line('M-8 2L7 -9M-5 6L4 0', '#91ffff', 2)
+    p.line('M3 8Q8 7 9 3M5 13Q13 12 14 5', ivory, 1.9)
+  },
+  baleen(p) {
+    p.oval(0, 0, 14, 12, dark, ink, 2)
+    for (const x of [-8, -4, 0, 4, 8]) {
+      p.move(x, -7, x * .04, () => p.line('M0 0V16', ivory, 2.5))
+    }
+    p.path('M-14 -3Q0 -24 14 -3Q1 -8 -14 -3Z', p.shade(-13, -3, ...cobalt), ink, 1.8)
+  },
+  fluke(p) {
+    lens(p, 13, sea)
+    p.band('M0 -8V10M-7 -4H7M-11 2Q-1 18 11 2', 2.5, '#ffdb73')
+    p.dot(0, -10, 4, dark, '#ffdb73', 2)
+    p.pair(0, () => p.path('M6 3L14 -2L13 7Z', '#ffdb73', ink, 1.3))
+  },
+  periscope(p) {
+    rim(p, 6, brass)
+    lens(p, 9, sea)
+    p.line('M-8 0H-4M4 0H8M0 -8V-4M0 4V8', ink, 1.7)
+    p.dot(0, 0, 2.7, '#ff703f', ink, 1)
+  },
+  harpoon(p) {
+    p.dot(0, 0, 12, p.shade(-12, 12, ...rust), ink, 2)
+    p.band('M-8 10L4 -4', 3.5, '#ffca57')
+    p.path('M-9 -4L10 -11L7 8L3 0L-3 1L-1 -4Z', p.shade(-11, 6, ...iron), ink, 1.7)
+    p.line('M1 -3L8 -9', ivory, 1.8)
+  },
+  fang(p) {
+    p.oval(0, 0, 14, 11, p.shade(-10, 11, ...midnight), ink, 2)
+    p.pair(0, () => {
+      p.path('M2 -7L12 -10Q14 6 4 13Q7 4 2 -7Z', p.shade(-9, 13, ...snow), ink, 1.6)
+      p.line('M6 -5L8 2', ivory, 1.6)
+    })
+  },
+  nightEar(p) {
+    p.dot(0, -6, 8, dark, '#ffcc61', 2.6)
+    p.path('M0 -7L11 2L0 15L-11 2Z', p.shade(-7, 14, ...brass), ink, 1.8)
+    p.gem(0, 2, 7, violet)
+  },
+  howl(p) {
+    lens(p, 13, midnight)
+    p.pair(0, () => p.line('M5 -8Q14 0 5 8M3 -4Q7 0 3 4', '#92faff', 1.8))
+    p.path('M-3 -9L0 -13L3 -9L1 7L4 10L0 14L-4 10L-1 7Z', p.shade(-12, 13, ...snow), ink, 1.3)
+  },
+  toadstool(p) {
+    p.path('M-4 0H5L8 12Q0 16 -8 12Z', p.shade(0, 14, ...porcelain), ink, 2)
+    p.path('M-14 1Q-12 -13 0 -14Q13 -12 14 1Q0 9 -14 1Z', p.shade(-14, 4, ...violet), ink, 2)
+    p.oval(-4, -6, 4, 2.8, ivory, '', 0, -.5)
+    p.dot(7, -3, 2.8, '#ebff7e')
+  },
+  mycelium(p) {
+    lens(p, 13, abyss)
+    p.line('M0 -9Q5 -3 0 0L-3 9M0 0L-8 -3L-9 -8M0 0L8 4L11 0M-2 5L-9 6M8 4L6 9', ivory, 2)
+    for (const [x, y] of [[0, -9], [-9, -7], [9, 3], [-4, 9]]) p.dot(x, y, 2.6, '#bdff68', ink, 1.2)
+  },
+  gills(p) {
+    p.oval(0, 0, 14, 11, p.shade(-11, 11, ...abyss), ink, 2)
+    for (let i = -2; i <= 2; i++) {
+      p.move(0, -6, i * .56, () => p.line('M0 1V14', '#ffb6f8', 2))
+    }
+    p.path('M-14 0Q0 -25 14 0Q0 -6 -14 0Z', p.shade(-13, 0, ...rose), ink, 1.7)
+  },
+  mortar(p) {
+    rim(p, 8, iron)
+    p.dot(0, 0, 8, p.grad(0, 0, 8, '#ffef71', '#fa5023', dark))
+    fire(p, 0, 6, .44)
+  },
+  tread(p) {
+    p.box(-11, -13, 22, 26, 6, dark, ink, 2)
+    for (const y of [-8, 0, 8]) {
+      p.move(0, y, 0, () => {
+        p.path('M-11 -3L0 -1L11 -3V2L0 5L-11 2Z', p.shade(-3, 4, ...iron), ink, 1.4)
+        for (const x of [-8, 8]) p.dot(x, 0, 1.5, '#ff943f', ink, 1)
+      })
+    }
+  },
+  ram(p) {
+    p.path('M-14 -7L0 -13L14 -7L12 8L0 14L-12 8Z', p.shade(-13, 14, ...lacquer), ink, 2)
+    p.path('M-12 2L0 -14L12 2L0 10Z', p.shade(-14, 10, ...iron), ink, 1.8)
+    p.wash('M0 -12L10 2L0 8Z', '#39234085')
+    p.line('M-8 1L0 -9V6', ivory, 1.7)
+  },
+  dust(p) {
+    p.oval(0, 1, 11, 13, p.shade(-12, 14, ...violet), ink, 2)
+    p.path('M-9 -13L0 -10L9 -13L5 -5H-5Z', p.shade(-13, -5, ...snow), ink, 1.6)
+    p.star(-3, 1, 6)
+    p.star(4, 6, 4, '#99ffff')
+    p.dot(-6, 8, 1.7, ivory)
+  },
+  ocellus(p) {
+    p.oval(0, 0, 14, 12, p.shade(-12, 12, ...violet), ink, 2, -.6)
+    p.oval(0, 0, 10, 8, dark, '#73ffff', 1.7, -.6)
+    p.star(0, 0, 7, '#ffabea', p.wing * .2)
+    p.dot(-4, -3, 2.2, ivory)
+  },
+  cocoon(p) {
+    p.oval(0, 0, 10.5, 14, p.shade(-14, 14, ...snow), ink, 2)
+    p.line('M-8 -8L9 5M-10 -2L6 10M-7 9L10 -2M-9 3L7 -9', '#7965b8', 1.8)
+    p.line('M-6 -9L9 2M-8 6L8 -6', ivory, 1.5)
+  },
+  sting(p) {
+    p.path('M-12 -10L-2 -14Q20 -8 6 14Q4 0 -8 -1Z', p.shade(-14, 14, ...brass), ink, 2)
+    p.line('M-2 -10Q9 -6 8 3', ivory, 1.8)
+    p.path('M-6 1Q3 12 -6 13Q-15 12 -6 1Z', p.shade(1, 13, ...violet), ink, 1.5)
+  },
+  sandPincer(p) {
+    p.path('M-12 6Q-16 -7 -3 -14L-5 -4L0 1L7 -3L11 -11Q20 5 3 14Z', p.shade(-13, 14, ...brass), ink, 2)
+    p.path('M-4 2L5 -8L3 2L10 0L4 8Z', p.shade(-8, 8, ...flame), ink, 1.4)
+    p.line('M-9 2L-7 6L0 10', ivory, 1.7)
+  },
+  voltaic(p) {
+    p.dot(0, 1, 12, p.shade(-11, 13, ...midnight), ink, 2)
+    p.pair(0, () => crystal(p, 2, 9, .59, 20, violet))
+    crystal(p, 0, 11, 0, 26, brass)
+    p.line('M2 -9L-4 0H3L-2 8', ivory, 2)
+  },
+  shard(p) {
+    p.path('M-13 2L-5 -12L9 -12L14 3L3 14L-8 10Z', p.sweep(-9, -7, 8, 8, ...ice, ...violet), ink, 2)
+    p.wash('M-5 -11L1 2L9 -11ZM1 2L3 13L-8 9Z', '#ffffffe0')
+    p.line('M-12 2H1L9 -11M1 2L12 3M1 2L-7 9', ivory, 1.6)
+    p.star(-5, -4, 5)
+  },
+  fork(p) {
+    p.oval(0, -4, 13, 8, dark, ink, 2)
+    p.path('M-4 -8H4L3 3L9 13L0 8L-9 13L-3 3Z', p.shade(-8, 13, ...rose), ink, 1.7)
+    p.line('M0 -6V4', '#ffc1cf', 1.8)
+  },
+  prism(p) {
+    const facets = [rose, ice, violet]
+    p.dot(0, 0, 14, dark, ink, 2)
+    radial(p, 6, i => {
+      p.path('M0 -2L-6 -10L0 -14L6 -10Z', p.shade(-14, -2, ...facets[i % facets.length]), ink, 1.3)
+      p.line('M0 -12V-6', ivory, 1.2)
+    }, p.wing * .15)
+    lens(p, 5, rose)
   },
 }
 

@@ -1,0 +1,122 @@
+import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
+import {BookOpen,Check,Cog,Gem,Lock,Skull,Waves} from 'lucide-react'
+import {drawChapter,type Landscape} from '../art/chapter'
+import {advancementDrops,partIds,partNames} from '../game/advancement'
+import {bossForm,bosses} from '../game/bosses'
+import {monsters} from '../game/content'
+import {isCampaign,isChallenge,label,type Level} from '../game/levels'
+import {repeatGemChance,victoryCoins,victoryGems} from '../game/profile'
+import {bossRushTitle} from '../game/worlds'
+import {BossPortrait} from './BossPortrait'
+import {ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} from './common'
+
+const chapterScenes:Landscape[]=['forest','tide','lava','frost','storm','citadel']
+const worldScenes:Landscape[]=['forest','lava','frost','storm','ruins','rift']
+const guardians:Record<Landscape,number>={forest:0,tide:6,lava:3,frost:4,storm:5,citadel:2,ruins:10,rift:11}
+
+export function ChapterBanner({chapter,world=false,rush=false,title,progress,before,after}:{
+ chapter:number;world?:boolean;rush?:boolean;title:string;progress?:string;before?:ReactNode;after:ReactNode
+}){
+ const scene=rush?'rift':(world?worldScenes:chapterScenes)[chapter]
+ const canvas=useRef<HTMLCanvasElement>(null)
+ useLayoutEffect(()=>drawChapter(canvas.current!.getContext('2d')!,scene),[scene])
+ return <header className="chapterBanner">
+  <canvas ref={canvas} width={1600} height={360} aria-hidden="true"/>
+  <Portrait id={guardians[scene]} size={190}/>
+  {before}
+  <div className="chapterTitle">
+   <span>{rush?'首领连战':world?'世界 '+(chapter+1):'第 '+(chapter+1)+' 章'}{progress&&!rush&&<em>已通关 {progress}</em>}</span>
+   <h2>{title}</h2>
+  </div>
+  {after}
+ </header>
+}
+
+export function StageCard({number,name,selected,locked,kind='normal',stars,best,art,onSelect,world=false}:{
+ number:string;name:string;selected:boolean;locked:boolean;kind?:'normal'|'elite'|'boss'
+ stars?:number;best?:number;art:ReactNode;onSelect:()=>void;world?:boolean
+}){
+ const state=locked?'未解锁':stars!==undefined?stars+' 星':best!==undefined?'最高 '+best+' 分':'未通关'
+ return <button className={['mapCard',world?'routeNode':'stage',kind,selected?'active':'',locked?'locked':''].join(' ')}
+  aria-pressed={selected} aria-label={number+' '+name+(kind==='boss'?' 首领':kind==='elite'?' 精英':'')+' · '+state} onClick={onSelect}>
+  <span className="routeNumber">{number}</span>
+  {selected&&<Check className="cardCheck" aria-hidden="true"/>}
+  <span className="stageArt">{art}</span>
+  <b className="nodeName">{name}</b>
+  <span className="nodeMeta">
+   {locked?<Lock/>:stars!==undefined?[0,1,2].map(n=><Icon key={n} name="star" size={26} className={n<stars?'':'spent'}/>):
+    best!==undefined?best+' 分':'未通关'}
+  </span>
+  {world&&kind!=='normal'&&<small>{kind==='boss'?'首领':'精英'}</small>}
+ </button>
+}
+
+function EnemyPreview({level}:{level:Level}){
+ const guardian=level.world&&'guardian' in level.world?level.world.guardian:undefined
+ const leader=monsters[guardian?.enemyId??level.boss]
+ const form=level.world&&leader?.boss?bosses[bossForm(leader.id)]:undefined
+ const title=leader&&[leader.boss?'首领':'精英头目',guardian?.name,form?.name??leader.name].filter(Boolean).join(' · ')
+ // Keep the named defender in view even when its family appears in an earlier wave.
+ const types=new Map<number,number>()
+ for(const wave of level.waves)for(const {id} of wave){
+  const {boss,family}=monsters[id]
+  if(!boss&&family!==leader?.family&&!types.has(family))types.set(family,id)
+ }
+ const ids=[...types.values()].slice(0,leader?3:4)
+ return <div className="enemyPreview">
+  <span>敌军预览</span>
+  {ids.map(id=><span key={id} className="foe" title={monsters[id].name} role="img" aria-label={monsters[id].name}>
+   <Portrait id={id} enemy size={82}/>
+  </span>)}
+  {leader&&<span className="foe leader" role="img" aria-label={title} title={title}>
+   {form?<BossPortrait id={leader.id} size={82}/>:<Portrait id={leader.id} enemy size={82}/>}
+  </span>}
+ </div>
+}
+
+function Rewards({level,cleared}:{level:Level;cleared:boolean}){
+ const {mode}=level
+ const {prismStones,parts}=advancementDrops({level,won:true,kills:0})
+ const breakdown=partIds.map(id=>partNames[id]+' +'+parts[id]).join('、')
+ const chance=repeatGemChance[mode]
+ return <section className="lootPreview" aria-label="掉落预览">
+  <div className="lootTitle"><strong><Icon name="chest" size={42}/>{cleared?'再战':'首通'}奖励</strong><small>基础掉落 · 击杀与加成另计</small></div>
+  <div className="lootItems">
+   <span><Icon name="coin" size={50}/>金币<b>+{victoryCoins.base+(cleared?0:victoryCoins.firstBonus)}</b></span>
+   {!cleared&&<span><Icon name="crystal" size={50}/>晶石<b>+{victoryGems.first}</b></span>}
+   <span><Gem/>彩石<b>+{prismStones}</b></span>
+   <span title={breakdown} aria-label={breakdown}><Cog/>零件<b>+{partIds.reduce((sum,id)=>sum+parts[id],0)}</b></span>
+  </div>
+  {isChallenge(mode)?<div className="challengePayout"><ChallengePayout mode={mode} cleared={cleared}/></div>:
+   cleared&&chance>0&&<div className="challengePayout"><Icon name="crystal"/>{chance*100}% 概率获得 {victoryGems.repeat} 颗晶石</div>}
+ </section>
+}
+
+export function MissionPanel({level,p,play,lockReason}:Pick<Actions,'p'|'play'>&{level:Level;lockReason?:string}){
+ const [reading,open]=useState(false)
+ const cleared=p.cleared.includes(level.key)
+ const number=isCampaign(level.mode)?label(level).split(' ').at(-1):undefined
+ const portrait=(window.visualViewport?.height??innerHeight)>(window.visualViewport?.width??innerWidth)
+ const name=level.mode==='rush'?bossRushTitle:level.name
+ return <>
+  <section className={'panel missionPanel '+(level.world?'atlasDetails':'details')} aria-label="选中关卡">
+   <header className="missionHeading">
+    <h2 aria-live="polite">{number&&<span>{number}</span>}{name}</h2>
+    <button className="intelButton" aria-haspopup="dialog" onClick={()=>open(true)}><BookOpen/>关卡情报</button>
+    <div className="missionStats">
+     <span><Waves/>{level.waves.length} 波</span><span><Skull/>{level.waves.flat().length} 名敌军</span>
+     {cleared&&<strong>最高 {p.records[level.key]} 分</strong>}
+    </div>
+   </header>
+   <div className="missionIntel" key={level.key} tabIndex={0} aria-label="战场与敌军详情" role="region">
+    <EnemyPreview level={level}/>
+    <LevelInfo level={level} portrait={portrait}/>
+   </div>
+   <Rewards level={level} cleared={cleared}/>
+   <LevelStart level={level} play={play} lockReason={lockReason}/>
+  </section>
+  {reading&&<Pop title={'关卡情报 · '+name} close={()=>open(false)} wide>
+   <LevelInfo level={level} portrait={portrait}/>
+  </Pop>}
+ </>
+}

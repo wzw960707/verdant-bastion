@@ -19,8 +19,8 @@ function close(actual: number, expected: number) {
   assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' ≠ ' + expected)
 }
 
-describe('遗物图鉴与库存', () => {
-  test('至少 80 件独立遗物，六类都有可凑齐的套装', () => {
+describe('秘宝阁与库存', () => {
+  test('至少 80 件独立秘宝，六类都有可凑齐的套装', () => {
     assert.ok(relics.length >= 80)
     assert.equal(new Set(relics.map(r => r.id)).size, relics.length)
     assert.equal(new Set(relics.map(r => r.name)).size, relics.length)
@@ -38,6 +38,12 @@ describe('遗物图鉴与库存', () => {
       assert.ok(r.desc)
       assert.deepEqual(combineBonuses(r.effects), r.effects)
     }
+  })
+
+  test('秘宝图案与两种通用货币区分，棱镜、晶簇、通宝和探晶图各有图案', () => {
+    for (const item of relics) assert.ok(!['coin', 'crystal'].includes(item.icon), item.name)
+    const designs = ['diode', 'quartz', 'brass-coin', 'prism-map'].map(id => relicById(id)!.icon)
+    assert.equal(new Set(designs).size, designs.length)
   })
 
   test('逐件验证购买、穿戴、读档和卸下，普通与稀有只收金币，史诗与传说加收晶石', () => {
@@ -88,7 +94,7 @@ describe('遗物图鉴与库存', () => {
     assert.deepEqual(state, createRelicState())
   })
 
-  test('商店和图鉴共用存档余额，购买后可凑套、读档，重复购买失败不改动存档', () => {
+  test('商店和秘宝阁共用存档余额，购买后可凑套、读档，重复购买失败不改动存档', () => {
     const p = fresh()
     p.baseLevels = { ...p.baseLevels, workshop: 1 }
     p.coins = 2_000
@@ -114,7 +120,7 @@ describe('遗物图鉴与库存', () => {
     assert.ok(squadBonuses(saved).sets.find(set => set.id === 'oath')?.four)
   })
 
-  test('买入折扣遗物后须先出战才影响下一单，重复购买仍收足晶石', () => {
+  test('买入折扣秘宝后须先出战才影响下一单，重复购买仍收足晶石', () => {
     const p = fresh()
     p.baseLevels = { ...p.baseLevels, workshop: 1 }
     p.coins = 291 + 267

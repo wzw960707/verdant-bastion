@@ -38,7 +38,7 @@ const bonusRules = {
   coins: ['战斗金币', 45, '%'], victoryCoins: ['胜利金币', 50, ''],
   firstGems: ['首通晶石', 4, ''], xp: ['赛季经验', 60, '%'],
   tokens: ['活动代币', 35, '%'], growth: ['作物生长时间', 40, '%', '-'],
-  forgeDiscount: ['遗物金币价格', 35, '%', '-'], refund: ['战中回收比例', 30, '%'],
+  forgeDiscount: ['秘宝金币价格', 35, '%', '-'], refund: ['战中回收比例', 30, '%'],
   meteorDamage: ['星雨伤害', 90, '%'], meteorCooldown: ['星雨冷却', 50, '%', '-'],
   meteorWidth: ['星雨横向半径', 1.5, '格'], meteorRoot: ['星雨定身', 2.4, '秒'],
   meteorDew: ['星雨回露', 65, ''], evolutionDiscount: ['进化消耗', 40, '%', '-'],
@@ -88,7 +88,7 @@ export type RelicSetId = keyof typeof relicSets
 export const relicSetIds = Object.keys(relicSets) as RelicSetId[]
 
 function relic<Id extends string>(
-  id: Id, setId: RelicSetId, name: string, icon: IconName,
+  id: Id, setId: RelicSetId, name: string, icon: Exclude<IconName, 'coin' | 'crystal'>,
   tier: 0 | 1 | 2 | 3, effects: Bonuses, price = [140, 210, 300, 420][tier],
 ) {
   const category = relicSets[setId].category
@@ -122,7 +122,7 @@ export const relics = [
 
   relic('copper-wire', 'circuit', '细铜藤', 'bolt', 0, { linkDew: 0.25 }),
   relic('firefly-jar', 'circuit', '萤光集瓶', 'fireflyBottle', 0, { sourceDew: 0.75 }),
-  relic('diode', 'circuit', '偏光棱镜', 'crystal', 1, { diagonal: 1 }),
+  relic('diode', 'circuit', '偏光棱镜', 'prism', 1, { diagonal: 1 }),
   relic('relay-rod', 'circuit', '跃枝杖', 'dragonPaddle', 1, { reach: 1 }),
   relic('arc-dial', 'circuit', '弧光盘', 'fireflyCompass', 2, { linkHaste: 14 }),
   relic('coil', 'circuit', '鸣雷线圈', 'firefly', 2, { linkAttack: 18 }),
@@ -147,7 +147,7 @@ export const relics = [
   relic('grass-knot', 'isles', '芳草结', 'seed', 0, { grassAttack: 9 }),
   relic('well-lily', 'isles', '泉中睡莲', 'dew', 0, { wellHeal: 10 }),
   relic('kite-tail', 'isles', '纸鸢长尾', 'fireflyCrane', 1, { windHaste: 18 }),
-  relic('quartz', 'isles', '晶簇石', 'crystal', 1, { veinAttack: 24 }),
+  relic('quartz', 'isles', '晶簇石', 'quartz', 1, { veinAttack: 24 }),
   relic('bramble', 'isles', '荆棘腕环', 'swords', 2, { thornDamage: 28, armor: 3 }),
   relic('air-anchor', 'isles', '浮空锚', 'poolBadge', 2, { islandDiscount: 24, refund: 5 }),
   relic('sky-atlas', 'isles', '浮洲绘卷', 'book', 3, { grassAttack: 10, wellHeal: 8, veinAttack: 12 }),
@@ -176,10 +176,10 @@ export const relics = [
   relic('windmill', 'granary', '麦田风车', 'harvestStraw', 2, { growth: 15, xp: 6 }),
   relic('harvest-cart', 'granary', '金穗辇', 'harvestBasket', 3, { coins: 12, victoryCoins: 14 }),
 
-  relic('brass-coin', 'caravan', '黄铜通宝', 'coin', 0, { forgeDiscount: 5 }),
+  relic('brass-coin', 'caravan', '黄铜通宝', 'brassCharm', 0, { forgeDiscount: 5 }),
   relic('salvage-hook', 'caravan', '打捞钩', 'shovel', 0, { refund: 8 }),
   relic('guild-pass', 'caravan', '商会通牒', 'springCurrency', 1, { tokens: 12 }),
-  relic('prism-map', 'caravan', '探晶图', 'crystal', 1, { firstGems: 1 }),
+  relic('prism-map', 'caravan', '探晶图', 'prismMap', 1, { firstGems: 1 }),
   relic('post-bag', 'caravan', '远邮袋', 'dragonPouch', 2, { tokens: 8, xp: 12 }),
   relic('trade-scale', 'caravan', '星港天平', 'chest', 2, { forgeDiscount: 8, refund: 7 }),
   relic('fleet-banner', 'caravan', '千帆总旗', 'flag', 3, { firstGems: 2, victoryCoins: 10, tokens: 10 }),
@@ -225,14 +225,14 @@ const validCount = (n: unknown): n is number =>
 export function createRelicState(legacy?: LegacyInventory): RelicState {
   const counts = legacy?.relics ?? [1, 0, 0, 0]
   const slots = legacy?.equipment ?? guards.map(() => -1)
-  if (counts.length !== originals.length || slots.length !== guards.length) throw Error('旧遗物存档长度不符')
+  if (counts.length !== originals.length || slots.length !== guards.length) throw Error('旧版秘宝存档长度不符')
   const bag: Partial<Record<RelicId, number>> = {}
   for (let i = 0; i < counts.length; i++) {
-    if (!validCount(counts[i])) throw Error('旧遗物数量无效')
+    if (!validCount(counts[i])) throw Error('旧版秘宝数量无效')
     if (counts[i]) bag[relics[i].id] = counts[i]
   }
   const equipment = Array.from(slots, index => {
-    if (!Number.isInteger(index) || index < -1 || index >= originals.length) throw Error('旧遗物索引无效')
+    if (!Number.isInteger(index) || index < -1 || index >= originals.length) throw Error('旧版秘宝索引无效')
     return index === -1 ? null : relics[index].id
   })
   return { version: RELIC_VERSION, bag, equipment }
@@ -243,15 +243,15 @@ export function readRelicState(value: unknown): RelicState {
   const data = value as Partial<RelicState> | null
   if (data?.version !== RELIC_VERSION || !data.bag || typeof data.bag !== 'object' ||
     Array.isArray(data.bag) || !Array.isArray(data.equipment) || data.equipment.length !== guards.length)
-    throw Error('遗物存档格式或版本不符')
+    throw Error('秘宝存档格式或版本不符')
   const bag: Partial<Record<RelicId, number>> = {}
   for (const [id, count] of Object.entries(data.bag)) {
     const item = relicById(id)
-    if (!item || !validCount(count)) throw Error('遗物库存无效')
+    if (!item || !validCount(count)) throw Error('秘宝库存无效')
     if (count) bag[item.id] = count
   }
   const equipment = Array.from(data.equipment, id => {
-    if (id !== null && (typeof id !== 'string' || !byId.has(id))) throw Error('装备遗物无效')
+    if (id !== null && (typeof id !== 'string' || !byId.has(id))) throw Error('已装备的秘宝无效')
     return id
   })
   return { version: RELIC_VERSION, bag, equipment }

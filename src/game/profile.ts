@@ -10,13 +10,18 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=7
+export const SAVE_VERSION=8
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const itemLimit=100_000_000
 const startingItems=[2,1,2]
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
 export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
+// At two unboosted fern harvests a day, each new row earns 6 gems.
+// Its own output pays for the first expansion in 10 days, the second in 20.
+const gardenTiers=[{plots:3,cost:0},{plots:6,cost:60},{plots:9,cost:120}] as const
+export const maxPlots=gardenTiers.at(-1)!.plots
+const emptyPlots=(count:number)=>Array<Plant|null>(count).fill(null)
 export const eventPrices=[60,90,120] as const
 export const harvestXp=3
 export const taskXp=30
@@ -48,7 +53,8 @@ export function fresh(){
  prismStones:0,parts:emptyParts(),advancementRanks:guards.map(()=>0),
  coins:420,gems:35,team:[0,1,2,3,4,5],
  levels,talents:guards.map(()=>0),equipment:guards.map(()=>-1),
- bag:goods.map((_,i)=>startingItems[i]??0),relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
+ bag:goods.map((_,i)=>startingItems[i]??0),relics:[1,0,0,0],stars:Array<number>(48).fill(0),
+ gardenLevel:0,plots:emptyPlots(gardenTiers[0].plots),
  seen:[] as number[],claims:[] as string[],cleared:[] as string[],
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
@@ -91,9 +97,14 @@ export function rollover(p:Profile,date=new Date()){
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,3,4,5,6,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||![1,2,3,4,5,6,7,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
+ // Before v8 only the starter row existed. Check the paid tier separately
+ // so a truncated garden cannot pass as a smaller, valid purchase.
+ if(x.v<8&&x.gardenLevel===undefined)x.gardenLevel=0
+ if(!validInt(x.gardenLevel,x.v<8?0:gardenTiers.length-1))invalid()
+ if(x.gardenLevel)p.plots=emptyPlots(gardenTiers[x.gardenLevel].plots)
  // Only the exact pre-v5 bag is eligible for padding. A short v5 bag is corrupt.
  if(x.v<5&&Array.isArray(x.bag)&&x.bag.length===3)x.bag=x.bag.concat(p.bag.slice(3))
  // Only expand known historical rosters. Never interpret a truncated
@@ -237,6 +248,7 @@ function earnTokens(p:Profile,id:EventId,amount:number){
  p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
  p.eventTokens[id]+=amount
 }
+export const victoryCoins={base:65,firstBonus:110} as const
 export const victoryGems={first:12,repeat:2} as const
 export const repeatGemChance={
  story:0,elite:.10,abyss:.15,event:.60,
@@ -268,7 +280,7 @@ export function settle(p:Profile,r:Result,random=Math.random){
  const eventReward=l.mode==='event'?eventDefinitions.find(e=>e.id===l.event):undefined
  const mastery=!!(eventReward&&won&&r.mastered&&!p.claims.includes(masteryKey(eventReward.id)))
  const {coins,gems,xp,tokens}=applyResourceBonuses({
-  coins:(won?65:0)+(first?110:0)+Math.floor(kills*.9)+(bonus?.coins??0),
+  coins:(won?victoryCoins.base:0)+(first?victoryCoins.firstBonus:0)+Math.floor(kills*.9)+(bonus?.coins??0),
   gems:battleGems(r,first,random),
   xp:(won?65:0)+kills,won,first,
   tokens:eventReward&&won?(first?80:12)+Math.floor(kills/10)+(mastery?masteryBonus:0):0,
@@ -389,6 +401,26 @@ export function setTalent(p:Profile,id:number,talent:number,expectedTalent?:numb
  if(!preview?.canActivate||expectedTalent!==undefined&&preview.current!==expectedTalent)return false
  p.gems-=preview.cost
  p.talents[id]=talent
+ return true
+}
+
+export function previewPlotExpansion(p:Profile){
+ const level=p.gardenLevel
+ if(!validInt(level,gardenTiers.length-2)||!validInt(p.gems))return null
+ const from=gardenTiers[level].plots
+ if(p.plots.length!==from)return null
+ const {plots:to,cost}=gardenTiers[level+1]
+ return {from,to,cost,missing:Math.max(0,cost-p.gems)}
+}
+
+// Bind the purchase to the capacity shown at confirmation. A second click
+// on an old offer must never purchase the next, more expensive row.
+export function buyPlotExpansion(p:Profile,expectedPlots:number){
+ const offer=previewPlotExpansion(p)
+ if(!offer||offer.from!==expectedPlots||offer.missing)return false
+ p.gems-=offer.cost
+ p.plots.push(...emptyPlots(offer.to-offer.from))
+ p.gardenLevel++
  return true
 }
 

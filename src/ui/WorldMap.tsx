@@ -1,10 +1,11 @@
-import {useMemo,useRef,useState,type CSSProperties} from 'react'
-import {ChevronLeft,ChevronRight,Lock,Check} from 'lucide-react'
-import {campaignModes,isCampaign,isChallenge,label,makeWorldLevel,worldKey,type WorldMode} from '../game/levels'
-import {worlds,bossRush,specialChallenges,mainLevels,type WorldLevel} from '../game/worlds'
+import {useMemo,useState,type CSSProperties} from 'react'
+import {ChevronLeft,ChevronRight,Check} from 'lucide-react'
+import {campaignModes,isCampaign,makeWorldLevel,worldKey,type WorldMode} from '../game/levels'
+import {worlds,bossRush,bossRushTitle,specialChallenges,mainLevels,type WorldLevel} from '../game/worlds'
 import {bossForm,bosses} from '../game/bosses'
 import type {IconName} from '../art/items'
-import {ChallengePayout,Icon,LevelInfo,LevelStart,type Actions} from './common'
+import {Icon,type Actions} from './common'
+import {ChapterBanner,MissionPanel,StageCard} from './Campaign'
 import {BossPortrait} from './BossPortrait'
 
 const regions:[IconName,string][]=[
@@ -34,35 +35,26 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
  const selectIndex=mode==='special'?specialChallenges.indexOf(challenges[special]):mode==='rush'?0:index
  const level=useMemo(()=>makeWorldLevel(mode,selectIndex),[mode,selectIndex])
  const locked=isCampaign(mode)&&index>next
- const cleared=p.cleared.includes(level.key)
- const details=useRef<HTMLElement>(null)
- const [icon,tint]=regions[chapter]
+ const tint=regions[level.chapter][1]
  function chooseWorld(i:number){
   const w=worlds[i]
   select((w.levels.find(s=>!p.worldStars[s.index])??w.levels[0]).index)
   setSpecial(0)
   if(mode==='rush')setMode('story')
  }
- function showDetail(){
-  requestAnimationFrame(()=>{
-   const section=details.current
-   if(!section)return
-   section.scrollTop=0
-   if(section.getBoundingClientRect().top>window.innerHeight*.48)
-    section.scrollIntoView({block:'start',behavior:'smooth'})
-  })
+ function chooseRoute(i:number){
+  const list=routes[chapter][i]
+  select(list.some(s=>s.index===next)?next:list[0].index)
  }
- return <div className="split worldAtlas" style={{'--region':tint} as CSSProperties}>
+ return <div className="campaignView worldAtlas" style={{'--region':tint} as CSSProperties}>
   <section className="panel atlasList">
-   <div className="atlasTitle">
-    <h2><Icon name={icon}/>{world.name}</h2>
-    <strong>已通关 {p.worldStars.filter(Boolean).length} / {mainLevels.length}</strong>
-    <button className="atlasClassic" onClick={classic}>{classicTitle}<ChevronRight/></button>
-   </div>
+   <ChapterBanner chapter={chapter} world rush={mode==='rush'} title={mode==='rush'?bossRushTitle:world.name}
+    progress={p.worldStars.filter(Boolean).length+' / '+mainLevels.length}
+    after={<button className="atlasClassic" onClick={classic}>{classicTitle}<ChevronRight/></button>}/>
    <nav className="atlasRegions" aria-label="六大世界">
     {worlds.map((w,i)=><button key={w.id} aria-pressed={i===chapter&&mode!=='rush'} onClick={()=>chooseWorld(i)}
      style={{'--region':regions[i][1]} as CSSProperties}>
-     <Icon name={regions[i][0]} size={52}/><span>{w.name}<small>{w.levels.filter(s=>p.worldStars[s.index]).length} / {w.levels.length}</small></span>
+     <Icon name={regions[i][0]} size={46}/><span>{w.name}<small>{w.levels.filter(s=>p.worldStars[s.index]).length} / {w.levels.length}</small></span>
     </button>)}
    </nav>
    <div className="tabs atlasModes" role="group" aria-label="关卡难度">
@@ -70,41 +62,29 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
    </div>
    {isCampaign(mode)?<>
     <div className="atlasRoute">
-     <button className="round" disabled={!route} aria-label="上一路线" onClick={()=>select(routes[chapter][route-1][0].index)}><ChevronLeft/></button>
-     <b>路线 {route+1} / {routes[chapter].length}　{stages[0].number} — {stages.at(-1)!.number} 关</b>
-     <span><Icon name="star" size={28}/>{world.levels.reduce((n,l)=>n+p.worldStars[l.index],0)} / {world.levels.length*3}</span>
-     <button className="round" disabled={route===routes[chapter].length-1} aria-label="下一路线" onClick={()=>select(routes[chapter][route+1][0].index)}><ChevronRight/></button>
+     <button className="round" disabled={!route} aria-label="上一路线" onClick={()=>chooseRoute(route-1)}><ChevronLeft/></button>
+     <b>路线 {route+1} / {routes[chapter].length}</b>
+     <span className="routeRange">第 {stages[0].number} — {stages.at(-1)!.number} 关</span>
+     <span><Icon name="star"/>{world.levels.reduce((n,l)=>n+p.worldStars[l.index],0)} / {world.levels.length*3}</span>
+     <button className="round" disabled={route===routes[chapter].length-1} aria-label="下一路线" onClick={()=>chooseRoute(route+1)}><ChevronRight/></button>
     </div>
-    <div className="routeNodes">
-     {stages.map(s=>{
-      const best=p.records[worldKey(mode,s)],blocked=s.index>next
-      return <button className={'routeNode '+s.kind} key={s.id} aria-pressed={s===current}
-       onClick={()=>{select(s.index);showDetail()}}>
-       <span className="routeNumber">{chapter+1}-{s.number}</span>
-       {s.kind==='boss'?<BossPortrait id={s.boss} size={82}/>:<Icon name={s.kind==='elite'?'shield':icon} size={61}/>}
-       <span className="nodeName">{s.name}</span>
-       <span className="nodeMeta">{blocked?<Lock/>:mode==='story'?<>{[0,1,2].map(i=><Icon key={i} name="star" size={21} className={i<p.worldStars[s.index]?'':'spent'}/>)}</>:best?'已通关':'未通关'}</span>
-       {s.kind!=='normal'&&<small>{s.kind==='boss'?'首领':'精英'}</small>}
-      </button>
-     })}
+    <div className={'routeNodes'+(stages.length===9?' longRoute':'')}>
+     {stages.map(s=><StageCard key={s.id} world number={chapter+1+'-'+s.number} name={s.name} kind={s.kind}
+      selected={s===current} locked={s.index>next} stars={mode==='story'?p.worldStars[s.index]:undefined}
+      best={p.records[worldKey(mode,s)]} onSelect={()=>select(s.index)}
+      art={<Icon name={s.icon} size={76}/>}/>
+     )}
     </div>
    </>:mode==='special'?<div className="specialNodes">
-    {challenges.map((s,i)=><button key={s.id} aria-pressed={special===i} onClick={()=>{setSpecial(i);showDetail()}}>
-     <Icon name={(['flag','boat','crystal','shield'] as const)[i]} size={62}/>
+    {challenges.map((s,i)=><button key={s.id} aria-pressed={special===i} onClick={()=>setSpecial(i)}>
+     <Icon name={s.icon} size={72}/>
      <span>{s.name}<small>{s.waves.length} 波</small></span>
      {p.cleared.includes(s.id)?<Check/>:<ChevronRight/>}
     </button>)}
    </div>:<div className="thrones">
-    {bossRush.objective.bosses.map((id,i)=><div key={id}><BossPortrait id={id} size={92}/><small>{i+1} · {bosses[bossForm(id)].name}</small></div>)}
+    {bossRush.objective.bosses.map((id,i)=><div key={id}><BossPortrait id={id} size={110}/><small>{i+1} · {bosses[bossForm(id)].name}</small></div>)}
    </div>}
   </section>
-  <section ref={details} className="panel atlasDetails">
-   <h2>{mode!=='rush'&&label(level)+'　'}{level.name}</h2>
-   <div className="atlasFacts"><Icon name="flag"/>{level.waves.length} 波 · {level.waves.flat().length} 名敌军
-    {cleared&&<strong>最高 {p.records[level.key]} 分</strong>}</div>
-   <LevelInfo key={level.key} level={level}/>
-   {isChallenge(mode)&&<div className="atlasFacts"><ChallengePayout mode={mode} cleared={cleared}/></div>}
-   <LevelStart level={level} play={play} lockReason={locked?'先通关前一关':undefined}/>
-  </section>
+  <MissionPanel level={level} p={p} play={play} lockReason={locked?'先通关前一关':undefined}/>
  </div>
 }
