@@ -1,0 +1,136 @@
+/* Subpages keep the return bar in its own row, outside the scroll area. */
+.hub.inside {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
+}
+.inside .top {
+  padding:calc(6px + var(--safe-top)) calc(var(--gutter) + var(--safe-right))
+          6px calc(var(--gutter) + var(--safe-left));
+  background:linear-gradient(180deg,#143e38,#0c302de8);
+  border-bottom:1px solid #ecd18c66;
+}
+.inside .top h2 { font-size:var(--title-size); white-space:nowrap }
+.inside .currencies { gap:5px }
+.inside .currencies span { gap:3px; font-size:var(--body-size); padding-right:7px }
+.inside .currencies .icon { --art:18px }
+.page {
+  position:relative;
+  inset:auto;
+  min-height:0;
+  min-width:0;
+  overflow:auto;
+  padding:var(--space) calc(var(--gutter) + var(--safe-right))
+          calc(14px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
+  scroll-padding-block:var(--space) calc(12px + var(--safe-bottom));
+  animation:appear .18s;
+}
+.page>.panel,.split,.eventCenter { width:100%; height:auto; margin-inline:auto; max-width:1020px }
+.split,.split.equal,.eventCenter {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+  align-items:start;
+  gap:11px;
+}
+.page>.panel,.split>section,.eventCenter>section { container-type:inline-size }
+.split>section { gap:10px; justify-content:flex-start }
+.split>section>* { flex-shrink:0 }
+.scroll,.rosterGrid,.eventArchive,.eventCards,.eventDetail {
+  overflow:visible;
+  overscroll-behavior:auto;
+  touch-action:auto;
+}
+.scroll,.heroInfo .scroll { padding:0; flex:none }
+.ranking .scroll,.taskList .scroll { margin:0 }
+.taskList>p,.store>p { margin:0 }
+.tabs {
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:3px;
+  padding:3px;
+  border-radius:var(--radius);
+}
+.tabs button,.heroInfo .tabs button {
+  flex:1 1 auto;
+  min-height:var(--control-height);
+  padding:4px 7px;
+  border-width:var(--stroke);
+  border-radius:10px;
+  font-size:var(--body-size);
+  font-weight:600;
+}
+.stage.active,.tabs .active,.highlight,.listItem.highlight {
+  box-shadow:inset 0 0 0 1px #ffdd8050,0 0 6px #fadb7824;
+}
+.listItem,.ranking .listItem,.heroInfo .listItem,.eventTask,.eventShop {
+  padding:8px 9px;
+  gap:8px;
+  margin-bottom:7px;
+  font-size:var(--body-size);
+  border-radius:var(--radius);
+  border-width:1px;
+}
+.listItem:last-child,.eventTask:last-child,.eventShop:last-child { margin-bottom:0 }
+.listItem>.icon,.eventShop>.icon { --art:32px }
+.listItem>.btn,.listItem>.gold,.eventShop>.btn,.eventTask>.btn { flex:none; padding-inline:10px }
+.listItem p,.bossInfo p { margin:3px 0 0 }
+.progress { height:8px; border-width:1px; margin:6px 0 }
+.attributes { padding:7px 5px; font-size:var(--body-size); border-radius:10px }
+.attributes span { gap:4px }
+.attributes svg { width:16px; height:16px }
+
+/* Chapters, challenges and level-intel dialogs share the same reading scale. */
+.stages,.rosterGrid,.mobGrid { gap:7px; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.stage,.ware {
+  border-radius:var(--radius);
+  padding:8px 5px;
+  gap:5px;
+  border-width:1px;
+  box-shadow:inset 0 -2px #0c2f2c66;
+}
+.stage { min-width:0 }
+.stage b { font-size:var(--caption-size); line-height:1.35 }
+.stages .stage { height:auto; padding:5px 2px 6px; gap:3px }
+.stage>span:first-child {
+  position:static;
+  height:auto;
+  padding:1px 7px;
+  background:#0a2e2b9c;
+  color:#ffdf90;
+  border:0;
+  border-radius:8px;
+  font-size:var(--caption-size);
+  line-height:1.2;
+}
+.stages .stage>.icon,.stages .stage>.portrait { --art:clamp(34px,12cqi,52px) }
+.stage>div .icon { --art:15px }
+.stage>svg { width:15px; height:15px; color:#e7dba9 }
+.stage .checked {
+  position:absolute;
+  inset:2px 2px auto auto;
+  width:17px;
+  height:17px;
+  padding:0;
+  border-radius:50%;
+  background:#329e55;
+  border:1px solid #ffe798;
+  color:white;
+}
+.chapter>.row:last-child,.stages small,.challengePayout { font-size:var(--caption-size) }
+.difficulties button { padding-inline:3px }
+.challengePayout { gap:4px }
+.challengePayout strong { margin-left:0 }
+.challengePayout .icon { --art:17px }
+.festivalAdvice .portrait { --art:48px }
+.details .gold,.challenge>.gold,.challenge>.btn { width:100% }
+.challenge { padding:14px 12px }
+.challenge>.icon { --art:64px }
+.challenge>p { max-width:34em }
+.previewMob { margin:2px auto; gap:3px }
+.previewMob .portrait { --art:min(22cqi,80px) }
+.fact { gap:7px; font-size:var(--body-size); margin:7px 0; line-height:1.48 }
+.fact strong { min-width:2.2em; flex:none }
+.bossInfo { margin:9px 0 0; border-radius:var(--radius); padding:8px; gap:7px; text-align:left }
+.bossInfo>.portrait { --art:52px }
+.pop .bossInfo p { margin:3px 0 0 }
+.lvlInfo>p { margin-bottom:9px }
+.lvlInfo p:last-child { margin-bottom:0 }

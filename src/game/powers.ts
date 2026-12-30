@@ -57,7 +57,7 @@ export function defenseFactor(b:Battle,u:Unit){
  if(s.vigil&&!b.breakTime)factor*=.75
  if(!u.tree){
   if(s.fort&&u.hp<u.max*.5)factor*=.7
-  if(s.rock&&b.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='rock')factor*=.5
+  if(s.rock&&b.terrain.adjacentRock(Math.floor(u.x),u.y))factor*=.5
   if(traits.get(u.id)==='sturdy')factor*=.55
  }
  return factor

@@ -47,7 +47,7 @@ function weather(kind:Change['kind'],probe:Probe):Probe{
  }
 }
 function stone(kind:Stone['kind'],probe:Probe):Probe{
- return f=>{f.b.terrain.stones.unshift({kind,col:0,row:2,readyAt:0});return probe(f)}
+ return f=>{f.b.terrain.stones.unshift({kind,col:kind==='rock'?1:0,row:2,readyAt:0});return probe(f)}
 }
 const crossing:Probe=({b,e})=>{e.id=160;b.terrain.cross(b,e,1);return e.hp}
 const spirit:Probe=({b,u,e})=>{

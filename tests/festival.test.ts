@@ -114,11 +114,11 @@ describe('player-directed festival mechanics',()=>{
  })
  test('sugar protects a real guard once, counters the attacker and rejects empty targets',()=>{
   const b=field('disguise')
-  expect(b.eventAction(1,2)).toContain('守卫')
+  expect(b.eventAction(2,2)).toContain('守卫')
   expect(b.festival?.cooldown).toBe(0)
-  b.deploy(0,1,2)
-  const u=b.units[0],e=b.spawn(313,2,2)
-  expect(b.eventAction(1,2)).toBe('')
+  expect(b.deploy(0,2,2)).toBe('')
+  const u=b.units[0],e=b.spawn(313,2,3)
+  expect(b.eventAction(2,2)).toBe('')
   expect(u.cloaked).toBe(true)
   e.timer=0;b.advance(STEP)
   expect(u.cloaked).toBe(false)
@@ -142,6 +142,14 @@ describe('player-directed festival mechanics',()=>{
   const blocked=field('ice')
   blocked.deploy(0,0,1);blocked.deploy(0,1,1);blocked.eventAction(0,1)
   expect(blocked.at(0,1)?.shielded).toBe(true)
+ })
+ test('ice shields in place when a rock blocks the slide',()=>{
+  const b=field('ice')
+  const {col,row}=b.terrain.stones.find(s=>s.kind==='rock')!
+  expect(b.deploy(0,col-1,row)).toBe('')
+  expect(b.eventAction(col-1,row)).toBe('')
+  expect(b.at(col-1,row)?.shielded).toBe(true)
+  expect(b.at(col,row)).toBeUndefined()
  })
  test('water gun chooses the first target by distance and bounces at most twice',()=>{
   const b=field('waterpark')

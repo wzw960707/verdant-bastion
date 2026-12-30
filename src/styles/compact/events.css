@@ -1,0 +1,65 @@
+/* The archive keeps all eight selectors in view, with the full tagline in the poster. */
+.eventArchive>.row { display:grid; grid-template-columns:1fr auto; gap:5px 8px }
+.eventArchive>.row>div:first-child { display:contents }
+.eventArchive p { grid-column:1/-1; grid-row:2 }
+.eventCurrency { padding:3px 7px; gap:3px; font-size:var(--caption-size); border-width:1px; border-radius:12px }
+.eventCurrency .icon { --art:17px }
+.eventCards {
+  flex:none;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  padding:0;
+  gap:7px;
+  margin-top:10px;
+}
+.eventCard {
+  min-height:51px;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:2px 6px;
+  justify-items:start;
+  padding:5px 7px;
+  border-width:var(--stroke);
+  border-radius:var(--radius);
+  text-align:left;
+  line-height:1.3;
+}
+.eventCard:hover { transform:none }
+.eventCard.active { box-shadow:inset 0 0 0 1px #fff2a32e,0 0 7px color-mix(in srgb,var(--event-a),transparent 72%) }
+.eventCard .icon { grid-row:1/3; --art:clamp(28px,9cqi,38px) }
+.eventCard b { grid-row:1; font-size:var(--body-size); align-self:end }
+.eventRibbon {
+  grid-row:2;
+  position:static;
+  align-self:start;
+  background:#092d2aae;
+  border:0;
+  padding:1px 5px;
+  font-size:11px;
+  font-weight:500;
+  border-radius:8px;
+  color:#ffedbb;
+}
+.eventCard small { display:none }
+.eventPoster { padding:9px; gap:8px; border-radius:var(--radius); border-width:1px }
+.eventOrb { width:clamp(38px,15cqi,60px); height:auto; aspect-ratio:1 }
+.eventOrb .icon { --art:78% }
+.eventPoster h2 { font-size:var(--heading-size); margin:2px 0 3px }
+.eventPoster strong { font-size:var(--body-size) }
+.eyebrow { margin-bottom:2px; font-size:11px; letter-spacing:.3px }
+.eventDetail>p { margin:9px 0 }
+.eventMechanic { gap:6px; padding:8px; border-width:1px; margin:9px 0; border-radius:var(--radius) }
+.eventMechanic b { font-size:14px }
+.eventMechanic p { margin-top:3px }
+.eventFacts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:8px 0 }
+.eventFacts span { padding:7px 2px; text-align:center; font-size:var(--caption-size); border-radius:10px }
+.eventFacts b { font-size:var(--caption-size); margin-bottom:2px }
+.eventEnemies { gap:4px; min-height:0; flex-wrap:wrap; padding:6px; font-size:var(--body-size); border-radius:var(--radius) }
+.eventEnemies .portrait { --art:min(15cqi,52px) }
+.eventEnemies .portrait:last-child { --art:min(17cqi,58px) }
+.eventActions { margin-block:10px; justify-content:center }
+.eventActions .gold { width:100%; min-height:var(--action-height) }
+.eventProgress { margin:0; text-align:center; font-size:var(--caption-size) }
+.eventSubgrid { grid-template-columns:minmax(0,1fr); gap:14px; margin-top:14px }
+.eventSubgrid h3 { margin-bottom:7px }
+.eventShop b,.eventTask b { font-size:var(--body-size) }
+.eventShop small,.eventTask small { font-size:var(--caption-size); margin-top:2px }

@@ -19,11 +19,11 @@ try{
   await p.locator('.stages .stage').first().click()
   await p.locator('.storyPage .details .gold').click()
   if(keyboard){
-   for(const key of ['1','ArrowLeft','ArrowLeft','ArrowUp','ArrowUp','Enter'])await p.keyboard.press(key)
+   for(const key of ['1','ArrowLeft','ArrowUp','ArrowUp','Enter'])await p.keyboard.press(key)
   }else{
    await p.locator('.hand .gcard').first().click()
    const c=await p.locator('.world').boundingBox()
-   await p.mouse.click(c.x+c.width*(226+130*2.5)/1600,c.y+c.height*(151+114*.5)/940)
+   await p.mouse.click(c.x+c.width*(226+130*3.5)/1600,c.y+c.height*(151+114*.5)/940)
   }
   assert.equal(await p.locator('.energy strong').innerText(),'125')
   if(keyboard){

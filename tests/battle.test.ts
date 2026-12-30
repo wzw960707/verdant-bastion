@@ -3,7 +3,7 @@ import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
 import {buy,decode,fresh} from '../src/game/profile'
-import {mobId,bossId,goods,guards} from '../src/game/content'
+import {BOARD_COLS,BOARD_ROWS,mobId,bossId,goods,guards} from '../src/game/content'
 function empty(i=0){
  const b=new Battle(campaign[i],fresh())
  b.enemies=[];b.units=[];b.energy=1500
@@ -126,7 +126,7 @@ describe('battle supplies',()=>{
  test('shield protects each live guard once and skips dead guards and escort trees',()=>{
   const b=arena()
   expect(b.useItem(5)).toBe(false)
-  for(let i=0;i<4;i++)b.deploy(0,i,0)
+  for(const col of [0,1,3,4])expect(b.deploy(0,col,0)).toBe('')
   const [a,c,dead,tree]=b.units
   dead.hp=0;tree.tree=true
   expect(b.useItem(5)).toBe(true)
@@ -276,9 +276,38 @@ describe('fixed-step engine',()=>{
   expect(abyss.hp).toBeGreaterThan(elite.hp)
   expect(elite.hp).toBeGreaterThan(normal.hp)
  })
+ test.each(['ready','playing'])('rocks block deployment in %s even with enemies, while ordinary cells allow them',phase=>{
+  const b=empty()
+  if(phase==='playing')b.start()
+  const {col,row}=b.terrain.stones.find(s=>s.kind==='rock')!
+  const before=b.energy
+  expect(b.deploy(0,col,row)).toMatch(/岩石.*无法部署/)
+  b.spawn(0,row,col+.5)
+  b.spawn(0,row,5.5)
+  const effects=b.effects.slice()
+  expect(b.deploymentQuote(0,col,row)).toMatch(/岩石.*无法部署/)
+  expect(b.deploy(0,col,row)).toBe(b.deploymentQuote(0,col,row))
+  expect([b.energy,b.placed,b.units.length]).toEqual([before,0,0])
+  expect(b.effects).toEqual(effects)
+  expect(b.canDeployAgain(0)).toBe(true)
+  expect(b.deploymentQuote(0,5,row)).toBe(b.cost(0,5,row))
+  expect(b.deploy(0,5,row)).toBe('')
+  expect([b.energy,b.placed]).toEqual([before-b.cost(0,5,row),1])
+ })
+ test('continuous placement stops when only rock is free and resumes after recycling',()=>{
+  const b=empty()
+  b.energy=5000
+  for(let row=0;row<BOARD_ROWS;row++)for(let col=0;col<BOARD_COLS;col++){
+   if(b.terrain.stoneAt(col,row)?.kind!=='rock')expect(b.deploy(0,col,row)).toBe('')
+  }
+  expect(b.energy).toBeGreaterThan(b.cost(0))
+  expect(b.canDeployAgain(0)).toBe(false)
+  expect(b.recycle(0,0)).toBe('')
+  expect(b.canDeployAgain(0)).toBe(true)
+ })
  test('real opening can be won without upgrades, items or debug actions',()=>{
  const b=new Battle(campaign[0],fresh())
- expect(b.deploy(0,2,0)).toBe('')
+ expect(b.deploy(0,3,0)).toBe('')
  b.start()
  while(b.active&&b.time<200){
   if(b.wave&&b.energy>=b.cost(3))for(const row of [3,2,1,0,4])if(!b.deploy(3,3,row))break
@@ -294,15 +323,16 @@ describe('fixed-step engine',()=>{
    const b=empty()
    if(active)b.start()
    b.energy=b.cost(0)*2
-   expect(b.deploy(0,2,0)).toBe('')
+   expect(b.deploy(0,1,0)).toBe('')
    expect(b.canDeployAgain(0)).toBe(true)
-   expect(b.deploy(0,2,0)).toBe('此处已有守卫')
+   expect(b.deploy(0,1,0)).toBe('此处已有守卫')
+   expect(b.deploy(0,2,0)).toMatch(/岩石/)
    expect(b.energy).toBe(b.cost(0))
    expect(b.canDeployAgain(0)).toBe(true)
    expect(b.deploy(0,3,0)).toBe('')
    expect(b.canDeployAgain(0)).toBe(false)
    expect(b.deploy(0,4,0)).toMatch(/灵露不足/)
-   expect(b.units.map(u=>[u.id,u.x,u.y])).toEqual([[0,2.5,0],[0,3.5,0]])
+   expect(b.units.map(u=>[u.id,u.x,u.y])).toEqual([[0,1.5,0],[0,3.5,0]])
    expect([b.placed,b.energy]).toEqual([2,0])
   }
  })
@@ -311,7 +341,7 @@ describe('fixed-step engine',()=>{
   const discount=b.cost(0,3,0)
   expect(discount).toBeLessThan(b.cost(0))
   b.energy=b.cost(0)+discount
-  expect(b.deploy(0,2,0)).toBe('')
+  expect(b.deploy(0,4,0)).toBe('')
   expect(b.canDeployAgain(0)).toBe(true)
   expect([b.placed,b.energy]).toEqual([1,discount])
   expect(b.deploy(0,3,0)).toBe('')

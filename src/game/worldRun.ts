@@ -2,6 +2,7 @@ import type {Battle,Enemy} from './battle'
 import {BOARD_COLS,monsterFor} from './content'
 import type {Expedition} from './levels'
 import {recipes} from './reactions'
+import {stones} from './terrain'
 import {crossPortal,objectiveStatus,pathsForWave,tileEffects,tileElements,type WorldTile} from './worlds'
 
 const col=(cell:number)=>cell%BOARD_COLS
@@ -46,7 +47,7 @@ export class WorldRun{
   if(!cell)return '浮岛间隙 · 无法部署'
   const goal=this.stage.objective
   const protectedCell=goal.kind==='protect'&&goal.tiles.includes(cell.id)
-  const hint={normal:'',energy:'守卫伤害 +45%',rock:'烬触发熔岩',lava:'地面敌军每秒受伤 22',
+  const hint={normal:'',energy:'守卫伤害 +45%',rock:stones.rock.hint,lava:'地面敌军每秒受伤 22',
    frost:'地面敌军减速 48%',storm:'行动加快 25%，附加风元素',portal:this.portals.has(cell.id)?'本波已用':'每波首次踏入回退两格',
    resource:'驻守每秒 +3 灵露',ruins:'烬触发虚空爆燃'}[cell.element]
   return [protectedCell?'需要守护':'',tileElements[cell.element].name,hint,cell.height?'高台射程 +1':''].filter(Boolean).join(' · ')

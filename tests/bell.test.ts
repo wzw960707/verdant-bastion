@@ -166,7 +166,7 @@ for(const {id,price,dew,heal,period} of routes){
  })
  test(id+' triggers the trio once on its own lane, including with an evolved archer',()=>{
   const {b,deploy,enemy,ring}=setup(id)
-  const archer=deploy(0,0,1),frost=deploy(4,2,3)
+  const archer=deploy(0,0,1),frost=deploy(4,1,3)
   expect(b.evolve(archer,'wind')).toBe('')
   const side=enemy(1,6)
   ring()
@@ -180,14 +180,14 @@ for(const {id,price,dew,heal,period} of routes){
   frost.hp=0;ring()
   expect(b.build.chimes).toBe(1)
   expect(b.recycle(0,1)).toBe('')
-  deploy(4,2,3);ring()
+  deploy(4,1,3);ring()
   expect(b.build.chimes).toBe(1)
  })
  test(id+' keeps its own charge through real wave drafts and clears it on restart',()=>{
   const p=fresh(),b=new Battle(campaign[0],p)
   const u=b.at(0,1)!
   expect(b.evolve(u,id)).toBe('')
-  expect(b.deploy(0,2,0)).toBe('')
+  expect(b.deploy(0,3,0)).toBe('')
   b.start()
   let drafts=0
   while(b.active&&b.time<b.total*32){

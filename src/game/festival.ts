@@ -257,7 +257,7 @@ export class Festival {
  }
  private slide(b:Battle,u:Unit,direction:number){
   const col=Math.floor(u.x)+direction
-  if(u.tree||u.id===16||!isBoardCell(col,u.y)||b.tile(col,u.y)===2||b.at(col,u.y))return
+  if(u.tree||u.id===16||!isBoardCell(col,u.y)||b.deploymentObstacle(col,u.y)||b.at(col,u.y))return
   if(b.enemies.some(e=>inRow(e,u.y)&&Math.abs(e.x-col-.5)<.6))return
   b.fx('spawn',u.x,u.y,3);u.x+=direction
  }

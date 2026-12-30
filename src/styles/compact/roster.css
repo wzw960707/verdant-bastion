@@ -1,0 +1,124 @@
+/* Guard names and portraits share a card without disabling vertical touch scrolling. */
+.rosterGrid { margin:0; padding:3px 0 }
+.rosterGrid .gcard,.swaps .gcard {
+  width:100%;
+  height:auto;
+  min-width:0;
+  aspect-ratio:.9;
+  max-height:112px;
+  border-width:var(--stroke);
+  border-radius:var(--radius);
+  box-shadow:var(--raised);
+  touch-action:pan-y;
+  flex-direction:column;
+  justify-content:flex-end;
+  gap:0;
+  padding-top:5px;
+}
+.rosterGrid .gcard:before,.swaps .gcard:before { border-radius:10px }
+.rosterGrid .gcard.active { transform:none; border-color:#fff8b2; box-shadow:0 0 0 1px #ffcb55,0 0 7px #ffdc7270 }
+.rosterGrid .gcard .portrait,.swaps .gcard .portrait {
+  --art:auto;
+  position:static;
+  max-width:100%;
+  max-height:calc(100% - 21px);
+  aspect-ratio:1;
+  min-height:0;
+  object-fit:contain;
+}
+.rosterGrid .gcard b,.swaps .gcard b {
+  position:static;
+  height:21px;
+  flex:none;
+  width:100%;
+  font-size:var(--caption-size);
+  line-height:1.4;
+  letter-spacing:0;
+  border-radius:0 0 10px 10px;
+  border-top-width:1px;
+}
+.rosterGrid .cost { height:18px; font-size:11px; border-width:1px; border-radius:10px 0 8px; padding:1px 4px }
+.cost svg,.checked svg { width:12px; height:12px }
+.checked { width:18px; height:18px; top:1px; right:1px; border-width:1px }
+.heroHead { gap:9px }
+.heroHead strong { align-items:center; gap:4px; font-size:var(--caption-size); margin:4px 0 }
+.heroHead strong .icon { --art:17px }
+.heroHead .portrait { --art:min(23cqi,88px) }
+.heroInfo .listItem span { white-space:nowrap }
+.heroInfo .listItem>svg { width:17px; height:17px }
+.heroInfo>.row:last-child button { flex:1 1 auto; padding-inline:6px; min-height:var(--action-height) }
+.heroInfo>.row:last-child .gold { font-size:14px }
+.heroInfo>.row:last-child .icon { --art:18px }
+.skillInfo h3 { margin-bottom:6px }
+
+/* The eight filters share one row. Allow a local swipe on narrower screens. */
+.filters,.ranking .tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.filters {
+  grid-template-columns:minmax(36px,1.1fr) minmax(46px,1.38fr) minmax(36px,1.1fr) repeat(5,minmax(36px,1fr));
+  justify-content:start;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:none;
+  gap:2px;
+  padding:2px;
+}
+.filters button,.ranking .tabs button { padding-inline:2px; font-size:var(--caption-size) }
+.filters button { border-radius:12px }
+.bestiary>section:first-child { gap:8px }
+.mobGrid { align-content:start; flex:none; gap:6px }
+.mobGrid .stage { gap:2px; height:auto; padding:5px 4px 6px; border-radius:11px }
+.mobGrid .stage .portrait { --art:clamp(43px,min(14.5cqi,7dvh),56px) }
+.mobGrid .stage b { font-size:var(--caption-size); font-weight:600; line-height:1.35 }
+.mobGrid .stage .longName { font-size:11px }
+/* Keep the family name centered and unabridged, including seven-character species. */
+.fullSpecies { display:none }
+.compactSpecies { display:inline }
+.mobRank {
+  position:absolute;
+  top:1px;
+  left:1px;
+  padding:1px 4px;
+  font-size:11px;
+  font-weight:500;
+  line-height:1.35;
+  color:#e0edcc;
+  background:#0c302bd9;
+  border-radius:9px 0 8px;
+}
+.mobGrid .active .mobRank { color:var(--gold); background:#223f29eb }
+.bestiary .row.between { font-size:var(--caption-size) }
+.bestiary .row.between>.row { gap:10px }
+.bestiary .challenge {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:7px 12px;
+  align-content:center;
+  text-align:left;
+  background:radial-gradient(ellipse at 10% 10%,#86bc5633,transparent 65%),var(--panel);
+}
+.bestiary .challenge>.portrait {
+  grid-row:1/3;
+  --art:clamp(68px,min(25cqi,11dvh),98px);
+  background:radial-gradient(ellipse,#9cca6a66,transparent 70%);
+}
+.bestiary .challenge h2 { align-self:end }
+.bestiary .challenge strong { align-self:start; font-size:var(--caption-size); font-weight:600 }
+.bestiary .challenge :is(p,.attributes,.row),.bestiary .challenge>.icon { grid-column:1/-1 }
+.bestiary .challenge>.icon { justify-self:center }
+.bestiary .challenge>.row { justify-content:center; font-size:var(--caption-size) }
+.ranking .listItem strong { font-size:16px; min-width:22px }
+.ranking .listItem>.icon { --art:24px }
+
+@container (max-width:300px) {
+  .rosterGrid .gcard b,.mobGrid .stage b { font-size:11px }
+  .chapter h2 { font-size:15px }
+  .heroHead { gap:6px }
+  .ranking .tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .bestiary .row.between>.row { gap:5px }
+}
+@container (max-width:270px) {
+  .stages,.rosterGrid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .mobGrid .stage { white-space:normal; text-wrap:balance }
+  .heroHead { flex-direction:column; text-align:center }
+  .heroHead strong { justify-content:center }
+}

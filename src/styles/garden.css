@@ -1,0 +1,149 @@
+/* Greenhouse. The seed tray previews each fully grown plant. */
+.page>.garden{
+ --bed-gap:17px;
+ display:flex;flex-direction:column;gap:10px;padding:15px 34px;
+ background:radial-gradient(ellipse at 12% 0%,#597d444d,transparent 60%),linear-gradient(155deg,#295e46,#123f35 64%,#0d342e);
+ overflow-y:auto;scrollbar-width:thin;font-variant-numeric:tabular-nums
+}
+.garden>*{flex:none}
+.gardenHead,.gardenHead h2,.gardenHead>span,.gardenTools,.seedTray span,.seedTray small,.plotTitle,.growMeter,.growMeter span{
+ display:flex;align-items:center;gap:.4em
+}
+.gardenHead,.gardenTools{gap:var(--bed-gap);flex-wrap:wrap}
+.gardenHead h2,.gardenTools>span{margin-right:auto}
+.gardenHead h2 svg{color:#b5f975;width:1em;height:1em}
+.gardenHead>span{font-size:.95em;color:#ffeab7}
+.gardenHead .icon,.gardenTools .icon{--art:1.4em}
+.seedTray,.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--bed-gap)}
+.seedTray button{
+ display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;
+ justify-content:center;align-content:center;justify-items:start;gap:2px 17px;
+ border:2px solid #91bd7870;border-radius:20px;padding:7px 12px;
+ background:linear-gradient(145deg,#214c3c,#0b302b);box-shadow:inset 0 -3px #0d272939;
+ color:#ebf3d3
+}
+.seedTray button[aria-pressed=true]{
+ border-color:#ffda70;color:#fff5b6;
+ background:radial-gradient(ellipse at 0 20%,#8ba349,#397346 70%,#245339);
+ box-shadow:inset 0 0 0 2px #ffe18b41,0 0 10px #ffce5533
+}
+.seedTray .plant{grid-row:1/3;width:84px;height:84px;filter:drop-shadow(0 3px 2px #09251b55)}
+.seedTray b{font-size:1.23em;align-self:end}
+.seedTray small{grid-row:2;align-self:start;color:#c4e6cf}
+.seedTray small svg,.gardenTools svg,.growMeter svg{width:1em;height:1em}
+.seedTray span{grid-row:1/3;grid-column:3;font-size:.93em;color:#ffecaa}
+.seedTray .icon,.growMeter .icon{--art:1.3em}
+.seedCheck{position:absolute;top:6px;right:7px;width:1em;height:1em;background:#ffe490;color:#24503b;border-radius:50%;padding:2px;stroke-width:4}
+.gardenTools>span,.garden>p,.plotInfo>span{color:#cce5cc}
+.garden>p{font-size:19px;text-align:center}
+.gardenTools button{min-height:54px;padding:6px 22px;font-size:22px;gap:.45em}
+.gardenTools small{border-radius:2em;min-width:1.5em;line-height:1.5;text-align:center;background:#10342642;font-weight:750}
+.gardenTools .gold small{background:#7e450e27}
+.plots{margin-block:auto}
+.plot{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:10px;
+ padding:0 14px 13px;border-radius:22px;border:2px solid #8cb16f;
+ background:linear-gradient(165deg,#457142,#173f2e 85%);box-shadow:0 5px 0 #061e1a6b
+}
+.plot[data-stage=ripe]{border-color:#ffdf71;background:linear-gradient(150deg,#917936,#465c2d 80%);box-shadow:0 0 13px #ffdc6f40}
+.plotScene{
+ position:relative;grid-column:1/-1;margin-inline:-14px;aspect-ratio:8/5;overflow:hidden;
+ border-radius:20px 20px 0 0;pointer-events:none
+}
+.gardenBed{width:100%;height:100%;border-radius:inherit}
+.gardenNeeds,.gardenFx,.pickedCrop{position:absolute;inset:0;width:100%;height:100%}
+.plotScene:has(.gardenFx) .gardenNeeds,.plotScene:has(.pickedCrop) .sowMark{visibility:hidden}
+.plotScene .plant{position:absolute;left:25%;top:0;width:50%;height:80%;transform-origin:50% 90%}
+.sowMark{
+ position:absolute;left:43%;top:49%;width:14%;height:auto;aspect-ratio:1;
+ padding:1%;border-radius:50%;color:#fff6c7;background:#6d3c23b5;border:2px dashed #ffe5a8
+}
+.plotTitle{gap:.36em;flex-wrap:wrap;line-height:1.25}
+.plotTitle .needsCare{color:#ffe0a0}
+.plotTitle span{color:#baf098;font-size:.8em;white-space:nowrap}
+.plot[data-stage=ripe] .plotTitle span{color:#ffdf71}
+.plotInfo{display:flex;align-items:center;gap:12px;min-width:0;justify-content:space-between}
+.plotTitle h3{font-size:26px;white-space:nowrap}
+.plotInfo .plotYield{display:flex;align-items:center;gap:.1em;color:#ffedb2;white-space:nowrap}
+.plotYield .icon{--art:1.4em}
+.plotInfo .surplus{border-radius:1em;background:#726120;box-shadow:0 0 0 1px #ffdf75;padding:0 .35em}
+.growMeter{flex:1;min-width:5.8em;flex-direction:column;gap:1px;max-width:160px}
+.plotInfo>span,.growMeter{font-size:.88em}
+.growMeter span{white-space:nowrap;gap:.2em;line-height:1.4}
+.growMeter progress{
+ appearance:none;display:block;min-width:0;width:100%;height:.47em;
+ background:#082d28;border:none;border-radius:2em;accent-color:#b6eb65
+}
+.growMeter progress::-webkit-progress-bar{border-radius:2em;background:#082d28}
+.growMeter progress::-webkit-progress-value{border-radius:2em;background:linear-gradient(90deg,#66c96e,#eafe7e)}
+.growMeter progress::-moz-progress-bar{border-radius:2em;background:#b6eb65}
+.plot button{min-height:62px;font-size:21px}
+.careTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.careTools button{
+ gap:4px;line-height:1.12;border:2px solid #81aba4;border-radius:15px;font-weight:800;
+ color:#d6ebe1;background:#163f38;box-shadow:inset 0 -3px #09221e40,0 2px 0 #09221e80
+}
+.careTools canvas{width:39px;height:39px;filter:drop-shadow(0 2px 1px #093e4633)}
+.careTools [data-tool]:enabled{
+ color:#0a3440;text-shadow:0 1px #ffffff9c;
+ background:linear-gradient(#bfedff,#52c8fc);border-color:#e0ffff
+}
+.careTools [data-tool=feed]:enabled{background:linear-gradient(#fff4ad,#ffba51);border-color:#fff2aa;color:#4b2913}
+.careTools [data-tool=spray]:enabled{background:linear-gradient(#d7ffbd,#6fe4aa);border-color:#e0ffd6;color:#144332}
+.careTools [data-done=true]{filter:none;color:#b4e9b1;background:#163d31;border-color:#628e6d}
+.careTools [data-done=true] canvas{opacity:.65}
+.careTools svg{position:absolute;top:-4px;right:-3px;width:20px;height:20px;padding:2px;background:#adfa8f;color:#134531;border-radius:50%;stroke-width:4}
+.careTools .fertilize{
+ flex-direction:column;gap:0;border-color:#bdb4ee;color:#fff1bb;
+ background:linear-gradient(#625589,#423758)
+}
+.fertilize small{display:flex;align-items:center;font-size:.8em;gap:.12em}
+.fertilize .icon{--art:1.45em}
+/* Only sowing and harvesting extend the button over the soil. */
+.plot .plotAction{position:static}
+.plot .plotAction:not(:disabled):is(:hover,:active){transform:none;filter:none;border-color:#fffacd}
+.plotAction:after{content:"";position:absolute;inset:0;border-radius:inherit}
+.seedDrop,.harvestGain{
+ position:absolute;left:50%;top:56%;pointer-events:none;transform:translateX(-50%);opacity:0
+}
+.seedDrop{
+ width:6%;aspect-ratio:.7;background:linear-gradient(45deg,#d08129,#fff59b);
+ border:2px solid #683b20;border-radius:90% 30% 50% 50%
+}
+.harvestGain{
+ display:flex;align-items:center;gap:.2em;padding:.1em .42em;border-radius:1em;
+ font-size:1.3em;color:#fff7c5;background:#143d2bed;box-shadow:0 0 0 2px #ffdb73
+}
+.harvestGain .icon{--art:1.25em}
+@media(prefers-reduced-motion:no-preference){
+ .garden[data-effects=true] .gardenNeeds{animation:gardenBob 2.5s ease-in-out infinite}
+ .garden[data-effects=true] .plot[data-stage=ripe] .plotScene>.plant{animation:gardenSway 3s ease-in-out infinite}
+ .pickedCrop{animation:gardenPick .68s ease-in forwards}
+ .plotScene:has(.gardenFx)>.plant{animation:gardenPerk .55s .5s}
+ .seedDrop{animation:gardenDrop .32s ease-in}
+ .plotScene:has(.seedDrop) .plant{animation:gardenSprout .48s .26s backwards}
+ .harvestGain{animation:gardenHarvest 1.1s ease-out}
+ .garden[data-effects=true] .seedTray button[aria-pressed=true] .plant{animation:gardenSprout .35s}
+}
+@keyframes gardenBob{50%{transform:translateY(-2%)}}
+@keyframes gardenPerk{35%{transform:scale(1.1) rotate(-4deg)}70%{transform:rotate(3deg)}}
+@keyframes gardenSway{50%{transform:rotate(2deg) scale(1.025)}}
+@keyframes gardenPick{
+ 30%{transform:translateY(-5%) scale(1.08)}
+ to{transform:translateY(-15%) scale(.12) rotate(-12deg);opacity:0}
+}
+@keyframes gardenDrop{
+ from{opacity:1;transform:translate(-50%,-320%) rotate(-110deg)}
+ 80%{opacity:1}to{transform:translate(-50%,45%)}
+}
+@keyframes gardenSprout{
+ from{transform:scale(.08)}65%{transform:scale(1.16) rotate(5deg)}85%{transform:scale(.94) rotate(-3deg)}
+}
+@keyframes gardenHarvest{
+ 0%{transform:translate(-50%,12%) scale(.4)}
+ 24%,75%{opacity:1}
+ 35%{transform:translate(-50%,-62%) scale(1.15)}
+ 100%{transform:translate(-50%,-140%)}
+}
+
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

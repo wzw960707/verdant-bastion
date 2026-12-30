@@ -1,6 +1,6 @@
 import {advancementEffects,emptyParts,grantAdvancementDrops,MAX_ADVANCEMENT,readParts} from './advancement'
-import {createGuardSkins,unlockGuardSkins,validGuardSkins} from './skins'
-import {allMonsters,clamp,goods,guards,relics,eventDefinitions,type EventId,type EventDefinition} from './content'
+import {createGuardSkins,guardColors,unlockGuardSkins,validGuardSkins} from './skins'
+import {allMonsters,clamp,goods,guards,relics,eventDefinitions,rng,type EventId,type EventDefinition} from './content'
 import {calendar,isChallenge,worldRecordKeys,type Level} from './levels'
 import {mainLevels} from './worlds'
 import {createBaseLevels,readBaseLevels} from './base'
@@ -10,7 +10,7 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=5
+export const SAVE_VERSION=6
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const itemLimit=100_000_000
 const startingItems=[2,1,2]
@@ -34,7 +34,13 @@ const badgeXpCap=seasonBadges.at(-1)!.need
 const eventTokens=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
 const eventItems=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,[0,0,0]])) as Record<EventId,number[]>
 const eventProgress=()=>Object.fromEntries(eventDefinitions.map(e=>[e.id,0])) as Record<EventId,number>
-export interface Plant{crop:number;time:number}
+// Regular feeding uses compost. The separate moon fertilizer item still
+// offers an immediate harvest, including on old saves with no care record.
+export const careTools=['water','feed','spray'] as const
+export type CareTool=typeof careTools[number]
+export const careBoost={water:10,feed:15,spray:5} as const
+type PlantCare=Record<CareTool,boolean>
+export interface Plant{crop:number;time:number;care?:PlantCare}
 export function fresh(){
  const levels=guards.map((_,i):number=>i<6?1:0)
  return {guardSkins:createGuardSkins(levels),v:SAVE_VERSION,baseLevels:createBaseLevels(),relicState:createRelicState(),
@@ -43,7 +49,7 @@ export function fresh(){
  coins:420,gems:35,team:[0,1,2,3,4,5],
  levels,talents:guards.map(()=>0),equipment:guards.map(()=>-1),
  bag:goods.map((_,i)=>startingItems[i]??0),relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
- seen:[] as number[],skins:[] as number[],skin:0,claims:[] as string[],cleared:[] as string[],
+ seen:[] as number[],claims:[] as string[],cleared:[] as string[],
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
  season:calendar().season,xp:0,pass:false,seasonAlbum:{} as Record<string,number>,
@@ -85,7 +91,7 @@ export function rollover(p:Profile,date=new Date()){
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,3,4,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||![1,2,3,4,5,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
  // Only the exact pre-v5 bag is eligible for padding. A short v5 bag is corrupt.
@@ -99,8 +105,13 @@ export function decode(raw:string){
    if(!Array.isArray(x[key])||x[key].length!==legacySize)invalid()
    x[key]=x[key].concat(p[key].slice(legacySize))
   }
+  const slots=x.guardSkins?.equipped
+  if(Array.isArray(slots)&&slots.length===legacySize){
+   x.guardSkins.equipped=slots.concat(p.guardSkins.equipped.slice(legacySize))
+  }
  }
- const optionalFields=new Set(['guardSkins','baseLevels','relicState','worldStars','unlockedAchievements','eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])
+ const optionalFields=new Set(['baseLevels','relicState','worldStars','unlockedAchievements','eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])
+ if(x.v<6)optionalFields.add('guardSkins')
  // v1–v3 have no advancement inventory. A missing v4 field signals
  // truncation and must not silently erase already earned materials.
  if(x.v<4)for(const key of ['parts','prismStones','advancementRanks'])optionalFields.add(key)
@@ -117,7 +128,7 @@ export function decode(raw:string){
  const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
  if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
  if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
- const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
+ const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
  p.parts=readParts(p.parts)
  if(p.advancementRanks.some((rank,id)=>rank>0&&!p.levels[id]))invalid()
@@ -129,8 +140,14 @@ export function decode(raw:string){
  p.unlockedAchievements=[...new Set(p.unlockedAchievements)]
  if(p.seen.some(id=>allMonsters[id]?.id!==id))invalid()
  p.seen=[...new Set(p.seen)]
- if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i])||p.skin&&!p.skins.includes(p.skin))invalid()
- if(p.plots.some(v=>v!==null&&(!validInt(v.crop,2)||!validInt(v.time,1e14))))invalid()
+ if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i]))invalid()
+ for(const plant of p.plots){
+  if(plant===null)continue
+  if(!validInt(plant.crop,crops.length-1)||!validInt(plant.time,1e14))invalid()
+  const care=plant.care
+  if(care!==undefined&&(!care||Object.keys(care).length!==careTools.length||
+   careTools.some(tool=>typeof care[tool]!=='boolean')))invalid()
+ }
  if([...p.claims,...p.cleared,...p.runs].some(t=>typeof t!=='string'||t.length>160))invalid()
  if(!p.eventTokens||eventDefinitions.some(e=>!validInt(p.eventTokens[e.id],1e8)))invalid()
  if(!p.eventItems||eventDefinitions.some(e=>!Array.isArray(p.eventItems[e.id])||p.eventItems[e.id].length!==3||p.eventItems[e.id].some(v=>!validInt(v,1e8))))invalid()
@@ -153,12 +170,27 @@ export function decode(raw:string){
   if(!validInt(p.eventEarned[e.id]))invalid()
   p.eventEarned[e.id]=Math.max(p.eventEarned[e.id],p.eventTokens[e.id])
  }
- // Older profiles only have the team-wide skin. Grant level rewards after
- // reconciling festival recruits, and never infer ownership of a paid skin.
+ // Reconcile festival recruits before granting missing level rewards.
  if(x.guardSkins===undefined)p.guardSkins=createGuardSkins(p.levels)
  else{
   if(!validGuardSkins(p))invalid()
   guards.forEach((_,id)=>unlockGuardSkins(p,id))
+ }
+ if(x.v<6){
+  // Import purchases once. Only guards previously showing the old colour
+  // inherit it. A later recruit or a reset always starts in original colours.
+  const {skins=[],skin=0}=x
+  const max=guardColors.length-1
+  if(!Array.isArray(skins)||skins.length>100000||skins.some(i=>!validInt(i,max,1))||
+     !validInt(skin,max)||skin!==0&&!skins.includes(skin))invalid()
+  const {unlocked,equipped}=p.guardSkins
+  for(const i of skins){
+   const id=guardColors[i].id
+   if(id&&!unlocked.includes(id))unlocked.push(id)
+  }
+  if(skin)equipped.forEach((id,i)=>{
+   if(id===null&&p.levels[i])equipped[i]=guardColors[skin].id
+  })
  }
  const s=p.settings
  if([s.music,s.sound].some(n=>!Number.isFinite(n)||n<0||n>1)||[s.guide,s.effects].some(b=>typeof b!=='boolean'))invalid()
@@ -289,12 +321,7 @@ export function claimPass(p:Profile,tier:number){
  if(!validInt(tier,passLevels,1)||p.xp<tier*tierXp||p.claims.includes(id))return false
  p.coins+=100;p.gems+=5;p.claims.push(id);return true
 }
-export const skinNames=['原初绿境','秋枫琉璃','月下幽蓝','暮光绯樱']
-export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
- if(type==='skin'){
- if(!validInt(i,3,1)||p.skins.includes(i)||p.gems<35)return false
- p.skins.push(i);p.gems-=35;p.skin=i;return true
- }
+export function buy(p:Profile,type:'relic'|'item',i:number){
  if(type==='relic'){
   if(!relics[i])return false
   const order=buyRelic(p.relicState,designs[i].id,p.coins,squadBonuses(p).team)
@@ -302,7 +329,7 @@ export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
   setRelicState(p,order.state);p.coins=order.coins
   return true
  }
- if(!validInt(i,goods.length-1)||!validInt(p.bag[i],itemLimit-1))return false
+ if(type!=='item'||!validInt(i,goods.length-1)||!validInt(p.bag[i],itemLimit-1))return false
  const cost=goods[i].price
  if(p.coins<cost)return false
  p.coins-=cost;p.bag[i]++;return true
@@ -331,41 +358,74 @@ export function cropSeconds(p:Profile,index:number){
  return growthTime(crops[index].time,squadBonuses(p).team)
 }
 export function cropProgress(plant:Plant,seconds:number,now:number){
- const elapsed=now-plant.time,duration=seconds*1000
+ const duration=seconds*1000
+ const boost=careTools.reduce((sum,tool)=>sum+(plant.care?.[tool]?careBoost[tool]:0),0)
+ const elapsed=now-plant.time+(now>=plant.time?Math.round(duration*boost/100):0)
  const progress=clamp(elapsed/duration,0,1)
  const remaining=Math.max(0,Math.ceil((duration-elapsed)/1000))
  const stage=progress===1?'ripe':progress<1/3?'seedling':'growing'
  return {progress,remaining,stage} as const
 }
+
+// Replay the same needs offline and on every reload without ticking the save.
+// Rotate the first request across beds sown together. Later requests arrive
+// independently, so leaving one unanswered never blocks the other tools.
+export function cropCare(plant:Plant,slot:number,seconds:number,now:number){
+ const growth=cropProgress(plant,seconds,now)
+ const random=rng(plant.time^Math.imul(plant.crop+1,0x9e3779b1))
+ const first=(Math.floor(random()*3)+slot)%3
+ const second=(first+(random()<.5?1:2))%3
+ const order=[careTools[first],careTools[second],careTools[3-first-second]]
+ const age=now-plant.time
+ const due=[0,Math.round(12000+random()*12000),Math.round(seconds*1000*(.35+random()*.2))]
+ const pending=order.filter((tool,i)=>age>=due[i]&&!plant.care?.[tool])
+ // Pests eat the extra fruit. Unattended beds retain their original offline
+ // yield and duration, even for crops with only one unit of base produce.
+ const infested=pending.includes('spray')
+ const base=crops[plant.crop].amount
+ const bonus=plant.care?.feed&&!infested?Math.ceil(base/4):0
+ return {...growth,needs:growth.remaining?pending:[],infested,amount:base+bonus}
+}
+
 export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=false){
- if(!validInt(slot,2)||!validInt(crop,2))return false
+ if(!validInt(slot,p.plots.length-1)||!validInt(crop,crops.length-1)||!validInt(now,1e14))return false
  const plant=p.plots[slot]
  if(!plant){p.plots[slot]={crop,time:now};return true}
- const c=crops[plant.crop]
- if(cropProgress(plant,cropSeconds(p,plant.crop),now).remaining){
- if(!fertilize||!p.bag[2])return false
- p.bag[2]--
- }
- if(plant.crop===0)p.coins+=c.amount
- else if(plant.crop===1)p.gems+=c.amount
- else p.bag[0]+=c.amount
+ const {remaining,amount}=cropCare(plant,slot,cropSeconds(p,plant.crop),now)
+ if(now<plant.time||remaining&&(!fertilize||!p.bag[2]))return false
+ const stock=plant.crop===0?p.coins:plant.crop===1?p.gems:p.bag[0]
+ if(stock+amount>itemLimit)return false
+ if(remaining)p.bag[2]--
+ if(plant.crop===0)p.coins+=amount
+ else if(plant.crop===1)p.gems+=amount
+ else p.bag[0]+=amount
  p.plots[slot]=null;p.harvest++;addSeasonXp(p,harvestXp);return true
 }
 export type GardenAction=
  |{type:'sow';crop:number;slot?:number}
  |{type:'harvest';slot?:number}
- |{type:'fertilize';slot:number}
+ |{type:CareTool|'fertilize';slot:number}
 
 // A batch shares a timestamp and a save. Never toggle a bed into the opposite
 // action, even if its contents changed since the last UI update.
 export function tendPlots(p:Profile,action:GardenAction,now=Date.now()){
  const changed:number[]=[]
+ if(!validInt(now,1e14))return changed
  p.plots.forEach((plant,slot)=>{
   if(action.slot!==undefined&&slot!==action.slot)return
   if(action.type==='sow'){
    if(!plant&&grow(p,slot,action.crop,now))changed.push(slot)
-  }else if(plant&&grow(p,slot,plant.crop,now,action.type==='fertilize'&&action.slot===slot)){
-   changed.push(slot)
+  }else if(plant){
+   const tool=action.type
+   if(tool==='harvest'||tool==='fertilize'&&action.slot===slot){
+    if(grow(p,slot,plant.crop,now,tool==='fertilize'))changed.push(slot)
+   }else if(tool!=='fertilize'&&action.slot===slot){
+    const bed=cropCare(plant,slot,cropSeconds(p,plant.crop),now)
+    if(!bed.needs.includes(tool))return
+    plant.care??={water:false,feed:false,spray:false}
+    plant.care[tool]=true
+    changed.push(slot)
+   }
   }
  })
  return changed

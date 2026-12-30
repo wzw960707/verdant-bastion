@@ -1,6 +1,21 @@
 import type {GuardSkin} from '../game/skins'
 import {outline,painter,tau,type Ink} from './paint'
 
+// Apply the CSS hue-rotate matrix on the atlas miss. This also works on
+// canvases without filter support and leaves the source alpha untouched.
+export function recolorGuard(c:Ink,degrees:number){
+ const angle=degrees*tau/360,cos=Math.cos(angle),sin=Math.sin(angle)
+ const image=c.getImageData(0,0,c.canvas.width,c.canvas.height),pixels=image.data
+ for(let i=0;i<pixels.length;i+=4){
+  if(!pixels[i+3])continue
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2],luma=.213*r+.715*g+.072*b
+  pixels[i]=luma+(r-luma)*cos+(b-luma)*sin
+  pixels[i+1]=luma+(g-luma)*cos+(.143*r+.14*g-.283*b)*sin
+  pixels[i+2]=luma+(b-luma)*cos+(luma-r)*sin
+ }
+ c.putImageData(image,0,0)
+}
+
 // Recolour the finished rig once on an atlas miss. Keep the source alpha,
 // ink, specular highlights and some of the evolution's own material colour.
 // Classic palettes are shared. The three new series have individual dyes

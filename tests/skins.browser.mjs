@@ -59,14 +59,22 @@ async function exercise(width,height){
  const panel=page.getByRole('dialog',{name:'芽弓手 · 专属皮肤'})
  const previewArt=panel.locator('.skinStage canvas')
  const cards=panel.locator('.skinChoices button'),apply=panel.locator('.skinApply')
- const team=panel.locator('.skinTeam'),paid=cards.nth(2)
+ const colors=panel.locator('.skinColors button'),original=colors.first(),paid=cards.nth(2)
  const open=async()=>{await press('守卫殿堂');await press('皮肤');await panel.waitFor()}
  try{
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   await open()
   assert.equal(await cards.count(),6)
   const initial=await saved(),base=await image(previewArt)
-  assert.equal(await team.getAttribute('aria-pressed'),'true')
+  assert.equal(await colors.count(),4)
+  assert.equal(await original.getAttribute('aria-pressed'),'true')
+  const previews=new Set([base])
+  for(let i=1;i<4;i++){
+   await click(colors.nth(i))
+   assert.equal(await apply.innerText(),'35 晶石购买并穿戴')
+   previews.add(await image(previewArt))
+  }
+  assert.equal(previews.size,4)
   await click(cards.nth(0))
   await checkLayout(panel,label)
   const rare=await image(previewArt)
@@ -74,7 +82,7 @@ async function exercise(width,height){
   await click(cards.nth(1))
   assert(await apply.isDisabled())
   assert.match(await apply.innerText(),/3 级解锁/)
-  const previews=new Set([base,rare,await image(previewArt)])
+  previews.add(rare).add(await image(previewArt))
   for(const [index,level] of [2,5,8].entries()){
    await click(cards.nth(3+index))
    assert(await apply.isDisabled())
@@ -85,7 +93,7 @@ async function exercise(width,height){
   await click(paid)
   const legend=await image(previewArt)
   previews.add(legend)
-  assert.equal(previews.size,7,'team and all six previews must differ')
+  assert.equal(previews.size,10,'four colours and all six skin previews must differ')
   const forms=new Set([legend])
   for(let i=0;i<3;i++){
    await press('切换进化预览')
@@ -105,7 +113,12 @@ async function exercise(width,height){
   assert.equal(p.gems,10)
   let id=p.guardSkins.equipped[0]
   assert(id&&p.guardSkins.unlocked.includes(id))
-  await click(team)
+  await click(colors.nth(1))
+  assert(await apply.isDisabled())
+  assert.equal(await apply.innerText(),'还差 25 晶石')
+  await click(original)
+  assert.equal(await apply.innerText(),'恢复原色')
+  assert.equal(await image(previewArt),base)
   await click(apply)
   assert.equal((await saved()).guardSkins.equipped[0],null)
   await click(paid)
@@ -116,15 +129,17 @@ async function exercise(width,height){
   await open()
   assert.equal(await paid.getAttribute('aria-pressed'),'true')
   assert(legend===await image(previewArt))
-  // Reopen an existing level-eight save that predates the three new designs.
-  if([1280,390,667].includes(width)){
+  // Reopen a pre-migration profile with a paid skin overriding its colour.
+  const legacy=[1280,390,667].includes(width)
+  if(legacy){
    await page.evaluate(()=>{
     const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
     p.levels[0]=8
-    localStorage.setItem(key,JSON.stringify(p))
+    localStorage.setItem(key,JSON.stringify({...p,v:5,skins:[1,2],skin:1}))
    })
    await page.reload({waitUntil:'networkidle'})
    await open()
+   assert(legend===await image(previewArt))
    const theme=width===1280?0:width===390?1:2
    const card=cards.nth(3+theme)
    await click(card)
@@ -134,6 +149,8 @@ async function exercise(width,height){
    const next=await saved()
    id=next.guardSkins.equipped[0]
    assert.equal(id,'guard-0-'+['festival','astral','mecha'][theme])
+   assert.equal(next.guardSkins.equipped[1],'color-maple')
+   assert(next.guardSkins.unlocked.includes('color-moon'))
    assert.equal(next.gems,p.gems)
    await page.reload({waitUntil:'networkidle'})
    await open()
@@ -151,6 +168,9 @@ async function exercise(width,height){
   assert.equal(await event.locator('.skinApply').innerText(),'尚未招募')
   assert(await event.locator('.skinApply').isDisabled())
   assert.equal(await event.locator('.skinPose').count(),0)
+  await click(event.locator('.skinColors button').last())
+  assert.equal(await event.locator('.skinApply').innerText(),'尚未招募')
+  assert(await event.locator('.skinApply').isDisabled())
   await press('关闭')
   await press('返回')
   await click(page.locator('.welcome button'))
@@ -159,16 +179,19 @@ async function exercise(width,height){
   const world=page.locator('canvas.world')
   async function drawn(form){
    if(production)return
-   const found=await world.evaluate(async(canvas,{id,form})=>{
+   const found=await world.evaluate(async(canvas,{id,form,legacy})=>{
     const {sprite}=await import('/src/art/sprites.ts')
-    const frames=new Set(Array.from({length:12},(_,i)=>sprite(0,false,i,false,form,0,id)))
+    const frames=new Map(),matches=new Set()
+    for(let i=0;i<12;i++){
+     frames.set(sprite(0,false,i,false,form,0,id),0)
+     frames.set(sprite(1,false,i,false,undefined,0,legacy?'color-maple':null),1)
+    }
     const ctx=canvas.getContext('2d'),draw=ctx.drawImage
-    let matches=0
-    ctx.drawImage=function(source,...args){if(frames.has(source))matches++;return draw.call(this,source,...args)}
+    ctx.drawImage=function(source,...args){if(frames.has(source))matches.add(frames.get(source));return draw.call(this,source,...args)}
     try{await new Promise(requestAnimationFrame)}finally{delete ctx.drawImage}
-    return matches
-   },{id,form})
-   assert(found>0,label+' live battle missing equipped sprite '+form)
+    return [...matches].sort()
+   },{id,form,legacy})
+   assert.deepEqual(found,[0,1],label+' live battle missing equipped sprite '+form)
   }
   await drawn()
   const {cells}=await boardGeometry(page)
@@ -186,6 +209,54 @@ async function exercise(width,height){
  }finally{await page.close()}
 }
 
+async function checkColors(width,height){
+ const page=await browser.newPage({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000})
+ monitor(page)
+ const press=name=>page.getByRole('button',{name,exact:true})[width<1000?'tap':'click']()
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
+ const portraits=()=>page.locator('.ware .portrait').evaluateAll(pics=>pics.map(c=>c.toDataURL()))
+ const preview=()=>page.locator('.skinDisplay .portrait').evaluate(c=>c.toDataURL())
+ const panel=page.getByRole('dialog')
+ try{
+  await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
+  await press('林间商店')
+  await press('守卫外观')
+  const before=await portraits()
+  assert.equal(before.length,6)
+  await press('芽弓手换装')
+  await press('月下幽蓝')
+  await checkLayout(panel,'store '+width)
+  const archer=await preview()
+  await press('35 晶石购买并穿戴')
+  await press('关闭')
+  const after=await portraits(),p=await saved()
+  assert.equal(p.gems,0)
+  assert.equal(p.guardSkins.equipped[0],'color-moon')
+  assert(p.guardSkins.equipped.slice(1).every(s=>s===null))
+  assert(before[0]!==after[0]&&before.slice(1).every((pic,i)=>pic===after[i+1]))
+  await press('日铃灵换装')
+  const bell=await preview()
+  await press('月下幽蓝')
+  assert(bell!==await preview())
+  assert.deepEqual(await saved(),p)
+  await press('穿戴')
+  await press('关闭')
+  await page.reload({waitUntil:'networkidle'})
+  await press('守卫殿堂')
+  await press('皮肤')
+  assert(archer===await preview())
+  await press('原初绿境')
+  await press('恢复原色')
+  await press('关闭')
+  await page.locator('.rosterGrid .gcard').nth(1).click()
+  await press('皮肤')
+  assert(bell!==await preview())
+  assert.equal(await panel.locator('.skinTitle strong').innerText(),'月下幽蓝')
+  assert.deepEqual((await saved()).guardSkins.equipped.slice(0,2),[null,'color-moon'])
+  console.log(width+'×'+height,'individual colour purchase, preview, reset and reload passed')
+ }finally{await page.close()}
+}
+
 async function checkAtlas(){
  const page=await browser.newPage()
  monitor(page)
@@ -193,8 +264,8 @@ async function checkAtlas(){
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   const result=await page.evaluate(async()=>{
    const {sprite}=await import('/src/art/sprites.ts')
-   const {dressGuard}=await import('/src/art/skins.ts')
-   const {guardSkins}=await import('/src/game/skins.ts')
+   const {dressGuard,recolorGuard}=await import('/src/art/skins.ts')
+   const {guardColors,guardSkins}=await import('/src/game/skins.ts')
    const {guards}=await import('/src/game/content.ts')
    const {pathsFor}=await import('/src/game/evolution.ts')
    const sample=document.createElement('canvas')
@@ -210,8 +281,27 @@ async function checkAtlas(){
     c.drawImage(pic,0,0,64,64)
     return c.getImageData(0,0,64,64).data
    }
+   // Match the original browser hue filter, including translucent pixels.
+   for(const color of guardColors.slice(1)){
+    ctx.clearRect(0,0,160,160)
+    ctx.fillStyle='#7ab652c0'
+    ctx.fillRect(0,0,160,160)
+    c.clearRect(0,0,64,64)
+    c.filter='hue-rotate('+color.hue+'deg)'
+    c.drawImage(dye,0,0)
+    c.filter='none'
+    recolorGuard(ctx,color.hue)
+    const expected=c.getImageData(1,1,1,1).data,actual=ctx.getImageData(1,1,1,1).data
+    if(actual.some((v,i)=>Math.abs(v-expected[i])>2))issues.push([color.id,'hue',...actual,...expected])
+   }
    for(const [id] of guards.entries()){
     const shapes=[]
+    for(const color of guardColors.slice(1)){
+     const get=()=>sprite(id,false,0,false,undefined,0,color.id)
+     const dyed=get()
+     if(dyed!==get()||dyed===sprite(id))issues.push([id,color.id,'colour cache'])
+     if(sprite(id,true)!==sprite(id,true,0,false,undefined,0,color.id))issues.push([id,color.id,'enemy'])
+    }
     for(const skin of guardSkins.filter(s=>s.guard===id)){
      // This swatch has tone 165, the middle ramp stop. The face centre
      // stays clear of accessories, so this also catches cross-guard dye leaks.
@@ -271,6 +361,9 @@ async function checkAtlas(){
 try{
  if(!production)await server.listen()
  browser=await chromium.launch()
+ for(const [w,h] of [[1280,720],[390,700],[568,320]]){
+  try{await checkColors(w,h)}catch(e){console.error(w,h,e.message.slice(0,500));errors.push([w,h,e.message.slice(0,250)])}
+ }
  for(const [w,h] of [[1280,720],[390,700],[667,375],[844,390],[390,844],[932,430],[1600,940],[568,320],[320,568]]){
   try{await exercise(w,h)}catch(e){console.error(w,h,e.message.slice(0,500));errors.push([w,h,e.message.slice(0,250)])}
  }

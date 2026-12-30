@@ -1,4 +1,4 @@
-.roster>.scrim:has(.wardrobe){position:fixed}
+:is(.roster,.store)>.scrim:has(.wardrobe){position:fixed}
 .wardrobe{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:1em;font-size:22px}
 .skinStage,.skinControls,.skinActions{display:grid;gap:.65em;min-width:0}
 .skinStage{justify-items:center;align-items:center}
@@ -6,18 +6,20 @@
 .skinDisplay:before,.skinDisplay:after{content:"";position:absolute;inset:5%;border-radius:50%;border:1px solid color-mix(in srgb,var(--dye) 70%,transparent)}
 .skinDisplay:after{inset:10%;border-style:dashed;opacity:.6}
 .skinDisplay .portrait{position:relative;z-index:1;--art:96%;filter:drop-shadow(0 5px 4px #021b2680)}
-.skinActions{width:min(100%,10.5em)}
+.skinActions{width:min(100%,12em)}
 .skinActions .btn{min-height:54px;padding:4px 8px;font-size:1em}
 .skinActions svg{width:1em;height:1em}
-.skinTeam[aria-pressed=false]{border-color:#7caf90;color:#deebd8}
-.skinTeam[aria-pressed=true]{color:#ffec9b}
+.skinColors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25em}
+.skinColors button{flex-direction:column;gap:.15em;min-height:40px;padding:.3em 0;font-size:.88em;border:1px solid #bedeb559;border-radius:.75em;background:#092827}
+.skinColors span{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;color:#092827}
+.skinColors svg{stroke-width:3}
 .skinTitle,.skinTitle span{display:flex;align-items:center;gap:.4em}
 .skinTitle strong{font-size:1.2em}
 .skinTitle span{font-size:.9em;color:var(--mint)}
 .skinTitle span:last-child{margin-left:auto;color:#fff4ca}
 .skinChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}
 .skinChoices button{flex-direction:column;font-size:1em;min-width:0;gap:.15em;line-height:1.35;border-radius:.75em;border:1px solid #bedeb559;background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--dye) 35%,#092827),#092827 80%);padding:.3em .15em .4em}
-.skinChoices button[aria-pressed=true]{border-color:#ffe794;box-shadow:inset 0 0 0 1px #ffe794,0 0 .5em #ffde7a4d}
+:is(.skinChoices,.skinColors) button[aria-pressed=true]{border-color:#ffe794;box-shadow:inset 0 0 0 1px #ffe794,0 0 .5em #ffde7a4d}
 .skinChoices .portrait{--art:3.9em}
 .skinChoices b,.skinChoices small{display:block}
 .skinChoices small,.skinHint{color:#d7ebd8;font-size:.85em}
@@ -37,6 +39,10 @@
   .wardrobe{grid-template-columns:minmax(0,1fr)}
   .skinStage{grid-template-columns:1fr 1fr}
   .skinDisplay{width:min(100%,24dvh,168px)}
+ }
+ @container(max-width:380px){
+  .skinColors{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .skinColors button{flex-direction:row;gap:.35em}
  }
  @container(max-width:330px){
   .skinChoices button{font-size:13px}

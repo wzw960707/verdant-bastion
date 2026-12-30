@@ -89,11 +89,13 @@ export async function exerciseEnvironment(page){
  console.log('Environment layers, distinct masks and animation',data)
 
  // No debug state for the UI path. Start with the default six, aim and
- // deploy the fox on natural rock, wait for live combat to record the field.
+ // deploy the fox next to natural rock, wait for live combat to record the field.
  await page.locator('.welcome button').click()
  await page.locator('.storyPage .details .gold').click()
  for(const key of ['4','ArrowLeft','ArrowLeft','ArrowUp','ArrowUp'])await page.keyboard.press(key)
- assert.match(await page.locator('.fieldTip').innerText(),/岩石 · 熔岩地带/)
+ assert.match(await page.locator('.fieldTip').innerText(),/岩石.*无法部署/)
+ await page.keyboard.press('ArrowRight')
+ assert.match(await page.locator('.fieldTip').innerText(),/邻近岩石 · 熔岩地带/)
  await page.keyboard.press('Enter')
  assert.equal(await page.locator('.energy strong').innerText(),'75')
  await page.keyboard.press('f')

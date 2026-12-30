@@ -136,13 +136,30 @@ const collections=designs.map((row,guard):GuardSkin[]=>{
  return [...classic,...themed]
 })
 export const guardSkins:readonly GuardSkin[]=collections.flat()
-const byId=new Map(guardSkins.map(s=>[s.id,s]))
-export function skinsFor(guard:number):readonly GuardSkin[]{return collections[guard]??[]}
-export function skinForGuard(guard:number,id?:string|null){
- const skin=id?byId.get(id):undefined
- return skin?.guard===guard?skin:undefined
+// The order matches the colour indices in v1–v5 saves. A colour is bought
+// once, but occupies only the wearer's slot, just like an exclusive skin.
+export const guardColors=[
+ {id:null,name:'原初绿境',label:'原色',hue:0,swatch:'#93da63',price:0},
+ {id:'color-maple',name:'秋枫琉璃',label:'秋枫',hue:-38,swatch:'#ffa550',price:35},
+ {id:'color-moon',name:'月下幽蓝',label:'幽蓝',hue:94,swatch:'#63cbff',price:35},
+ {id:'color-dusk',name:'暮光绯樱',label:'绯樱',hue:206,swatch:'#ff8ab5',price:35}
+] as const
+type Appearance=GuardSkin|typeof guardColors[number]
+const byId=new Map<string,Appearance>()
+for(const style of [...guardSkins,...guardColors]){
+ if(style.id!==null)byId.set(style.id,style)
 }
-export const teamHue=[0,-38,94,206] as const
+export function skinsFor(guard:number):readonly GuardSkin[]{return collections[guard]??[]}
+export function appearanceFor(guard:number,id:string|null=null){
+ if(!Number.isInteger(guard)||!guards[guard])return
+ if(id===null)return guardColors[0]
+ const style=byId.get(id)
+ if(style&&(!('guard' in style)||style.guard===guard))return style
+}
+export function skinForGuard(guard:number,id?:string|null){
+ const style=appearanceFor(guard,id)
+ return style&&'guard' in style?style:undefined
+}
 export type GuardSkins={unlocked:string[];equipped:(string|null)[]}
 type Wardrobe={guardSkins:GuardSkins;levels:number[];gems:number}
 export function createGuardSkins(levels:number[]):GuardSkins{
@@ -155,25 +172,28 @@ export function unlockGuardSkins(p:Wardrobe,guard:number){
   if(!s.price&&p.levels[guard]>=s.level&&!unlocked.includes(s.id))unlocked.push(s.id)
  }
 }
+function canEquip(p:Wardrobe,guard:number,id:string|null){
+ return p.levels[guard]>0&&!!appearanceFor(guard,id)&&(id===null||p.guardSkins.unlocked.includes(id))
+}
 export function validGuardSkins(p:Wardrobe){
  const {unlocked,equipped}=p.guardSkins
  if(!Array.isArray(unlocked)||!Array.isArray(equipped)||equipped.length!==guards.length||
-    unlocked.length>guardSkins.length||new Set(unlocked).size!==unlocked.length)return false
+    unlocked.length>byId.size||new Set(unlocked).size!==unlocked.length)return false
  return unlocked.every(id=>{
   const s=byId.get(id)
-  return s&&p.levels[s.guard]>=s.level
- })&&equipped.every((id,i)=>id===null||skinForGuard(i,id)&&unlocked.includes(id))
+  return s&&(!('guard' in s)||p.levels[s.guard]>=s.level)
+ })&&equipped.every((id,i)=>id===null||canEquip(p,i,id))
 }
 export function buyGuardSkin(p:Wardrobe,guard:number,id:string){
- const s=skinForGuard(guard,id)
- if(!s||!s.price||p.levels[guard]<s.level||p.gems<s.price||p.guardSkins.unlocked.includes(id))return false
+ const s=appearanceFor(guard,id)
+ if(!s||!s.price||!p.levels[guard]||('level' in s&&p.levels[guard]<s.level)||
+    p.gems<s.price||p.guardSkins.unlocked.includes(id))return false
  p.gems-=s.price
  p.guardSkins.unlocked.push(id)
  return true
 }
 export function equipGuardSkin(p:Wardrobe,guard:number,id:string|null){
- if(!Number.isInteger(guard)||!p.levels[guard])return false
- if(id!==null&&(!skinForGuard(guard,id)||!p.guardSkins.unlocked.includes(id)))return false
+ if(!canEquip(p,guard,id))return false
  p.guardSkins.equipped[guard]=id
  return true
 }

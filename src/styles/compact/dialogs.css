@@ -1,0 +1,96 @@
+/* The header stays outside the scrollable dialog content. */
+.scrim {
+  position:fixed;
+  height:var(--app-height);
+  z-index:40;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right))
+          calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  background:#021b20bc;
+  touch-action:pan-y;
+}
+.pop,.pop.wide {
+  --inset:clamp(12px,3.7vw,20px);
+  width:min(100%,408px);
+  max-height:100%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:0;
+  animation:appear .15s;
+  container-type:inline-size;
+}
+.pop.wide { width:min(100%,672px) }
+.popHeader { margin:7px 8px 0; padding-inline:40px; min-height:36px }
+.fancy { gap:clamp(5px,2cqi,12px); font-size:var(--title-size); letter-spacing:.35px }
+.fancy:before,.fancy:after { flex-basis:clamp(10px,7cqi,40px); height:1px }
+.close { width:36px; height:36px; border-color:#ffdc93 }
+.popBody { padding:10px var(--inset) 15px; scroll-padding-block:10px }
+.popBody>p:first-child,.popBody>.lvlInfo>:first-child { margin-top:0 }
+.pop p { margin-block:8px 10px }
+.popBody>.row.center>button,.result .row>button { flex:1 1 110px; min-height:var(--action-height) }
+.popBody>.row.center,.result .row { gap:8px }
+.stack { gap:9px }
+.stack p { margin:0 }
+.stack button { width:100% }
+.options label {
+  gap:7px;
+  padding:5px 0;
+  min-height:46px;
+  font-size:14px;
+  border-bottom-width:1px;
+  white-space:nowrap;
+}
+.options label:first-child { padding-top:0 }
+.options svg,.saveActions svg { color:var(--gold) }
+.options input { flex:1 1 0; min-width:0; margin:0; height:var(--control-height); touch-action:pan-y }
+.options strong { width:39px; font-size:var(--body-size) }
+.switch {
+  width:46px;
+  height:var(--control-height);
+  padding:3px;
+  border-block:5px solid transparent;
+  background-clip:padding-box;
+  flex:none;
+}
+.switch.on { background-clip:padding-box }
+.switch i { width:20px; height:20px; box-shadow:0 2px 3px #04221f55 }
+.savePanel { margin:14px 0 0 }
+.savePanel h3 { text-align:left }
+.savePanel p { margin:5px 0 10px }
+.saveActions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.saveActions .btn { flex-direction:column; padding:7px 2px; gap:4px }
+.saveActions .btn:last-child { border-color:#e0ad79; background:linear-gradient(#5e5040,#483834) }
+.guideBody { min-height:0; padding:0 }
+.guideBody .row.center { gap:4px; margin-bottom:10px }
+.guideBody .row.center>.icon { --art:clamp(48px,16cqi,68px) }
+.guideBody .guideArt>.portrait { --art:min(16cqi,70px) }
+.guideBody .row.guideArt>.icon { --art:min(9cqi,38px) }
+.guideBody .cycle { padding:4px 0 }
+.cycle .row { gap:2px }
+.cycle svg { width:13px; height:13px }
+.guideSteps { margin-top:12px }
+.guideSteps button { min-height:var(--action-height); padding-inline:12px }
+.swaps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; margin:4px 0 0 }
+.stars .icon { --art:48px }
+.stars .icon:nth-child(2) { --art:62px; margin:0 8px 9px }
+.prizes { margin:10px 0 14px; padding:9px; border-radius:var(--radius) }
+@container (min-width:540px) {
+  .preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:center }
+  .savePanel { margin:0 }
+  .swaps { grid-template-columns:repeat(6,minmax(0,1fr)) }
+}
+@container (max-width:310px) {
+  .popHeader { padding-inline:38px; margin-inline:6px }
+  .fancy:before,.fancy:after { display:none }
+  .saveActions { gap:5px }
+}
+@media (max-height:460px) {
+  .scrim { padding-block:calc(8px + var(--safe-top)) calc(8px + var(--safe-bottom)) }
+  .popBody { padding-block:7px 12px }
+  .stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch }
+  .stack p,.stack button:last-child:nth-child(even) { grid-column:1/-1 }
+  .options label { min-height:42px; padding-block:3px }
+  .options label:last-child { border-bottom:0 }
+}

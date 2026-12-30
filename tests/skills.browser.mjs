@@ -31,7 +31,7 @@ export async function exerciseSkillText(browser,url,touch){
    return
   }
   const pattern=warm?(boosted?/邻格基础治疗 36/:/邻格基础治疗 16/):id===0?(boosted?/连射三箭/:/连射两箭/):(boosted?/产露 36/:/产露 24/)
-  await point(id===0?2:0,id===0?0:1)
+  await point(id===0?3:0,id===0?0:1)
   assert.match(await page.locator('.toast').innerText(),pattern)
   if(touch)await click(hand(id))
   else await hand(id).hover()
@@ -54,7 +54,7 @@ export async function exerciseSkillText(browser,url,touch){
  }
  async function deploy(){
   await click(hand(0))
-  await point(2,0)
+  await point(3,0)
   assert.equal(await page.locator('.energy strong').innerText(),'125')
   assert.equal(await hand(0).getAttribute('aria-pressed'),'true')
   await click(hand(0)) // Leave placement mode to inspect a deployed guard.

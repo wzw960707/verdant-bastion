@@ -129,7 +129,7 @@ export const boons={
  rune:card('地形',0,'rock','刻石','站在元素格上的守卫攻击增伤 25%。'),
  wind:card('地形',1,'wind','乘风','站在风眼上的守卫行动加快 45%。'),
  ruins:card('地形',1,'ruins','影步','站在暗影遗迹的守卫攻击穿透护盾和甲壳。'),
- rock:card('地形',1,'rock','岩壁','站在岩石上的守卫受到伤害减半。'),
+ rock:card('地形',1,'rock','岩壁','与岩石同线相邻的守卫受到伤害减半。'),
  spring:card('地形',1,'dew','涌泉','有人驻守的资源泉每秒额外产露 6 点。',{available:ground('spring')}),
  bog:card('地形',1,'bog','苔径','沼泽上的守卫免疫沼泽减速，行动加快 30%。',{available:ground('bog')}),
  vent:card('地形',1,'fire','熔流','熔岩裂缝每秒额外造成 60 点伤害。',{available:ground('vent')}),

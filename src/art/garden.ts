@@ -1,12 +1,12 @@
 import {rng} from '../game/content'
-import type {cropProgress} from '../game/profile'
+import type {CareTool,cropProgress} from '../game/profile'
 import {painter,ice,jade,lime,violet,tau,type Ink} from './paint'
 
 export type CropStage=ReturnType<typeof cropProgress>['stage']
 
 // The bed is painted once. The independent plant layer can spring up from
 // the soil without moving the timber, path or leaves behind it.
-export function paintBed(c:Ink,slot:number){
+export function paintBed(c:Ink,slot:number,surplusCrop?:number){
  const {box,path,line,shade,oval,dot,leaf,move,glow}=painter(c)
  const random=rng(172+slot),wood='#563226'
  box(0,0,320,200,0,shade(0,105,'#66bba4','#d6ef9b','#98bc50'))
@@ -73,6 +73,12 @@ export function paintBed(c:Ink,slot:number){
    for(let j=0;j<5;j++)dot(px+Math.sin(j*tau/5)*5,py+Math.cos(j*tau/5)*5,3.5,'#fff8cc')
    dot(px,py,3.2,'#ffac26')
   }
+ }
+ if(surplusCrop!==undefined){
+  for(const x of [84,236])move(x,140,0,()=>{
+   c.translate(-80,-143)
+   paintCrop(c,surplusCrop,'ripe')
+  },.55)
  }
 }
 
@@ -145,4 +151,134 @@ export function paintCrop(c:Ink,crop:number,stage:CropStage){
    star(-57,-99,12);star(54,-114,8);star(66,-66,10,'#fffd9a')
   }
  })
+}
+
+// Draw around the origin in a 64 × 64 box. The toolbar and the moving
+// tools use the same artwork, including the position of the spout.
+export function paintTool(c:Ink,tool:CareTool){
+ const {path,line,box,dot,oval,leaf,shade,star}=painter(c)
+ if(tool==='water'){
+  const edge='#143a59'
+  for(const [color,w] of [[edge,8],['#82f7ff',4]] as const){
+   line('M14 -8C34 -18 32 10 16 10M-6 -10Q2 -36 14 -10',color,w)
+  }
+  path('M-5 14L-26 -7L-20 -13L2 2Z',shade(-12,14,...ice),edge)
+  path('M-30 -6L-21 -18L-16 -11L-23 -3Z','#ffe26c',edge,2.5)
+  box(-12,-10,32,33,7,shade(-10,23,...ice),edge)
+  oval(4,-9,16,5,'#216fb6',edge,2)
+  line('M-10 -7Q2 0 18 -7','#d5ffff',3)
+  path('M4 -2Q-10 16 4 17Q18 16 4 -2Z','#ffef92',edge,2)
+  dot(2,10,2.4,'#fff')
+ }else if(tool==='feed'){
+  const edge='#63341f'
+  path('M-8 -13L-16 -25Q-3 -21 7 -28L15 -24L7 -12Z',shade(-28,-13,'#fff6b2','#e79742'),edge)
+  path('M-8 -14C-18 -9 -31 17 -19 23Q-6 30 18 24C33 19 17 -10 8 -14Z',shade(-14,27,'#fff7b9','#ffcb54','#e08a32'),edge)
+  line('M-11 -13H10M7 -12Q18 -13 21 -5M10 -12L14 0','#a24028',4)
+  line('M-17 6Q-21 14 -17 18','#fff8cf',3)
+  leaf(1,16,23,.59,lime)
+  leaf(1,16,17,-.77,jade)
+  star(17,9,6)
+ }else{
+  const edge='#164840'
+  path('M-8 -10L-17 3L-12 5L-1 -8','#ff9b59',edge,2.5)
+  path('M-21 -19H7Q22 -18 24 -8H6V-2H-6V-11H-21Z',shade(-19,-4,'#fffdad','#f67948'),edge)
+  box(-27,-22,8,14,2,'#ffc853',edge)
+  path('M-6 -3H8Q16 1 18 19Q19 27 11 27H-10Q-17 27 -15 17L-11 5Z',shade(-3,27,...jade),edge)
+  box(-8,-6,17,7,2,'#ffdf70',edge,2)
+  line('M-7 7L-10 17','#eefff5',3)
+  star(4,13,10)
+  for(const y of [-22,-15,-8])dot(-30,y,1.5,'#fff')
+ }
+}
+
+function paintGrub(c:Ink){
+ const {line,dot,oval,shade}=painter(c),edge='#522036'
+ line('M-10 -5L-15 -15M-4 -5L0 -16',edge,2)
+ for(const x of [13,6,0,-7]){
+  oval(x,7,3,4,edge)
+  dot(x,1,x===-7?10:7,shade(-6,8,'#ffe67c','#ff7558','#bb284b'),edge,2)
+ }
+ for(const x of [-11,-4]){
+  oval(x,0,2,3,edge)
+  dot(x-.5,-1,1,'#fff')
+ }
+ line('M-14 -5L-9 -3M-5 -3L0 -5',edge,1.8)
+}
+
+// Status stays visible without motion or sound. Draw in bed coordinates.
+export function paintNeeds(c:Ink,needs:readonly CareTool[],young:boolean){
+ const {move,oval,dot,path,shade}=painter(c)
+ if(needs.includes('spray'))move(193,young?109:91,.2,()=>paintGrub(c))
+ needs.forEach((tool,i)=>{
+  const edge={water:'#145489',feed:'#995222',spray:'#8c2833'}[tool]
+  move(i===1?278:263,32+i*52,0,()=>{
+   oval(0,4,24,24,'#18362566')
+   path('M-19 13Q-22 16 -32 19L-12 21A24 24 0 1 0 -19 13Z','#fffbe0',edge,3)
+   if(tool==='water'){
+    path('M0 -18C-2 -11 -26 13 0 16C26 13 2 -11 0 -18Z',shade(-18,15,...ice),edge,2.3)
+    dot(-4,4,3,'#fff')
+   }else if(tool==='feed')move(0,0,.1,()=>paintTool(c,tool),.67)
+   else paintGrub(c)
+  })
+ })
+}
+
+type GardenEffect=CareTool|'harvest'
+const unit=(t:number)=>Math.max(0,Math.min(1,t))
+
+// Each frame is a function of elapsed time, so background tabs and slow
+// devices can skip frames without accumulating particles or timers.
+export function paintGardenEffect(c:Ink,tool:GardenEffect,t:number){
+ const {move,glow,oval,dot,star,shade}=painter(c)
+ const harvest=tool==='harvest',water=tool==='water',spray=tool==='spray'
+ const random=rng(819)
+ c.save()
+ c.globalAlpha=unit((1-t)*5)
+ if(harvest){
+  glow(160,106,112,'#ffe65bea')
+  oval(160,127,116*t,36*t,'','#fffac4',4*(1-t))
+  for(let i=0;i<30;i++){
+   const a=tau*random(),r=(50+random()*104)*(1-(1-t)**3)
+   const x=160+Math.cos(a)*r,y=121+Math.sin(a)*r*.62-150*t+152*t*t
+   star(x,y,(5+random()*11)*Math.sin(Math.PI*t),i%2?'#fffad1':'#ffcb3d',a+t*5)
+  }
+ }else{
+  const pour=unit(t*5)*unit((.9-t)*5)
+  const angle=water?-.7:spray?-.4+Math.sin(t*25)*.09:-1.94
+  move(248+(1-pour)*24,spray?68:52,angle*pour,()=>paintTool(c,tool),1.48*pour)
+  if(spray){
+   for(let i=0;i<34;i++){
+    const f=(t-.14-random()*.48)/.37
+    if(f<0||f>1)continue
+    const x=207-(76+random()*53)*f,y=60+(random()-.2)*86*f
+    glow(x,y,5+f*27,'#d2ffeddb')
+    dot(x,y,1+random()*3,'#f4ffeb')
+   }
+   const fly=unit((t-.23)*1.65)
+   move(193-135*fly,102-280*fly+364*fly*fly,fly*11,()=>paintGrub(c),1-fly)
+  }else{
+   for(let i=0;i<23;i++){
+    const f=(t-.14-random()*.46)/.31
+    if(f<0||f>1)continue
+    const x=(water?208:219)-(27+random()*78)*f,y=62+81*f*f
+    if(water)oval(x,y,3,6,shade(y-5,y+5,...ice),'#deffff',1,.6)
+    else dot(x,y,3+random()*2,'#ffdc60','#94451e',1.3)
+   }
+   if(water){
+    for(let i=0;i<4;i++){
+     const f=unit((t-.37-.09*i)*3)
+     if(f>0&&f<1)oval(119+25*i,142+5*(i%2),22*f,6*f,'#98ffff5a','#d1ffff',2*(1-f))
+    }
+   }
+  }
+  const burst=unit((t-.4)/.6)
+  if(burst>0){
+   glow(160,115,72,(water?'#72efff':spray?'#95ffac':'#ffe545')+'99')
+   for(let i=0;i<13;i++){
+    star(85+random()*150,143-(44+random()*91)*burst,(5+random()*8)*Math.sin(Math.PI*burst),
+     water?'#dcffff':spray?'#ebffc2':'#fff579',burst*3)
+   }
+  }
+ }
+ c.restore()
 }

@@ -8,7 +8,7 @@ function opening(kills:number){
  const p=fresh()
  p.kills=kills
  const b=new Battle(campaign[0],p)
- expect(b.deploy(0,2,0)).toBe('')
+ expect(b.deploy(0,3,0)).toBe('')
  return b
 }
 
@@ -27,7 +27,7 @@ for(const [kills,id] of [[218,'volley'],[14,'pollen'],[71,'rebate']] as const){
   expect(choice).toBeDefined()
   baseline(b)
   expect(b.chooseBoon(choice)).toBe(true)
-  const bow=b.at(2,0)!,bell=b.at(0,1)!
+  const bow=b.at(3,0)!,bell=b.at(0,1)!
   if(id==='volley'){
    bow.timer=0;bow.casts=2
    const target=b.spawn(0,0,7)
@@ -43,7 +43,7 @@ for(const [kills,id] of [[218,'volley'],[14,'pollen'],[71,'rebate']] as const){
   }else{
    expect(b.combatRefund).toBe(85)
    const before=b.energy
-   expect(b.recycle(2,0)).toBe('')
+   expect(b.recycle(3,0)).toBe('')
    expect(b.energy-before).toBe(63)
   }
   baseline(new Battle(b.level,b.profile))

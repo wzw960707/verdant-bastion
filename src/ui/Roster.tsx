@@ -97,7 +97,7 @@ export function Roster({p,update}:Actions){
  <div className="row between"><button className="btn" disabled={!owned||team} onClick={()=>show(true)}><ArrowLeftRight/>{team?'已出战':'替换出战'}</button>
  <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
  </section>
- {skins&&<SkinPanel id={id} p={p} update={update} close={()=>showSkins(false)}/>}
+ {skins&&<SkinPanel key={id} id={id} p={p} update={update} close={()=>showSkins(false)}/>}
  {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard profile={p} key={k} id={k} onClick={()=>{update(d=>{d.team[i]=id},'阵容更新成功');show(false)}}/>)}</div></Pop>}
  </div>
 }

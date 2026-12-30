@@ -1,0 +1,52 @@
+/* Event battles can have four commands when the team can evolve. */
+@media (min-width:1100px) and (min-height:650px) and (orientation:landscape){
+ .festivalArena.withEvolution .tools{gap:7px;margin-left:4px}
+ .festivalArena.withEvolution .skill span,.festivalArena.withEvolution .skill i{width:60px;height:60px}
+ .festivalArena.withEvolution .skill .icon{width:50px;height:50px}
+ .festivalArena.withEvolution .dock:after{left:1292px}
+ .festivalArena.withEvolution .begin{width:202px}
+ .festivalArena.withEvolution .gold.start{width:198px;font-size:27px}
+}
+.pop.wide:has(.evolution){width:1190px}
+.branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 30px}
+.branch{
+ flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;
+ white-space:normal;text-wrap:pretty;color:#e3f6de;font-size:21px;font-weight:550;
+ padding:18px;border:2px solid var(--accent);border-radius:23px;
+ background:radial-gradient(ellipse at 20% 10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 55%),#11312e;
+ box-shadow:0 5px 0 #071d1d,inset 0 0 0 4px #173932;
+}
+.branch[aria-pressed=true]{box-shadow:0 0 0 3px #ffe69c,inset 0 0 35px #ffeaa52b;filter:none}
+.branch b{color:var(--accent)}
+.branchHeading,.branchCost{display:flex;align-items:center;gap:7px}
+.branchHeading b{font-size:27px;color:#fff0c0}
+.branchCost{color:#ffdf87;font-weight:800}
+.ultimate{margin-top:auto;padding-top:10px;border-top:1px solid #deffec4d}
+.ultimate b{display:block}
+@media (max-width:1099px), (max-height:649px), (orientation:portrait){
+ .festivalArena.withEvolution .dock{
+  grid-template-columns:clamp(52px,8cqw,92px) minmax(0,1fr) clamp(156px,24cqw,225px) clamp(78px,13cqw,135px)
+ }
+ .festivalArena.withEvolution .tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .pop.wide:has(.evolution){width:min(100%,820px)}
+ .branches{gap:9px;margin:6px 0 10px}
+ .branch{gap:4px;padding:7px;border-width:1px;border-radius:12px;font-size:13px;line-height:1.35}
+ .branch[aria-pressed=true]{box-shadow:0 0 0 2px #ffe69c,inset 0 0 20px #ffeaa52b}
+ .branchHeading{gap:4px}
+ .branchHeading .portrait{--art:clamp(44px,14dvh,90px)}
+ .branchHeading b{font-size:15px}
+ .branchCost{gap:3px}
+ .branchCost .icon{--art:17px}
+ .ultimate{padding-top:4px}
+ .evolution .draftFooter div{flex:1}
+ @media (max-height:360px), (max-width:590px){
+  .pop.wide:has(.evolution){--inset:12px}
+  .pop.wide:has(.evolution) .popBody{padding-block:3px 7px}
+  .evolution .branches{margin:4px 0 7px}
+  .branch{font-size:12px;line-height:1.24;gap:2px;padding:5px}
+  .branch .ultimate{padding-top:2px}
+  .branchHeading .portrait{--art:36px}
+  .branchHeading b{font-size:13px}
+  .branch .boonCheck{width:15px;height:15px;top:2px;right:2px}
+ }
+}

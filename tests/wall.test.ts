@@ -200,7 +200,7 @@ test('the third real swing primes exactly one enhanced counter and idle ticks ca
 
 test('one sweep heals once even with many targets, healing modifiers, a dead ally and a full effect queue',()=>{
  const {b,u,foe,act,deploy}=arena('root')
- const near=deploy(0,2,3),far=deploy(0,1,2),dead=deploy(0,2,1)
+ const near=deploy(0,4,3),far=deploy(0,1,2),dead=deploy(0,2,1)
  near.hp=far.hp=60;dead.hp=0;u.hp=300
  const targets=[foe(1,1.3),foe(3,.45),foe(2,.25),foe(2,.8)]
  const hidden=foe(2,.2);hidden.hidden=true
@@ -237,7 +237,7 @@ test('each route survives a real draft and carries its charge through the four-s
   const b=new Battle(campaign[0],fresh())
   const u=b.at(4,2)!
   expect(b.evolve(u,path)).toBe('')
-  expect(b.deploy(0,2,0)).toBe('')
+  expect(b.deploy(0,3,0)).toBe('')
   b.start()
   let picks=0
   while(b.active&&b.time<b.total*32){

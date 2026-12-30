@@ -126,8 +126,8 @@ for(const id of archerIds){
   p.levels[0]=5;p.talents[0]=1;p.equipment[0]=1
   const before=structuredClone(p)
   const b=new Battle(campaign[0],p),bow=b.at(1,0)!
-  expect(b.deploy(0,2,0)).toBe('')
-  const paid=b.at(2,0)!,start=b.energy
+  expect(b.deploy(0,3,0)).toBe('')
+  const paid=b.at(3,0)!,start=b.energy
   const {atk,cd,max,timer,uid}=paid
   expect(b.evolve(paid,id)).toBe('')
   expect(b.energy).toBe(start-path.cost)
@@ -137,7 +137,7 @@ for(const id of archerIds){
   expect(b.energy).toBe(start-path.cost)
   expect(b.placed).toBe(1)
   expect(b.refund(paid)).toBe(75+path.cost)
-  expect(b.recycle(2,0)).toBe('')
+  expect(b.recycle(3,0)).toBe('')
   expect(b.placed).toBe(0)
   expect(b.energy).toBe(200)
   expect(b.evolved).toBe(0)
@@ -187,7 +187,7 @@ for(const id of archerIds){
  test(id+' carries its own charge across real drafts and finishes the opening with a fresh profile',()=>{
   const b=new Battle(campaign[0],fresh()),u=b.at(1,0)!
   expect(b.evolve(u,id)).toBe('')
-  expect(b.deploy(0,2,0)).toBe('')
+  expect(b.deploy(0,3,0)).toBe('')
   b.start()
   let drafts=0
   while(b.active&&b.time<b.total*32){

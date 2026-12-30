@@ -26,7 +26,8 @@ function setup(id:Reaction){
  const [a,z]=recipes[id].pair.map(el=>affinities.indexOf(el)).sort((x,y)=>x-y)
  const site=b.terrain.stones.find(s=>stones[s.kind].element===z)
  const unitFor=(el:number)=>[0,1,3,4,5][el]
- const u=guard(b,unitFor(a),site?.col??0,site?.row??2)
+ const col=site?.kind==='rock'?site.col+1:site?.col??0
+ const u=guard(b,unitFor(a),col,site?.row??2)
  // The tide mark comes from the starting sun guard or a water projectile.
  const target=b.spawn(bossId(1,0),u.y,5.5)
  const other=b.spawn(mobId(2,0),u.y===0?1:u.y-1,5.5)
@@ -184,8 +185,8 @@ describe('eight environmental reactions',()=>{
   const found=new Set<Reaction>()
   for(const [first,second] of [[0,1],[0,5],[4,5],[1,5],[3,3],[4,4]]){
    const b=field()
-   b.terrain.stones.forEach(({col,row})=>{
-    expect(b.deploy(first,col,row)).toBe('')
+   b.terrain.stones.forEach(({kind,col,row})=>{
+    expect(b.deploy(first,kind==='rock'?col+1:col,row)).toBe('')
     if(first!==second)expect(b.deploy(second,0,row)).toBe('')
     b.spawn(bossId(0,0),row,7.7)
    })

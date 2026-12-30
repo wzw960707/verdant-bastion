@@ -8,7 +8,7 @@ import {react,recipes} from './reactions'
 
 export const stones = {
  wind:{name:'风眼',element:5,color:'#91ffe5',hint:'烬引烈焰风暴，霜引极寒风暴'},
- rock:{name:'岩石',element:6,color:'#ffda88',hint:'烬引熔岩地带'},
+ rock:{name:'岩石',element:6,color:'#ffda88',hint:'无法部署 · 同线邻格的烬守卫可引发熔岩'},
  ruins:{name:'暗影遗迹',element:7,color:'#ebb0ff',hint:'烬引虚空爆燃'}
 } as const
 type StoneKind=keyof typeof stones
@@ -97,13 +97,21 @@ export class Terrain {
  }
 
  stoneAt(col:number,row:number){return this.stones.find(s=>onCell(s,col,row))}
+ adjacentRock(col:number,row:number){
+  return this.stones.find(s=>s.kind==='rock'&&s.row===row&&Math.abs(s.col-col)===1)
+ }
  describe(col:number,row:number,waveTime:number,id?:number){
-  if(this.world)return this.world.describe(col,row)
-  if(this.tunnels.has(row)&&(col===Math.floor(tunnelIn)||col===Math.floor(tunnelOut)))return '地下通道 · '+this.tunnelHint
   const s=this.stoneAt(col,row)
+  const nearby=!s&&this.adjacentRock(col,row)
+  const rockHint=nearby?'邻近岩石'+(id!==undefined&&guards[id].el===2?' · '+recipes.lava.name:''):''
+  if(this.world){
+   const site=this.world.describe(col,row)
+   return rockHint&&this.world.tile(col,row)?site+' · '+rockHint:site
+  }
+  if(this.tunnels.has(row)&&(col===Math.floor(tunnelIn)||col===Math.floor(tunnelOut)))return '地下通道 · '+this.tunnelHint
   if(s){
    const info=stones[s.kind]
-   const match=id===undefined?undefined:react(info.element,guards[id].el)
+   const match=id===undefined||s.kind==='rock'?undefined:react(info.element,guards[id].el)
    return info.name+' · '+(match&&match!=='relay'&&match!=='shock'?recipes[match].name:info.hint)
   }
   if(this.change&&onCell(this.change,col,row)){
@@ -111,7 +119,7 @@ export class Terrain {
    const delay=secondsToChange(waveTime)
    return info.name+' · '+(this.change.spent?'本波已用':delay>0?delay+' 秒后生效':this.changeHint)
   }
-  return ''
+  return rockHint
  }
  nextWave(wave:number){
   this.tunnels.clear()
@@ -142,7 +150,10 @@ export class Terrain {
 
  strike(b:Battle,u:Unit,e:Enemy){
   if(u.tree||u.hp<=0||!b.units.includes(u))return
-  const stone=this.stoneAt(Math.floor(u.x),u.y)
+  // Rocks are impassable for guards. Keep their reaction and cooldown on
+  // the rock itself, with an occupied wind eye or ruin taking priority.
+  const col=Math.floor(u.x)
+  const stone=this.stoneAt(col,u.y)??this.adjacentRock(col,u.y)
   if(!stone||stone.readyAt>b.time+1e-9)return
   const id=react(stones[stone.kind].element,guards[u.id].el)
   if(id&&id!=='relay'&&id!=='shock'&&b.fields.trigger(b,id,u,e))stone.readyAt=b.time+this.stoneCooldown

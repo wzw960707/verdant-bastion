@@ -199,6 +199,27 @@ describe('board topology and routes', () => {
 })
 
 describe('tile effects', () => {
+  test('world rocks and island gaps reject guards without charging the run, other elements remain usable', () => {
+    const seen = new Set<string>()
+    for (const level of mainLevels.slice(1)) {
+      const b = new Battle(makeWorldLevel('story', level.index), fresh())
+      const before = b.energy
+      for (let row = 0; row < BOARD_ROWS; row++) for (let col = 0; col < BOARD_COLS; col++) {
+        const element = b.world!.tile(col, row)?.element ?? 'gap'
+        if (seen.has(element)) continue
+        seen.add(element)
+        const quote = b.deploymentQuote(0, col, row)
+        if (element === 'rock' || element === 'gap') {
+          expect(quote).toMatch(element === 'rock' ? /岩石.*无法部署/ : /浮岛间隙.*无法部署/)
+          expect(b.deploy(0, col, row)).toBe(quote)
+          expect([b.energy, b.placed, b.units.length, b.world!.spent, b.world!.peakGuards]).toEqual([before, 0, 0, 0, 0])
+        } else expect(quote).toBe(b.cost(0, col, row))
+      }
+      if (seen.size === Object.keys(tileElements).length + 1) break
+    }
+    expect(seen).toEqual(new Set([...Object.keys(tileElements), 'gap']))
+  })
+
   test('the nine elements have distinct game effects and use existing reaction recipes', () => {
     expect(Object.values(tileElements).map(t => t.name)).toEqual([
       '普通', '能量', '岩石', '熔岩', '冰霜', '风暴', '传送', '资源', '遗迹',

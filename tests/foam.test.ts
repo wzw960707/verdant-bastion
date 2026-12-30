@@ -42,15 +42,15 @@ function field(id?:Route){
 
 test('a newly recruited foam healer replaces one starter, with no implicit unlock or free placement',()=>{
  const freshRun=new Battle(campaign[0],fresh())
- expect(freshRun.deploy(6,2,0)).toContain('出战')
+ expect(freshRun.deploy(6,3,0)).toContain('出战')
  const p=squadFor(6)
  expect(p.coins).toBe(120)
  expect(p.team).toEqual([0,1,2,3,4,6])
  expect(p.levels[6]).toBe(1)
  const b=new Battle(campaign[0],p)
  expect(b.units.some(u=>u.id===6)).toBe(false)
- expect(b.deploy(6,2,0)).toBe('')
- const u=b.at(2,0)!
+ expect(b.deploy(6,3,0)).toBe('')
+ const u=b.at(3,0)!
  expect(pathsForUnit(u)).toEqual(routes.map(r=>r.id))
  expect(b.evolve(u,'mist')).toContain('不属于')
  expect(b.evolve(b.at(2,3)!,'pearl')).toContain('不属于')
@@ -224,8 +224,8 @@ for(const {id,price,heal,period} of routes){
   expect([...b.evolutionCounts]).toEqual([[6,1]])
   expect(p).toEqual(prior)
   const again=new Battle(campaign[0],decode(JSON.stringify(p)))
-  expect(again.deploy(6,2,0)).toBe('')
-  expect(again.at(2,0)!.evolution).toBeUndefined()
+  expect(again.deploy(6,3,0)).toBe('')
+  expect(again.at(3,0)!.evolution).toBeUndefined()
   expect(again.evolved+again.ultimates+again.shots.length).toBe(0)
  })
 }

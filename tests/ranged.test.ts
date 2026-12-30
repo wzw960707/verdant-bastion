@@ -175,9 +175,9 @@ test('shards hit the first two in order, then four on burst with a frozen-target
 test('aurora protects the weakest guard on the threatened lane without reviving or selecting the escort',()=>{
  const {b,enemy,hit}=field('aurora')
  expect(b.deploy(0,1,4)).toBe('')
- expect(b.deploy(1,2,4)).toBe('')
+ expect(b.deploy(1,0,4)).toBe('')
  expect(b.deploy(0,1,2)).toBe('')
- const near=b.at(1,4)!,other=b.at(2,4)!,wrong=b.at(1,2)!
+ const near=b.at(1,4)!,other=b.at(0,4)!,wrong=b.at(1,2)!
  near.hp=other.hp=70;wrong.hp=10;near.timer=wrong.timer=60
  const threat=enemy(4,3.2),local=enemy(2,4)
  hit()
@@ -271,7 +271,7 @@ for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles onc
  const b=new Battle(campaign[0],p),save=structuredClone(p)
  const ids=['wind','lotus','bastion','blaze','mist','orbit'] as const
  const starters=ids.map((_,id)=>b.units.find(u=>u.id===id)!)
- expect(b.deploy(0,2,0)).toBe('')
+ expect(b.deploy(0,3,0)).toBe('')
  b.start()
  let next=0,picks=0
  while(b.active&&b.time<b.total*32){

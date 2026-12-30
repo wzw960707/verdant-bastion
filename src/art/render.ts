@@ -1,4 +1,3 @@
-import {teamHue} from '../game/skins'
 import {drawBoss,drawBossWarning} from './bosses'
 import {bossFrame,worldGround,worldMarkers} from './worldMap'
 import {drawSlash,type Slash} from './blade'
@@ -384,7 +383,6 @@ export class Renderer{
  c.save()
  if(enemy&&a.hidden)c.globalAlpha=.35
  const skin=enemy||a.tree?null:b.profile.guardSkins.equipped[a.id]
- if(!enemy&&!skin&&b.profile.skin)c.filter='hue-rotate('+teamHue[b.profile.skin]+'deg)'
  const lift=rise>.68?-4:Math.sin(rise/.68*Math.PI)*12
  const recoil=festival&&rich&&a.hit>.015?(enemy?-1:1)*Math.min(1,a.hit/(enemy?.12:.16))*7:form&&a.hit>.015?5:0
  const thrust=(action?(enemy?-5:4):0)-recoil

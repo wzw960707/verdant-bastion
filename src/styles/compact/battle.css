@@ -1,0 +1,194 @@
+/* Only the canvas uses world coordinates. Keep the five lanes (y=151…721
+   of 1600×940) between the physical HUD and the hint / command rows. */
+.arena {
+  inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  width:auto;
+  height:auto;
+  container-type:size;
+  --dock-height:clamp(74px,20cqh,100px);
+  --tip-height:38px;
+  --hud-height:clamp(40px,10.5cqh,50px);
+  --side:clamp(6px,1.5cqw,18px);
+  --control-gap:clamp(5px,1cqw,12px);
+}
+.scene {
+  --board-end:calc(100cqh - var(--dock-height) - var(--tip-height) - 10px);
+  --scene-width:min(100cqw, var(--board-end) * 1600 / 721, (var(--board-end) - var(--hud-height) - 6px) * 1600 / 570);
+  width:var(--scene-width);
+  height:auto;
+  aspect-ratio:1600/940;
+  inset:auto;
+  top:max(0px,calc(var(--hud-height) + 6px - 151 / 1600 * var(--scene-width)));
+  left:50%;
+  transform:translateX(-50%);
+}
+.incoming { height:20px; width:20px; font-size:14px; line-height:17px; border-width:1px; pointer-events:none }
+.battleTop {
+  top:5px;
+  left:var(--side);
+  right:var(--side);
+  height:var(--hud-height);
+  gap:var(--control-gap);
+}
+.battleTop .round { width:var(--hud-height); height:var(--hud-height) }
+.hud { height:100%; padding:0 8px; border-radius:var(--radius); font-size:var(--body-size); letter-spacing:0 }
+.stageTag {
+  align-items:center;
+  justify-content:center;
+  min-width:clamp(124px,20cqw,240px);
+  font-size:clamp(13px,1.65cqw,14px);
+  line-height:1.25;
+  flex:none;
+}
+.stageTag>div { gap:5px }
+.stageTag span { font-size:1em }
+.stageTag svg { width:15px; height:15px; margin:0 }
+.stageTag .modeName { display:none }
+.stageTag .hearts { gap:2px; margin:1px 0 0 }
+.hearts .icon { --art:clamp(14px,4cqh,19px) }
+.wave {
+  position:relative;
+  left:auto;
+  flex:1;
+  max-width:310px;
+  margin-inline:auto;
+  padding:2px 27px 6px;
+  gap:3px;
+  line-height:1.2;
+}
+.waveText strong { font-size:14px }
+.wave .icon,.wave .icon:last-child { --art:21px; bottom:4px }
+.track { height:7px; border-width:1px }
+.track>i { width:7px; height:7px; border-width:1px; top:-1px }
+.topright { gap:var(--control-gap); margin-left:0; height:100%; flex:none }
+.weather,.speed { gap:4px; min-width:48px; padding-inline:8px }
+.weather .icon { --art:20px }
+.speed { font-size:14px }
+.topright .hud svg { width:17px; height:17px }
+.battleHelp { display:inline-flex }
+.fieldReadout {
+  inset:auto 8px calc(var(--dock-height) + 7px);
+  height:var(--tip-height);
+  gap:5px;
+}
+.fieldReadout :is(.fieldTip,.toast) {
+  padding:2px 8px;
+  gap:5px;
+  font-size:clamp(12px,1.6cqw,13px);
+  line-height:1.22;
+  letter-spacing:0;
+  border-radius:12px;
+}
+.fieldTip svg { width:15px; height:15px }
+@media(max-width:610px) {
+ .arena{--tip-height:50px}
+ .fieldReadout :is(.fieldTip,.toast){padding:1px 6px}
+}
+.dock {
+  left:var(--side);
+  right:var(--side);
+  bottom:4px;
+  height:var(--dock-height);
+  display:grid;
+  grid-template-columns:clamp(53px,8cqw,94px) minmax(0,1fr) minmax(94px,14cqw) minmax(96px,15cqw);
+  gap:var(--control-gap);
+  padding:4px 7px;
+  border-width:var(--stroke);
+  border-radius:14px;
+  box-shadow:inset 0 1px #ffec9a77,0 0 0 1px #162c25,0 3px 9px #071f20aa;
+}
+.dock:before,.dock:after,.energy .halo,.hand .key,.begin .guideLink { display:none }
+.energy,.hand,.tools,.begin { width:100%; min-width:0; height:100%; margin:0; padding:0 }
+.energy .icon { --art:clamp(23px,6.5cqh,32px); margin:0 }
+.energy strong { font-size:clamp(16px,4.3cqh,18px) }
+.energy small { font-size:11px; line-height:1.4 }
+.energy span { top:3px; right:0 }
+.energy svg { width:14px; height:14px }
+.hand,.tools { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(4px,.7cqw,9px) }
+.hand .gcard {
+  width:100%;
+  height:100%;
+  border-radius:10px;
+  border-width:1px;
+  box-shadow:0 2px 0 1px #102922;
+  transform:none;
+  container-type:inline-size;
+}
+.hand .gcard:before { inset:2px; border-radius:9px }
+.hand .gcard.active { border-color:#ffef84; box-shadow:0 0 0 2px #fff299,0 0 10px #ffcc38 }
+.hand .gcard .portrait {
+  top:3px;
+  --art:auto;
+  max-width:100%;
+  max-height:calc(100% - 20px);
+  aspect-ratio:1;
+  object-fit:contain;
+}
+.hand .gcard b {
+  inset:auto 0 0;
+  height:19px;
+  border-radius:0 0 9px 9px;
+  border-width:1px;
+  letter-spacing:0;
+  font-size:clamp(11px,18cqi,12px);
+  line-height:1.25;
+}
+/* Keep the two parts of an event guard's name intact on narrow cards. */
+@container (max-width:57px) {
+  .hand .gcard b.longLabel { height:30px; flex-direction:column; line-height:1.1 }
+  .hand .gcard .portrait:has(~ .longLabel) { max-height:calc(100% - 31px) }
+}
+@container (max-width:46px) {
+  .hand .gcard b.mediumLabel { height:30px; flex-direction:column; line-height:1.1 }
+  .hand .gcard .portrait:has(~ .mediumLabel) { max-height:calc(100% - 31px) }
+}
+.hand .cost { font-size:11px; height:17px; padding:1px 4px 1px 1px; border-width:1px; border-radius:9px 0 }
+.hand .cost .icon { --art:13px }
+.hand .elementTag { padding:1px 2px; font-size:clamp(9px,17cqi,11px); border-radius:5px 0 0 }
+.tools { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.skill { gap:2px; font-size:var(--caption-size); height:100% }
+.skill span,.skill i { width:clamp(34px,9cqh,44px); height:clamp(34px,9cqh,44px); font-size:14px }
+.skill span { position:relative; border-width:1px; box-shadow:0 2px 1px #071f1f }
+.skill i { inset:-1px }
+.skill span .icon { --art:82%; min-width:0; min-height:0 }
+.gold.start {
+  width:100%;
+  height:100%;
+  min-height:var(--action-height);
+  font-size:var(--action-size);
+  border-radius:var(--radius);
+  gap:4px;
+  padding:4px 2px;
+  letter-spacing:0;
+}
+.gold.start .icon { --art:clamp(20px,2.8cqw,26px) }
+.kills { font-size:14px; gap:4px; padding:6px; flex-wrap:wrap; line-height:1.25 }
+.kills strong { font-size:15px }
+.kills .icon { --art:21px }
+@container (max-width:700px) {
+  .wave { padding-inline:14px }
+  .wave>.icon,.speed svg { display:none }
+  .stageTag { padding-inline:6px }
+  .dock { padding-inline:5px; gap:5px }
+  .hand { gap:4px }
+  .energy span { display:none }
+}
+@container (max-width:600px) {
+  .weather { font-size:0; gap:0 }
+  .stageTag svg { display:none }
+  .stageTag { font-size:12px; min-width:95px; padding-inline:4px }
+  .wave { padding-inline:6px; font-size:12px }
+  .dock { grid-template-columns:52px minmax(0,1fr) 88px 78px }
+  .gold.start { flex-direction:column; gap:3px; font-size:14px }
+}
+:is(.festivalArena,.withEvolution) .dock {
+  grid-template-columns:clamp(53px,8cqw,94px) minmax(0,1fr) clamp(123px,19cqw,178px) clamp(86px,14cqw,144px);
+}
+:is(.festivalArena,.withEvolution) .tools { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.festivalSkill span { border-color:var(--theme-light) }
+:is(.festivalArena,.withEvolution) .hand .gcard b { font-size:clamp(10px,18cqi,12px) }
+@container (max-width:700px) {
+  :is(.festivalArena,.withEvolution) .gold.start { flex-direction:column; gap:2px }
+  :is(.festivalArena,.withEvolution) .tools { gap:3px }
+  :is(.festivalArena,.withEvolution) .hand .gcard b { font-size:11px }
+}

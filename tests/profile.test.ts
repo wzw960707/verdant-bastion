@@ -1,7 +1,9 @@
 import {describe,expect,test} from 'vitest'
+import {careTools,cropCare} from '../src/game/profile'
 import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade,crops,cropSeconds,cropProgress,tendPlots,harvestXp} from '../src/game/profile'
 import {campaign,makeLevel} from '../src/game/levels'
-import {goods} from '../src/game/content'
+import {goods,guards} from '../src/game/content'
+import {buyGuardSkin,equipGuardSkin,guardColors,skinsFor} from '../src/game/skins'
 const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
  const data=new Map<string,string>()
@@ -65,7 +67,7 @@ describe('progression and persistence',()=>{
  save(p,s);expect(decode(s.getItem(BACKUP)!).coins).toBe(420)
  expect(()=>decode('{}')).toThrow()
  expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(SAVE_VERSION)
- for(const data of [{levels:[1]},{team:[0,0,0,0,0,0]},{seen:[500]},{coins:-10},{v:6},{settings:{}},{bag:[1,2,'3']},{records:{abc:'bad'}},{plots:[null,null,{}]}])expect(()=>decode(JSON.stringify({...p,...data}))).toThrow()
+ for(const data of [{levels:[1]},{team:[0,0,0,0,0,0]},{seen:[500]},{coins:-10},{v:SAVE_VERSION+1},{settings:{}},{bag:[1,2,'3']},{records:{abc:'bad'}},{plots:[null,null,{}]}])expect(()=>decode(JSON.stringify({...p,...data}))).toThrow()
  expect(load({getItem:()=>{throw Error()}} as unknown as Storage).warning).not.toBe('')
  })
  test('tasks, achievements and each pass track prevent repeat claims',()=>{
@@ -93,7 +95,6 @@ describe('progression and persistence',()=>{
  expect(p.relics).toEqual([1,0,0,0])
  expect(equip(p,1,1)).toBe(false);expect(equip(p,0,-1)).toBe(true)
  expect(upgrade(p,6)).toBe(false);expect(p.coins).toBe(130)
- expect(buy(p,'skin',1)).toBe(true);expect(buy(p,'skin',1)).toBe(false)
  expect(buy(p,'item',1)).toBe(true);expect(buy(p,'item',1)).toBe(false)
  p.coins=10000;for(let i=0;i<11;i++)upgrade(p,7)
  expect(p.levels[7]).toBe(10);expect(upgrade(p,7)).toBe(false)
@@ -111,7 +112,141 @@ describe('progression and persistence',()=>{
 })
 
 
+describe('guard appearance migration',()=>{
+ const [,maple,moon,dusk]=guardColors
+ test('a v5 wardrobe preserves paid designs, bench and event colours, and the original backup',()=>{
+  const p=rollover(fresh()),storage=memory()
+  const paid=skinsFor(0)[2].id,other=skinsFor(1)[2].id
+  p.gems=100
+  expect(buyGuardSkin(p,0,paid)).toBe(true)
+  expect(equipGuardSkin(p,0,paid)).toBe(true)
+  expect(buyGuardSkin(p,1,other)).toBe(true)
+  expect(upgrade(p,6)).toBe(true)
+  p.eventGuards.push(12)
+  const legacy=JSON.stringify({...p,v:5,skins:[1,2,3],skin:3})
+  storage.setItem(KEY,legacy)
+  const {profile:q,warning}=load(storage)
+  expect(warning).toBe('')
+  expect(q.v).toBe(SAVE_VERSION)
+  expect(q).not.toHaveProperty('skin')
+  expect(q).not.toHaveProperty('skins')
+  expect(q.gems).toBe(p.gems)
+  expect(q.guardSkins.unlocked).toEqual(expect.arrayContaining([...p.guardSkins.unlocked,
+   maple.id,moon.id,dusk.id,skinsFor(12)[0].id]))
+  expect(q.guardSkins.equipped).toEqual(q.levels.map((lv,i)=>i===0?paid:lv?dusk.id:null))
+  expect(equipGuardSkin(q,1,other)).toBe(true)
+  expect(equipGuardSkin(q,6,null)).toBe(true)
+  expect(equipGuardSkin(q,12,moon.id)).toBe(true)
+  save(q,storage)
+  expect(storage.getItem(BACKUP)).toBe(legacy)
+  expect(load(storage).profile).toEqual(q)
+  expect(decode(storage.getItem(BACKUP)!).guardSkins.equipped[6]).toBe(dusk.id)
+ })
+ test('a 12-slot v2 wardrobe keeps its paid skin and unused colour without dressing new recruits',()=>{
+  const p=fresh(),paid=skinsFor(0)[2].id
+  buyGuardSkin(p,0,paid)
+  equipGuardSkin(p,0,paid)
+  const legacy={...p,v:2,levels:p.levels.slice(0,12),talents:p.talents.slice(0,12),
+   equipment:p.equipment.slice(0,12),skins:[1],skin:0,
+   guardSkins:{...p.guardSkins,equipped:p.guardSkins.equipped.slice(0,12)}}
+  const q=decode(JSON.stringify(legacy))
+  expect(q.guardSkins.equipped).toHaveLength(guards.length)
+  expect(q.guardSkins.equipped).toEqual(p.guardSkins.equipped)
+  expect(q.guardSkins.unlocked).toEqual([...p.guardSkins.unlocked,maple.id])
+  expect(decode(JSON.stringify(q))).toEqual(q)
+ })
+ test('rejects malformed legacy colours and missing current wardrobes',()=>{
+  const p=fresh()
+  for(const data of [{skin:2},{skin:-1},{skin:'1'},{skin:1.5},{skin:4},{skins:null},{skins:[0]},
+   {skins:[4]},{skins:['1']},{skins:[1.5]},{skins:[1],skin:2}]){
+   expect(()=>decode(JSON.stringify({...p,v:5,skins:[1],skin:0,...data}))).toThrow()
+  }
+  expect(()=>decode(JSON.stringify({...p,guardSkins:undefined}))).toThrow()
+  expect(decode(JSON.stringify({...p,skin:2,skins:[2]}))).toEqual(p)
+ })
+})
+
 describe('greenhouse',()=>{
+ test('the first needs vary across a tray and later needs survive offline time without rerolling',()=>{
+  const p=fresh(),start=1_800_000_000_000
+  tendPlots(p,{type:'sow',crop:0},start)
+  const seconds=cropSeconds(p,0)
+  const needs=(slot:number,age:number)=>cropCare(p.plots[slot]!,slot,seconds,start+age).needs
+  expect(needs(0,-1)).toEqual([])
+  expect(p.plots.flatMap((_,i)=>needs(i,0)).sort()).toEqual([...careTools].sort())
+  const initial=needs(0,0)
+  expect(needs(0,11000)).toEqual(initial)
+  expect(needs(0,25000)).toHaveLength(2)
+  const later=needs(0,seconds*600)
+  expect(later).toHaveLength(3)
+  expect(later[0]).toBe(initial[0])
+  const restored=decode(JSON.stringify(p))
+  expect(cropCare(restored.plots[0]!,0,seconds,start+seconds*600).needs).toEqual(later)
+  expect(tendPlots(restored,{type:later[1],slot:0},start)).toEqual([])
+  expect(restored.plots).toEqual(p.plots)
+ })
+
+ test('watering advances a thirsty bed once and preserves the exact discounted boundary on reload',()=>{
+  const p=fresh(),storage=memory(),start=4000
+  p.baseLevels={...p.baseLevels,warehouse:1}
+  tendPlots(p,{type:'sow',crop:0},start)
+  const seconds=cropSeconds(p,0)
+  const slot=p.plots.findIndex((plant,i)=>cropCare(plant!,i,seconds,start).needs.includes('water'))
+  expect(tendPlots(p,{type:'water',slot},start)).toEqual([slot])
+  save(p,storage)
+  const q=load(storage).profile,plant=q.plots[slot]!
+  expect(cropProgress(plant,seconds,start).progress).toBeCloseTo(.1)
+  expect(cropCare(plant,slot,seconds,start).needs).toEqual([])
+  expect(tendPlots(q,{type:'water',slot},start+1)).toEqual([])
+  expect(q.plots.filter(b=>b?.care)).toHaveLength(1)
+  expect(q.harvest).toBe(0)
+  expect(q.bag).toEqual(fresh().bag)
+  expect(tendPlots(q,{type:'harvest'},start+seconds*900-1)).toEqual([])
+  expect(tendPlots(q,{type:'harvest'},start+seconds*900)).toEqual([slot])
+ })
+
+ test.each([0,1,2])('compost boosts crop %i, pests eat its surplus unless sprayed, and only harvest pays out',crop=>{
+  const p=fresh(),seconds=cropSeconds(p,crop),now=seconds*600
+  p.bag[2]=0
+  tendPlots(p,{type:'sow',slot:0,crop},0)
+  const state=(q:typeof p)=>cropCare(q.plots[0]!,0,seconds,now)
+  const stock=(q:typeof p)=>[q.coins,q.gems,q.bag[0]][crop]
+  const before=stock(p),base=crops[crop].amount,extra=crop===0?2:1
+  expect(tendPlots(p,{type:'feed',slot:0},now)).toEqual([0])
+  expect(tendPlots(p,{type:'feed',slot:0},now)).toEqual([])
+  expect(state(p)).toMatchObject({progress:.75,infested:true,amount:base})
+  const q=decode(JSON.stringify(p))
+  expect(tendPlots(q,{type:'spray',slot:0},now)).toEqual([0])
+  expect(tendPlots(q,{type:'spray',slot:0},now)).toEqual([])
+  expect(state(q)).toMatchObject({progress:.8,infested:false,needs:['water'],amount:base+extra})
+  expect(tendPlots(q,{type:'water',slot:0},now)).toEqual([0])
+  const saved=decode(JSON.stringify(q))
+  expect(state(saved)).toMatchObject({progress:.9,needs:[],amount:base+extra})
+  expect([stock(saved),saved.harvest,saved.xp,saved.bag[2]]).toEqual([before,0,0,0])
+  expect(tendPlots(p,{type:'harvest'},seconds*850)).toEqual([0])
+  expect(stock(p)).toBe(before+base)
+  expect(tendPlots(saved,{type:'harvest'},seconds*700-1)).toEqual([])
+  expect(tendPlots(saved,{type:'harvest'},seconds*700)).toEqual([0])
+  expect(tendPlots(saved,{type:'harvest'},seconds*1000)).toEqual([])
+  expect([stock(saved),saved.harvest,saved.xp]).toEqual([before+base+extra,1,harvestXp])
+  tendPlots(saved,{type:'sow',slot:0,crop},seconds*1000)
+  expect(saved.plots[0]?.care).toBeUndefined()
+ })
+
+ test('care is local, cannot harvest ripe crops, and cannot be forged as an arbitrary bonus',()=>{
+  const p=fresh(),now=cropSeconds(p,0)*1000
+  p.plots[0]={crop:0,time:0}
+  const legacy=decode(JSON.stringify(p))
+  for(const type of careTools){
+   for(const slot of [-1,0,1,3])expect(tendPlots(legacy,{type,slot},now)).toEqual([])
+  }
+  expect(legacy.plots).toEqual(p.plots)
+  expect(legacy.harvest).toBe(0)
+  for(const care of [null,{},true,{water:1,feed:false,spray:true},{water:true,feed:true,spray:true,bonus:999}]){
+   expect(()=>decode(JSON.stringify({...p,plots:[{...p.plots[0],care},null,null]}))).toThrow()
+  }
+ })
+
  test.each([0,1,2])('growth of crop %i uses the discounted time and the same boundary as harvest',crop=>{
   const p=fresh()
   p.baseLevels={...p.baseLevels,warehouse:1}

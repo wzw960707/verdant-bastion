@@ -1,0 +1,82 @@
+/* Short landscape screens use the full width. Keep these rules after the
+   shared card styles so the two columns have predictable scroll boundaries. */
+@media (orientation:landscape) and (min-width:600px) and (max-height:620px) {
+  .inside .top { padding-block:calc(4px + var(--safe-top)) 4px }
+  .page { padding-block:7px calc(8px + var(--safe-bottom)) }
+  .page>.panel,.page>.split,.page>.eventCenter { height:100%; min-height:0 }
+  .page>.split,.page>.eventCenter {
+    grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    overflow-y:auto;
+    align-items:stretch;
+    gap:9px;
+  }
+  .page>.bestiary { grid-template-columns:minmax(0,1.22fr) minmax(0,1fr) }
+  .page>.season,.page>.tasks { grid-template-columns:minmax(0,1fr) minmax(0,1.17fr) }
+  .page>.panel,.split>section,.eventCenter>section {
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    padding:9px;
+    border-radius:14px;
+  }
+  .split>section,.bestiary>section:first-child { gap:7px }
+  .stages { gap:5px }
+  .storyPage .chapter { gap:5px }
+  .chapterControls { display:flex; align-items:center; gap:7px }
+  .chapterControls .difficulties { flex:1; flex-wrap:nowrap }
+  .chapterControls .mobileQuickAction { width:auto; padding-inline:8px; gap:3px }
+  .chapterControls .mobileQuickAction .icon { --art:18px }
+  @container (max-width:300px) {
+    .chapterControls .mobileQuickAction :is(.icon,svg) { display:none }
+    .chapterControls .difficulties button { padding-inline:1px; font-size:12px }
+  }
+  .stages .stage { padding:2px; gap:2px }
+  .stages .stage>.icon,.stages .stage>.portrait { --art:clamp(28px,8dvh,45px) }
+  .stage>div .icon { --art:13px }
+  .stage>svg { width:13px; height:13px }
+  .details .lvlInfo,.eventArchive .eventCards {
+    flex:1 1 auto;
+    min-height:6em;
+    overflow-y:auto;
+    scrollbar-width:thin;
+    overscroll-behavior:auto;
+  }
+  .details .lvlInfo { padding-inline:2px; scroll-padding-block:4px }
+  .details .fact { margin-block:5px }
+  .previewMob { margin-block:0 }
+  .previewMob .portrait { --art:min(18cqi,65px) }
+  .eventArchive .eventCards { margin-top:7px; gap:4px 6px }
+  .eventCard { min-height:42px; padding-block:2px }
+  /* Let the call to action follow the poster without covering the rules. */
+  .eventDetail { display:flex; flex-direction:column }
+  .eventDetail>* { flex:none }
+  .eventPoster { order:-2 }
+  .eventActions { order:-1; margin:9px 0 2px }
+  .eventActions .gold { flex:1 1 136px; width:auto; padding-inline:6px }
+  .eventProgress { flex:1 1 110px }
+  .rosterGrid .gcard { max-height:90px }
+  .heroInfo .heroHead { order:-2 }
+  .heroInfo>.row:last-child { order:-1 }
+  .heroHead .portrait { --art:min(19cqi,72px) }
+  .heroInfo .listItem small { font-size:11px }
+  .mobGrid {
+    flex:1 1 0;
+    min-height:178px;
+    max-height:265px;
+    grid-template-rows:repeat(3,minmax(0,1fr));
+    gap:5px 6px;
+  }
+  .mobGrid .stage { padding-block:3px; gap:1px }
+  .mobGrid .stage .portrait { --art:56px; min-height:0; flex-shrink:1; object-fit:contain }
+  .mobGrid .stage b { flex:none }
+  .bestiary .challenge { gap:10px }
+  .bestiary .challenge>.portrait { --art:min(29cqi,24dvh) }
+  .season .challenge .row>.icon { --art:35px }
+  .badgeGrid { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .wares { margin-top:8px }
+  .store>p { margin-top:6px }
+  .ware { gap:4px; padding:7px 6px }
+  .ware>.icon { --art:clamp(35px,10dvh,56px) }
+  .ware .portrait { --art:clamp(46px,14dvh,68px) }
+}

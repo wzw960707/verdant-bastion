@@ -27,11 +27,11 @@ function FieldGuide({battle:b,view}:{battle:Battle;view:BoardView}){
    <div><b>{changes[plot.kind].name} · {position(view.grid(plot.col,plot.row))}</b>　{plot.spent?'已消耗':delay>0?delay+' 秒后生效':'生效中'}
     <p>{b.terrain.changeHint}。{b.wave+1<b.total&&'下一波转移到新格。'}</p></div>
   </div>}
-  <p>将烬或霜守卫部署在下方地块，命中时触发反应。每格冷却 {b.terrain.stoneCooldown} 秒。</p>
+  <p>风眼和遗迹可直接驻守，岩石只能借同线邻格触发反应。每格冷却 {b.terrain.stoneCooldown} 秒。</p>
   <div className="stoneGrid">
    {b.terrain.stones.map(s=>{
     const {name,color,hint}=stones[s.kind]
-    return <div key={s.kind} style={tint(color)}>
+    return <div key={s.row+'-'+s.col} style={tint(color)}>
      <div><Icon name={s.kind} size={50}/><b>{name}</b></div>
      <span>{position(view.grid(s.col,s.row))}{s.readyAt>b.time?' · '+Math.ceil(s.readyAt-b.time)+' 秒':''}</span>
      <p>{hint}</p>

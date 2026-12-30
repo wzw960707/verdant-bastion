@@ -3,11 +3,12 @@ import {Battle} from '../src/game/battle'
 import {eventDefinitions,guards} from '../src/game/content'
 import {evolutions,pathsFor} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
-import {buy,decode,fresh,settle,stats,upgrade,type Profile} from '../src/game/profile'
-import {buyGuardSkin,equipGuardSkin,guardSkins,motifNames,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
+import {decode,fresh,settle,stats,upgrade,type Profile} from '../src/game/profile'
+import {appearanceFor,buyGuardSkin,equipGuardSkin,guardColors,guardSkins,motifNames,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
 
 const reload=(p:Profile)=>decode(JSON.stringify(p))
 const [first,veteran,legend]=skinsFor(0)
+const [original,maple,moon,dusk]=guardColors
 describe('guard wardrobe',()=>{
  test('all regular and festival guards have independent designs and permanent IDs',()=>{
   expect(guardSkins).toHaveLength(guards.length*6)
@@ -147,18 +148,84 @@ describe('guard wardrobe',()=>{
   expect(buyGuardSkin(p,0,first.id)).toBe(false)
   expect(p).toEqual(before)
  })
- test.each([1,2,3,fresh().v])('a v%i save without the wardrobe retains global skin and earned rewards',v=>{
+ test('colours unlock once, but preview, equipment and reset are scoped to the chosen guard',()=>{
+  const p=fresh()
+  p.gems=maple.price+moon.price
+  const before=structuredClone(p)
+  for(const color of guardColors){
+   expect(appearanceFor(0,color.id)).toBe(color)
+   expect(appearanceFor(1,color.id)).toBe(color)
+  }
+  expect(appearanceFor(1,first.id)).toBeUndefined()
+  expect(appearanceFor(0,first.id)).toBe(first)
+  expect(appearanceFor(0,null)).toBe(original)
+  expect(appearanceFor(0,'unknown')).toBeUndefined()
+  expect(p).toEqual(before)
+  expect(buyGuardSkin(p,0,maple.id)).toBe(true)
+  expect(p.guardSkins.equipped).toEqual(before.guardSkins.equipped)
+  expect(buyGuardSkin(p,1,maple.id)).toBe(false)
+  expect(equipGuardSkin(p,1,maple.id)).toBe(true)
+  expect(buyGuardSkin(p,0,moon.id)).toBe(true)
+  expect(equipGuardSkin(p,0,moon.id)).toBe(true)
+  expect(p.gems).toBe(0)
+  p.team.reverse()
+  const q=reload(p)
+  expect(q.guardSkins.equipped).toEqual([moon.id,maple.id,...before.guardSkins.equipped.slice(2)])
+  expect(equipGuardSkin(q,0,first.id)).toBe(true)
+  expect(q.guardSkins.equipped.slice(0,2)).toEqual([first.id,maple.id])
+  expect(equipGuardSkin(q,1,null)).toBe(true)
+  expect(reload(q).guardSkins.equipped.slice(0,2)).toEqual([first.id,null])
+  expect(equipGuardSkin(q,1,moon.id)).toBe(true)
+  expect(fresh().guardSkins.unlocked).not.toContain(moon.id)
+ })
+ test('colour purchases and equipment reject invalid guards, locked choices and insufficient funds',()=>{
+  const p=fresh(),before=structuredClone(p)
+  for(const id of [-1,1.5,NaN,guards.length]){
+   expect(appearanceFor(id,maple.id)).toBeUndefined()
+   expect(buyGuardSkin(p,id,maple.id)).toBe(false)
+   expect(equipGuardSkin(p,id,null)).toBe(false)
+  }
+  expect(appearanceFor(6,maple.id)).toBe(maple)
+  expect(buyGuardSkin(p,6,maple.id)).toBe(false)
+  expect(equipGuardSkin(p,6,null)).toBe(false)
+  expect(equipGuardSkin(p,0,dusk.id)).toBe(false)
+  expect(p).toEqual(before)
+  p.gems=maple.price-1
+  expect(buyGuardSkin(p,0,maple.id)).toBe(false)
+  expect(p.gems).toBe(maple.price-1)
+  p.gems++
+  expect(buyGuardSkin(p,0,maple.id)).toBe(true)
+  expect(equipGuardSkin(p,6,maple.id)).toBe(false)
+  expect(upgrade(p,6)).toBe(true)
+  expect(p.guardSkins.equipped[6]).toBeNull()
+  expect(equipGuardSkin(p,6,maple.id)).toBe(true)
+  expect(reload(p).guardSkins.equipped[6]).toBe(maple.id)
+ })
+ test('a full wardrobe can retain every design and colour at once',()=>{
+  const p=fresh()
+  p.levels.fill(10)
+  p.gems=1000
+  const q=reload(p)
+  for(const skin of guardSkins.filter(s=>s.price))expect(buyGuardSkin(q,skin.guard,skin.id)).toBe(true)
+  for(const color of [maple,moon,dusk])expect(buyGuardSkin(q,0,color.id)).toBe(true)
+  for(const [id] of guards.entries())expect(equipGuardSkin(q,id,guardColors[id%4].id)).toBe(true)
+  expect(q.guardSkins.unlocked).toHaveLength(guardSkins.length+3)
+  expect(reload(q).guardSkins).toEqual(q.guardSkins)
+ })
+ test.each([1,2,3,4,5])('a v%i save without the wardrobe retains purchased colours and earned rewards',v=>{
   const p=fresh()
   p.levels[0]=3
-  expect(buy(p,'skin',2)).toBe(true)
-  const raw=JSON.stringify({...p,v,guardSkins:undefined})
+  const raw=JSON.stringify({...p,v,skins:[2,3],skin:2,guardSkins:undefined})
   const q=decode(raw)
-  expect(q.guardSkins.equipped.every(s=>s===null)).toBe(true)
+  expect(q.guardSkins.equipped).toEqual(q.levels.map(lv=>lv?moon.id:null))
+  expect(q.guardSkins.unlocked).toEqual(expect.arrayContaining([moon.id,dusk.id]))
+  expect(q.guardSkins.unlocked).not.toContain(maple.id)
   expect(q.guardSkins.unlocked).toContain(veteran.id)
   expect(q.guardSkins.unlocked).not.toContain(legend.id)
   expect(equipGuardSkin(q,0,veteran.id)).toBe(true)
   expect(equipGuardSkin(q,0,null)).toBe(true)
-  expect([q.skin,q.skins,q.gems]).toEqual([2,[2],p.gems])
+  expect(reload(q).guardSkins.equipped.slice(0,2)).toEqual([null,moon.id])
+  expect(q.gems).toBe(p.gems)
  })
  test('legacy 12-guard saves receive slots for all festival guards',()=>{
   const p=fresh()
@@ -171,6 +238,8 @@ describe('guard wardrobe',()=>{
   const state=(ids:unknown[],slots:unknown[]=equipped)=>({unlocked:ids,equipped:slots})
   for(const guardSkins of [null,{},[],state(['missing']),state([1]),state([veteran.id]),
    state([skinsFor(6)[0].id]),state([...unlocked,first.id]),state(unlocked,[]),
+   state([null]),state([maple.id,maple.id]),state(unlocked,[maple.id,...equipped.slice(1)]),
+   state([maple.id],equipped.map((s,i)=>i===6?maple.id:s)),
    state(unlocked,[legend.id,...equipped.slice(1)]),state(unlocked,[skinsFor(1)[0].id,...equipped.slice(1)])]){
    expect(()=>decode(JSON.stringify({...p,guardSkins}))).toThrow()
   }
@@ -179,6 +248,8 @@ describe('guard wardrobe',()=>{
  test('changing appearance never changes battle stats, upgrade costs, or branch charges',()=>{
   const plain=fresh(),dressed=fresh()
   expect(equipGuardSkin(dressed,0,first.id)).toBe(true)
+  expect(buyGuardSkin(dressed,1,maple.id)).toBe(true)
+  expect(equipGuardSkin(dressed,1,maple.id)).toBe(true)
   for(const path of pathsFor(0)){
    const snapshots=[plain,dressed].map(p=>{
     const b=new Battle(campaign[0],p)

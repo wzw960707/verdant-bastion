@@ -3,7 +3,7 @@ import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
-import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
+import {Ban,House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {recipes,reactionIds} from '../game/reactions'
@@ -406,11 +406,12 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const boosts=b.supplyStatus
  const action=typeof sel==='number'?guards[sel].name+' · '+b.elementHint(sel):sel==='rain'?'星雨':sel==='event'?festival?.action.name:sel==='evolve'?'进化':'回收'
  const aim=cursor??hover.current
- const site=aim&&typeof sel==='number'?[
+ const obstacle=aim&&typeof sel==='number'&&b.deploymentObstacle(aim.col,aim.row)
+ const site=obstacle||(aim&&typeof sel==='number'?[
   b.disaster.targets(aim.col,aim.row)?theme.name+'危险格':'',
   b.terrain.describe(aim.col,aim.row,b.waveTime,sel),
   b.enemies.some(e=>e.hp>0&&e.y===aim.row&&Math.floor(e.x)===aim.col)&&typeof b.deploymentQuote(sel,aim.col,aim.row)==='number'?'可与敌人同格部署':''
- ].filter(Boolean).join(' · '):''
+ ].filter(Boolean).join(' · '):'')
  const target=aim&&b.at(aim.col,aim.row)
  const refund=sel==='recycle'&&target&&!target.tree?'返还 '+b.refund(target)+' 灵露（'+(ready?'备战全额':b.combatRefund+'%')+'）':''
  const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+(target.id===7?' · 引爆即施放终技':' · 查看终技与蓄力'):
@@ -424,7 +425,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const last=b.fields.last
  const reaction=last&&last.until>b.time?recipes[last.id]:null
  const screenCell=cursor&&view.grid(cursor.col,cursor.row)
- const cursorPoint=cursor&&view.point(cursor.col+.5,cursor.row)
+ const cursorPoint=aim&&(cursor||obstacle)&&view.point(aim.col+.5,aim.row)
  const contextHint=screenCell?`${action} · 第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
  targetHint?targetHint:sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 '+b.combatRefund+'%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
  site?action+' · '+site:info>=0?guards[info].name+' · '+b.skillText(info):
@@ -439,7 +440,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备圣物，善用局内进化与赐福':
  ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+levelObjective(l,portrait)+' · 点天气查看地形'):''
  const showTheme=ready&&!encounter&&sel===null&&info===-1&&!success
- const hint=detail&&(portrait||sel===null)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
+ const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
  return <div className="field" onClickCapture={filterRepeat} onContextMenu={e=>{
@@ -453,6 +454,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {/* A touch synthesizes click after pointerup. Open the panel on that final
      event so the same tap cannot also select a newly mounted branch. */}
  <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label={portrait?'战场 · 九行五列，敌人从上方进攻，树心在下方':'战场 · 五行九列'} aria-describedby={hint||detail?'fieldTip':undefined}
+ style={obstacle?{cursor:'not-allowed'}:undefined}
  onPointerMove={e=>{hover.current=point(e)}} onPointerLeave={()=>hover.current=null}
  onClick={e=>{
   if(e.button!==0||dragging.current)return
@@ -465,8 +467,9 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  }}/>
  {cursorPoint&&<span className="aimCursor" aria-hidden="true" style={{
   left:cursorPoint.x/view.width*100+'%',top:cursorPoint.y/view.height*100+'%',
-  width:view.cw/view.width*100+'%',height:view.ch/view.height*100+'%'
- }}/>}
+  width:view.cw/view.width*100+'%',height:view.ch/view.height*100+'%',
+  display:'grid',placeItems:'center',borderColor:obstacle?'#ff705d':undefined
+ }}>{obstacle&&<Ban size="58%" color="#fff5d9" fill="#ae2a20" strokeWidth={3}/>}</span>}
  {b.active&&b.upcoming.slice(0,1).map(s=>{
   if(s.at-b.waveTime>=1.6)return null
   const entry=view.point(BOARD_COLS+.5,s.row)
