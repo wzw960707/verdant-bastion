@@ -2,6 +2,11 @@ import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,lionText,m
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
 export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
+// Only consecutive hits of the marked element meet resistance. A favourable
+// matchup ignores a quarter of it. Keep the 145% / 80% base cycle intact.
+export function markedHitFactor(mark:number,element:number,counter:number,resistance:number){
+ return mark===element?1-resistance*(counter>1?.75:1):1
+}
 export type Role = 'bow'|'sun'|'wall'|'fire'|'ice'|'bolt'|'heal'|'mine'|'pierce'|'wind'|'aura'|'blade'
 export type Guard={name:string;el:number;role:Role;cost:number;hp:number;atk:number;cd:number;skill:string;desc:string;describe:SkillText;story:string;theme:string;event?:string}
 const guard=(name:string,el:number,role:Role,cost:number,hp:number,atk:number,cd:number,skill:string,text:string|SkillText,story:string,theme:string,event?:string):Guard=>{

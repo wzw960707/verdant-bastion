@@ -53,20 +53,42 @@ export function campaignPattern(level:Level,wave:number){
 const pursuitByChapter=[1,1,1.5,2,2.5,2.5]
 export const pursuitMultiplier=(level:Level)=>isCampaign(level.mode)?pursuitByChapter[level.chapter]:1
 
-// Leave time to build on the opening waves. A developed board faces the
-// steepest part of the health curve during the last third of each siege.
 const storyWaves=(index:number)=>index<5?10:15
+// Normalize separately: the original campaign has 48 stages, the new one 200.
+function campaignDepth(level:Level){
+ return clamp(level.index/((level.world?mainLevels.length:campaign.length)-1),0,1)
+}
+function waveProgress(level:Level,wave:number){
+ return clamp(wave/Math.max(1,level.waves.length-1),0,1)
+}
+// Repeating one element into an existing mark becomes less effective as
+// the siege progresses. Early lessons and the separate timed modes are exempt.
+export function repeatResistance(level:Level,wave:number){
+ if(!isCampaign(level.mode)||level.index<5)return 0
+ const depth=campaignDepth(level)
+ const progress=waveProgress(level,wave)
+ const difficulty=level.mode==='abyss'?.1:level.mode==='elite'?.05:0
+ return Math.min(.75,progress*(.5+.25*depth+difficulty))
+}
 export function waveScale(level:Level,wave:number){
  if(level.mode==='endless')return 1+wave*.095
  // Rush keeps the player's board and boons. Ramp from 1× to 12×, with
  // most of the growth after the party has had time to build out its lanes.
  if(level.mode==='rush'){
-  const progress=clamp(wave/Math.max(1,level.waves.length-1),0,1)
+  const progress=waveProgress(level,wave)
   return 1+2*progress+9*progress**2
  }
- if(level.world||!isCampaign(level.mode))return 1
+ if(!isCampaign(level.mode))return 1
+ if(level.world){
+  if(level.index<5)return 1
+  // Bring pressure forward through the middle worlds, then taper as
+  // permanent upgrades reach their caps. Within a stage the ramp is
+  // quadratic, leaving the opening budget intact even in 20-wave sieges.
+  const depth=campaignDepth(level)
+  return 1+14*depth*(2-depth)*waveProgress(level,wave)**2
+ }
  const progress=Math.min(1,wave/(storyWaves(level.index)-1))
- const depth=level.index/47
+ const depth=campaignDepth(level)
  return 1+progress*progress*(.2+9*depth*depth)+(isChallenge(level.mode)?wave*.045:0)
 }
 export function waveFor(level:Level,n:number){

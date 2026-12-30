@@ -1,9 +1,11 @@
 import {setImmediate as yieldToRunner} from 'node:timers/promises'
 import {afterEach,describe,expect,test} from 'vitest'
-import {BOARD_COLS} from '../src/game/content'
+import {BOARD_COLS,guards,mobId} from '../src/game/content'
+import {advanceGuard} from '../src/game/advancement'
+import {themeFor} from '../src/game/disaster'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
-import {campaign,makeLevel} from '../src/game/levels'
+import {campaign,makeLevel,makeWorldLevel,repeatResistance,waveScale,worldCampaign} from '../src/game/levels'
 import {badgeProgress,buy,claim,equip,fresh,grow,harvestXp,rollover,settle,tasks,upgrade,type Profile} from '../src/game/profile'
 import {pickBoon,castMeteor,squadFor} from './battleActions'
 
@@ -19,10 +21,14 @@ const positions:[number,number][]=[
 // Keep all five elements for evolution and pursuit. Lead with a matching
 // attacker instead of spending the initial budget on off-theme bows.
 const byChapter=[[0,1,3,4,5],[5,1,0,3,4],[3,1,0,4,5],[4,1,3,0,5],[0,1,5,4,3],[5,1,3,4,0]]
-const extendedPositions=positions.concat([3,4,5].flatMap(col=>[2,0,4,1,3].map((row):[number,number]=>[col,row])))
+// World chapters use different affinities. The sixth column intercepts
+// archers and artillery while the bell funds rear damage and evolution.
+const worldFormations=[[0,1,3,5,4,2],[3,1,5,4,0,2],[3,1,4,5,0,2],[5,1,4,3,0,2],[5,1,3,4,0,2],[5,1,3,4,0,2]]
+const extendedPositions=positions.concat(Array.from({length:BOARD_COLS-3},(_,i)=>i+3)
+ .flatMap(col=>[2,0,4,1,3].map((row):[number,number]=>[col,row])))
 
 function deployNext(b:Battle,columns?:number[]){
- const order=columns??[0,5,4,3].filter(id=>b.disaster.matches(id))
+ const order=columns?new Set(columns):[0,5,4,3].filter(id=>b.disaster.matches(id))
  for(const id of order){
   for(const [col,row] of columns?extendedPositions:positions){
    // Two chain casters on the second and fourth lanes cover all five.
@@ -174,6 +180,107 @@ function activeEconomy(days:number,plan:typeof participation[number],collectTask
  }
  return {p,earned,applied,capDay,badgeDays}
 }
+
+describe('formation and progression balance',()=>{
+ test('world pressure follows wave progress and stage depth, without changing tutorials or timed modes',()=>{
+  for(const level of [campaign[4],worldCampaign[4],makeLevel('daily'),makeLevel('event'),makeLevel('rush'),makeLevel('special')]){
+   expect(repeatResistance(level,level.waves.length-1)).toBe(0)
+  }
+  expect(waveScale(worldCampaign[4],9)).toBe(1)
+  const mid=worldCampaign[99],last=worldCampaign.at(-1)!
+  for(const level of [mid,last]){
+   const final=level.waves.length-1
+   expect(waveScale(level,0)).toBe(1)
+   expect(repeatResistance(level,0)).toBe(0)
+   expect(waveScale(level,final/2)).toBeLessThan(waveScale(level,final))
+   expect(repeatResistance(level,final)).toBeLessThanOrEqual(.75)
+  }
+  expect(waveScale(mid,mid.waves.length-1)).toBeLessThan(waveScale(last,last.waves.length-1))
+  const pressure=(mode:'story'|'elite'|'abyss')=>repeatResistance(makeWorldLevel(mode,mid.index),5)
+  expect(pressure('story')).toBeLessThan(pressure('elite'))
+  expect(pressure('elite')).toBeLessThan(pressure('abyss'))
+ })
+
+ test('repeating a mark loses power, counters soften the loss and piercing or switching bypasses it',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,terrain:0,tiles:[]},fresh())
+  b.enemies=[]
+  b.wave=b.total-1
+  expect(b.deploy(0,0,0)).toBe('')
+  expect(b.deploy(4,0,1)).toBe('')
+  const [bow,ice]=b.units
+  const target=b.spawn(mobId(0,0),0,6)
+  const hit=(u=bow,piercing=false)=>{
+   const before=target.hp
+   b.strike(u,target,100,piercing)
+   return before-target.hp
+  }
+  expect(hit()).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(25)
+  expect(hit(bow,true)).toBeCloseTo(100)
+  expect(hit(ice)).toBeCloseTo(128) // different element triggers relay
+  expect(hit()).toBeCloseTo(128)
+  const counter=b.spawn(mobId(0,1),0,6)
+  b.strike(bow,counter,100)
+  expect(counter.max-counter.hp).toBeCloseTo(145)
+  const before=counter.hp
+  b.strike(bow,counter,100)
+  expect(before-counter.hp).toBeCloseTo(145*(1-.75*.75))
+ })
+
+ test.each([4,5])('ranged family %i hits the front even if the rear guard was deployed first',family=>{
+  for(const wallFirst of [true,false]){
+   const b=new Battle({...campaign[1],weather:0,mod:0,tiles:[]},fresh())
+   b.enemies=[]
+   for(const id of wallFirst?[2,0]:[0,2])expect(b.deploy(id,id===2?3:1,0)).toBe('')
+   const rear=b.at(1,0)!,front=b.at(3,0)!
+   const enemy=b.spawn(mobId(family,0),0,3.7)
+   enemy.timer=0
+   b.start()
+   b.advance(STEP)
+   expect(front.max-front.hp).toBeCloseTo(enemy.attack)
+   expect(rear.hp).toBe(rear.max)
+   expect(b.recycle(3,0)).toBe('')
+   enemy.timer=0
+   b.advance(STEP)
+   expect(rear.max-rear.hp).toBeCloseTo(enemy.attack)
+  }
+ })
+
+ // Use all nine columns, favourable elements, real meteor centres and the
+ // same boon policy as the mixed control. Sample at regular intervals.
+ const sample=[...campaign.slice(24).filter((_,i)=>i%3===0),...worldCampaign.slice(80).filter((_,i)=>i%6===0)]
+ test.each([0,3,4,5])('level-one guard %i cannot sweep matching mid/late maps alone',id=>{
+  const maps=sample.filter(l=>themeFor(l).elements.includes(guards[id].el))
+  const columns=Array<number>(BOARD_COLS).fill(id)
+  const wins:string[]=[]
+  for(const level of maps){
+   const b=simulate(level,fresh(),{...timings[0],columns})
+   expect(b.finished,level.key).toBe(true)
+   expect(b.placed,level.key).toBeGreaterThan(0)
+   if(b.phase==='won')wins.push(level.key)
+  }
+  console.info('single guard',{id,maps:maps.length,wins})
+  expect(maps.length).toBeGreaterThanOrEqual(4)
+  expect(wins.length,wins.join(', ')).toBeLessThanOrEqual(maps.length/4)
+ },60000)
+
+ test('a mixed squad can earn its upgrades and advance through every world',async()=>{
+  const p=fresh()
+  for(const level of worldCampaign){
+   if(level.index%10===0)await yieldToRunner()
+   prepare(p)
+   for(let rank=0;rank<5;rank++)for(const id of p.team){
+    if(p.advancementRanks[id]===rank)advanceGuard(p,id)
+   }
+   const b=simulate(level,p,{...timings[1],columns:worldFormations[level.chapter],develop:true})
+   expect(b.phase,level.key+' wave '+(b.wave+1)).toBe('won')
+   expect(b.evolved,level.key).toBeGreaterThan(0)
+   expect(settle(p,b.result())?.first,level.key).toBe(true)
+  }
+  expect(p.team.every(id=>p.advancementRanks[id]>0)).toBe(true)
+  expect(p.worldStars.every(Boolean)).toBe(true)
+ },240000)
+})
 
 describe('measured campaign and event balance',()=>{
  test('automatic meteor casts use clickable centres on both sides of the board',()=>{

@@ -19,8 +19,8 @@ import {ReactionFields,type Reaction} from './reactions'
 import {Terrain} from './terrain'
 import {Disaster,offThemePercent,poisonDps,scorchDps} from './disaster'
 import {Festival} from './festival'
-import {BOARD_COLS,BOARD_ROWS,counters,elements,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
-import {campaignPattern,challengeRules,isCampaign,isChallenge,pursuitMultiplier,waveFor,waveScale,type Level} from './levels'
+import {BOARD_COLS,BOARD_ROWS,counters,markedHitFactor,elements,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
+import {campaignPattern,challengeRules,isCampaign,isChallenge,pursuitMultiplier,repeatResistance,waveFor,waveScale,type Level} from './levels'
 import {guardBonuses,stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'draft'|'pause'|'won'|'lost'
 type Actor={id:number;uid:number;x:number;y:number;hp:number;max:number;timer:number;hit:number;action:number}
@@ -451,6 +451,10 @@ export class Battle {
  const ignite=impact?.ignite??0,splashLimit=impact?.splashLimit
  const impactCount=this.enemies.length
  const mul=counters(el,m.el),s=this.build.stacks
+ const piercing=pierce||g.role==='pierce'||!!s.ruins&&this.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='ruins'
+ // Resolve against the previous mark. Like the elemental multiplier, this
+ // scales the initiating strike once, before any splash or chain is derived.
+ if(!piercing)damage*=markedHitFactor(e.mark,el,mul,repeatResistance(this.level,this.wave))
  if(!u.tree&&this.guardStats[u.id].passive.unlocked)damage*=passiveMultiplier(this.guardStats[u.id].passive,e,m.rank,distance(u,e))
  damage*=this.siteMultiplier(u,'attack')*mul*(this.level.mod===5&&mul>1?1.5:1)*(tile===4?1.45:1)*attackFactor(this,u,e,tile,mul)*(this.level.weather===1&&el===1?1.4:1)
  const f=this.festival
@@ -492,7 +496,7 @@ export class Battle {
  if(g.role==='ice'){if(e.slow>0&&u.casts%3===0)e.root=Math.max(e.root,1);e.slow=Math.max(e.slow,frostDuration(s))}
  if(g.role==='blade')this.heal(u,drainHeal(s))
  e.mark=el;e.markTime=this.markDuration
- this.hurt(e,damage,el,pierce||g.role==='pierce'||!!s.ruins&&this.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='ruins',e.focus)
+ this.hurt(e,damage,el,piercing,e.focus)
  if(combo&&combo!=='shock'&&combo!=='relay')this.resonate(u,e,combo,damage,splashLimit)
  this.terrain.strike(this,u,e)
  }
@@ -731,7 +735,14 @@ export class Battle {
   if(!this.units.some(u=>alive(u)&&u.y===e.y&&u.x<=e.x&&e.x-u.x<1.5))e.x-=1
  }
  const reach=f===5?2.8:f===4?2.3:mechanic==='ice'? .72:.64
- const target=f===3||e.hidden?undefined:this.units.find(a=>a.y===e.y&&alive(a)&&!this.swallowed(a)&&e.x-a.x>=-.23&&e.x-a.x<=reach)
+ // Ranged attackers meet the front of the line first, even when the
+ // tank was deployed after the shooter. Melee reach spans only one cell.
+ let target:Unit|undefined
+ if(f!==3&&!e.hidden)for(const a of this.units){
+  if(a.y!==e.y||!alive(a)||e.x-a.x<-.23||e.x-a.x>reach||this.swallowed(a))continue
+  if(!target||a.x>target.x)target=a
+  if(reach<1)break
+ }
  if(target&&f===12&&!e.shifted){e.shifted=true;if(this.world)this.world.move(e,1.2);else e.x-=1.2}
  else if(target){
  if(e.timer<=0){
@@ -822,7 +833,10 @@ export class Battle {
  startWave(this)
  this.fields.active.length=0
  this.schedule=this.level.waves[this.wave]??waveFor(this.level,this.wave)
- this.notify('第 '+(this.wave+1)+' 波来袭'+(this.world?.stage.map.kind==='dynamic'&&this.world.stage.map.phases.some(p=>p.fromWave===this.wave)?' · 路线已改变':!this.world&&isCampaign(this.level.mode)&&this.level.index>=3?' · '+campaignPattern(this.level,this.wave).name:''))
+ const resistance=repeatResistance(this.level,this.wave)
+ const tip=resistance&&(this.wave===1||this.wave===Math.floor(this.total/2))?
+  ' · 同印减伤 '+Math.round(resistance*100)+'%，换元素或穿透破防':''
+ this.notify('第 '+(this.wave+1)+' 波来袭'+(this.world?.stage.map.kind==='dynamic'&&this.world.stage.map.phases.some(p=>p.fromWave===this.wave)?' · 路线已改变':!this.world&&isCampaign(this.level.mode)&&this.level.index>=3?' · '+campaignPattern(this.level,this.wave).name:'')+tip)
  this.spawnDue()
  }
  retreat(){if(this.level.mode==='endless'&&!this.finished&&this.phase!=='ready'){this.build.discard();this.phase='lost';this.reason='已安全撤离'}}
