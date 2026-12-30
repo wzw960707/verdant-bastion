@@ -127,7 +127,7 @@
 :is(.details,.atlasDetails)>.levelStart { order:-1 }
 /* In a single column, reserve space below the list for the title (or event
    poster) and the action. The page's content box already excludes safe areas. */
-@media (width < 600px), (height > 620px), (orientation:portrait) {
+@media (width < 560px), (height > 620px), (orientation:portrait) {
   .page:has(.levelStart) { container:level-page / size }
   @container level-page (width < 651px) {
     .page>div>section.panel:first-child {

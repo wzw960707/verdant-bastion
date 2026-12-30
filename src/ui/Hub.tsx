@@ -104,7 +104,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
      <button key={page} className={'campaignLink '+page} aria-label={title+'，查看当前进度'} aria-describedby={page+'Progress'} onClick={()=>go(page)}>
       <Icon name={page==='story'?'flag':'gate'} size={78}/>
       <b>{title}</b>
-      <span id={page+'Progress'}>第 {chapter} 章 · {chapterTitle} · 已完成 {chapterCleared}</span>
+      <span id={page+'Progress'}>第 {chapter} 章 · {chapterTitle}<span className="chapterCount">已完成 {chapterCleared} / {chapterTotal}</span></span>
       <span className="campaignBar" aria-hidden="true"><i style={{width:chapterCleared/chapterTotal*100+'%'}}/></span>
       <ChevronRight/>
      </button>)}

@@ -37,7 +37,7 @@
 .portraitBattle .stageTag svg,.portraitBattle .wave .icon,.portraitBattle .speed svg { display:none }
 .portraitBattle .hearts .icon { --art:clamp(14px,4.35cqw,20px) }
 .portraitBattle .wave { flex:1; gap:4px; padding-inline:5px }
-.portraitBattle .waveText { font-size:12px }
+.portraitBattle .waveText { font-size:12px; line-height:1.35 }
 .portraitBattle .speed { font-size:14px; border-radius:12px }
 .portraitBattle .fieldReadout {
   inset:auto var(--side) calc(var(--dock-height) + 6px);

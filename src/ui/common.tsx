@@ -113,7 +113,7 @@ export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolea
  <ThemeInfo level={l}/>
  {l.world&&<p><strong>{mapNames[l.world.map.kind]}</strong>　{l.world.map.kind==='islands'?'沿桥穿越浮岛，高台增加一格射程。':l.world.map.kind==='hex'?'留意敌人的折线路径与元素石。':'每隔数波切换路径，注意转向。'}</p>}
  {l.world&&l.mode==='story'&&<p>{worlds[l.chapter].story}</p>}
- {!l.world&&l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong>　首波 · {campaignPattern(l,0).name}</strong>}</p>}
+ {!l.world&&l.mode==='story'&&<p>{chapters[l.chapter][1]}{l.index>=3&&<strong className="openingWave">首波 · {campaignPattern(l,0).name}</strong>}</p>}
  {challenge&&<p><strong>密集敌潮</strong>　敌军攻击倍率 ×{challenge.attack}，非穿透伤害减免 {Math.round(challenge.reduction*100)}%。优先进阶主力，搭配秘宝、穿透与控制。</p>}
  {pursuitMultiplier(l)>1&&<p><strong>追击</strong>　每波敌军全部入场后，相邻的不同属性守卫亮起金色双箭头，造成 {pursuitMultiplier(l)} 倍伤害，斜角也算。</p>}
  {event&&<><p><strong>主场优势</strong>　{festivalAdvice(event)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].action} size={34}/><strong>{event.mechanicName}</strong>　{battleText(event.mechanicDesc,portrait)}</p><p className="eventLevelFact"><Icon name={festivalIcons[event.id].badge} size={34}/><strong>技艺挑战</strong>　{battleText(masteryGoal(event.mechanic),portrait)}并通关。<Icon name={festivalIcons[event.id].currency} size={30}/></p></>}

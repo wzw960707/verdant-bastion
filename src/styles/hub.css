@@ -51,6 +51,7 @@
 .campaignLink>svg{grid-column:3;width:28px;height:28px;color:var(--accent)}
 .campaignLink b{font-size:29px;color:#fff5d7}
 .campaignLink span{font-size:20px;color:#e3f3e6;font-variant-numeric:tabular-nums}
+.chapterCount:before{content:" · "}
 .campaignBar{height:8px;border-radius:10px;background:#031f24b8;box-shadow:0 1px #ffffff35}
 .campaignBar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
 .menu{
@@ -93,6 +94,7 @@
 .challengePayout strong{margin-left:10px}
 .festivalAdvice .portrait{align-self:center}
 .details .lvlInfo{text-align:left}
+.openingWave{display:inline-block;margin-inline-start:.5em}
 .themeInfo{
  margin:10px 0 14px;padding:10px 14px;border-radius:14px;border-left:4px solid var(--hazard);
  background:#092825b8;text-align:left;font-size:20px
