@@ -204,7 +204,7 @@ for(const {id,cost,period,power,finisher} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect([u.casts,b.ultimates,form.rounds]).toEqual([1,1,period])
-  expect(u.atk).toBeCloseTo(44*.55*.1)
+  expect(u.atk).toBeCloseTo(44*.8*.5)
   expect(limit.hp).toBeCloseTo(1000-u.atk*finisher-(id==='sunwheel'?10*STEP:0))
   for(const e of [far,hidden,outside])expect(e.hp).toBe(1000)
   // 引月 reveals the hidden target as well as restoring vision. Remove

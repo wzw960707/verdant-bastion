@@ -40,7 +40,7 @@ export async function exerciseArtEdges(page){
    }
    frames++
   }
-  for(let id=0;id<12;id++){
+  for(const id of new Set(evolutionIds.map(f=>evolutions[f].guard))){
    const forms=[undefined,...evolutionIds.filter(f=>evolutions[f].guard===id)]
    for(const form of forms)for(let i=0;i<=10;i++)check(sprite(id,false,i,false,form),form??'guard'+id,i)
   }

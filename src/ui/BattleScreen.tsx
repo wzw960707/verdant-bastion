@@ -540,7 +540,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  </div>
  {b.build.choices.length>0&&<Draft key={b.wave} battle={b} open={drafting&&!covered&&!dialog}
-   speed={speed} onChosen={finishDraft} pause={pause} review={()=>modal('build')}/>}
+   onChosen={finishDraft} pause={pause} review={()=>modal('build')}/>}
  {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
  {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>

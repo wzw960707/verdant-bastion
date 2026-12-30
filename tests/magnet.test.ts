@@ -35,7 +35,7 @@ test('the recruited magnet pays the actual opening cost and keeps its aura at fu
  expect([p.team,p.coins,b.energy]).toEqual([[0,1,2,3,4,10],120,200])
  expect(b.deploy(10,2,2)).toBe('')
  const u=b.at(2,2)!,neighbour=b.at(1,2)!
- expect([b.energy,u.paid,u.atk,b.attackPercent(10)]).toEqual([75,125,1.3,10])
+ expect([b.energy,u.paid,u.atk,b.attackPercent(10)]).toEqual([75,125,6.5,50])
  b.start();u.timer=neighbour.timer=1;b.advance(STEP)
  expect(u.timer).toBeCloseTo(1-STEP)
  expect(neighbour.timer).toBeCloseTo(1-1.3*STEP)

@@ -1,10 +1,3 @@
-/* The four expansion destinations occupy the right bank of the haven. */
-.outposts{position:absolute;right:72px;top:210px;width:290px;display:grid;gap:20px}
-.outposts button,.atlasClassic{border:2px solid #dfbd76;border-radius:25px;background:linear-gradient(115deg,#28604efa,#0a3430ed);box-shadow:inset 0 2px #ffffff28,inset 0 -4px #061b1e66,0 5px 10px #06201e47}
-.outposts button{min-height:92px;font-size:26px;gap:18px;color:#ffedb8;justify-content:flex-start;padding:8px 0 8px 20px}
-.outposts button:first-child{background:linear-gradient(118deg,#2a776d,#146463,#203350);border-color:#8fefcb;color:#fdffdf}
-.outposts small{display:block;color:#bdf4d6;font-size:16px}
-.outposts i{position:absolute;top:6px;right:9px;width:15px;aspect-ratio:1;border-radius:50%;background:#ef6a46;border:2px solid #ffe2a3}
 .page>.worldAtlas{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);min-height:0}
 .worldAtlas>section.panel{padding:24px;min-width:0;min-height:0;gap:14px;overflow:auto;scrollbar-width:thin;scrollbar-color:#dab771 #193e38}
 .worldAtlas>section>*{flex-shrink:0}
@@ -13,7 +6,7 @@
 .atlasTitle h2,.atlasDetails h2{font-size:1.3em}
 .atlasTitle h2{color:var(--region)}
 .atlasTitle strong,.atlasRoute,.atlasFacts,.atlasClassic{font-size:.88em}
-.atlasClassic{padding:.3em .68em;min-height:40px;gap:2px;border-radius:.7em}
+.atlasClassic{padding:.3em .68em;min-height:40px;gap:2px;border-radius:.7em;border:2px solid #dfbd76;background:linear-gradient(115deg,#28604efa,#0a3430ed);box-shadow:inset 0 2px #ffffff28,inset 0 -4px #061b1e66,0 5px 10px #06201e47}
 .atlasRegions,.specialNodes,.routeNodes,.thrones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .atlasRegions button,.routeNode,.specialNodes button,.thrones>div{border:1.5px solid #aed4805e;border-radius:.78em;background:radial-gradient(ellipse at 42% 15%,#36674e,#143a35 85%);box-shadow:inset 0 -3px #0b302993;min-width:0;color:#e3eed9}
 .atlasRegions button,.specialNodes button{padding:.32em;gap:.32em;font-size:.9em}
@@ -24,9 +17,9 @@
 .atlasModes.tabs button{padding-inline:0;min-width:0}
 .atlasRoute .round{width:2.15em;height:2.15em}
 .atlasRoute svg,.atlasClassic svg,.nodeMeta svg{width:1.1em;height:1.1em}
-.routeNodes{flex:1 0 auto;grid-auto-rows:minmax(108px,1fr)}
+.routeNodes{flex:1 0 auto;grid-auto-rows:minmax(100px,1fr)}
 .routeNode{position:relative;display:grid;grid-template-columns:35% 1fr;grid-template-rows:auto auto;gap:.1em;font-size:.88em;padding:1.32em .26em .42em;justify-items:center;line-height:1.2}
-.routeNode>.icon,.routeNode>.portrait{grid-column:1;grid-row:1/3;max-width:100%;height:auto;aspect-ratio:1}
+.routeNode>.icon,.routeNode>.portrait{grid-column:1;grid-row:1/3;max-width:min(100%,66px);height:auto;aspect-ratio:1}
 .routeNode .nodeName{white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
 .routeNumber,.routeNode small{position:absolute;top:.24em;font-size:.78em;line-height:1.25;letter-spacing:.6px}
 .routeNumber{left:.58em;color:#d5ecce}
@@ -56,12 +49,6 @@
  .advancement{font-size:var(--body-size);gap:.63em}
  .rankAction .gold{min-height:40px}
  .heroInfo .tabs{gap:2px}
- .homeView{grid-template-rows:auto auto minmax(min-content,1fr) auto auto;row-gap:clamp(10px,2dvh,21px)}
- .outposts{position:relative;inset:auto;display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
- .outposts button{flex-direction:column;justify-content:center;min-height:57px;font-size:12px;border-radius:13px;border-width:1.5px;padding:4px 1px;gap:3px}
- .outposts button .icon{--art:28px}
- .outposts small{display:none}
- .outposts i{width:10px;top:4px;right:6px;border-width:1px}
  .page>.worldAtlas{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
  .worldAtlas>section.panel{gap:9px;padding:11px;overflow:visible}
  .worldAtlas .atlasDetails .lvlInfo{overflow:visible}
@@ -69,12 +56,17 @@
  .atlasTitle,.atlasRoute,.atlasFacts,.atlasClassic,.atlasRegions button,.routeNode,.specialNodes button{font-size:var(--body-size)}
  .atlasTitle h2,.atlasDetails h2{font-size:var(--heading-size)}
  .atlasTitle strong,.atlasRoute,.atlasClassic{font-size:var(--caption-size)}
- .atlasClassic{min-height:36px;padding:.22em .4em}
+ .atlasClassic{min-height:36px;padding:.22em .4em;border-width:var(--stroke)}
+ @container (max-width:300px){
+  .atlasTitle{display:grid;grid-template-columns:1fr auto;gap:1px}
+  .atlasClassic{grid-area:1/2/3}
+ }
  .atlasTitle .icon,.atlasRoute .icon,.atlasFacts .icon{--art:19px}
  .atlasRoute .round{width:36px;height:36px}
  .atlasRegions,.routeNodes,.specialNodes,.thrones{gap:5px}
  .atlasRegions .icon{--art:clamp(23px,7cqi,37px)}
  .atlasRegions button{font-size:var(--caption-size);min-height:47px;gap:4px;padding:3px 1px}
+ .atlasRegions small,.specialNodes small,.thrones small,.routeNumber,.routeNode small{font-size:11px;letter-spacing:0}
  .atlasModes.tabs{gap:1px;padding:3px}
  .atlasModes.tabs button{font-size:var(--caption-size);letter-spacing:0;border-width:1px}
  .routeNodes{grid-auto-rows:minmax(69px,1fr)}
@@ -94,18 +86,23 @@
  .portraitBattle:has(.partTargets){--tip-height:75px}
  .portraitBattle .fieldMessages:has(.partTargets) .fieldTip{width:100%;font-size:11px;justify-content:center}
 }
-@media (orientation:landscape) and (min-width:600px) and ((max-width:1099px) or (max-height:649px)){
- .homeView{grid-template-columns:minmax(0,1.13fr) minmax(0,1fr) minmax(100px,.5fr);grid-template-rows:auto minmax(min-content,1fr) auto;gap:10px}
- .outposts{grid-template-columns:minmax(0,1fr);align-self:center;gap:6px}
- .outposts button{flex-direction:row;min-height:40px;gap:4px}
- .outposts button .icon{--art:24px}
- .homeView .welcome .gold{font-size:clamp(15px,2.6vw,21px);padding-inline:5px;gap:5px}
- .homeView .welcome p{padding-inline:4px;font-size:12px}
+/* Keep all three rows of a route above the fold on short phones. */
+@media (orientation:portrait) and (max-height:640px),
+       (orientation:landscape) and (min-width:600px) and (max-height:540px){
+ .worldAtlas>.atlasList.panel{gap:6px;padding:8px}
+ .atlasRegions button{min-height:42px}
+ .routeNodes{grid-auto-rows:minmax(56px,1fr);gap:4px}
+ .routeNode{grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;padding:3px 4px;gap:1px}
+ .routeNode>.icon,.routeNode>.portrait{display:none}
+ .routeNode small,.routeNumber{position:static}
+ .nodeMeta{grid-area:1/2}
+ .nodeMeta .icon{--art:11px}
+ .nodeName{grid-area:2/1/3/-1}
 }
 @media (orientation:landscape) and (min-width:600px) and (max-height:620px){
  .page>.worldAtlas{grid-template-columns:minmax(0,1.09fr) minmax(0,1fr)}
  .worldAtlas>section.panel{overflow-y:auto;padding:8px}
- .atlasDetails .lvlInfo{flex:none}
+ .worldAtlas .atlasDetails .lvlInfo{overflow:auto}
  .worldAtlas .mapQuick{display:none}
  .worldAtlas .atlasDetails h2{order:-2}
  .worldAtlas .atlasDetails>.gold{order:-1}
@@ -114,14 +111,18 @@
  .page-relics .rc-browser{overflow:auto}
  .page-relics .rc-list{flex-shrink:0;overflow:visible}
 }
-@media(max-width:359px){
- .outposts button{font-size:11px}
- .rankHeader,.rankMaterials,.rankChanges{font-size:12px}
+@media (orientation:landscape) and (min-width:600px) and (max-height:540px){
+ .worldAtlas>.atlasList.panel{gap:4px}
+ @container (min-width:294px){
+  .atlasRegions{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+  .atlasRegions button{min-height:40px;font-size:11px;padding:2px 0}
+  .atlasRegions span{text-align:center}
+  .atlasRegions .icon{display:none}
+ }
+ .atlasModes.tabs{padding:2px}
+ .routeNodes{grid-auto-rows:minmax(38px,1fr)}
+ .thrones .portrait{--art:30px}
 }
-
-@media (orientation:portrait) and (max-height:625px) {
- .homeView{row-gap:8px;padding-block:calc(7px + var(--safe-top)) calc(7px + var(--safe-bottom))}
- .homeView .modeLink{min-height:44px;padding-block:3px}
- .homeView .party .portrait{--art:60px}
- .homeView .party .portrait:nth-child(2){--art:78px}
+@media(max-width:359px){
+ .rankHeader,.rankMaterials,.rankChanges{font-size:12px}
 }

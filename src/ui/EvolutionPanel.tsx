@@ -60,6 +60,7 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
      u.id===9?`${windText(s,selected)}原半径 ${windRadius} 格，溅射 ${windSplash*100}%。`:
      u.id===10?pulseText(s)+`邻格攻速 +${magnetBoost(selected)}%，同类取最高。`:
      u.id===11?drainText(s)+`原范围前后 ${bladeReach} 格。每轮只蓄力一次。`:
+     guards[u.id].role==='lotus'||guards[u.id].role==='iris'?battleText(guards[u.id].describe(u.cd,s),view.portrait):
      `每第三轮对主目标加射 ${volleySize(s)-1} 箭。`}进化费计入回收。</div>
     {current?<button className="gold" onClick={close}>返回战场</button>:
      <button className="gold confirmEvolution" disabled={!canBuy} onClick={purchase}>

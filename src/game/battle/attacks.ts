@@ -1,6 +1,7 @@
 import { passiveMultiplier } from '../advancement'
 import { skillBonuses } from '../relics'
 import { windBlast } from '../rabbit'
+import { advanceCrescent } from '../blooms'
 import { mineBlast } from '../mine'
 import { rangedImpact } from '../ranged'
 import { attackFactor, near } from '../powers'
@@ -169,9 +170,13 @@ export function castMeteor(b: Battle, col: number, row: number) {
 
 export function advanceShots(b: Battle) {
   for (let i = b.shots.length - 1; i >= 0; i--) {
-    const s = b.shots[i],
-      d = distance(s, s.to)
+    const s = b.shots[i]
     const travel = s.speed * STEP * (b.festival?.kind === 'river' && b.festival.lane(s.y) ? 2.4 : 1)
+    if (s.crescent) {
+      if (advanceCrescent(b, s, s.crescent, travel)) b.shots.splice(i, 1)
+      continue
+    }
+    const d = distance(s, s.to)
     if (!alive(s.to) || d <= travel) {
       if (alive(s.to)) {
         // A shot keeps the impact effect it had when fired.

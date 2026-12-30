@@ -135,15 +135,15 @@ describe('element fit',()=>{
   }
   expect(names.size).toBe(8)
  })
- test('same archer deals 10% on the wrong map, including an evolved shot after recycling',()=>{
-  for(const [chapter,factor] of [[0,1],[3,.1]]){
+ test('same archer deals 50% off theme, including an evolved shot after recycling',()=>{
+  for(const [chapter,factor] of [[0,1],[3,.5]]){
    const b=arena(chapter),p=structuredClone(b.profile)
    expect(b.deploy(0,0,2)).toBe('')
    const u=b.at(0,2)!,base=stats(b.profile,0)
    expect(u.atk).toBeCloseTo(base.atk*factor)
    expect(u.max).toBe(base.hp)
    expect(u.cd).toBe(base.cd)
-   expect(b.skillText(0)).toContain(factor===1?'森契合 · 攻击 100%':'森不契合 · 攻击仅 10%')
+   expect(b.skillText(0)).toContain(factor===1?'森契合 · 攻击 100%':'森不契合 · 攻击仅 50%')
    expect(b.evolve(u,'wind')).toBe('')
    const e=b.spawn(mobId(0,0),2,6)
    b.start();b.advance(.2)
@@ -157,7 +157,7 @@ describe('element fit',()=>{
   const p=fresh()
   p.levels[12]=p.levels[18]=1;p.team.splice(4,2,12,18)
   const b=new Battle(makeLevel('event',0),p)
-  for(const [id,percent] of [[0,5.5],[3,55],[12,120],[18,10]]){
+  for(const [id,percent] of [[0,40],[3,80],[12,120],[18,50]]){
    expect(b.deploy(id,0,b.units.length)).toBe('')
    expect(b.units.at(-1)!.atk).toBeCloseTo(stats(p,id).atk*percent/100)
    expect(b.attackPercent(id)).toBe(percent)

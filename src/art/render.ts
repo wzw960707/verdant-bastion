@@ -20,6 +20,7 @@ import {festivalIcons} from './festival'
 import {iconCanvas,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
 import {sprite} from './sprites'
+import {drawMoonBlade} from './sprites/blooms'
 import {landscape,drawPortal} from './scene'
 import {L,T,CW,CH,worldX,worldY,landscapeView,type BoardView} from './board'
 export {cellAt} from './board'
@@ -454,6 +455,17 @@ export class Renderer{
   c.globalAlpha=1
  }
  for(const s of b.shots){
+ if(s.crescent){
+  const {id,returning,burst}=s.crescent
+  const angle=(portrait?-Math.PI/2:0)+(returning?Math.PI:0)
+  const span=id==='equinox'&&burst?1:0
+  for(let row=s.y-span;row<=s.y+span;row++){
+   if(row<0||row>=5)continue
+   const point=view.point(s.x,row)
+   move(point.x,point.y-17,0,()=>drawMoonBlade(c,angle,s.x*3.4,id?evolutions[id].color:'#bf94ff',returning,burst,rich))
+  }
+  continue
+ }
  const origin=view.point(s.x,s.y),target=view.point(s.to.x,s.to.y)
  const angle=Math.atan2(target.y-origin.y,target.x-origin.x)
  const x=origin.x,y=origin.y-17,color=s.flight?evolutions[s.flight.id].color:s.binding?evolutions.moon.color:choice[guards[s.id].el]

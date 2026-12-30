@@ -165,17 +165,24 @@ function islandMap(tiles: Map<number, WorldTile>, roll: Roll): Layout & { phases
 }
 
 function dynamicMap(waves: number, roll: Roll): Layout & { phases: PathPhase[] } {
-  const start = roll(3)
+  // Keep three readable route-change moments, while deriving each map from a
+  // wider family of forks and detour lengths. The previous `roll(3)` made all
+  // dynamic maps collapse into the same three whole-map signatures.
+  const start = roll(6)
+  const style = roll(4)
   const phases = [0, 1, 2].map(i => {
-    const fork = 5 + (start + i) % 3
+    const fork = 5 + (start + i * (1 + style % 3)) % 4
+    const detour = 2 + (style + i) % 3
     const paths = lanes.map(row => {
-      const next = row === 0 ? 1 : row === BOARD_ROWS - 1 ? row - 1 : row + (i % 2 ? -1 : 1)
+      const direction = (style + i) % 2 ? -1 : 1
+      const next = row === 0 ? 1 : row === BOARD_ROWS - 1 ? row - 1 : row + direction
+      const returnCol = fork - detour
       const path: number[] = []
       for (let col = BOARD_COLS - 1; col > fork; col--) path.push(cell(col, row))
       turn(path, fork, row, next)
-      path.push(cell(fork - 1, next), cell(fork - 2, next))
-      turn(path, fork - 3, next, row)
-      for (let col = fork - 4; col >= 0; col--) path.push(cell(col, row))
+      for (let col = fork - 1; col > returnCol; col--) path.push(cell(col, next))
+      turn(path, returnCol, next, row)
+      for (let col = returnCol - 1; col >= 0; col--) path.push(cell(col, row))
       return path
     })
     return { fromWave: Math.floor(waves * i / 3), paths }
@@ -297,6 +304,7 @@ export type ChallengeObjective =
   | { kind: 'guards'; limit: number }
 
 export type WorldObjective = ChallengeObjective | { kind: 'defend' } | { kind: 'rush'; bosses: number[] }
+type MainObjective = { kind: 'defend' } | Exclude<ChallengeObjective, { kind: 'kill' | 'guards' | 'protect' }>
 
 type Encounter = {
   id: string
@@ -314,7 +322,7 @@ export type WorldLevel = Encounter & {
   index: number // global, zero based
   number: number // within this world, one based
 } & (
-  | { kind: 'normal' | 'elite'; objective: { kind: 'defend' } }
+  | { kind: 'normal' | 'elite'; objective: MainObjective }
   | { kind: 'boss'; boss: number; objective: Extract<ChallengeObjective, { kind: 'kill' }> }
 )
 
@@ -384,10 +392,49 @@ const mainCount = worldPlans.reduce((sum, plan) =>
   sum + plan.routes.reduce((n, section) => n + section.names.length, 0), 0)
 const mapKinds: MapKind[] = ['hex', 'islands', 'dynamic']
 
+// Twelve non-boss stages per world use a secondary victory condition. Four
+// modes appear three times in every world, with the gaps intentionally spread
+// across the route so the opening tutorial remains a plain defense.
+const mainSpecialSlots = [5, 7, 9, 11, 14, 16, 18, 20, 23, 25, 27, 29]
+const mainSpecialKinds = ['escort', 'resources', 'reaction', 'timed'] as const
+const mainReactionByWorld: readonly Reaction[] = ['life', 'lava', 'frozen', 'current', 'firestorm', 'void']
+
+function mainObjective(
+  plan: WorldPlan,
+  chapter: number,
+  index: number,
+  map: WorldMap,
+  depth: number,
+  nonBossOrdinal: number,
+): MainObjective {
+  const slot = mainSpecialSlots.indexOf(nonBossOrdinal)
+  if (slot < 0) return { kind: 'defend' }
+  const kind = mainSpecialKinds[(slot + chapter) % mainSpecialKinds.length]
+  if (kind === 'escort') {
+    const row = (chapter + index) % BOARD_ROWS
+    return {
+      kind,
+      unit: `${plan.name}补给车`,
+      hp: Math.round(1150 + chapter * 100 + depth * 500),
+      path: [...pathsForWave(map, 0)[row]].reverse(),
+    }
+  }
+  if (kind === 'resources') {
+    // Main stages still impose a real budget, while leaving room for the
+    // regular build and one evolution in the longer late-world sieges.
+    return { kind, limit: Math.round(3500 + chapter * 350 + depth * 2200) }
+  }
+  if (kind === 'reaction') {
+    return { kind, reaction: mainReactionByWorld[chapter], count: 2 + Math.floor(depth * 2) }
+  }
+  return { kind, seconds: Math.round(175 + chapter * 12 + depth * 55) }
+}
+
 function buildWorlds(): World[] {
   let index = 0
   return worldPlans.map((plan, chapter) => {
     const levels: WorldLevel[] = []
+    let nonBossOrdinal = 0
     for (const section of plan.routes) {
       const last = section.names.length - 1
       section.names.forEach((name, i) => {
@@ -399,6 +446,7 @@ function buildWorlds(): World[] {
         const count = kind === 'elite' ? 20 : index < 5 ? 10 : 15
         const mapKind = mapKinds[(number - 1 + chapter) % mapKinds.length]
         const map = makeMap(mapKind, seed, count, plan.theme, accents[index % accents.length])
+        if (kind !== 'boss') nonBossOrdinal++
         const stage = {
           id, name, seed, map, worldId: plan.id, index, number,
           mod: index % 12, weather: plan.weather[(number - 1) % plan.weather.length],
@@ -409,7 +457,7 @@ function buildWorlds(): World[] {
           levels.push({ ...stage, kind, boss: section.boss, objective,
             waves: makeWaves(plan, seed, count, depth, kind, objective) })
         } else {
-          const objective = { kind: 'defend' } as const
+          const objective = mainObjective(plan, chapter, index, map, depth, nonBossOrdinal)
           levels.push({ ...stage, kind, objective, waves: makeWaves(plan, seed, count, depth, kind, objective) })
         }
         index++
@@ -481,10 +529,12 @@ export const specialChallenges: SpecialChallenge[] = [
 // from each world, covering all twelve base boss families exactly once.
 function buildBossRush(): BossRush {
   const id = 'boss-rush', seed = seedFor(id)
-  const bosses = worldPlans.flatMap(plan => [plan.routes[1].boss, plan.routes[3].boss])
+  // Visit every world's second stronghold before returning for its fourth.
+  // This separates shared boss forms and keeps each escort with its world.
+  const lineup = [1, 3].flatMap(route => worldPlans.map(plan => ({ plan, boss: plan.routes[route].boss })))
+  const bosses = lineup.map(({ boss }) => boss)
   const formation = [0, -1, 1, -2, 2]
-  const waves = bosses.map((boss, i) => {
-    const plan = worldPlans[Math.floor(i / 2)]
+  const waves = lineup.map(({ plan, boss }, i) => {
     const bossRow = (i * 2 + 2) % BOARD_ROWS
     const wave: Spawn[] = [{ id: boss, row: bossRow, at: 0 }]
     // Five-lane squads start in the boss's lane, then shift their lead

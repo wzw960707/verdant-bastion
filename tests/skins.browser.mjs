@@ -219,6 +219,7 @@ async function checkColors(width,height){
  const panel=page.getByRole('dialog')
  try{
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
+  await press('家园与补给')
   await press('林间商店')
   await press('守卫外观')
   const before=await portraits()

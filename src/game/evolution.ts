@@ -1,4 +1,5 @@
 import {actBlade,bladePaths} from './blade'
+import {actBloom,bloomPaths} from './blooms'
 import {actAura,magnetPaths} from './magnet'
 import {actRabbit,rabbitPaths} from './rabbit'
 import {actLion,lionPaths} from './lion'
@@ -85,6 +86,7 @@ export const evolutions={
  ...rabbitPaths,
  ...magnetPaths,
  ...bladePaths,
+ ...bloomPaths,
 } as const
 export type EvolutionId=keyof typeof evolutions
 export const evolutionIds=Object.keys(evolutions) as EvolutionId[]
@@ -99,7 +101,7 @@ for(const id of evolutionIds){
  routes.get(guard)!.push(id)
 }
 export const escortHint='护送古树是保护目标，不能进化或回收'
-export const evolutionHint='请点高亮守卫，12 位常规守卫均可进化'
+export const evolutionHint=`请点高亮守卫，${routes.size} 位常规守卫均可进化`
 type Candidate=Pick<Unit,'id'|'tree'> & Partial<Pick<Unit,'hp'>>
 export function canEvolve(value:number|Candidate){
  return typeof value==='number'?routes.has(value):canEvolveUnit(value)
@@ -122,6 +124,8 @@ export function actEvolution(b:Battle,u:Unit,form:Evolution,blind:boolean){
  case 'wind':case 'thorn':case 'moon':return actArcher(b,u,form,blind)
  case 'nectar':case 'lotus':case 'tide':return actBell(b,u)
  case 'bastion':case 'bramble':case 'root':return actWall(b,u,form)
+ case 'veil':case 'briar':case 'royalbud':
+ case 'razor':case 'sleet':case 'equinox':return actBloom(b,u,blind,id,ultimateReady(form))
  case 'cleave':case 'blossom':case 'grove':return actBlade(b,u,id,ultimateReady(form))
  case 'lodestar':case 'dynamo':case 'vortex':return actAura(b,u,id,ultimateReady(form))
  case 'gale':case 'kite':case 'rime':return actRabbit(b,u,blind,id,ultimateReady(form))

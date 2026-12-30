@@ -54,3 +54,8 @@ export const mineText:SkillText=(_,s)=>`本行接敌自爆，半径 ${mineRadius
 export const lionText:SkillText=(_,s)=>'日矛贯穿本行，'+lanceText(s)
 export const rabbitText:SkillText=(_,s)=>`冰风射向本行前敌，半径 ${windRadius} 格，溅射 ${windSplash*100}%。`+windText(s)
 export const bladeText:SkillText=(_,s)=>`横扫本行和邻行，前后 ${bladeReach} 格。`+drainText(s)
+export const lotusRoot=.8,lotusDeepRoot=1.4
+export const lotusHeal=(s?:Stacks)=>36+45*(s?.remedy??0)
+export const irisReturn=.65
+export const lotusText:SkillText=(_,s)=>`攻击本行或邻行最靠前的敌人，定身 ${lotusRoot} 秒。为该行生命比例最低的伤员回复 ${lotusHeal(s)}，没有伤员时改为定身 ${lotusDeepRoot} 秒。`
+export const irisText:SkillText=()=>`向本行最远敌人的位置掷出月镰，沿原路飞回。沿途每敌去程受 100% 伤害，回程受 ${irisReturn*100}% 伤害，每程限一次。`

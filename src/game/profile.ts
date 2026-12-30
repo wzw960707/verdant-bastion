@@ -10,7 +10,7 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=6
+export const SAVE_VERSION=7
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const itemLimit=100_000_000
 const startingItems=[2,1,2]
@@ -91,23 +91,23 @@ export function rollover(p:Profile,date=new Date()){
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,3,4,5,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||![1,2,3,4,5,6,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
  // Only the exact pre-v5 bag is eligible for padding. A short v5 bag is corrupt.
  if(x.v<5&&Array.isArray(x.bag)&&x.bag.length===3)x.bag=x.bag.concat(p.bag.slice(3))
- // v1 and early v2 saves predate the eight festival guards. Only extend
- // the known legacy shape. Arbitrary truncations must still fail validation.
- const legacySize=guards.findIndex(g=>g.event)
- if(x.v<3&&x.levels.length===legacySize){
-  for(const key of ['levels','talents','equipment'] as const){
-   if(x[key]===undefined&&x.v===1)continue
+ // Only expand known historical rosters. Never interpret a truncated
+ // current save as an older roster, or shift the festival IDs (12–19).
+ const legacySize=x.levels.length
+ if(x.v<3&&legacySize===12||x.v<7&&legacySize===20){
+  for(const key of ['levels','talents','equipment','advancementRanks'] as const){
+   if(x[key]===undefined&&(x.v===1||key==='advancementRanks'&&x.v<4))continue
+   if(key==='advancementRanks'&&x.v<4&&x[key]?.length===guards.length)continue
    if(!Array.isArray(x[key])||x[key].length!==legacySize)invalid()
    x[key]=x[key].concat(p[key].slice(legacySize))
   }
-  const slots=x.guardSkins?.equipped
-  if(Array.isArray(slots)&&slots.length===legacySize){
-   x.guardSkins.equipped=slots.concat(p.guardSkins.equipped.slice(legacySize))
+  for(const slots of [x.guardSkins?.equipped,x.relicState?.equipment]){
+   if(Array.isArray(slots)&&slots.length===legacySize)slots.push(...Array(guards.length-legacySize).fill(null))
   }
  }
  const optionalFields=new Set(['baseLevels','relicState','worldStars','unlockedAchievements','eventEarned','eventTokens','eventItems','eventBadges','eventGuards','eventProgress','activeEvent','seasonAlbum'])

@@ -34,6 +34,7 @@ async function exercise(viewport,touch,off=false){
    await click(page.locator('.switch').first())
    await click(button('关闭'))
   }
+  await click(button('家园与补给'))
   await click(button('星芽基地'))
   await panel.waitFor()
   await panel.evaluate(el=>{

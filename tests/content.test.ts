@@ -4,8 +4,8 @@ import {behaviors,guards,monsters,counters,react,goals,terrains,weathers,mods} f
 import {cellAt} from '../src/art/render'
 import {L,T,CW,CH,worldX,worldY} from '../src/art/scene'
 describe('procedural world',()=>{
- test('differentiates twelve roles and all 300 configurations',()=>{
- expect(new Set(guards.map(g=>g.role)).size).toBe(12)
+ test('differentiates fourteen roles and all 300 configurations',()=>{
+ expect(new Set(guards.map(g=>g.role)).size).toBe(14)
  expect(new Set(monsters.map(m=>m.name)).size).toBe(300)
  expect(monsters.filter(m=>m.boss)).toHaveLength(60)
  expect(behaviors).toHaveLength(16)

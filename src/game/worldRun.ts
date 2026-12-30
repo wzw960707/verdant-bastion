@@ -137,8 +137,11 @@ export class WorldRun{
   const goal=this.stage.objective
   switch(goal.kind){
    case 'defend':return ''
-   case 'timed':return '倒计时 '+Math.max(0,Math.ceil(goal.seconds-b.time))+' 秒'
-   case 'escort':return goal.unit+' '+Math.ceil(this.escortHp)+' / '+goal.hp+' · 每波前进一格'
+   case 'timed':return '限时生存 · 剩余 '+Math.max(0,Math.ceil(goal.seconds-b.time))+' 秒'
+   case 'escort': {
+    const legs=Math.min(this.clearedWaves,goal.path.length-1)
+    return goal.unit+' '+Math.ceil(this.escortHp)+' / '+goal.hp+' · 路段 '+legs+' / '+(goal.path.length-1)
+   }
    case 'resources':return '消耗灵露 '+this.spent+' / '+goal.limit+' · 回收不抵扣'
    case 'guards':return '同时在场 '+b.units.length+' / '+goal.limit
    case 'protect':return '守护标记格 · 敌人踏入即失败'

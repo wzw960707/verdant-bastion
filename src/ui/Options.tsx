@@ -108,7 +108,7 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。你需要率领六位守卫，将它们安全送回家。</p>
  <p><strong>先布阵，再开战。</strong> 选中守卫后可连续点击不同格子部署，也可以拖动卡牌。再点选中的卡牌、右键或按 Esc 取消。敌人不阻挡部署，岩石、断层、浮岛间隙和已有守卫的格子不能放。日铃灵持续产出灵露，芽弓手守住一条战线，岩木卫挡在前方。</p>
  <p><strong>留意灾害预警。</strong> 红框标记的格子将在 {warningSeconds} 秒后受袭，可提前回收守卫。点击天气查看灾害范围和效果。</p>
- <p>点击已部署的守卫或敌人可以查看技能。12 位常规守卫均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
+ <p>点击已部署的守卫或敌人可以查看技能。常规守卫均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
  <p><strong>根据关卡情报选卡。</strong> 每关契合两种元素，其他元素仅保留 {offThemePercent}% 攻击力。卡面显示计入节日规则后的攻击比例，战场上的红色数字标出不契合的攻击守卫。可在家园的守卫殿堂替换出战阵容。</p>
  <p>沿箭头攻击基础倍率为 145%，逆向为 {s?.adapt?120:80}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
  <div className="fact"><Icon name="star"/>普通接力追加 {Math.round((relayMultiplier(s)-1)*100)}% 伤害，烬霜震爆可{s?.shatter?'清空护盾':'削盾'}并波及邻线。</div>
@@ -117,7 +117,7 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
  <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
- <p>波间赐福三选一。点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。倒计时 {DRAFT_SECONDS} 秒，随战斗倍速加快，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。获得赐福后有 4 秒整备，也可以直接迎击。</p>
+ <p>波间赐福三选一。点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。各战斗倍速下都有 {DRAFT_SECONDS} 秒选卡时间，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。获得赐福后有 4 秒整备，也可以直接迎击。</p>
  <p>1–6 选守卫　Q 星雨　E 活动技能　U 进化　R 回收　F 倍速<br/>方向键选格，Enter 确认，Esc 取消。战场上按空格开始或暂停，聚焦按钮时按空格或 Enter 操作按钮。</p></>}
  </div>
  <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>

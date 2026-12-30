@@ -48,7 +48,7 @@ try{
   await settings.waitFor()
   await click(button('关闭'))
 
-  await click(page.getByRole('button',{name:'主线战役'}).first())
+  await click(page.getByRole('button',{name:'经典战役 48 关'}).first())
   await click(page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
   const ready=await open()
   assert.equal(ready.battle.phase,'ready')

@@ -41,11 +41,11 @@ function setup(id?:EvolutionId){
 test('the registry and purchase boundary agree for starters and recruited guards and reject foreign routes',()=>{
  expect(pathsFor(0)).toEqual(['wind','thorn','moon'])
  expect(pathsFor(1)).toEqual(routes.map(r=>r.id))
- expect(evolutionIds).toHaveLength(36)
+ expect(evolutionIds).toHaveLength(42)
  const b=new Battle(campaign[0],fresh())
- for(const [id] of guards.entries()){
-  expect(canEvolve(id)).toBe(id<=11)
-  expect(pathsFor(id)).toHaveLength(id<=11?3:0)
+ for(const [id,guard] of guards.entries()){
+  expect(canEvolve(id)).toBe(!guard.event)
+  expect(pathsFor(id)).toHaveLength(guard.event?0:3)
  }
  const before=structuredClone([b.units,b.energy,b.effects,b.evolved,b.message])
  for(const u of b.units)for(const id of evolutionIds){

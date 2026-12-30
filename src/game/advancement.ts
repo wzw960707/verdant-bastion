@@ -76,6 +76,8 @@ export const specialties=[
  specialty('mithrilGear','扬帆破浪','distant',20),
  specialty('elementCore','星轨破阵','shield',28),
  specialty('sproutCore','金穗祈福','entry',80),
+ specialty('sproutCore','莲心常开','haste',10),
+ specialty('elementCore','逐电追月','marked',18),
 ] as const
 
 function validGuard(id:number){return Number.isInteger(id)&&id>=0&&id<guards.length&&!!specialties[id]}

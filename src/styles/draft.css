@@ -23,10 +23,6 @@
 .draftStatus svg{width:1.1em;height:1.1em}
 .draftTimer{padding-bottom:.58em;font-variant-numeric:tabular-nums}
 .draftTimer strong{font-size:1.14em;color:inherit}
-.draftSpeed{
- font-size:.92em;line-height:1.3;padding:0 .38em;border:1px solid #ffffff40;border-radius:.45em;
- background:#072322a8;color:#b5ffed;font-weight:800
-}
 .draftTimer[data-urgent=true]{color:#ffbd95}
 .draftTrack{
  position:absolute;bottom:0;inset-inline:0;height:max(4px,.32em);border-radius:1em;

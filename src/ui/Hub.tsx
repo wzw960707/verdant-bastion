@@ -1,4 +1,4 @@
-import {baseBuildings,upgradeBuilding} from '../game/base'
+import {baseBuildings,calculateBaseBonuses,upgradeBuilding} from '../game/base'
 import {achievements,equippedTitle} from '../game/achievements'
 import {guildState} from '../game/guild'
 import {BasePanel} from './BasePanel'
@@ -8,70 +8,127 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
-import {challengeBonus,tasks} from '../game/profile'
-import {calculateBaseBonuses} from '../game/base'
+import {challengeBonus,tasks,type Profile} from '../game/profile'
 import {setRelicState} from '../game/loadout'
 import {havenArt} from '../art/haven'
 import {type IconName} from '../art/items'
-import {Top,Icon,Currencies,LevelInfo,Portrait,type Actions,type Page} from './common'
+import {Top,Icon,Currencies,LevelInfo,Pop,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
+import {trainingGoal} from '../game/training'
 import {Garden,Store,Quests,Season,EventCenter} from './Economy'
 import {RelicCodex} from './RelicCodex'
 import {audio} from '../audio/sound'
 const pages:Record<Page,string>={
- home:'翠境守望',...modeNames,team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',
+ home:'翠境守望',...modeNames,story:'经典战役',worlds:'世界远征',
+ team:'守卫殿堂',book:'潮群图鉴',garden:'温室',bag:'背包',shop:'林间商店',
  quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心',
- base:'星芽基地',guild:'公会与成就',relics:'遗物图鉴',worlds:'六大世界地图'
+ base:'星芽基地',guild:'公会与成就',relics:'遗物图鉴'
 }
-const menu:[Page,IconName,string][]=[
- ['team','shield','守卫'],['book','book','图鉴'],['garden','seed','温室'],['quests','flag','任务'],
- ['bag','bag','背包'],['shop','chest','商店'],['rank','crown','排行']
+type MenuGroup={title:string;short:string;icon:IconName;items:[Page,IconName][]}
+const groups:MenuGroup[]=[
+ {title:'活动与挑战',short:'活动挑战',icon:'sun',items:[
+  ['events','lantern'],['season','crown'],['daily','sun'],['weekly','moon'],['endless','skull'],['rank','flag']
+ ]},
+ {title:'任务与公会',short:'任务公会',icon:'flag',items:[['quests','flag'],['guild','swords']]},
+ {title:'家园与补给',short:'家园补给',icon:'chest',items:[['base','tower'],['garden','seed'],['bag','bag'],['shop','chest']]},
+ {title:'图鉴收藏',short:'图鉴',icon:'book',items:[['book','book'],['relics','crystal']]}
 ]
-const modes:[Page,IconName][]=[['daily','sun'],['weekly','moon'],['endless','skull'],['season','crown']]
+
+function campaignProgress(page:'story'|'worlds',p:Profile){
+ const levels=page==='story'?campaign:worldCampaign
+ const stars=page==='story'?p.stars:p.worldStars
+ const first=stars.indexOf(0)
+ const frontier=first===-1?levels.length:first
+ return {
+  page,title:pages[page]+' '+levels.length+' 关',total:levels.length,cleared:stars.filter(Boolean).length,
+  next:levels[Math.min(frontier,levels.length-1)],complete:first===-1,
+  // First clears are appended in order. Ignore side activities and replays.
+  lastClear:frontier?p.cleared.lastIndexOf(levels[frontier-1].key):-1
+ }
+}
+type CampaignProgress=ReturnType<typeof campaignProgress>
+
+function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'help'|'settings'>&{
+ go:(page:Page)=>void;train:()=>void;classic:CampaignProgress;expedition:CampaignProgress
+}){
+ const goal=trainingGoal(p)
+ const [group,open]=useState<MenuGroup>()
+ const resume=classic.complete!==expedition.complete
+  ?(classic.complete?expedition:classic)
+  :(expedition.lastClear>classic.lastClear||!classic.cleared&&expedition.cleared?expedition:classic)
+ const guild=guildState(p),title=equippedTitle(p)
+ const ready:Partial<Record<Page,boolean>>={
+  guild:guild.tasks.some(t=>t.ready)||guild.boss.defeated&&!guild.boss.claimed||achievements(p,guild).some(a=>a.unlocked&&!a.claimed),
+  quests:[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))
+ }
+ const {day,month}=calendar()
+ const featured=eventDefinitions[featuredEventIndex(month)]
+ const subtitles:Partial<Record<Page,string>>={
+  events:featured?'推荐 · '+featured.season:'全年档案',season:seasons[month],daily:day,weekly:'周一轮换',endless:'最高 '+p.best+' 波',rank:'本地模拟榜',
+  quests:'每日 · 每周 · 收藏',guild:'公会任务 · 首领战',base:'升级建筑',garden:'播种与收获',bag:'查看物资',shop:'购买补给',
+  book:'查看敌军情报',relics:'收集与装备遗物'
+ }
+ return <>
+ <div className="homeView">
+  <div className="top"><Icon name="tower" size={95}/><div><h1>翠境守望</h1><small>{title?'「'+title.name+'」':'VERDANT BASTION'}</small></div><Currencies p={p}/>
+   {goal?.beginner&&<button className="homeTraining" onClick={train} title={goal.detail}>
+    <Icon name="seed" size={43}/><span><small>{goal.label}</small>{goal.title}</span><ChevronRight/>
+   </button>}
+   <button className="round" onClick={help} aria-label="战斗指南"><BookOpen/></button><button aria-label="设置" className="round" onClick={settings}><Settings/></button>
+  </div>
+  <div className="adventure">
+   <div className="party">{[p.team[4],p.team[0],p.team[3]].map((i,j)=><Portrait profile={p} key={j} id={i} size={j===1?238:180}/>)}</div>
+   <div className="welcome">
+    <button className="gold" aria-describedby="destination" onClick={()=>go(resume.page)}><Icon name="swords" size={64}/>继续冒险<ChevronRight/></button>
+    <p id="destination">{pages[resume.page]} · {resume.complete?'重温 ':''}{label(resume.next)} {resume.next.name}</p>
+   </div>
+   <nav className="campaigns" aria-label="选择战役" aria-describedby="campaignNote">
+    {[classic,expedition].map(({page,title,total,cleared})=>
+     <button key={page} className={'campaignLink '+page} aria-label={title} aria-describedby={page+'Progress'} onClick={()=>go(page)}>
+      <Icon name={page==='story'?'flag':'gate'} size={78}/>
+      <b>{pages[page]} <small>{total} 关</small></b>
+      <span id={page+'Progress'}>{cleared===total?'全部通关':'已通关'} {cleared} / {total}</span>
+      <span className="campaignBar" aria-hidden="true"><i style={{width:cleared/total*100+'%'}}/></span>
+      <ChevronRight/>
+     </button>)}
+    <p id="campaignNote">两条战役的通关进度独立记录</p>
+   </nav>
+  </div>
+  <nav className="menu" aria-label="家园功能">
+   <button aria-label={pages.team} onClick={()=>go('team')}><Icon name="shield" size={70}/><span>{pages.team}</span></button>
+   {groups.map(item=>{
+    const reward=item.items.some(([key])=>ready[key])
+    return <button key={item.title} aria-label={item.title} aria-haspopup="dialog" aria-description={reward?'有奖励可领取':undefined} onClick={()=>open(item)}>
+     <Icon name={item.icon} size={70}/><span className="menuLabel">{item.title}</span><span className="menuShort">{item.short}</span>
+     {reward&&<i/>}
+    </button>
+   })}
+  </nav>
+ </div>
+ {group&&<Pop title={group.title} wide close={()=>open(undefined)}>
+  <nav className="modeNav" aria-label={group.title}>
+   {group.items.map(([key,icon])=><button key={key} className={'modeLink'+(key==='events'?' featured':'')} aria-label={pages[key]}
+    aria-description={ready[key]?'有奖励可领取':subtitles[key]} onClick={()=>go(key)}>
+    <Icon name={icon} size={72}/><span>{pages[key]}<small>{subtitles[key]}</small></span><ChevronRight/>
+    {ready[key]&&<i/>}
+   </button>)}
+  </nav>
+ </Pop>}
+ </>
+}
+
 export function Hub(a:Actions){
  const [page,go]=useState<Page>('home')
+ const [training,setTraining]=useState(false)
  const bg=useRef<HTMLCanvasElement>(null)
  const {p}=a,home=page==='home'
  useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
- const firstOpen=p.stars.indexOf(0)
- const next=firstOpen===-1?campaign.length-1:firstOpen
- const frontier=p.worldStars.indexOf(0)
- const destination=worldCampaign[frontier<0?worldCampaign.length-1:frontier]
- const guild=guildState(p),title=equippedTitle(p)
- const guildReady=guild.tasks.some(t=>t.ready)||guild.boss.defeated&&!guild.boss.claimed||achievements(p,guild).some(a=>a.unlocked&&!a.claimed)
- const {day,month}=calendar()
- const featured=eventDefinitions[featuredEventIndex(month)]
- const subtitles:Partial<Record<Page,string>>={daily:day,weekly:'周一轮换',endless:'最高 '+p.best+' 波',season:seasons[month]}
- const unclaimed=[0,1,2].some(i=>tasks(p,i).some(t=>t.value>=t.need&&!p.claims.includes(t.id)))
+ const classic=campaignProgress('story',p),expedition=campaignProgress('worlds',p)
  return <div className={'hub '+(home?'':'inside')}>
  <canvas width={2400} height={1410} ref={bg} className="haven"/>
- {home?<div className="homeView">
- <div className="top"><Icon name="tower" size={95}/><div><h1>翠境守望</h1><small>{title?'「'+title.name+'」':'VERDANT BASTION'}</small></div><Currencies p={p}/>
- <button className="round" onClick={a.help} aria-label="战斗指南"><BookOpen/></button><button aria-label="设置" className="round" onClick={a.settings}><Settings/></button></div>
- <nav className="modeNav" aria-label="活动与挑战">
- <button className="modeLink featured" onClick={()=>go('events')}>
- <Icon name="flag" size={84}/><span>节日活动<small>{featured?'推荐 · '+featured.season:'全年档案'}</small></span><ChevronRight/>
- </button>
- {modes.map(([key,icon])=><button className="modeLink" key={key} onClick={()=>go(key)}>
- <Icon name={icon} size={84}/><span>{pages[key]}<small>{subtitles[key]}</small></span><ChevronRight/></button>)}
- </nav>
- <div className="welcome"><div className="party">{[p.team[4],p.team[0],p.team[3]].map((i,j)=><Portrait profile={p} key={j} id={i} size={j===1?238:180}/>)}</div>
- <button className="gold" onClick={()=>go('story')}><Icon name="swords" size={64}/>主线战役<ChevronRight/></button>
- <p>{label(campaign[next])}　{campaign[next].name}</p></div>
- <nav className="outposts" aria-label="世界与成长">
-  <button onClick={()=>go('worlds')} aria-label={pages.worlds}><Icon name="gate" size={75}/><span>六大世界<small>{label(destination)} · {destination.name}</small></span></button>
-  <button onClick={()=>go('base')}><Icon name="tower" size={66}/><span>星芽基地</span></button>
-  <button onClick={()=>go('relics')}><Icon name="crystal" size={62}/><span>遗物图鉴</span></button>
-  <button onClick={()=>go('guild')}><Icon name="swords" size={66}/><span>公会与成就</span>{guildReady&&<i/>}</button>
- </nav>
- <nav className="menu" aria-label="家园功能">{menu.map(([key,icon,short])=>
- <button key={key} aria-label={pages[key]} onClick={()=>go(key)}>
- <Icon name={icon} size={79}/><span className="menuLabel">{pages[key]}</span><span className="menuShort">{short}</span>
- {key==='quests'&&unclaimed&&<i/>}
- </button>)}</nav>
- </div>:<>
- <Top p={p} title={pages[page]} back={()=>go('home')}/>
+ {home?<Home {...a} go={go} train={()=>{setTraining(true);go('team')}} classic={classic} expedition={expedition}/>:<>
+ <Top p={p} title={page==='story'?classic.title:page==='worlds'?expedition.title:pages[page]} back={()=>{setTraining(false);go('home')}}/>
  <div className={'page page-'+page} key={page}>
  {page==='base'?<BasePanel effects={p.settings.effects} state={{levels:p.baseLevels,coins:p.coins,gems:p.gems}} onOpenRelics={()=>go('relics')}
  onUpgrade={(_,id)=>a.update(d=>{
@@ -81,10 +138,10 @@ export function Hub(a:Actions){
   d.baseLevels=next.levels;d.coins=next.coins;d.gems=next.gems
  },baseBuildings.find(b=>b.id===id)!.name+' · 升级完成')}/>:
  page==='guild'?<GuildPanel p={p} update={a.update}/>:
- page==='worlds'?<WorldMap {...a} next={destination.index} classic={()=>go('story')}/>:
- page==='story'?<Story {...a} next={next}/>:
+ page==='worlds'?<WorldMap {...a} next={expedition.next.index} classic={()=>go('story')} classicTitle={classic.title}/>:
+ page==='story'?<Story {...a} next={classic.next.index}/>:
  page==='daily'||page==='weekly'||page==='endless'?<Challenge {...a} mode={page}/>:
- page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a}/>:page==='book'?<Bestiary {...a}/>:
+ page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a} training={training}/>:page==='book'?<Bestiary {...a}/>:
  page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:
  page==='season'?<Season {...a}/>:
  page==='relics'?<RelicCodex state={p.relicState} coins={p.coins} team={p.team} baseBonuses={calculateBaseBonuses(p.baseLevels)}
@@ -107,7 +164,7 @@ function Story({p,play,next}:Actions&{next:number}){
  function chooseStage(index:number){setIdx(index);requestAnimationFrame(()=>details.current?.scrollIntoView({block:'start',behavior:'smooth'}))}
  function entry(quick=false){
   return <button className={'gold'+(quick?' mobileQuickAction':'')} disabled={idx>next} onClick={()=>play(l)}>
-   {idx>next?<><Lock/>{quick?'尚未解锁':'通关主线前一关解锁'}</>:<><Icon name="swords"/>{quick?'进入战场':bonus?'开始'+modeNames[mode]:'进入战场'}</>}
+   {idx>next?<><Lock/>{quick?'尚未解锁':'通关前一关解锁'}</>:<><Icon name="swords"/>{quick?'进入战场':bonus?'开始'+modeNames[mode]:'进入战场'}</>}
   </button>
  }
  return <div className="split storyPage">
@@ -125,8 +182,8 @@ function Story({p,play,next}:Actions&{next:number}){
  return <button key={s.index} className={'stage '+(idx===s.index?'active':'')+(locked?' locked':'')} onClick={()=>chooseStage(s.index)}>
  <span>{label(s)}</span>{i===7?<Portrait enemy id={s.boss} size={118}/>:<Icon name={(['seed','dew','sun','shield','moon','crystal','flag'] as const)[i]} size={94}/>}
  <b>{s.name}</b>{locked?<Lock size={26}/>:bonus?<small>{best?best+' 分':'未通关'}</small>:<div>{[0,1,2].map(n=><Icon key={n} size={29} name="star" className={n>=stars?'spent':''}/>)}</div>}</button>})}</div>
- <div className="row between">{bonus?<><span>{modeNames[mode]}　{cleared} / 48</span><span>最高分独立记录</span></>:
- <><span>战役进度　{p.stars.filter(Boolean).length} / 48</span><span className="row"><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / 144</span></>}</div></section>
+ <div className="row between">{bonus?<><span>{modeNames[mode]}　{cleared} / {campaign.length}</span><span>最高分独立记录</span></>:
+ <><span>经典战役　{p.stars.filter(Boolean).length} / {campaign.length}</span><span className="row"><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / {campaign.length*3}</span></>}</div></section>
  <section ref={details} className="panel details">
  <h2>{label(l)}　{l.name}</h2>
  <LevelInfo key={l.key} level={l}/>

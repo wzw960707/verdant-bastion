@@ -12,6 +12,8 @@ import {mushroom} from './mine'
 import {isFoam} from '../game/foam'
 import {foamMantle,foamRelic} from './foam'
 import {drawFestivalActor} from './festival'
+import {guards} from '../game/content'
+import {drawIris,drawLotus} from './sprites/blooms'
 import {painter,outline as ink,wood,lime,gold,violet,jade,ice,flame,type Ink} from './paint'
 import {foxTails,foxCharm,dragonWings,dragonClaw,owlHat} from './ranged'
 import {wallArmor} from './wall'
@@ -22,7 +24,9 @@ import {item} from './items'
 
 // All rigs share a 160-unit stage. The root joint is on the ground at (80,145).
 export function drawGuard(c:Ink,id:number,pose=0,wing=0,blink=false,form?:EvolutionId,skill=false,hit=false){
- if(id>=12){drawFestivalActor(c,id,pose,wing,blink,hit);return}
+ if(guards[id].event)return drawFestivalActor(c,id,pose,wing,blink,hit)
+ if(guards[id].role==='lotus')return drawLotus(c,pose,wing,blink,form,skill)
+ if(guards[id].role==='iris')return drawIris(c,pose,wing,blink,form,skill)
  const {path,line,dot,oval,shade,grad,leaf,gem,move,star,glow}=painter(c)
  const pal=[lime,gold,wood,flame,ice,violet,jade,flame,gold,ice,violet,lime][id]
  const color=shade(30,128,...pal),cloth=shade(94,142,...pal)

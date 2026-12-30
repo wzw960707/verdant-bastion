@@ -69,8 +69,8 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  const guard=evolution===undefined?undefined:evolutions[evolution].guard
  // Preserve the mixed columns while exercising a route outside the formation.
  const extra=guard!==undefined&&columns&&!columns.includes(guard)
- // Give the lion, rabbit, magnet and blade a chance to charge before filling the field with chain lightning.
- const chargeEarly=guard===8||guard===9||guard===10||guard===11
+ // Give the later recruits a chance to charge before filling the field with chain lightning.
+ const chargeEarly=guard!==undefined&&guard>=8
  const openingColumns=chargeEarly?columns?.slice(0,3):columns
  // A two-sided melee attack needs contact. Deploy closer to the
  // entrance than a ranged recruit, keeping the same central lane.

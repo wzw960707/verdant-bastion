@@ -4,7 +4,7 @@ import type {Cell} from './festival'
 import type {Level} from './levels'
 
 export const warningSeconds=3,firstWarning=3,disasterInterval=12
-export const offThemePercent=10
+export const offThemePercent=50
 const drain=18,poisonSeconds=3,slowSeconds=3,freezeSeconds=2,scorchSeconds=3
 export const poisonDps=10,scorchDps=9
 

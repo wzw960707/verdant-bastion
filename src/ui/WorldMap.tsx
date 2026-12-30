@@ -12,7 +12,7 @@ const regions:[IconName,string][]=[
  ['leaf','#b2f37e'],['fire','#ffaf6d'],['frost','#a6eaff'],['bolt','#ebc0ff'],['tower','#ffdc88'],['gate','#dcacfc']
 ]
 const modes:WorldMode[]=[...campaignModes,'special','rush']
-const modesText={story:'主线',elite:'精英',abyss:'深渊',special:'特殊挑战',rush:'首领连战'}
+const modesText={story:'普通',elite:'精英',abyss:'深渊',special:'特殊挑战',rush:'首领连战'}
 // Split routes at their actual strongholds. Not every route is eight stages.
 const routes=worlds.map(w=>{
  const sections:WorldLevel[][]=[]
@@ -23,7 +23,7 @@ const routes=worlds.map(w=>{
  return sections
 })
 
-export function WorldMap({p,play,next,classic}:Actions&{next:number;classic:()=>void}){
+export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number;classic:()=>void;classicTitle:string}){
  const [index,select]=useState(next)
  const [mode,setMode]=useState<WorldMode>('story')
  const [special,setSpecial]=useState(0)
@@ -63,8 +63,8 @@ export function WorldMap({p,play,next,classic}:Actions&{next:number;classic:()=>
   <section className="panel atlasList">
    <div className="atlasTitle">
     <h2><Icon name={icon}/>{world.name}</h2>
-    <strong>主线 {p.worldStars.filter(Boolean).length} / {mainLevels.length}</strong>
-    <button className="atlasClassic" onClick={classic}>经典战役<ChevronRight/></button>
+    <strong>已通关 {p.worldStars.filter(Boolean).length} / {mainLevels.length}</strong>
+    <button className="atlasClassic" onClick={classic}>{classicTitle}<ChevronRight/></button>
    </div>
    <nav className="atlasRegions" aria-label="六大世界">
     {worlds.map((w,i)=><button key={w.id} aria-pressed={i===chapter&&mode!=='rush'} onClick={()=>chooseWorld(i)}

@@ -27,15 +27,17 @@ describe('player-directed festival mechanics',()=>{
   p.talents[0]=1;p.equipment[0]=0
   p.team.splice(4,2,home,guest)
   const before=structuredClone(p),b=new Battle(makeLevel('event',i),p)
-  for(const [row,id,factor] of [[0,0,.55],[1,home,1.2],[2,guest,1],[3,1,1]]){
+  for(const [row,id,factor] of [[0,0,.8],[1,home,1.2],[2,guest,1],[3,1,.8]]){
    expect(b.deploy(id,0,row)).toBe('')
    const u=b.at(0,row)!,base=stats(p,id)
-   const element=b.disaster.matches(id)?1:.1
+   const element=b.disaster.matches(id)?1:.5
    expect(u.atk).toBeCloseTo(base.atk*factor*element)
+   expect(b.attackPercent(id)).toBe(factor*element*100)
    expect(u.max).toBe(base.hp)
    expect(u.cd).toBe(base.cd)
   }
-  expect(b.skillText(0)).toContain('攻击 -45%')
+  expect(b.skillText(0)).toContain('攻击 -20%')
+  expect(b.skillText(0)).toContain(b.disaster.matches(0)?'合计攻击 80%':'合计攻击仅 40%')
   expect(b.skillText(home)).toContain('主场攻击 +20%')
   expect(b.skillText(guest)).toContain('免节日惩罚')
   expect(b.skillText(1)).toContain('产露 12')
@@ -201,9 +203,9 @@ describe('player-directed festival mechanics',()=>{
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
-  // One ice shield block suffices. With the starter squad's normal dew
-  // rate the first successful block occurs in wave two.
-  const expectedWave=run.kind==='harvest'?3:2
+  // With this starter formation, sugar and water gun score in waves 1 and 3.
+  // Harvest also needs three waves for the wheat to ripen.
+  const expectedWave=['disguise','waterpark','harvest'].includes(run.kind)?3:2
   expect(run.masteryWave).toBe(expectedWave)
   expect(run.tokens).toBe(107)
   expect(run.hp).toBe(5)

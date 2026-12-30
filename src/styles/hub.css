@@ -8,27 +8,59 @@
 .currencies{margin-left:auto;gap:23px}
 .currencies span{display:flex;align-items:center;gap:10px;background:#102e28da;border:2px solid #e8cb7f;border-radius:34px;padding:6px 18px 6px 7px;min-width:150px;font:900 27px Georgia;color:#ffeda8;box-shadow:0 4px 4px #08251f77}
 .currencies .icon{transform:scale(1.45);margin-left:4px}
-.modeNav{position:absolute;left:69px;top:176px;display:flex;flex-direction:column;gap:16px}
-.modeLink{border-radius:62px 25px 25px 62px;width:318px;height:94px;text-align:left;padding:5px 16px 5px 5px;justify-content:start;background:linear-gradient(150deg,#356855f2,#123931f5);font-size:26px;color:#ffedb6}
-.modeLink .icon{margin-right:10px}
-.modeLink svg{margin-left:auto}
-.modeLink small{display:block;font-size:18px;color:#d7ebc8;letter-spacing:1px}
-@media(hover:hover) and (min-width:1100px) and (min-height:650px) and (orientation:landscape){.modeLink:hover{transform:translateX(8px)}}
-.menuShort{display:none}
-.menu{position:absolute;left:73px;right:73px;bottom:21px;height:142px;border-radius:58px;display:flex;align-items:center;justify-content:space-evenly;padding:0 26px;background:linear-gradient(#295942f2,#0a342dfc);border-color:#ecc672}
-.menu button{flex-direction:column;gap:2px;font-size:22px;letter-spacing:1px;color:#ffeab4;width:160px}
-.menu button+button:before{content:"";position:absolute;width:2px;height:93px;background:linear-gradient(transparent,#f5d78267,transparent);top:12px;left:-18px}
-.menu button:hover .icon,.seasonLink button:hover .icon{transform:translateY(-6px) scale(1.06)}
-.menu i,.seasonLink i{position:absolute;background:#f2573c;border:2px solid #fff19b;width:21px;height:21px;border-radius:50%;top:1px;right:28px}
-.welcome{position:absolute;width:600px;left:500px;bottom:184px;display:flex;flex-direction:column;align-items:center}
-.party{display:flex;align-items:end;margin-bottom:-7px;padding:0 30px;background:radial-gradient(ellipse 52% 13% at 50% 94%,#02271877,transparent);pointer-events:none}
+/* Home keeps the two maps together at every size. */
+.homeView{
+ display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;justify-items:center;
+ gap:18px;padding:24px 48px 32px;overflow:auto;
+ background:linear-gradient(#082c2959,transparent 24%,transparent 53%,#052a2866)
+}
+.homeView>.top{position:relative;inset:auto;width:100%;height:auto}
+.adventure{display:grid;align-self:center;justify-items:center;align-items:center;width:min(100%,850px);min-width:0}
+.party{display:flex;align-items:end;justify-content:center;background:radial-gradient(ellipse 52% 13% at 50% 94%,#02271877,transparent);pointer-events:none}
 .party .portrait,.previewMob .portrait{animation:float 3s ease-in-out infinite;filter:drop-shadow(0 6px 3px #16342a99)}
 .party .portrait:nth-child(2){margin:0 -46px;z-index:2;animation-delay:-1.4s}
-.welcome .gold{font-size:38px;min-width:356px;border-radius:34px;letter-spacing:4px}
-.welcome p{margin-top:20px;text-shadow:0 3px 1px #053525;color:white;font-weight:800;letter-spacing:2px}
-.seasonLink{position:absolute;right:72px;top:238px;display:flex;flex-direction:column;gap:56px}
-.seasonLink button{flex-direction:column;gap:0}
-.seasonLink span{padding:5px 27px;border-radius:31px;font-size:22px;background:#103832e6;border:2px solid #ffe6a1;text-shadow:0 2px #0e2729}
+.welcome{display:grid;justify-items:center;gap:20px;width:100%}
+.welcome .gold{font-size:38px;width:414px;border-radius:32px;letter-spacing:4px;gap:18px}
+.welcome .gold svg{width:1em;height:1em}
+.welcome p,.campaigns p{
+ padding:4px 21px;border-radius:40px;background:#052c29e8;color:#ffefbc;
+ text-align:center;font-size:22px;font-weight:700;text-shadow:0 2px 2px #052524;letter-spacing:1px
+}
+.campaigns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 22px;width:100%;margin-top:24px}
+.campaigns p{grid-column:1/-1;justify-self:center;font-size:20px;color:#ddf7df;letter-spacing:.6px}
+.campaignLink{
+ --accent:#ffda80;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto auto;
+ gap:6px 15px;text-align:left;padding:15px 18px;line-height:1.3;
+ border:3px solid var(--accent);border-radius:28px;background:linear-gradient(120deg,#38654a,#123b32 82%);
+ box-shadow:inset 0 2px #ffffff30,inset 0 -5px #061b1e50,0 3px 0 2px #092826c9,0 7px 12px #06201e55;
+ text-shadow:0 2px 2px #082425
+}
+.campaignLink.worlds{--accent:#93ebee;background:linear-gradient(120deg,#176671,#183354 85%)}
+.campaignLink>.icon,.campaignLink>svg{grid-row:1/-1}
+.campaignLink>svg{grid-column:3;width:28px;height:28px;color:var(--accent)}
+.campaignLink b{font-size:29px;color:#fff5d7}
+.campaignLink small{font-size:.78em;color:var(--accent);font-weight:800}
+.campaignLink span{font-size:20px;color:#e3f3e6;font-variant-numeric:tabular-nums}
+.campaignBar{height:8px;border-radius:10px;background:#031f24b8;box-shadow:0 1px #ffffff35}
+.campaignBar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.menu{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,1260px);
+ padding:9px 15px 11px;background:linear-gradient(#295942fa,#0a342dfc);border-radius:44px
+}
+.menu button{flex-direction:column;gap:2px;font-size:23px;color:#ffeab4}
+.menu button+button:before{content:"";position:absolute;width:2px;height:80%;background:linear-gradient(transparent,#f5d78267,transparent);left:0}
+.menuShort{display:none}
+.menu i,.modeLink i{position:absolute;background:#f2573c;border:2px solid #fff19b;width:19px;aspect-ratio:1;border-radius:50%;top:4px;right:calc(50% - 40px)}
+.modeNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.modeLink{border-radius:22px;text-align:left;justify-content:start;padding:13px 15px;gap:16px;background:linear-gradient(140deg,#356855,#123931);font-size:26px;color:#fff1be}
+.modeLink.featured{background:linear-gradient(110deg,#85512d,#58422b)}
+.modeLink svg{margin-left:auto}
+.modeLink small{display:block;font-size:18px;color:#d7ebc8;letter-spacing:.5px}
+.modeLink i{right:8px;top:8px}
+@media(hover:hover){
+ .menu button:hover .icon{transform:translateY(-4px) scale(1.05)}
+ .campaignLink:enabled:hover,.modeLink:enabled:hover{transform:translateY(-2px)}
+}
 .page{position:absolute;left:56px;right:56px;top:143px;bottom:47px;animation:rise .28s}
 .page>.panel,.split{height:100%}
 .split{display:grid;grid-template-columns:1.2fr 1fr;gap:34px}

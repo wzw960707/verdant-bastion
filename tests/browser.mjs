@@ -1,3 +1,4 @@
+import {checkHome,exerciseCampaigns,openHubPage} from './hub.browser.mjs'
 import {exerciseArtEdges} from './art.browser.mjs'
 import {exerciseDisasters} from './disaster.browser.mjs'
 import {boardGeometry,checkPortraitOpening,exercisePlacement} from './board.browser.mjs'
@@ -26,7 +27,7 @@ const viewports=[
  {name:'932x430-landscape',width:932,height:430,touch:true},
 ]
 const hubPages=[
- '主线战役','节日活动','每日秘境','周常试炼','无尽深渊','主题赛季',
+ '经典战役 48 关','节日活动中心','每日秘境','周常试炼','无尽深渊','主题赛季',
  '守卫殿堂','潮群图鉴','温室','任务与成就','背包','林间商店','排行榜',
 ]
 
@@ -96,6 +97,7 @@ async function auditLayout(page, label, selector) {
         if (leading < 1.45 || leading > 1.5) errors.push(name(el) + ' line height ' + leading)
       } else if (el.matches('small, .mobGrid b, .gcard b, .eventRibbon, .cost, .menu button')) size(11, 12)
       else if (el.matches('.btn, .modeLink, .eventCard b, .eventTask b, .eventShop b, .fact, .hud, .options label')) size(13, 14)
+      else if (el.matches('.welcome .gold')) size(17, 19)
       else if (el.matches('.gold')) size(13, 15)
       if (el.matches('.panel, .round, .btn, .gold, .modeLink, .stage, .gcard, .eventCard, .hud, .dock') &&
           parseFloat(style.borderTopWidth) > 1.5) errors.push(name(el) + ' heavy border ' + style.borderTopWidth)
@@ -231,21 +233,21 @@ async function assertFirstView(page, label, screen) {
       grid('.saveActions button', 3, 3)
       range('.options label', 'height', 40, 50)
       range('.saveActions button', 'height', touch.action, 58)
-    } else if (screen === '主线战役') {
+    } else if (screen === '经典战役 48 关') {
       grid('.stages .stage', 4, 8)
       inView('.stages .stage')
       inView('.chapter > .row:last-child')
       inView('.details h2')
       action('.chapter .mobileQuickAction')
       range('.stages .stage', 'height', 74, 118)
-    } else if (screen === '节日活动') {
+    } else if (screen === '节日活动中心') {
       grid('.eventCard', 2, 8)
       inView('.eventCard')
       inView('.eventPoster h2')
       action('.eventQuickAction')
       range('.eventCard', 'height', touch.action, 58)
     } else if (screen === '守卫殿堂') {
-      grid('.rosterGrid .gcard', 4, 20)
+      grid('.rosterGrid .gcard', 4, 22)
       inView(landscape ? '.rosterGrid .gcard:nth-child(-n+8)' : '.rosterGrid .gcard')
       range('.rosterGrid .gcard', 'height', 68, 100)
       if (landscape) inView('.heroInfo > .row:last-child button')
@@ -265,33 +267,7 @@ async function assertFirstView(page, label, screen) {
 
 async function assertHome(page, label) {
   await auditLayout(page, label + ' 主页', '.hub')
-  const layout = await page.locator('.homeView').evaluate(home => {
-    const rect = selector => home.querySelector(selector).getBoundingClientRect().toJSON()
-    const group = selector => [...home.querySelectorAll(selector)].map(el => el.getBoundingClientRect().toJSON())
-    return {
-      modes: group('.modeLink'), nav: rect('.modeNav'), menu: rect('.menu'), entries: group('.menu button'),
-      icons: group('.menu .icon'), labels: group('.menuShort, .menuLabel').filter(r => r.width),
-      story: rect('.welcome .gold'), subtitle: rect('.welcome p'), scroll: home.scrollHeight - home.clientHeight
-    }
-  })
-  const { modes, nav, menu, entries, icons, labels, story, subtitle } = layout
-  const same = (a,b) => Math.abs(a-b) <= 1
-  assert(layout.scroll <= 1, label + ' home requires scrolling')
-  assert.equal(modes.length, 5)
-  assert(same(modes[0].width, nav.width), label + ' featured mode should span both columns')
-  for (const i of [1,3]) {
-    const left = modes[i], right = modes[i+1]
-    assert(same(left.top, right.top) && same(left.width, right.width) &&
-      right.left - left.right >= 8 && left.top - modes[i-1].bottom >= 8 &&
-      same(left.left, nav.left) && same(right.right, nav.right), label + ' orphaned or cramped mode row')
-  }
-  assert(story.bottom + 6 <= subtitle.top && subtitle.bottom + 10 <= menu.top, label + ' campaign or subtitle obstructed')
-  assert.equal(entries.length, 7)
-  assert.equal(labels.length, 7)
-  entries.forEach((entry,i) => {
-    assert(same(entry.top, entries[0].top) && entry.width >= touchSize.action && entry.height >= touchSize.action &&
-      labels[i].top >= icons[i].bottom + 2 && labels[i].bottom <= menu.bottom, label + ' cramped menu item ' + i)
-  })
+  await checkHome(page,label)
 }
 
 async function auditDialog(page,label,title) {
@@ -367,7 +343,7 @@ async function seedMobileRegressionProfile(page){
 }
 
 async function exerciseMobileBottomActions(page,label){
- await button(page,'主题赛季').first().click()
+ await openHubPage(page,'主题赛季')
  await page.locator('.page').waitFor()
  const passHeader=page.locator('.season .taskList > .row button').first()
  await assertControlFullyScrollable(page,passHeader,`${label} 赛季开启星辉`,true)
@@ -379,7 +355,7 @@ async function exerciseMobileBottomActions(page,label){
  await page.locator('.homeView').waitFor()
  await page.locator('.game').evaluate(e=>e.scrollTop=0)
 
- await button(page,'节日活动').first().click()
+ await openHubPage(page,'节日活动中心')
  await page.locator('.page').waitFor()
  const eventBottom=page.locator('.eventShop .btn').last()
  await assertControlFullyScrollable(page,eventBottom,`${label} 活动商店底端兑换按钮`,true)
@@ -432,7 +408,7 @@ async function exerciseGuide(page, label) {
 
 async function exercisePageStates(page, label, name) {
   const check = async state => auditLayout(page, label + ' ' + name + ' ' + state, '.hub')
-  if (name === '主线战役') {
+  if (name === '经典战役 48 关') {
     for(const [mode,coins,gems,defence] of [['精英挑战',120,6,18],['深渊挑战',240,12,30]]){
       const tab=page.getByRole('button',{name:mode,exact:true})
       await tab.tap()
@@ -452,7 +428,7 @@ async function exercisePageStates(page, label, name) {
     await check('第三章追击说明')
     if(page.viewportSize().width>=640)
       await assertPinnedAction(page,label+' 追击关卡入口','.storyPage .details>.gold')
-  } else if (name === '节日活动') {
+  } else if (name === '节日活动中心') {
     await page.locator('.eventCard').last().tap()
     await check('长活动名')
   } else if (name === '主题赛季') {
@@ -544,7 +520,7 @@ async function exerciseSpecialBattles(page, label) {
   await button(page,'返回家园').tap()
   await button(page,'放弃对局').tap()
   await page.removeLocatorHandler(page.getByRole('dialog',{name:'潮间赐福'}))
-  await button(page,'节日活动').tap()
+  await openHubPage(page,'节日活动中心','tap')
   await page.locator('.eventCard').last().tap()
   await page.locator('.eventDetail .eventActions .gold').tap()
   await auditBattle(page, label + ' 长活动名')
@@ -553,7 +529,7 @@ async function exerciseSpecialBattles(page, label) {
   await page.locator('.close').tap()
   await button(page,'返回家园').tap()
 
-  await button(page,'无尽深渊').tap()
+  await openHubPage(page,'无尽深渊','tap')
   await page.locator('.challengePage .details .gold').tap()
   await button(page,'开始战斗').tap()
   await button(page,'暂停').tap()
@@ -571,18 +547,18 @@ async function exerciseHub(page, label) {
   await exercisePreferences(page,label)
   await exerciseGuide(page,label)
   for (const name of hubPages) {
-    await button(page, '^' + name).first().tap()
+    await openHubPage(page,name,'tap')
     await page.locator('.page').waitFor()
-    if (['主线战役','节日活动','每日秘境','周常试炼','无尽深渊'].includes(name))
+    if (['经典战役 48 关','节日活动中心','每日秘境','周常试炼','无尽深渊'].includes(name))
       await assertMobileQuickAction(page,`${label} ${name}`)
     if (name === '主题赛季')
       await assertPinnedAction(page,`${label} 主题赛季远征`,'.season .challenge>.gold')
-    if (['主线战役','每日秘境','周常试炼','无尽深渊'].includes(name) && page.viewportSize().width>=640)
+    if (['经典战役 48 关','每日秘境','周常试炼','无尽深渊'].includes(name) && page.viewportSize().width>=640)
       await assertPinnedAction(page,`${label} ${name} 详情入口`,'.details>.gold')
-    if (name === '节日活动' && page.viewportSize().width>=640)
+    if (name === '节日活动中心' && page.viewportSize().width>=640)
       await assertPinnedAction(page,`${label} 节日活动详情入口`,'.eventDetail .eventActions .gold')
     await auditLayout(page, label + ' ' + name, '.hub')
-    if (['主线战役','节日活动','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
+    if (['经典战役 48 关','节日活动中心','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
     const last = page.locator('.page button').last()
     await assertControlFullyScrollable(page, last, label + ' ' + name + ' 页面底端')
     await exercisePageStates(page, label, name)
@@ -698,7 +674,7 @@ async function exerciseBattle(page,label,touch=true){
 }
 
 async function enterBattle(page){
- await button(page,'主线战役').first().click()
+ await button(page,'经典战役 48 关').first().click()
  const {width,height}=page.viewportSize()
  await page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold').click()
  await page.locator('canvas.world').waitFor()
@@ -860,14 +836,14 @@ async function exerciseSeasonRollover(browser){
   const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
   const back=()=>button(p,'^返回$').click()
   await p.reload({waitUntil:'networkidle'})
-  await button(p,'^温室$').click()
+  await openHubPage(p,'温室')
   await p.locator('.garden p').filter({hasText:'1 赛季经验和 2 徽章经验'}).waitFor()
   await button(p,'^收获$').click()
   assert.equal((await saved()).xp,2000)
   assert.deepEqual((await saved()).seasonAlbum,{'2026-12':2})
   await p.locator('.garden p').filter({hasText:'还差 298'}).waitFor()
   await back()
-  await button(p,'^任务与成就$').click()
+  await openHubPage(p,'任务与成就')
   for(const category of ['每日任务','每周任务','成就收藏']){
    await button(p,'^'+category+'$').click()
    await button(p,'全部领取').click()
@@ -877,7 +853,7 @@ async function exerciseSeasonRollover(browser){
   await back()
   const progress=await saved()
   assert.deepEqual(progress.seasonAlbum,{'2026-12':332})
-  await button(p,'主题赛季').click()
+  await openHubPage(p,'主题赛季')
   await p.locator('.albumLink').filter({hasText:'332 / 1000'}).click()
   assert.equal(await p.locator('.seasonBadge.owned').innerText(),'初芽\n已收藏')
   await p.keyboard.press('Escape')
@@ -896,7 +872,7 @@ async function exerciseSeasonRollover(browser){
   assert.deepEqual(jan.seasonAlbum,progress.seasonAlbum)
   assert(jan.claims.includes('pass2026-12-20'))
   await p.reload({waitUntil:'networkidle'})
-  await button(p,'主题赛季').click()
+  await openHubPage(p,'主题赛季')
   assert(await p.locator('.season .listItem button').first().isDisabled())
   await p.locator('.albumLink').click()
   assert.equal(await p.locator('.seasonBadge.owned').count(),0)
@@ -913,6 +889,14 @@ try{
  url=server.resolvedUrls.local[0]
  const browser=await chromium.launch({headless:true})
  try{
+  await exerciseCampaigns(browser,url)
+  if(!process.argv.includes('--hub'))await runGameTests(browser)
+ }finally{await browser.close()}
+}finally{
+ await server.close()
+}
+
+async function runGameTests(browser){
   await exerciseSeasonRollover(browser)
   await exerciseDisasters(browser,url)
   for(const touch of [false,true]){
@@ -987,7 +971,4 @@ try{
    if(errors.length)throw new Error(`${viewport.name} runtime errors\n${errors.join('\n')}`)
    await context.close();console.log(`${viewport.name}: passed`)
   }
- }finally{await browser.close()}
-}finally{
- await server.close()
 }

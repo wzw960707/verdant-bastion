@@ -1,4 +1,4 @@
-import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,lionText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
+import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
 export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
@@ -7,7 +7,7 @@ export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
 export function markedHitFactor(mark:number,element:number,counter:number,resistance:number){
  return mark===element?1-resistance*(counter>1?.75:1):1
 }
-export type Role = 'bow'|'sun'|'wall'|'fire'|'ice'|'bolt'|'heal'|'mine'|'pierce'|'wind'|'aura'|'blade'
+export type Role = 'bow'|'sun'|'wall'|'fire'|'ice'|'bolt'|'heal'|'mine'|'pierce'|'wind'|'aura'|'blade'|'lotus'|'iris'
 export type Guard={name:string;el:number;role:Role;cost:number;hp:number;atk:number;cd:number;skill:string;desc:string;describe:SkillText;story:string;theme:string;event?:string}
 const guard=(name:string,el:number,role:Role,cost:number,hp:number,atk:number,cd:number,skill:string,text:string|SkillText,story:string,theme:string,event?:string):Guard=>{
  const describe=typeof text==='string'?()=>text:text
@@ -38,6 +38,12 @@ export const eventGuards:Guard[]=[
  guard('麦穗守望者',0,'aura',110,510,17,1.25,'丰收脉冲','相邻守卫增伤 10%，丰收格成熟时加成翻倍。','她把今年最饱满的一束麦穗留给了树心。','#e4b94e','harvest-night')
 ]
 guards.push(...eventGuards)
+// Append recruits after the festival slots. IDs are also equipment and wardrobe indices.
+export const lotusId=guards.length,irisId=lotusId+1
+guards.push(
+ guard('绯莲灵',1,'lotus',125,230,22,2.15,'并蒂牵心',lotusText,'她把莲池两岸的根须系在一起。一头拦住急流，另一头把甘露送到伤员手中。','#eb7797'),
+ guard('弦月兰',4,'iris',150,185,27,2.1,'返月飞镰',irisText,'第一枚弯月落进兰谷时，她伸出叶片接住了它。从此月光认得回家的路。','#8572ef')
+)
 export const relics=[
  {name:'烈阳印',desc:'伤害提高 22%',icon:'sun',price:220},
  {name:'月露坠',desc:'攻击与生产速度提高 18%',icon:'moon',price:220},

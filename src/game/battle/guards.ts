@@ -1,5 +1,6 @@
 import { skillBonuses } from '../relics'
 import { actBlade } from '../blade'
+import { actBloom } from '../blooms'
 import { actAura } from '../magnet'
 import { actRabbit } from '../rabbit'
 import { actLion } from '../lion'
@@ -92,6 +93,7 @@ function act(b: Battle, modifiers: BattleModifiers, auraSources: Unit[], u: Unit
     return
   }
   if (u.id === 9) return actRabbit(b, u, !!blind)
+  if (role === 'lotus' || role === 'iris') return actBloom(b, u, !!blind)
   if (role === 'blade') return actBlade(b, u)
   if (role === 'aura') return actAura(b, u)
   if (role === 'pierce') return actLion(b, u, !!blind)

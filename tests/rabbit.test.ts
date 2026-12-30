@@ -211,7 +211,7 @@ for(const {id,cost,period,power,push} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect(b.shots[0].to).toBe(limit)
-  expect(b.shots[0].atk).toBeCloseTo(22*.55*power)
+  expect(b.shots[0].atk).toBeCloseTo(22*.8*power)
   expect([far.mark,hidden.mark,b.ultimates]).toEqual([-1,-1,1])
  })
 

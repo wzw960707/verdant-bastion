@@ -1,7 +1,7 @@
 import type {Battle,Enemy,Unit} from './battle'
 import {clamp,guards,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
 
-const attackPenalty=45,dewPenalty=50,homeBonus=20
+const attackPenalty=20,dewPenalty=50,homeBonus=20
 export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
 export const festivalHome=`主场攻击 +${homeBonus}%`
 export function festivalAdvice(event:EventDefinition){

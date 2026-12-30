@@ -1132,7 +1132,7 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125],[11,100]])
+  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125],[11,100],[20,125],[21,150]])
   const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
   const rabbitShots=[],clipped=[]
   function checkEdges(guard,id){
@@ -1381,7 +1381,7 @@ export async function exerciseEvolutionFrames(page){
   r.canvas.width=0;r.bg.width=0
   return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,pulses,slashes,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,36)
+ assert.equal(data.poses.length,42)
  assert.equal(data.slashes.length,14)
  for(const slash of data.slashes)assert(slash[3]>100&&slash[4]>80,'invisible or static slash '+slash)
  assert.equal(data.lances.length,8)
@@ -1420,6 +1420,7 @@ async function checkEventHand(page){
   localStorage.setItem(k,JSON.stringify(profile))
  })
  await page.reload({waitUntil:'networkidle'})
+ await page.getByRole('button',{name:'活动与挑战'}).tap()
  await page.locator('.featured').tap()
  await page.locator('.eventCard').nth(6).tap()
  await page.locator('.eventQuickAction').tap()

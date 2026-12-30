@@ -23,7 +23,7 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  const key=await page.evaluate(async()=>(await import('/src/game/profile.ts')).KEY)
  const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
- const open=async()=>{await button('温室').click();await beds.first().waitFor()}
+ const open=async()=>{await button('家园与补给').click();await button('温室').click();await beds.first().waitFor()}
  await open()
  await page.getByRole('button',{name:/一键播种/}).click()
  const before=await saved()

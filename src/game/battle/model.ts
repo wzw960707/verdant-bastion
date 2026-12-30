@@ -5,6 +5,7 @@ import type { WindFlight } from '../rabbit'
 import type { LanceId } from '../lion'
 import type { MineId } from '../mine'
 import type { Flight } from '../ranged'
+import type { Crescent } from '../blooms'
 import type { Evolution } from '../evolution'
 import type { Reaction } from '../reactions'
 
@@ -66,6 +67,7 @@ export type Shot = {
   id: number
   binding?: 'vine' | 'bloom'
   flight?: Flight
+  crescent?: Crescent
 }
 export type Effect = {
   kind:

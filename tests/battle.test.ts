@@ -20,53 +20,55 @@ describe('wave boon countdown',()=>{
   expect(b.draftRemaining).toBe(3)
   return b
  }
- test.each([[1,3],[2,1.5],[3,1]])('%d× grants the displayed safe boon once after %d real seconds',(speed,duration)=>{
+ test.each([1,2,3])('%d× combat leaves three real seconds to pick the displayed safe boon',(speed)=>{
   const b=offer(),[risk,safe,other]=b.build.choices
   expect(risk.card.category).toBe('风险')
   expect(safe.card.category).not.toBe('风险')
   expect(b.automaticBoon).toBe(safe)
   const before=[b.time,b.waveTime,b.energy,b.starCD]
-  expect(b.advanceDraft(duration/2,speed)).toBe(false)
+  b.advance(1.5*speed)
+  expect(b.draftRemaining).toBe(3)
+  expect(b.advanceDraft(1.5)).toBe(false)
   expect(b.draftRemaining).toBeCloseTo(1.5)
-  expect(b.advanceDraft(duration/2-.001,speed)).toBe(false)
+  expect(b.advanceDraft(1.499)).toBe(false)
   expect([b.time,b.waveTime,b.energy,b.starCD]).toEqual(before)
   expect(b.build.total).toBe(0)
-  expect(b.advanceDraft(.001,speed)).toBe(true)
-  expect(b.advanceDraft(60,speed)).toBe(false)
+  expect(b.advanceDraft(.001)).toBe(true)
+  expect(b.advanceDraft(60)).toBe(false)
   expect(b.chooseBoon(other)).toBe(false)
   expect(b.build.stacks[safe.id]).toBe(1)
   expect([b.draftRemaining,b.build.total,b.breakTime,b.wave]).toEqual([0,1,4,0])
  })
- test('pause and speed changes preserve spent time and a late frame cannot skip preparation',()=>{
+ test('pause preserves spent time and a late frame cannot skip preparation',()=>{
   const b=offer(),hand=b.build.choices
-  b.advanceDraft(.75,1)
+  b.advanceDraft(.75)
   b.pause()
-  expect(b.advanceDraft(30,3)).toBe(false)
+  expect(b.advanceDraft(30)).toBe(false)
   b.pause()
   expect(b.build.choices).toBe(hand)
   expect(b.draftRemaining).toBe(2.25)
-  b.advanceDraft(1,2)
-  expect(b.draftRemaining).toBe(.25)
-  expect(b.advanceDraft(30,3)).toBe(true)
+  b.advanceDraft(1)
+  expect(b.draftRemaining).toBe(1.25)
+  expect(b.advanceDraft(30)).toBe(true)
   expect([b.breakTime,b.wave,b.build.total]).toEqual([4,0,1])
  })
  test('a manual pick wins before expiry and the next hand has a fresh clock',()=>{
   const b=offer(),choice=b.build.choices[2]
-  b.advanceDraft(.999,3)
+  b.advanceDraft(2.999)
   expect(b.chooseBoon(choice)).toBe(true)
-  expect(b.advanceDraft(.01,3)).toBe(false)
+  expect(b.advanceDraft(.01)).toBe(false)
   expect(b.build.stacks[choice.id]).toBe(1)
   expect(b.build.total).toBe(1)
   b.nextWave()
   b.advance(STEP)
   expect(b.chooseBoon(choice)).toBe(false)
   expect(b.draftRemaining).toBe(3)
-  for(let i=0;i<90;i++)b.advanceDraft(STEP,1)
+  for(let i=0;i<90;i++)b.advanceDraft(STEP)
   expect(b.build.total).toBe(2)
   b.nextWave()
   b.advance(STEP)
   expect(b.phase).toBe('won')
-  expect(b.advanceDraft(3,1)).toBe(false)
+  expect(b.advanceDraft(3)).toBe(false)
   expect(b.draftRemaining).toBe(0)
  })
 })
@@ -374,6 +376,20 @@ describe('fixed-step engine',()=>{
  for(let i=0;i<18*30;i++){a.advance(STEP);pickBoon(a)}
  for(let i=0;i<18*120;i++){b.advance(1/120);pickBoon(b)}
  expect(b.enemies).toEqual(a.enemies);expect(b.units).toEqual(a.units);expect(b.kills).toBe(a.kills)
+ })
+ test('off-theme frost and lightning retain half attack and trigger full freezing control',()=>{
+  const b=empty()
+  expect(b.deploy(4,0,0)).toBe('')
+  expect(b.deploy(5,1,0)).toBe('')
+  const [ice,bolt]=b.units
+  expect(ice.atk).toBe(guards[4].atk*.5)
+  expect(bolt.atk).toBe(guards[5].atk*.5)
+  const target=b.spawn(mobId(0,1),0,5),near=b.spawn(mobId(0,1),1,5)
+  b.strike(ice,target)
+  b.strike(bolt,target)
+  expect(target.max-target.hp).toBeCloseTo(ice.atk+bolt.atk)
+  expect(b.fields.counts.get('frozen')).toBe(1)
+  expect([target.root,near.root]).toEqual([1,1])
  })
  test('rooting, splash and elemental counters apply in battle',()=>{
  const b=empty();b.deploy(0,0,0);b.deploy(3,1,0)

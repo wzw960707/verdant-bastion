@@ -9,6 +9,19 @@ import {appearanceFor,buyGuardSkin,equipGuardSkin,guardColors,guardSkins,motifNa
 const reload=(p:Profile)=>decode(JSON.stringify(p))
 const [first,veteran,legend]=skinsFor(0)
 const [original,maple,moon,dusk]=guardColors
+
+function swatch(hex:string){
+ const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+ const max=Math.max(r,g,b),range=max-Math.min(r,g,b)
+ const hue=60*(max===r?(g-b)/range:max===g?2+(b-r)/range:4+(r-g)/range)
+ const linear=(v:number)=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+ return {hue,luminance:.2126*linear(r)+.7152*linear(g)+.0722*linear(b)}
+}
+function hueGap(a:number,b:number){
+ const delta=Math.abs(a-b)
+ return Math.min(delta,360-delta)
+}
+
 describe('guard wardrobe',()=>{
  test('all regular and festival guards have independent designs and permanent IDs',()=>{
   expect(guardSkins).toHaveLength(guards.length*6)
@@ -38,6 +51,26 @@ describe('guard wardrobe',()=>{
  test.each(['festival','astral','mecha'])('%s has an individual colour ramp for every guard',motif=>{
   const series=guardSkins.filter(s=>s.motif===motif)
   expect(new Set(series.map(s=>s.colors.join())).size).toBe(guards.length)
+ })
+ test('each guard has six distinct fabric hues, including festival silk beside petals and fire',()=>{
+  for(const [id,guard] of guards.entries()){
+   const skins=skinsFor(id)
+   for(const [i,skin] of skins.entries()){
+    const base=swatch(skin.colors[1])
+    for(const other of skins.slice(0,i)){
+     const gap=hueGap(base.hue,swatch(other.colors[1]).hue)
+     const warmPair=skin.motif==='festival'&&(other.motif==='blossom'||other.motif==='ember')
+     expect(gap,`${guard.name} · ${skin.name} / ${other.name}`).toBeGreaterThanOrEqual(warmPair?45:30)
+    }
+   }
+  }
+ })
+ test('festival trim contrasts with its silk in both hue and luminance',()=>{
+  for(const skin of guardSkins.filter(s=>s.motif==='festival')){
+   const [,base,trim]=skin.colors.map(swatch)
+   expect(hueGap(base.hue,trim.hue),skin.name).toBeGreaterThanOrEqual(80)
+   expect((trim.luminance+.05)/(base.luminance+.05),skin.name).toBeGreaterThanOrEqual(3)
+  }
  })
  test('each themed design unlocks at its level for regular and festival guards',()=>{
   const p=fresh()

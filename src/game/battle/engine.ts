@@ -236,12 +236,11 @@ export class Battle {
     const hand = this.build.choices
     return hand.find(({ card }) => card.category !== '风险') ?? hand[0]
   }
-  // Only the visible offer spends time. Combat and the next intermission
-  // stay frozen even if the frame that finishes the countdown is very late.
-  advanceDraft(realSeconds: number, speed: number) {
-    if (!this.drafting || !Number.isFinite(realSeconds) || realSeconds <= 0 || !Number.isFinite(speed) || speed <= 0)
-      return false
-    this.draftRemaining = Math.max(0, this.draftRemaining - realSeconds * speed)
+  // Count visible reading time independently of combat speed. A late frame
+  // must not spend any of the next intermission.
+  advanceDraft(realSeconds: number) {
+    if (!this.drafting || !Number.isFinite(realSeconds) || realSeconds <= 0) return false
+    this.draftRemaining = Math.max(0, this.draftRemaining - realSeconds)
     if (this.draftRemaining > 1e-9) return false
     const choice = this.automaticBoon
     return !!choice && this.chooseBoon(choice)
@@ -345,7 +344,9 @@ export class Battle {
   shoot(u: Unit, to: Enemy, atk: number, index = 0, binding?: Shot['binding'], flight?: Flight) {
     if (!this.canShoot) return
     const speed = 6 * (1 + 0.6 * this.build.stacks.nimble) * (this.level.mod === 8 ? 0.75 : 1)
-    this.shots.push({ id: u.id, x: u.x + 0.2 - index * 0.5, y: u.y, from: u, to, speed, atk, binding, flight })
+    const shot: Shot = { id: u.id, x: u.x + 0.2 - index * 0.5, y: u.y, from: u, to, speed, atk, binding, flight }
+    this.shots.push(shot)
+    return shot
   }
   strike(u: Unit, e: Enemy, damage = u.atk, pierce = false, impact?: StrikeImpact) {
     resolveStrike(this, this.modifiers, u, e, damage, pierce, impact)

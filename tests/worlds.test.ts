@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { MAX_ADVANCEMENT } from '../src/game/advancement'
 import { BASE_MAX_LEVEL } from '../src/game/base'
 import { Battle } from '../src/game/battle'
+import { bossForm, bossIds } from '../src/game/bosses'
 import { BOARD_COLS, BOARD_ROWS, bossNames, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
 import { campaign, makeLevel, makeWorldLevel, waveScale } from '../src/game/levels'
 import { buy, decode, equip, fresh } from '../src/game/profile'
@@ -92,7 +93,7 @@ describe('six-world campaign', () => {
         expect(level.objective).toEqual({ kind: 'kill', enemyId: level.boss, count: 1 })
       } else {
         expect(leaders).toHaveLength(0)
-        expect(level.objective.kind).toBe('defend')
+        expect(['defend', 'escort', 'resources', 'reaction', 'timed'], level.id).toContain(level.objective.kind)
       }
     }
   })
@@ -357,6 +358,19 @@ describe('20 special challenges', () => {
 })
 
 describe('boss rush', () => {
+  test('the four opening portraits are distinct and no two consecutive encounters share a form', () => {
+    const level = makeWorldLevel('rush')
+    const forms = bossRush.objective.bosses.map(bossForm)
+    expect(level.boss).toBe(bossRush.objective.bosses[0])
+    expect(unique(forms.slice(0, 4))).toBe(true)
+    expect(new Set(forms)).toEqual(new Set(bossIds))
+    const battle = new Battle(level, fresh())
+    for (const [i, [leader]] of level.waves.entries()) {
+      expect(battle.spawn(leader.id, leader.row).encounter?.id).toBe(forms[i])
+      if (i) expect(forms[i], `wave ${i + 1}`).not.toBe(forms[i - 1])
+    }
+  })
+
   test('each throne brings mixed ranks in dense five-lane squads with a growing elite escort', () => {
     const level = makeLevel('rush')
     expect(level.key).toBe('boss-rush')
@@ -466,10 +480,12 @@ describe('boss rush', () => {
     expect(waves).toHaveLength(12)
     expect(bosses).toHaveLength(waves.length)
     expect(new Set(bosses.map(id => monsters[id].family)).size).toBe(bossNames.length)
+    for (const world of worlds) {
+      const strongholds = world.levels.filter(l => l.kind === 'boss').map(l => l.boss)
+      expect(bosses.filter(id => strongholds.includes(id)), world.name).toEqual([strongholds[1], strongholds[3]])
+    }
     waves.forEach((wave, i) => {
       expect(wave.filter(s => monsters[s.id].boss).map(s => s.id)).toEqual([bosses[i]])
-      const world = worlds[Math.floor(i / 2)]
-      expect(world.levels.some(l => l.kind === 'boss' && l.boss === bosses[i])).toBe(true)
       if (i) expect(wave.length).toBeGreaterThan(waves[i - 1].length)
     })
   })
@@ -484,7 +500,8 @@ describe('boss rush', () => {
     kills.set(goal.bosses[0], 2)
     expect(objectiveStatus(goal, result({ kills }))).toBe('failed')
     for (const l of mainLevels) {
-      expect(objectiveStatus(l.objective, result())).toBe(l.kind === 'boss' ? 'failed' : 'won')
+      const expected = ['defend', 'resources', 'timed'].includes(l.objective.kind) ? 'won' : 'failed'
+      expect(objectiveStatus(l.objective, result()), l.id).toBe(expected)
     }
   })
 })

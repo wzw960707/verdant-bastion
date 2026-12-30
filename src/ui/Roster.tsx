@@ -3,7 +3,9 @@ import type {Profile} from '../game/profile'
 import {SkinPanel} from './SkinPanel'
 import {relicById} from '../game/relics'
 import {evolutions,pathsFor} from '../game/evolution'
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
+import {trainingGoal} from '../game/training'
+import './training.css'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Gem,Cog,Leaf,Hexagon,ChevronsUp} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
 import {equip,stats,upgrade,upgradeCost} from '../game/profile'
@@ -11,7 +13,7 @@ import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
 // Measure after selection. A short entry can already be fully in view.
-function useDetailPanel(){
+function useDetailPanel(autoReveal=false){
  const ref=useRef<HTMLElement>(null)
  function reveal(){
   requestAnimationFrame(()=>{
@@ -28,6 +30,7 @@ function useDetailPanel(){
    })
   })
  }
+ useEffect(()=>{if(autoReveal)reveal()},[autoReveal])
  return {ref,reveal}
 }
 
@@ -65,10 +68,15 @@ function Advancement({p,id,update}:{p:Profile;id:number;update:Actions['update']
  </div>
 }
 
-export function Roster({p,update}:Actions){
- const info=useDetailPanel()
+// Keep coin recruits together in the catalogue without changing their save IDs.
+const rosterOrder=guards.map((_,id)=>id).sort((a,b)=>Number(!!guards[a].event)-Number(!!guards[b].event))
+
+export function Roster({p,update,training=false}:Actions&{training?:boolean}){
+ const goal=trainingGoal(p),info=useDetailPanel(training)
  const [skins,showSkins]=useState(false)
- const [id,set]=useState(0),[swap,show]=useState(false),[tab,choose]=useState(0)
+ const [id,set]=useState(training&&goal?goal.id:0),[swap,show]=useState(false)
+ const [selectedTab,choose]=useState(training&&goal?goal.tab:0),[follow,guide]=useState(training)
+ const tab=follow&&goal?.beginner&&id===goal.id?goal.tab:selectedTab
  const g=guards[id],s=stats(p,id),lv=p.levels[id],owned=lv>0,team=p.team.includes(id),cost=upgradeCost(lv),slot=p.equipment[id]
  const worn=relicById(p.relicState.equipment[id]??'')
  const requiresClear=!owned&&!!g.event
@@ -78,13 +86,26 @@ export function Roster({p,update}:Actions){
  return <div className="split roster">
  <section className="panel">
  <div className="row between"><h2>守卫名册</h2><strong>{p.levels.filter(Boolean).length} / {guards.length}</strong></div>
- <div className="rosterGrid">{guards.map((_,i)=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
- <p>勾选标记为出战守卫。活动守卫在对应主题首通后解锁，可加入六人编队。</p>
+ <aside className="training" aria-label="培养指引">
+  {goal?<button className="trainingFocus" aria-live="polite" onClick={()=>{
+   set(goal.id);choose(goal.tab);guide(true);info.reveal()
+  }}>
+   <Portrait id={goal.id} profile={p} size={62}/>
+   <span><small>{goal.label}</small><b>{goal.title}</b><span>{goal.detail}</span></span><ChevronRight/>
+  </button>:<strong>出战守卫已全部满级、满阶</strong>}
+  <div className="trainingSources">
+   <span><b><Icon name="coin" size={24}/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
+   <span><b><Gem/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
+   <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
+  </div>
+ </aside>
+ <div className="rosterGrid">{rosterOrder.map(i=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);guide(false);choose(tab);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
+ <p>勾选表示正在出战。常规守卫可用 {upgradeCost(0)} 金币招募，活动守卫需首通对应主题。</p>
  </section>
  <section ref={info.ref} className="panel heroInfo">
  <div className="heroHead"><Portrait id={id} profile={p} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv+' · '+p.advancementRanks[id]+' 阶':'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
  <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
- <div className="tabs">{['技能','天赋','圣物','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>choose(i)}>{t}</button>)}
+ <div className="tabs">{['技能','天赋','圣物','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>{guide(false);choose(i)}}>{t}</button>)}
  <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button></div>
  <div key={id+'-'+tab} className="grow scroll">
  {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>

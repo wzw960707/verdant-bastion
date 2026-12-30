@@ -8,13 +8,13 @@ import {draftKeys} from './choiceKeys'
 import {Icon,Pop} from './common'
 
 type Props={
- battle:Battle;open:boolean;speed:number;onChosen:()=>void
+ battle:Battle;open:boolean;onChosen:()=>void
  pause:()=>void;review:()=>void
 }
 
 const emblems=[Diamond,Gem,Sparkles,Crown] as const
 
-function DraftTimer({battle:b,speed,onChosen}:Pick<Props,'battle'|'speed'|'onChosen'>){
+function DraftTimer({battle:b,onChosen}:Pick<Props,'battle'|'onChosen'>){
  const [seconds,setSeconds]=useState(()=>Math.ceil(b.draftRemaining))
  const bar=useRef<HTMLElement>(null)
  useLayoutEffect(()=>{
@@ -27,7 +27,7 @@ function DraftTimer({battle:b,speed,onChosen}:Pick<Props,'battle'|'speed'|'onCho
   }
   function tick(){
    const now=performance.now()
-   if(b.advanceDraft((now-previous)/1000,speed)){onChosen();return}
+   if(b.advanceDraft((now-previous)/1000)){onChosen();return}
    if(!b.drafting)return
    previous=now
    paint()
@@ -36,10 +36,9 @@ function DraftTimer({battle:b,speed,onChosen}:Pick<Props,'battle'|'speed'|'onCho
   paint()
   frame=requestAnimationFrame(tick)
   return ()=>cancelAnimationFrame(frame)
- },[b,speed,onChosen])
+ },[b,onChosen])
  return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={seconds<=1}>
   <Timer aria-hidden="true"/><strong>{seconds} 秒</strong>后自动选择「{b.automaticBoon.card.name}」
-  <small className="draftSpeed">{speed}×</small>
   <div className="draftTrack" aria-hidden="true"><i ref={bar}/></div>
  </div>
 }
@@ -55,7 +54,7 @@ function limit(c:Boon,stack:number){
  return c.trait?'守卫词条':c.temporary?'单波生效':'限选一次'
 }
 
-export function Draft({battle:b,open,speed,onChosen,pause,review}:Props){
+export function Draft({battle:b,open,onChosen,pause,review}:Props){
  const {choices,stacks,total}=b.build
  if(!open||!choices.length)return null
  const automatic=b.automaticBoon
@@ -64,7 +63,7 @@ export function Draft({battle:b,open,speed,onChosen,pause,review}:Props){
    <div className="draftLead">
     <span>第 {b.wave+1} 波已守住</span>
     <div className="draftStatus">
-     <DraftTimer battle={b} speed={speed} onChosen={onChosen}/>
+     <DraftTimer battle={b} onChosen={onChosen}/>
     </div>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>

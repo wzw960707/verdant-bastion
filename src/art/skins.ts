@@ -1,5 +1,5 @@
 import type {GuardSkin} from '../game/skins'
-import {outline,painter,tau,type Ink} from './paint'
+import {flame,outline,painter,tau,type Ink} from './paint'
 
 // Apply the CSS hue-rotate matrix on the atlas miss. This also works on
 // canvases without filter support and leaves the source alpha untouched.
@@ -27,7 +27,9 @@ function rampFor(skin:GuardSkin){
  const ramp=new Uint8ClampedArray(256*3)
  const stops=skin.colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)))
  for(let v=0;v<256;v++){
-  const step=v<165?0:1,t=step?(v-165)/90:Math.max(0,(v-60)/105)
+  // Keep the contrasting trim out of the fabric's midtones. Mixing
+  // complementary dyes halfway across the cloth would turn it grey.
+  const step=v<165?0:1,t=step?((v-165)/90)**2:Math.max(0,(v-60)/105)
   for(let k=0;k<3;k++)ramp[3*v+k]=stops[step][k]*(1-t)+stops[step+1][k]*t
  }
  ramps.set(skin.colors,ramp)
@@ -56,7 +58,9 @@ const emblems:readonly [x:number,y:number,mark:string][]=[
  [78,36,'M-8 -6H8V6H-8ZM-8 -6L0 1L8 -6'], // letter
  [78,37,'M0 -8V8M-5 -4H5M-8 1Q0 13 8 1'], // anchor
  [76,39,'M0 -9L3 -3L9 0L3 3L0 9L-3 3L-9 0L-3 -3Z'], // guiding star
- [75,41,'M0 8V-8M-6 -4L0 0L6 -4M-6 2L0 6L6 2'] // wheat
+ [75,41,'M0 8V-8M-6 -4L0 0L6 -4M-6 2L0 6L6 2'], // wheat
+ [80,44,'M0 7Q-8 -1 0 -9Q8 -1 0 7ZM0 7Q-9 7 -9 -3L-4 -1M0 7Q9 7 9 -3L4 -1'], // lotus
+ [81,44,'M3 -8A8 8 0 1 0 8 4Q-4 5 3 -8ZM5 -3V1M3 -1H7'] // crescent
 ]
 
 function emblem(c:Ink,skin:GuardSkin,sway:number){
@@ -83,39 +87,40 @@ function emblem(c:Ink,skin:GuardSkin,sway:number){
 
 // destination-over places each stroke behind the previous one. Work from
 // the fan ribs and foil edging back to the silk, leaving the rig in front.
-function festival(c:Ink,[deep,base,gold]:GuardSkin['colors'],sway:number){
+function festival(c:Ink,[deep,base,trim]:GuardSkin['colors'],sway:number){
  const {move,shade,path,line,dot,oval,star,box}=painter(c)
  c.save()
  c.globalCompositeOperation='destination-over'
  for(const side of [-1,1])move(80,86,0,()=>{
   move(0,0,sway*.008,()=>{
    for(let i=0;i<5;i++)move(0,0,i*.31-.21,()=>{
-    line('M12 -7L55 -46',gold,2.8)
-    dot(49,-50,2.7,'#fffbd8',deep,1)
-    path('M9 -6L41 -60Q50 -59 58 -46L57 -42Z',shade(-57,0,gold,base,deep),deep,2)
+    line('M12 -7L55 -46',trim,2.8)
+    dot(49,-50,2.7,trim,deep,1)
+    line('M41 -60Q50 -59 58 -46',trim,3)
+    path('M9 -6L41 -60Q50 -59 58 -46L57 -42Z',shade(-57,0,base,deep),deep,2)
    })
   })
-  line('M16 15Q59 9 66 46L54 41L51 51Q35 43 34 33',gold,2.8)
+  line('M16 15Q59 9 66 46L54 41L51 51Q35 43 34 33',trim,2.8)
   path('M4 7Q66 4 70 53L55 46L51 56Q24 44 4 7Z',shade(9,55,deep,base,deep),outline,2.5)
  },side,1)
  c.restore()
 
- // The tassel and lantern swing from the same cord, with a slower trailing knot.
+ // Keep the lantern warm across the collection, with the silk's own trim.
  move(27,13,sway*.026,()=>{
   line('M0 0V44',deep,5)
-  line('M0 0V44',gold,2.5)
+  line('M0 0V44',trim,2.5)
   move(0,43,sway*.05,()=>{
    path('M0 -1L-5 15L-1 13L3 17L5 15Z',base,deep,2)
-   line('M0 4V12',gold,1.8)
-   dot(0,0,4,'#46eed8',deep,1.7)
+   line('M0 4V12',trim,1.8)
+   dot(0,0,4,trim,deep,1.7)
   })
-  oval(0,22,16,15,shade(8,36,'#fff3ac',base,deep),deep,2.6)
-  oval(0,22,9,14,'',gold,1.6)
-  for(const y of [5,34])box(-8,y,16,5,2,gold,deep,1.8)
+  oval(0,22,16,15,shade(8,36,...flame),deep,2.6)
+  oval(0,22,9,14,'',trim,1.6)
+  for(const y of [5,34])box(-8,y,16,5,2,trim,deep,1.8)
   star(0,21,9,'#fff8cd')
  })
  for(const [x,y,r] of [[130,25,7],[141,39,4],[32,126,5]]){
-  star(x,y+sway,r,gold,.18)
+  star(x,y+sway,r,trim,.18)
  }
 }
 

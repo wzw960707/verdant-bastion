@@ -25,13 +25,12 @@ export async function exerciseDraft(page,touch=false){
  const energy=()=>page.locator('.energy strong').textContent()
  await click(page.locator('.welcome button'))
  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
- // Leave room at normal speed to inspect the cards and exercise rotation.
+ // Inspect the cards and exercise rotation at normal combat speed.
  await click(page.locator('.start'))
  await page.waitForFunction(()=>document.querySelector('.draftTimer'),null,{timeout:60000})
  const snapshot=await energy(),names=await cards.locator('b').allTextContents()
  assert.equal(new Set(names).size,3)
  assert.match(await timer.textContent(),/3 秒后自动选择/)
- assert.equal(await timer.locator('.draftSpeed').innerText(),'1×')
  const automatic=draft.locator('.boon[data-automatic=true]')
  assert.equal(await automatic.count(),1)
  assert.equal(await automatic.locator('.boonAuto').innerText(),'自动')
@@ -127,13 +126,13 @@ export async function exerciseDraft(page,touch=false){
   await click(button('重新挑战'))
   await page.locator('.start').waitFor()
  }
- if(!touch)for(const speed of [2,3]){
-  // Sample on animation frames so locator polling cannot consume a
-  // significant fraction of the one-second window at triple speed.
+ if(!touch)for(const speed of [1,2,3]){
+  // Measure the visible offer on animation frames at each combat speed.
   for(let i=1;i<speed;i++)await click(page.locator('.speed'))
+  assert.equal(await page.locator('.speed').innerText(),speed+'×')
   await click(page.locator('.start'))
-  const started=await page.waitForFunction(()=>document.querySelector('.draftTimer')&&performance.now(),null,{timeout:40000})
-  assert.equal(await timer.locator('.draftSpeed').innerText(),speed+'×')
+  const started=await page.waitForFunction(()=>document.querySelector('.draftTimer')&&performance.now(),null,{timeout:60000})
+  assert.match(await timer.textContent(),/3 秒后自动选择/)
   const expected=await cards.locator('b').evaluateAll(titles=>
    titles.find(el=>el.closest('.boon').dataset.category!=='风险').textContent)
   assert((await timer.textContent()).includes(expected))
@@ -142,7 +141,7 @@ export async function exerciseDraft(page,touch=false){
   assert(await remaining()<=.34)
   const ended=await page.waitForFunction(()=>!document.querySelector('.draftTimer')&&performance.now(),null,{timeout:2000})
   const elapsed=await ended.jsonValue()-await started.jsonValue()
-  assert(Math.abs(elapsed-3000/speed)<200,speed+'× draft lasted '+elapsed+' ms')
+  assert(Math.abs(elapsed-3000)<200,speed+'× draft lasted '+elapsed+' ms')
   assert.equal(await page.locator('.world:focus').count(),1)
   await click(button('暂停'))
   await click(button('本局构筑 · 1'))
@@ -193,6 +192,7 @@ export async function exerciseCompanions(page){
 export async function exerciseEndlessDraft(page){
  const runs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2'))?.runs.length??0)
  const before=await runs()
+ await page.getByRole('button',{name:'活动与挑战'}).click()
  await page.getByRole('button',{name:/无尽深渊/}).click()
  await page.locator('.challengePage .details .gold').click()
  const bounds=await page.locator('.world').boundingBox()
