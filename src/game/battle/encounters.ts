@@ -22,11 +22,18 @@ export function applyBossEvents(
   boss: BossEncounter,
   events: BossEvent[]
 ) {
+  if (!boss.burrowing) e.hidden = false
   e.hp = boss.hp
   e.shield = boss.shield
   const el = monsterFor(e.id).el
   for (const event of events) {
     switch (event.type) {
+      case 'revive':
+        b.fx('gain', e.x, e.y, el, '涅槃')
+        break
+      case 'hazard':
+        for (const { col, row } of event.hazard.cells) b.fx('boom', col + .5, row, el)
+        break
       case 'phase':
         e.stage = event.phase - 1
         e.attack *= 1.2
@@ -39,6 +46,7 @@ export function applyBossEvents(
         b.notify(event.warning.skill.name + ' · ' + event.warning.skill.hint)
         break
       case 'cast':
+        if (boss.burrowing && event.warning.partId === boss.parts[0].id) e.hidden = true
         e.action = 0.35
         for (const { col, row } of event.warning.cells) b.fx('boom', col + 0.5, row, el)
         modifiers.invalidateNetwork()
@@ -64,6 +72,20 @@ export function applyBossEvents(
 
 export function tickBoss(b: Battle, modifiers: BattleModifiers, e: Enemy, boss: BossEncounter, dt: number) {
   const field: BossField = {
+    get escorts() {
+      return b.enemies.filter(a => !a.encounter && alive(a))
+    },
+    get starCD() { return b.starCD },
+    set starCD(value) { b.starCD = value },
+    advance(distance, escort) {
+      const actor = escort ? b.enemies.find(a => a.uid === escort.uid) : e
+      if (!actor || !b.world || (distance > 0 && actor.root > 0)) return
+      // Follow turns and bridges. A blink can cross a blocker, never the tree.
+      const amount = distance > 0 ? Math.min(distance, Math.max(0, actor.x - 1.5)) : distance
+      if (!amount) return
+      b.world.move(actor, amount)
+      b.fx('tunnel', actor.x, actor.y, monsterFor(actor.id).el)
+    },
     get units() {
       return b.units
     },
@@ -81,7 +103,7 @@ export function tickBoss(b: Battle, modifiers: BattleModifiers, e: Enemy, boss: 
     },
     summon(type, row) {
       const id = mobId(enemyTypes[type].families[0], monsterFor(e.id).el)
-      b.spawn(id, row, 9.4, true).summoner = e.uid
+      b.spawn(id, row, 9.4, true, boss.tactic?.transport ? e : undefined).summoner = e.uid
     },
     damageUnit(u, value) {
       return b.damageUnit(u as Unit, value, e, false)

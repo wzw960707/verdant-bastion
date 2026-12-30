@@ -42,6 +42,7 @@ export type Enemy = Actor & {
   focus?: BossPartId
   displayRow?: number
   attack: number
+  armor: number
   speed: number
   age: number
   shield: number

@@ -19,8 +19,9 @@ describe('festival event center content',()=>{
    const level=makeLevel('event',i,new Date(2026,6,1))
    expect(level.event).toBe(event.id)
    expect(level.key).toBe('event-'+event.id)
-   expect(level.waves).toHaveLength(5)
+   expect(level.waves).toHaveLength(20)
    expect(level.waves.flat().every(s=>monsterFor(s.id).event===event.id)).toBe(true)
+   expect(level.waves.flat().filter(s=>monsterFor(s.id).boss)).toHaveLength(1)
    expect(level.waves.at(-1)?.some(s=>s.id===event.boss)).toBe(true)
   }
  })
@@ -41,7 +42,7 @@ describe('festival event center content',()=>{
   expect(migrated.coins).toBe(987)
   expect(migrated.eventTokens['spring-festival']).toBe(0)
   const event=eventDefinitions[0],p=fresh(),level=makeLevel('event',0)
-  const result={run:'event-test',level,won:true,wave:5,hp:5,escaped:0,time:80,kills:30,seen:[],placed:4}
+  const result={run:'event-test',level,won:true,wave:level.waves.length,hp:5,escaped:0,time:80,kills:30,seen:[],placed:4}
   expect(settle(p,result)?.event).toBe(event.id)
   const snapshot=structuredClone(p)
   expect(settle(p,result)).toBeNull()

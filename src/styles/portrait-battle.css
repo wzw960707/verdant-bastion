@@ -9,6 +9,7 @@
   --control:clamp(36px,10cqw,44px);
   background:linear-gradient(#103b36,#0e2f2e 56%,#123a30);
 }
+.portraitBattle.withBossParts { --tip-height:75px }
 .portraitBattle .scene {
   --space-y:calc(100cqh - var(--hud-height) - var(--dock-height) - var(--tip-height) - 17px);
   height:min(var(--space-y),200cqw);
@@ -20,7 +21,7 @@
 .portraitBattle .battleTop { top:4px }
 .portraitBattle .topright { align-items:center }
 .portraitBattle .battleTop .round,.portraitBattle .speed,
-.portraitBattle .fieldReadout button {
+.portraitBattle .fieldReadout > button {
   width:var(--control);
   height:var(--control);
   min-width:0;
@@ -68,6 +69,14 @@
   overflow-wrap:anywhere;
 }
 .portraitBattle .fieldTip svg { display:none }
+.portraitBattle .fieldMessages:has(.partTargets) {
+  flex-direction:column;
+  justify-content:flex-start;
+  align-items:stretch;
+  gap:3px;
+}
+.portraitBattle .partTargets button { flex:1; height:40px; flex-direction:column; padding:1px; line-height:1.1 }
+.portraitBattle .fieldMessages:has(.partTargets) .fieldTip { width:100%; font-size:11px }
 .arena.portraitBattle .dock {
   grid-template-columns:clamp(56px,17cqw,94px) minmax(0,1fr) clamp(69px,23cqw,140px);
   grid-template-rows:minmax(0,1fr) clamp(46px,7.6cqh,56px);

@@ -84,7 +84,7 @@ export class Terrain {
    }
   }
   // Festival objectives already own the changing ground. Preserve their routes.
-  if(level.mode==='event')return
+  if(level.event)return
   const kind=byChapter[level.chapter]
   const rear=kind==='bog'||kind==='spring'||kind==='storm'
   const start=Math.floor(roll()*BOARD_ROWS)

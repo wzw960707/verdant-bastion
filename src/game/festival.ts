@@ -1,6 +1,9 @@
 import type {Battle,Enemy,Unit} from './battle'
 import {BOARD_ROWS,clamp,guards,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
+import {endlessBossInterval} from './levels'
 
+export const festivalArmorPerWave=2
+export const festivalEndlessRules=`每 ${endlessBossInterval} 波迎战活动首领。敌人生命和攻击逐波提升，每波增加 ${festivalArmorPerWave} 点护甲，穿透伤害无视护甲。暂停可撤离，按击退数结算。`
 const attackPenalty=20,dewPenalty=50,homeBonus=20
 export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
 export const festivalHome=`主场攻击 +${homeBonus}%`
@@ -87,7 +90,7 @@ export class Festival {
  }
  private credit(b:Battle){
   // Moonlight and ripe wheat are available during the intermission itself.
-  if(this.mastered||!b.active||(b.breakTime>0&&challenges[this.kind].waves>1))return
+  if(b.level.mode==='endless'||this.mastered||!b.active||(b.breakTime>0&&challenges[this.kind].waves>1))return
   this.masteryWaves.add(b.wave)
  }
  onBlock(b:Battle,u:Unit,cloak:boolean,attacker:Enemy){

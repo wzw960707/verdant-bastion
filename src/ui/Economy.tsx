@@ -3,10 +3,11 @@ import {SkinPanel} from './SkinPanel'
 import {describeBonuses,relicGemPrices,relicRarities,relics,relicSetIds,relicSets,skillBonuses,type RelicId,type RelicSetId} from '../game/relics'
 import {RelicBuyButton} from './RelicBuyButton'
 import {squadBonuses} from '../game/loadout'
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {memo,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Check,ChevronRight,Clock,Gift,Lock,Plus,Sparkles,Sprout} from 'lucide-react'
 import {audio} from '../audio/sound'
 import {claim,claimPass,claimBonus,buy,buyPlotExpansion,previewPlotExpansion,maxPlots,harvestXp,tasks,crops,cropCare,cropSeconds,careBoost,careTools,tendPlots,type CareTool,type GardenAction} from '../game/profile'
+import {canStoreCrop,cropDrops,cropResources,cropStock,previewSowing} from '../game/profile'
 import {badgeProgress,itemLimit,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
 import {goods,guards,seasons,mods,modInfo} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
@@ -114,15 +115,15 @@ function BedArt({slot,surplusCrop,scale}:{slot:number;surplusCrop?:number;scale:
  return <canvas className="gardenBed" ref={ref} width={320*scale} height={200*scale} aria-hidden="true"/>
 }
 
-function CropArt({crop,stage}:{crop:number;stage:CropStage}){
+function CropArt({crop,stage,scale=3}:{crop:number;stage:CropStage;scale?:number}){
  const ref=useRef<HTMLCanvasElement>(null)
  useLayoutEffect(()=>{
   const c=ref.current!.getContext('2d')!
-  c.setTransform(3,0,0,3,0,0)
+  c.setTransform(scale,0,0,scale,0,0)
   c.clearRect(0,0,160,160)
   paintCrop(c,crop,stage)
- },[crop,stage])
- return <canvas className="plant" ref={ref} width={480} height={480} aria-hidden="true"/>
+ },[crop,stage,scale])
+ return <canvas className="plant" ref={ref} width={160*scale} height={160*scale} aria-hidden="true"/>
 }
 
 const tools={
@@ -184,12 +185,67 @@ function PlotFeedback({effect}:{effect:PlotEffect}){
  return <>
   {type==='harvest'&&<span className="pickedCrop"><CropArt crop={crop} stage="ripe"/></span>}
   <canvas ref={ref} className="gardenFx" width={640} height={400}/>
-  {type==='harvest'&&<span className="harvestGain"><Icon name={crops[crop].icon}/>+{amount}</span>}
+  {type==='harvest'&&<span className="harvestGain"><CropOutputs index={crop} amount={amount} gain/></span>}
  </>
 }
 
 const stageNames={seedling:'幼苗',growing:'生长中',ripe:'已成熟'}
-const produce={coin:'金币',crystal:'晶石',dew:goods[0].name}
+function yieldLabel(index:number,amount?:number){
+ return cropDrops(index,amount).map(d=>cropResources[d.resource].name+' × '+d.amount).join('、')
+}
+function CropOutputs({index,amount,named,gain}:{index:number;amount?:number;named?:boolean;gain?:boolean}){
+ return <>{cropDrops(index,amount).map(drop=>{
+  const {name,icon}=cropResources[drop.resource]
+  return <span className="cropDrop" key={drop.resource}><Icon name={icon}/>{named&&name}{gain?'+':'×'}{drop.amount}</span>
+ })}</>
+}
+
+const seedGroups=['全部','金币','晶石','彩石','零件','补给'] as const
+type SeedGroup=typeof seedGroups[number]
+function seedTime(seconds:number){
+ if(seconds%3600===0)return seconds/3600+' 小时'
+ if(seconds%1800===0&&seconds>3600)return seconds/3600+' 小时'
+ return +(seconds/60).toFixed(1)+' 分钟'
+}
+
+// Filtering keeps the original save indices, including a match on a secondary
+// drop. Memoization keeps the catalog independent of the one-second bed timer.
+const SeedPicker=memo(function SeedPicker({coins,times,seed,selectSeed}:{
+ coins:number;times:number[];seed:number;selectSeed:(i:number)=>void
+}){
+ const [group,setGroup]=useState<SeedGroup>('全部')
+ const tray=useRef<HTMLDivElement>(null)
+ const matches=(category:SeedGroup)=>crops.map((_,i)=>i).filter(i=>
+  category==='全部'||cropDrops(i).some(d=>cropResources[d.resource].group===category))
+ const visible=matches(group)
+ function filter(category:SeedGroup){
+  const next=matches(category)
+  setGroup(category)
+  if(!next.includes(seed))selectSeed(next[0])
+  tray.current!.scrollTop=0
+ }
+ return <div className="seedPicker">
+  <div className="seedTabs" role="group" aria-label="按收获资源筛选">
+   {seedGroups.map(category=><button key={category} aria-pressed={group===category}
+    onClick={()=>filter(category)}>{category}</button>)}
+  </div>
+  <div className="seedTray" role="group" aria-label={'选择种子，共 '+visible.length+' 种'} ref={tray}>
+   {visible.map(i=>{
+    const crop=crops[i],short=coins<crop.seedCost
+    return <button key={crop.art} aria-pressed={seed===i} onClick={()=>selectSeed(i)}
+     aria-label={crop.name+'，每株 '+crop.seedCost+' 金币，'+seedTime(times[i])+'，收获 '+yieldLabel(i)+(short?'，金币不足':'')}>
+     <CropArt crop={i} stage="ripe" scale={1.5}/>
+     <b>{crop.name}</b>
+     <small className="seedTime"><Clock aria-hidden/>{seedTime(times[i])}</small>
+     <span className={'seedPrice'+(short?' short':'')}><Icon name="coin"/>{crop.seedCost} 金币</span>
+     <span className="seedRewards"><CropOutputs index={i} named/></span>
+     {seed===i&&<Check className="seedCheck" aria-hidden/>}
+    </button>
+   })}
+  </div>
+ </div>
+})
+
 function countdown(seconds:number){
  const two=(n:number)=>String(n).padStart(2,'0')
  const hours=Math.floor(seconds/3600)
@@ -202,9 +258,14 @@ export function Garden({p,update}:Actions){
  const [expandFrom,confirmExpansion]=useState<number|null>(null)
  const offer=previewPlotExpansion(p)
  const times=useMemo(()=>crops.map((_,i)=>cropSeconds(p,i)),[p])
- const beds=p.plots.map((plant,i)=>plant&&cropCare(plant,i,times[plant.crop],now))
- const empty=beds.filter(b=>!b).length,ready=beds.filter(b=>b?.stage==='ripe').length
- const growing=empty+ready<beds.length
+ const beds=p.plots.map((plant,i)=>{
+  if(!plant)return null
+  const bed=cropCare(plant,i,times[plant.crop],now)
+  return {...bed,full:!canStoreCrop(p,plant.crop,bed.amount)}
+ })
+ const selected=crops[seed],sowing=previewSowing(p,seed)!
+ const ready=beds.filter(b=>b?.stage==='ripe'&&!b.full).length
+ const growing=beds.some(b=>b&&b.remaining)
  useEffect(()=>{
   if(!growing)return
   const refresh=()=>setNow(Date.now())
@@ -216,8 +277,9 @@ export function Garden({p,update}:Actions){
  function act(action:GardenAction){
   const at=Date.now(),type=action.type==='fertilize'?'harvest':action.type
   const crop=crops[action.type==='sow'?action.crop:p.plots[action.slot??0]?.crop??0]
-  const message=type==='sow'?'已种下 '+crop.name+(action.slot===undefined?' × '+empty:''):
-   type==='harvest'?(action.slot===undefined?'已收获所有成熟作物，奖励已入账':'收获 '+crop.name+'，奖励已入账'):
+  const count=action.slot===undefined?sowing.count:1
+  const message=type==='sow'?'已种下 '+crop.name+' × '+count+'，花费 '+count*crop.seedCost+' 金币':
+   type==='harvest'?(action.slot===undefined?'已收获可入库的成熟作物':'收获 '+crop.name+'，奖励已入账'):
    tools[type].name+'成功，生长进度 +'+careBoost[type]+'% · '+tools[type].hint
   let slots:number[]=[]
   const success=update(d=>{
@@ -249,19 +311,18 @@ export function Garden({p,update}:Actions){
     </button>:<strong><Check aria-hidden/>已满级</strong>}
    </div>
   </header>
-  <div className="seedTray" role="group" aria-label="选择种子">
-   {crops.map((crop,i)=><button key={crop.name} aria-pressed={seed===i} onClick={()=>selectSeed(i)}>
-    <CropArt crop={i} stage="ripe"/>
-    <b>{crop.name}</b>
-    <small><Clock aria-hidden/>{times[i]%3600?+(times[i]/60).toFixed(1)+' 分钟':times[i]/3600+' 小时'}</small>
-    <span><Icon name={crop.icon}/>{produce[crop.icon]} × {crop.amount}</span>
-    {seed===i&&<Check className="seedCheck" aria-hidden/>}
-   </button>)}
-  </div>
+  <SeedPicker coins={p.coins} times={times} seed={seed} selectSeed={selectSeed}/>
   <div className="gardenTools">
-   <span>{growing?'点亮的工具可免费使用 · 浇水促长，施肥增产，杀虫保收':ready?'果实成熟了，点花圃收获':'选好种子，点空花圃种下'}</span>
-   <button className="btn" disabled={!empty} onClick={()=>act({type:'sow',crop:seed})}>
-    <Sprout aria-hidden/>一键播种<small>{empty}</small>
+   <div className="seedSummary" aria-live="polite">
+    <strong>{selected.name} · {selected.seedCost} 金币/株</strong>
+    {sowing.empty>0&&sowing.missing>0?<small className="short">金币不足，还差 {sowing.missing}</small>:
+     sowing.count<sowing.empty?<small>可种 {sowing.count} / {sowing.empty} 块空地</small>:
+     selected.resource==='coins'?<small>每株净赚 {selected.amount-selected.seedCost} 金币</small>:
+     <small>{cropResources[selected.resource].name}库存 {cropStock(p,selected.resource)}</small>}
+   </div>
+   <button className="btn" disabled={!sowing.count} onClick={()=>act({type:'sow',crop:seed})}
+    aria-label={'一键播种 '+sowing.count+' 株，共 '+sowing.cost+' 金币'}>
+    <Sprout aria-hidden/>一键播种<small>{sowing.count}</small><Icon name="coin"/>{sowing.cost}
    </button>
    <button className="gold" disabled={!ready} onClick={()=>act({type:'harvest'})}>
     <Icon name="harvestBasket"/>一键收获<small>{ready}</small>
@@ -289,12 +350,15 @@ export function Garden({p,update}:Actions){
       <span role="timer"><Clock aria-hidden/>{countdown(bed.remaining)}</span>
       <progress aria-label={crop.name+'生长进度'} value={bed.progress} max={1}/>
      </div>}
-     {bed&&<span className={'plotYield'+(surplus?' surplus':'')} aria-label={produce[crop.icon]+' × '+bed.amount}>
-      <Icon name={crop.icon}/>×{bed.amount}
+     {bed&&plant&&<span className={'plotYield'+(surplus?' surplus':'')}
+      title={yieldLabel(plant.crop,bed.amount)} aria-label={yieldLabel(plant.crop,bed.amount)}>
+      <CropOutputs index={plant.crop} amount={bed.amount}/>
      </span>}
     </div>
-    {!bed?<button className="gold plotAction" onClick={()=>act({type:'sow',crop:seed,slot:i})}>种下{crop.name}</button>:
-     !bed.remaining?<button className="gold plotAction" onClick={()=>act({type:'harvest',slot:i})}>收获</button>:
+    {!bed?<button className="gold plotAction" disabled={!sowing.count} onClick={()=>act({type:'sow',crop:seed,slot:i})}>
+      {sowing.count?'种下'+crop.name:'金币不足'}
+     </button>:
+     !bed.remaining?<button className="gold plotAction" disabled={bed.full} onClick={()=>act({type:'harvest',slot:i})}>{bed.full?'库存已满':'收获'}</button>:
      <div className="careTools">
       {careTools.map(tool=>{
        const {name,hint}=tools[tool],done=plant?.care?.[tool],active=needs.includes(tool)
@@ -305,15 +369,15 @@ export function Garden({p,update}:Actions){
         <ToolArt tool={tool}/>{name}{done&&<Check aria-hidden/>}
        </button>
       })}
-      <button className="fertilize" disabled={!p.bag[2]} aria-label="用月华肥催熟并收获"
-       title={p.bag[2]?'消耗 1 份月华肥，立即催熟并收获':'月华肥不足'}
+      <button className="fertilize" disabled={!p.bag[2]||bed.full} aria-label="用月华肥催熟并收获"
+       title={bed.full?'库存已满':p.bag[2]?'消耗 1 份月华肥，立即催熟并收获':'月华肥不足'}
        onClick={()=>act({type:'fertilize',slot:i})}>
        <small><Icon name="leaf"/>×1</small>催熟
       </button>
      </div>}
    </div>
   })}</div>
-  <p>离线也能生长。施肥可增产，害虫会吃掉增产部分。催熟消耗 1 份月华肥。{experienceHint(p,'每次收获',harvestXp)}</p>
+  <p>离线也能生长。点亮的工具可免费使用，施肥增加首项产出，杀虫保住增产。催熟消耗 1 份月华肥。{experienceHint(p,'每次收获',harvestXp)}</p>
  </section>
  {offer&&expandFrom===offer.from&&<Pop title="扩建花圃" close={()=>confirmExpansion(null)}>
   <div className="gardenOrder">

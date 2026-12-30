@@ -1,4 +1,5 @@
 import {strict as assert} from 'node:assert'
+import {checkBossReadout} from './board.browser.mjs'
 
 const groups={
  '活动与挑战':['节日活动中心','主题赛季','每日秘境','周常试炼','无尽深渊','排行榜'],
@@ -168,7 +169,12 @@ export async function exerciseCampaigns(browser,url){
    for(const [name,selector] of [[classic,'.chapter'],[world,'.atlasList']]){
     await mapButton(page,name)[method]()
     await page.locator(selector).waitFor()
-    await press('返回')
+    if(name===world){
+     await press('首领连战')
+     await page.locator('.levelStart')[method]()
+     await checkBossReadout(page,method)
+     await press('返回家园')
+    }else await press('返回')
    }
    for(const name of ['每日秘境','周常试炼','无尽深渊','节日活动中心']){
     await openHubPage(page,name,method)

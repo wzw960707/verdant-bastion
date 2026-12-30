@@ -1,4 +1,4 @@
-import {advancementEffects,emptyParts,grantAdvancementDrops,MAX_ADVANCEMENT,readParts} from './advancement'
+import {advancementEffects,emptyParts,grantAdvancementDrops,MAX_ADVANCEMENT,partNames,readParts} from './advancement'
 import {createGuardSkins,guardColors,unlockGuardSkins,validGuardSkins} from './skins'
 import {allMonsters,clamp,goods,guards,relics,eventDefinitions,rng,type EventId,type EventDefinition} from './content'
 import {calendar,isChallenge,worldRecordKeys,type Level,type Mode} from './levels'
@@ -14,9 +14,59 @@ export const SAVE_VERSION=8
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const itemLimit=100_000_000
 const startingItems=[2,1,2]
-// Calibrated against an active three-plot, 30-day simulation. The former
-// short loops allowed runaway currency generation through immediate harvests.
-export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
+// Use the same inventory slots, labels and icons as the store. Moon fertilizer
+// is deliberately excluded so instant harvests cannot produce more fertilizer.
+function supply(slot:0|1|3|4|5|6|7){
+ const {name,icon}=goods[slot]
+ return {name,icon,slot,group:'补给'} as const
+}
+export const cropResources={
+ coins:{name:'金币',icon:'coin',group:'金币',currency:'coins'},
+ gems:{name:'晶石',icon:'crystal',group:'晶石',currency:'gems'},
+ prismStones:{name:'彩石',icon:'prism',group:'彩石',currency:'prismStones'},
+ sproutCore:{name:partNames.sproutCore,icon:'seed',group:'零件',part:'sproutCore'},
+ elementCore:{name:partNames.elementCore,icon:'quartz',group:'零件',part:'elementCore'},
+ mithrilGear:{name:partNames.mithrilGear,icon:'brassCharm',group:'零件',part:'mithrilGear'},
+ bottle:supply(0),heart:supply(1),spring:supply(3),rage:supply(4),
+ shield:supply(5),freeze:supply(6),element:supply(7)
+} as const
+type CropResource=keyof typeof cropResources
+type CropDrop={resource:CropResource;amount:number}
+function crop<Art extends string>(art:Art,name:string,minutes:number,seedCost:number,resource:CropResource,amount:number,extra?:CropDrop){
+ return {art,name,time:minutes*60,seedCost,resource,icon:cropResources[resource].icon,amount,extra}
+}
+// Plot saves store indices. Append new varieties and keep the original three
+// in place. Longer cycles can yield a second, fixed resource alongside the
+// primary harvest. Even a tended coin crop earns less than a moon fertilizer.
+export const crops=[
+ crop('berry','星莓',30,2,'coins',8),
+ crop('fern','幻晶蕨',360,12,'gems',1),
+ crop('dew','朝露花',60,16,'bottle',1),
+ crop('shoot','虹棱笋',120,18,'prismStones',2),
+ crop('lotus','青芽莲',120,20,'sproutCore',1),
+ crop('orchid','焰芯兰',90,22,'elementCore',1),
+ crop('sunflower','银齿葵',60,24,'mithrilGear',1),
+ crop('peach','蜜心桃',90,26,'heart',1),
+ crop('bamboo','涌泉竹',120,30,'spring',1),
+ crop('pepper','赤焰椒',180,36,'rage',1),
+ crop('acorn','盾壳果',180,34,'shield',1),
+ crop('bell','霜铃草',120,28,'freeze',1),
+ crop('butterfly','符纹蝶',150,32,'element',1),
+ crop('wheat','金穗麦',120,10,'coins',26,{resource:'bottle',amount:1}),
+ crop('lantern','月灯笼',600,38,'gems',2,{resource:'coins',amount:8}),
+ crop('mushroom','棱光菇',480,44,'prismStones',4,{resource:'gems',amount:1}),
+ crop('vine','荧星藤',360,52,'sproutCore',2,{resource:'prismStones',amount:2}),
+ crop('thistle','雷晶蓟',330,54,'elementCore',2,{resource:'prismStones',amount:2}),
+ crop('pine','时轮松',300,56,'mithrilGear',2,{resource:'prismStones',amount:2}),
+ crop('shell','潮汐莲',240,50,'bottle',2,{resource:'heart',amount:1}),
+ crop('aurora','极光鸢尾',330,58,'freeze',1,{resource:'element',amount:1}),
+ crop('dragon','龙鳞果',420,64,'rage',1,{resource:'shield',amount:1})
+] as const
+export function cropDrops(index:number,amount=crops[index].amount):CropDrop[]{
+ const {resource,extra}=crops[index]
+ const primary={resource,amount}
+ return extra?[primary,extra]:[primary]
+}
 // At two unboosted fern harvests a day, each new row earns 6 gems.
 // Its own output pays for the first expansion in 10 days, the second in 20.
 const gardenTiers=[{plots:3,cost:0},{plots:6,cost:60},{plots:9,cost:120}] as const
@@ -290,7 +340,7 @@ export function settle(p:Profile,r:Result,random=Math.random){
   const progress=l.world?p.worldStars:p.stars
   progress[l.index]=Math.max(stars,progress[l.index])
  }
- if(endless)p.best=Math.max(p.best,wave)
+ if(endless&&!l.event)p.best=Math.max(p.best,wave)
  if(won||endless)p.records[l.key]=Math.max(score,p.records[l.key]||0)
  let unlocked=false
  if(eventReward&&won){
@@ -457,18 +507,48 @@ export function cropCare(plant:Plant,slot:number,seconds:number,now:number){
  return {...growth,needs:growth.remaining?pending:[],infested,amount:base+bonus}
 }
 
+export function previewSowing(p:Profile,index:number){
+ if(!validInt(index,crops.length-1)||!validInt(p.coins))return null
+ const {seedCost}=crops[index]
+ const empty=p.plots.filter(plant=>!plant).length
+ const count=Math.min(empty,Math.floor(p.coins/seedCost))
+ return {empty,count,cost:count*seedCost,missing:Math.max(0,seedCost-p.coins)}
+}
+
+export function cropStock(p:Profile,resource:CropResource){
+ const target=cropResources[resource]
+ if('slot' in target)return p.bag[target.slot]
+ if('part' in target)return p.parts[target.part]
+ return p[target.currency]
+}
+
+// Each yield has distinct destinations. Check every one before consuming
+// fertilizer, removing the plant or crediting either half of a mixed harvest.
+export function canStoreCrop(p:Profile,index:number,amount:number){
+ return validInt(p.harvest,itemLimit-1)&&cropDrops(index,amount).every(drop=>
+  validInt(cropStock(p,drop.resource),itemLimit-drop.amount))
+}
+
 export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=false){
  if(!validInt(slot,p.plots.length-1)||!validInt(crop,crops.length-1)||!validInt(now,1e14))return false
  const plant=p.plots[slot]
- if(!plant){p.plots[slot]={crop,time:now};return true}
+ if(!plant){
+  const {seedCost}=crops[crop]
+  if(fertilize||!validInt(p.coins,itemLimit,seedCost))return false
+  p.coins-=seedCost
+  p.plots[slot]={crop,time:now}
+  return true
+ }
  const {remaining,amount}=cropCare(plant,slot,cropSeconds(p,plant.crop),now)
- if(now<plant.time||remaining&&(!fertilize||!p.bag[2]))return false
- const stock=plant.crop===0?p.coins:plant.crop===1?p.gems:p.bag[0]
- if(stock+amount>itemLimit)return false
+ if(now<plant.time||remaining&&(!fertilize||!validInt(p.bag[2],itemLimit,1)))return false
+ if(!canStoreCrop(p,plant.crop,amount))return false
  if(remaining)p.bag[2]--
- if(plant.crop===0)p.coins+=amount
- else if(plant.crop===1)p.gems+=amount
- else p.bag[0]+=amount
+ for(const drop of cropDrops(plant.crop,amount)){
+  const target=cropResources[drop.resource]
+  if('slot' in target)p.bag[target.slot]+=drop.amount
+  else if('part' in target)p.parts[target.part]+=drop.amount
+  else p[target.currency]+=drop.amount
+ }
  p.plots[slot]=null;p.harvest++;addSeasonXp(p,harvestXp);return true
 }
 export type GardenAction=

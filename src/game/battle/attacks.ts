@@ -9,7 +9,7 @@ import { fireRadius, frostDuration, drainHeal, lanceShred, relayMultiplier } fro
 import { bindArrow } from '../evolution'
 import type { Reaction } from '../reactions'
 import { counters, markedHitFactor, guards, isBoardCell, monsterFor, react, supplyBoosts } from '../content'
-import { pursuitMultiplier, repeatResistance } from '../levels'
+import { pursuitMultiplier } from '../levels'
 import { type Unit, type Enemy, type StrikeImpact, STEP, distance, alive } from './model'
 import type { Battle } from './engine'
 import type { BattleModifiers } from './modifiers'
@@ -84,9 +84,12 @@ export function resolveStrike(
   if (!u.tree && mul > 1 && modifiers.supplies.active('element')) damage *= 1 + supplyBoosts.element.damage / 100
   const piercing =
     pierce || g.role === 'pierce' || (!!s.ruins && b.terrain.stoneAt(Math.floor(u.x), u.y)?.kind === 'ruins')
-  // Resolve against the previous mark. Like the elemental multiplier, b
-  // scales the initiating strike once, before any splash or chain is derived.
-  if (!piercing) damage *= markedHitFactor(e.mark, el, mul, repeatResistance(b.level, b.wave))
+  // Matching the enemy's own element costs a quarter of the wave resistance
+  // even on first contact. Repeating the previous mark is a separate penalty.
+  // Apply both once, before deriving splash or chains from the initiating hit.
+  const resistance = b.repeatResistance
+  if (el === m.el) damage *= 1 - resistance * 0.25
+  damage *= markedHitFactor(e.mark, el, mul, resistance)
   if (!u.tree && modifiers.guardStats[u.id].passive.unlocked)
     damage *= passiveMultiplier(modifiers.guardStats[u.id].passive, e, m.rank, distance(u, e))
   damage *=

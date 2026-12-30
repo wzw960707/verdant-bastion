@@ -1,5 +1,5 @@
 import { monsterFor } from '../content'
-import { campaignPattern, isCampaign, pursuitMultiplier, repeatResistance, waveFor, type Level } from '../levels'
+import { campaignPattern, isCampaign, pursuitMultiplier, waveFor, type Level } from '../levels'
 import { startWave } from '../powers'
 import { addUnit } from './deployment'
 import type { Battle } from './engine'
@@ -118,10 +118,10 @@ export class WaveSchedule {
     startWave(b)
     b.fields.active.length = 0
     this.schedule = b.level.waves[b.wave] ?? waveFor(b.level, b.wave)
-    const resistance = repeatResistance(b.level, b.wave)
+    const resistance = b.repeatResistance
     const tip =
       resistance && (b.wave === 1 || b.wave === Math.floor(b.total / 2))
-        ? ' · 同印减伤 ' + Math.round(resistance * 100) + '%，换元素或穿透破防'
+        ? ' · 同印减伤 ' + Math.round(resistance * 100) + '%，换元素破防'
         : ''
     b.notify(
       '第 ' +

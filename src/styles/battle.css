@@ -73,6 +73,18 @@
 }
 .fieldReadout .toast{background:var(--deep);color:#fff1b2}
 .fieldMessages{display:contents}
+/* Anchor the targets independently of the hint length and health digits. */
+.fieldMessages:has(.partTargets){
+ display:flex;align-items:center;gap:inherit;width:min(100%,1200px);height:100%
+}
+.fieldMessages:has(.partTargets) .fieldTip{flex:1;min-width:0;justify-content:center}
+.partTargets{display:flex;align-items:stretch;pointer-events:auto;gap:5px;flex-shrink:0}
+.partTargets button{width:9.5em;font-size:17px;min-height:42px;padding:3px 8px;gap:6px;color:#fff4cd;border:1.5px solid #efca84;border-radius:12px;background:#203533f5}
+.partTargets button span{color:var(--mint);font-size:.84em}
+.partTargets button:enabled:active{transform:none;filter:brightness(1.12)}
+.partTargets button.charging{background:#8f302f;border-color:#ffbb6b}
+.partTargets button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd957;border-color:#ffe882}
+.partTargets button:disabled{opacity:.75}
 .incoming{position:absolute;translate:-50% -50%;border-radius:50%;height:43px;width:43px;background:#ba3528;text-align:center;border:2px solid #fff998;line-height:39px;color:white;font-size:29px;animation:pulse .6s infinite alternate;pointer-events:none}
 .dock{position:absolute;bottom:17px;left:34px;right:34px;height:169px;padding:0 22px 0 17px;display:flex;align-items:center;border:4px solid #d6a65b;border-radius:45px;gap:18px;background:radial-gradient(ellipse at 50% 0,#307350,#153d31 61%,#11342c),var(--deep);box-shadow:inset 0 3px #ffec9a,inset 0 -6px #0a2927,inset 0 0 0 8px #6a512c,0 0 0 4px #162c25,0 7px 18px #071f20aa}
 .dock:before,.dock:after{content:"";position:absolute;top:18px;bottom:18px;border-radius:20px;background:#d9ba6978;width:2px;box-shadow:1px 0 #031813}

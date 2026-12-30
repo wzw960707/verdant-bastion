@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
+import {Infinity as InfinityIcon} from 'lucide-react'
 import {festivalIcons} from '../art/festival'
 import {eventDefinitions,featuredEventIndex,guards,monsterFor} from '../game/content'
-import {eventActions,festivalAdvice,masteryGoal} from '../game/festival'
-import {calendar,makeLevel} from '../game/levels'
+import {eventActions,festivalAdvice,festivalEndlessRules,masteryGoal} from '../game/festival'
+import {calendar,label,makeLevel} from '../game/levels'
 import {buyEvent,claimEventTask,eventPrices,eventTasks,masteryBonus,masteryKey,repeatGemChance,victoryGems} from '../game/profile'
 import {Icon,LevelStart,Portrait,ThemeInfo,type Actions} from './common'
 
@@ -11,7 +12,8 @@ export function EventCenter({p,play,update}:Actions){
  const [selected,setSelected]=useState(Math.max(0,recommended))
  const detailRef=useRef<HTMLElement>(null)
  const event=eventDefinitions[selected]||eventDefinitions[0]
- const level=makeLevel('event',selected),progress=p.eventProgress[event.id]||0,tokens=p.eventTokens[event.id]||0
+ const level=makeLevel('event',selected),endless=makeLevel('endless',event.id)
+ const progress=p.eventProgress[event.id]||0,tokens=p.eventTokens[event.id]||0
  const action=eventActions[event.mechanic],boss=monsterFor(event.boss)
  const list=eventTasks(p,event)
  const completed=p.eventBadges.includes(event.badge)
@@ -30,8 +32,10 @@ export function EventCenter({p,play,update}:Actions){
    <div className="eventPoster"><div className="eventOrb"><Icon name={festivalIcons[event.id].action} size={102}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
    <div className="row eventActions">
     <LevelStart level={level} play={play}>进入活动战场</LevelStart>
-    <span className="eventProgress"><Icon name={festivalIcons[event.id].currency} size={27}/>星章 {progress} / 3 · {tokens} {event.currency}</span>
+    <button className="btn" aria-describedby="festivalEndlessRules" onClick={()=>play(endless)}><InfinityIcon/>{label(endless)}</button>
+    <span className="eventProgress">标准 {level.waves.length} 波 · 星章 {progress} / 3　无尽最高分 {p.records[endless.key]??0}</span>
    </div>
+   <p id="festivalEndlessRules"><strong>节日无尽</strong>　{festivalEndlessRules}</p>
    <p>{event.story}</p>
    <div className="eventMechanic eventRules" aria-live="polite">
     <Icon name={festivalIcons[event.id].action} size={48}/>
@@ -53,7 +57,7 @@ export function EventCenter({p,play,update}:Actions){
    <p><strong>{boss.name}</strong>　{boss.desc}</p>
   <div className="eventMastery">
    <Icon name={festivalIcons[event.id].badge} size={42}/>
-   <div><strong>{p.claims.includes(masteryKey(event.id))?'技艺挑战已完成':'技艺挑战 · 首次达成并通关 +'+masteryBonus+' '+event.currency}</strong>
+   <div><strong>{p.claims.includes(masteryKey(event.id))?'技艺挑战已完成':'技艺挑战 · 首次达成并通关标准战场 +'+masteryBonus+' '+event.currency}</strong>
    <p>{masteryGoal(event.mechanic)}</p></div>
   </div>
   <div className="eventSubgrid"><div><h3>专属委托</h3>{list.map(t=><div className="eventTask" key={t.id}><span className="grow"><b>{t.name}</b><small>{Math.min(t.value,t.need)} / {t.need} · +{t.tokens} {event.currency}</small></span><button className="btn" disabled={p.claims.includes(t.id)||t.value<t.need} onClick={()=>update(s=>claimEventTask(s,event,t.id),'活动奖励已领取')}>{p.claims.includes(t.id)?'已领取':'领取'}</button></div>)}</div><div><h3>档案商店 · 收藏 {p.eventItems[event.id].filter(Boolean).length}/3</h3>{event.items.map((name,i)=><div className="eventShop" key={name}><Icon name={festivalIcons[event.id].items[i]} size={43}/><span className="grow"><b>{name}</b><small>库存 × {p.eventItems[event.id][i]}　{eventPrices[i]} {event.currency}</small></span><button className="btn" disabled={tokens<eventPrices[i]} onClick={()=>update(s=>buyEvent(s,event,i),name+' 已兑换')}>兑换</button></div>)}</div></div>

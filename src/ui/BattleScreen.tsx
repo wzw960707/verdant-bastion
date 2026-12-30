@@ -16,7 +16,7 @@ import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {festivalHome,festivalPenalty} from '../game/festival'
 import {festivalIcons} from '../art/festival'
 import {BoardView,landscapeView} from '../art/board'
-import {isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
+import {endlessBossInterval,isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
 import {bossRushTitle} from '../game/worlds'
 import {BOARD_COLS,BOARD_ROWS,elements,guards,goods,weathers,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
@@ -41,7 +41,8 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
    if(actor.encounter)return actor.encounter.definition.name+' · '+health+' · 阶段 '+actor.encounter.phase+' · 点击发光部位集火'
    const ice=b.festival?.frozenFor(actor)
    const state=ice?'冰封 '+Math.ceil(ice)+' 秒 · 直击碎冰':b.festival?.isSoaked(actor)?'已打湿 · 下次浪涌额外推退一格':actor.hidden?'潜行中':''
-   return [m.name,health,state].filter(Boolean).join(' · ')+'　'+m.desc
+   const stats=b.festival&&b.level.mode==='endless'?'攻击 '+Math.round(actor.attack)+' · 护甲 '+actor.armor:''
+   return [m.name,health,stats,state].filter(Boolean).join(' · ')+'　'+m.desc
   }
   if(b.at(col,row)!==actor)return ''
   if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能进化或回收。'
@@ -383,13 +384,17 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
  },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution,feedback])
- const climax=!!b.boss||(Number.isFinite(b.total)&&b.wave>=b.total-1)||(l.mode==='endless'&&b.wave%5===4)
+ const trackLength=endless?endlessBossInterval:b.total,trackWave=endless?b.wave%trackLength:b.wave
+ const climax=!!b.boss||trackWave===trackLength-1
  const musicScene=sceneForLevel(l,b.phase==='pause'||b.phase==='draft'?'playing':b.phase,climax)
  const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
- useEffect(()=>{audio.setEventTheme(l.mode==='event'?l.event:undefined)},[l.mode,l.event])
+ useEffect(()=>{audio.setEventTheme(l.event)},[l.event])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
  const win=b.phase==='won',nextLevel=nextStoryLevel(l)
+ // Reserve space for targets from preparation through the last wave, even
+ // while inspecting a cell or aiming a skill temporarily hides the buttons.
+ const hasBossParts=l.world?.kind==='boss'||l.world?.kind==='bossRush'
  const leader=b.boss,encounter=leader?.encounter
  const bossWarning=encounter?.warning
  const worldHint=b.world?.progress(b)
@@ -404,7 +409,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const eventHint=festival&&event?(ready?
   '推荐节日专属守卫 · '+guards[event.guard].name+festivalHome+'　'+festivalPenalty:
   b.eventText+'　'+festival.action.name+(festival.cooldown>0?' '+Math.ceil(festival.cooldown)+' 秒':'可用')):''
- const challenge=event&&festival&&!p.claims.includes(masteryKey(event.id))?festival.masteryHint(b.wave):''
+ const challenge=!endless&&event&&festival&&!p.claims.includes(masteryKey(event.id))?festival.masteryHint(b.wave):''
  const status=b.messageTime>0?b.message:eventHint
  const boosts=b.supplyStatus
  const action=typeof sel==='number'?guards[sel].name+' · '+b.elementHint(sel):sel==='rain'?'星雨':sel==='event'?festival?.action.name:sel==='evolve'?'进化':'回收'
@@ -449,7 +454,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  return <div className="field" onClickCapture={filterRepeat} onContextMenu={e=>{
   if(dialog==='evolve'){e.preventDefault();lastTap.current=null;cancelEvolution()}
  }}>
- <div className={'arena'+(portrait?' portraitBattle':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
+ <div className={'arena'+(portrait?' portraitBattle':'')+(hasBossParts?' withBossParts':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
  onDoubleClick={e=>{e.preventDefault();e.stopPropagation()}}
  onContextMenu={e=>{e.preventDefault();lastTap.current=null;dragging.current?.();select(null)}}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>
@@ -486,8 +491,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <button className={'wave hud'+(warning?' danger':'')} onClick={()=>modal('level')}>
  <div className="waveText" aria-live="polite" aria-atomic="true">{warning?
   <>{theme.name} <strong>{remaining}s</strong></>:<>第 <strong>{b.wave+1}</strong> <i>/</i> {endless?'∞':b.total} 波</>}</div>
- <div className="track"><div style={{width:(warning?(warning.at-b.waveTime)/warningSeconds:((endless?b.wave%5:b.wave)+(ready?0:b.progress))/(endless?5:b.total))*100+'%'}}/>
- {!warning&&Array.from({length:(endless?5:b.total)-1},(_,i)=>!endless&&b.total>=10&&(i+1)%5!==0?null:<i key={i} className={b.wave>i?'past':''} style={{left:(i+1)*100/(endless?5:b.total)+'%'}}/>)}</div>
+ <div className="track"><div style={{width:(warning?(warning.at-b.waveTime)/warningSeconds:(trackWave+(ready?0:b.progress))/trackLength)*100+'%'}}/>
+ {!warning&&Array.from({length:trackLength-1},(_,i)=>trackLength>=10&&(i+1)%5!==0?null:<i key={i} className={trackWave>i?'past':''} style={{left:(i+1)*100/trackLength+'%'}}/>)}</div>
  <Icon name="flag" size={55}/><Icon name="skull" size={46}/></button>
  <div className="topright">
  {!portrait&&weatherButton}
@@ -497,7 +502,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <button className="round battleControl" aria-label="设置" title="设置" onClick={openSettings}><Icon name="battleSettings" size={52}/></button>
  </div>
  </div>
- {(portrait||hint||detail)&&<div className="fieldReadout">
+ <div className="fieldReadout">
   {portrait&&weatherButton}
   <div id="fieldTip" className="fieldMessages" aria-live={cursor||detail?'polite':'off'}>
   {encounter&&!detail&&sel===null&&<div className="partTargets" role="group" aria-label="首领部位">
@@ -510,7 +515,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   {detail&&<div className="toast" role="status">{battleText(detail,portrait)}</div>}
   </div>
   {portrait&&guideButton}
- </div>}
+ </div>
  <div className="dock">
  <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包" aria-description={boosts||undefined} title={boosts||'使用背包补给'}>
  <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
@@ -576,7 +581,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   </div>
  })}
  </div></Pop>}
- {reward&&<Pop title={win?'守护成功':endless?'深渊战报':'防线失守'} close={home} wide>
+ {reward&&<Pop title={win?'守护成功':endless?(event?'节日无尽战报':'深渊战报'):'防线失守'} close={home} wide>
  <div className="result">
  {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　{b.challenge||l.mode==='story'&&l.index>=5?'进阶主力、装备秘宝，再尝试新的进化与赐福组合':'试试在薄弱战线增派守卫'}</p>}
  <h3>{isChallenge(l.mode)&&label(l)+'　'}{l.name}　·　第 {b.wave+1} 波</h3>

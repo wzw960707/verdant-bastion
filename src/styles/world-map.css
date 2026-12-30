@@ -362,23 +362,10 @@
  .lootItems .icon,.lootItems svg{display:none}
  .lootPreview .challengePayout{grid-column:1/-1;font-size:11px}
 }
-.partTargets{display:flex;align-items:stretch;pointer-events:auto;gap:5px;flex-shrink:0}
-.partTargets button{font-size:17px;min-height:42px;padding:3px 12px;gap:6px;color:#fff4cd;border:1.5px solid #efca84;border-radius:12px;background:#203533f5}
-.partTargets button span{color:var(--mint);font-size:.84em}
-.partTargets button.charging{background:#8f302f;border-color:#ffbb6b}
-.partTargets button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd957;border-color:#ffe882}
-.partTargets button:disabled{opacity:.75}
 @media (max-width:1099px),(max-height:649px),(orientation:portrait){
  .advancement{font-size:var(--body-size);gap:.63em}
  .rankAction .gold{min-height:40px}
  .heroInfo .tabs{gap:2px}
- .partTargets{gap:3px}
- .partTargets button{min-height:36px;font-size:12px;gap:2px;border-radius:9px;padding:2px 5px}
- .partTargets button span{font-size:11px}
- .portraitBattle .fieldMessages:has(.partTargets){flex-direction:column;justify-content:flex-start;align-items:stretch;gap:3px}
- .portraitBattle .partTargets button{flex:1;flex-direction:column;padding:1px}
- .portraitBattle:has(.partTargets){--tip-height:75px}
- .portraitBattle .fieldMessages:has(.partTargets) .fieldTip{width:100%;font-size:11px;justify-content:center}
 }
 @media (orientation:landscape) and (min-width:600px) and (max-height:620px){
  .page-relics .rc-frame{padding:6px;gap:5px}

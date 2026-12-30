@@ -194,7 +194,8 @@ describe('formation and progression balance',()=>{
    expect(waveScale(level,0)).toBe(1)
    expect(repeatResistance(level,0)).toBe(0)
    expect(waveScale(level,final/2)).toBeLessThan(waveScale(level,final))
-   expect(repeatResistance(level,final)).toBeLessThanOrEqual(.75)
+   expect(repeatResistance(level,final)).toBeGreaterThan(.8)
+   expect(repeatResistance(level,final)).toBeLessThan(1)
   }
   expect(waveScale(mid,mid.waves.length-1)).toBeLessThan(waveScale(last,last.waves.length-1))
   const pressure=(mode:'story'|'elite'|'abyss')=>repeatResistance(makeWorldLevel(mode,mid.index),5)
@@ -202,7 +203,7 @@ describe('formation and progression balance',()=>{
   expect(pressure('elite')).toBeLessThan(pressure('abyss'))
  })
 
- test('repeating a mark loses power, counters soften the loss and piercing or switching bypasses it',()=>{
+ test('switching elements clears repeat resistance while piercing only bypasses armour',()=>{
   const b=new Battle({...campaign[47],weather:0,mod:0,terrain:0,tiles:[]},fresh())
   b.enemies=[]
   b.wave=Math.floor(b.total/2)
@@ -215,17 +216,19 @@ describe('formation and progression balance',()=>{
    b.strike(u,target,100,piercing)
    return before-target.hp
   }
-  expect(hit()).toBeCloseTo(100)
-  expect(hit()).toBeCloseTo(25)
-  expect(hit(bow,true)).toBeCloseTo(100)
+  // At the midpoint of the final story map the resistance is 67.5%.
+  const forest=100*(1-.675*.25)
+  expect(hit()).toBeCloseTo(forest)
+  expect(hit()).toBeCloseTo(forest*(1-.675))
+  expect(hit(bow,true)).toBeCloseTo(forest*(1-.675))
   expect(hit(ice)).toBeCloseTo(128) // different element triggers relay
-  expect(hit()).toBeCloseTo(128)
+  expect(hit()).toBeCloseTo(forest*1.28)
   const counter=b.spawn(mobId(0,1),0,6)
   b.strike(bow,counter,100)
-  expect(counter.max-counter.hp).toBeCloseTo(145)
+  expect(counter.max-counter.hp).toBeCloseTo(180)
   const before=counter.hp
   b.strike(bow,counter,100)
-  expect(before-counter.hp).toBeCloseTo(145*(1-.75*.75))
+  expect(before-counter.hp).toBeCloseTo(180*(1-.675*.9))
  })
 
  test.each([4,5])('ranged family %i hits the front even if the rear guard was deployed first',family=>{
@@ -264,6 +267,15 @@ describe('formation and progression balance',()=>{
   expect(maps.length).toBeGreaterThanOrEqual(4)
   expect(wins.length,wins.join(', ')).toBeLessThanOrEqual(maps.length/4)
  },60000)
+
+ test.each([3,8])('stacking fire guard %i fails even on previously favourable maps',id=>{
+  const columns=Array<number>(BOARD_COLS).fill(id)
+  for(const level of [campaign[16],campaign[19],campaign[24],worldCampaign[79]]){
+   const b=simulate(level,squadFor(id),{...timings[0],columns})
+   expect(b.placed,level.key).toBeGreaterThan(0)
+   expect(b.phase,level.key).toBe('lost')
+  }
+ },15000)
 
  test('a mixed squad can earn its upgrades and advance through every world',async()=>{
   const p=fresh()
@@ -340,7 +352,7 @@ describe('measured campaign and event balance',()=>{
   const p=fresh()
   for(const level of campaign){
    prepare(p)
-   const b=simulate(level,p,{...timing,columns:byChapter[level.chapter]})
+   const b=simulate(level,p,{...timing,columns:[...byChapter[level.chapter],2]})
    const stage=level.key
    expect(b.phase,stage).toBe('won')
    expect(b.result().wave,stage).toBe(level.index<5?10:15)

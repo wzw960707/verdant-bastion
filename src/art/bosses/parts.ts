@@ -42,7 +42,7 @@ function coil(p: Brush, north: boolean) {
   p.line(north ? 'M-4 4V-4L4 4V-4' : 'M4 -4H-2Q-7 0 0 0Q7 0 2 4H-4', ivory, 2.2)
 }
 
-const organs: Record<BossPartId, Illustration> = {
+const motifs = {
   gauntlet(p) {
     p.path('M-14 4L-10 -10L1 -14L12 -8L14 6L5 14L-7 12Z', p.shade(-13, 14, ...flame), ink, 2.3)
     p.path('M-9 3L-6 -7L1 -9L8 -5L9 6L3 8L-6 7Z', p.shade(-9, 9, ...basalt), ink, 1.5)
@@ -414,6 +414,41 @@ const organs: Record<BossPartId, Illustration> = {
     }, p.wing * .15)
     lens(p, 5, rose)
   },
+} satisfies Partial<Record<BossPartId, Illustration>>
+
+// Rush parts reuse the same visual motifs, with their own hit circles and state.
+const organs: Record<BossPartId, Illustration> = {
+  ...motifs,
+  royalCell: motifs.hatch, waxComb: motifs.compoundEye, beeNeedle: motifs.sting,
+  bellows: motifs.vent, crucible: motifs.furnace, mallet: motifs.gauntlet,
+  iceSkate: motifs.sickle, bowTie: motifs.prism, iceCrown: motifs.diadem,
+  spool: motifs.turbine, sail: motifs.quill, streamer: motifs.whisker,
+  auger: motifs.saw, goggles: motifs.periscope, shovel: motifs.crusher,
+  keystone: motifs.lodestone, doorKnocker: motifs.maw, threshold: motifs.ram,
+  lipPetal: motifs.maw, nectar: motifs.sap, dreamRoot: motifs.tendril,
+  emberEgg: motifs.sun, crest: motifs.quill, tailFan: motifs.dust,
+  fresnel: motifs.periscope, signalFlag: motifs.echoFin, fogHorn: motifs.blowhole,
+  warDrum: motifs.reactor, drumstick: motifs.pendulum, gong: motifs.dial,
+  blackPawn: motifs.pendulum, knightHelm: motifs.carapace, kingCross: motifs.diadem,
+  bloodGoblet: motifs.maw, batWing: motifs.nightEar, bloodDrop: motifs.pupil,
+  antler: motifs.whisker, garland: motifs.seed, lotusHoof: motifs.knot,
+  bombard: motifs.mortar, plastron: motifs.carapace, powder: motifs.furnace,
+  nerve: motifs.rainPearl, filament: motifs.tendril, lightSac: motifs.brine,
+  needle: motifs.pendulum, azimuth: motifs.dial, gimbal: motifs.turbine,
+  spinneret: motifs.mycelium, venomFang: motifs.fang, eggCluster: motifs.cocoon,
+  padlock: motifs.hatch, coinStack: motifs.dial, chestTooth: motifs.fang,
+  mossMask: motifs.knot, stoneWing: motifs.riverScale, idolBase: motifs.ram,
+  hoof: motifs.gauntlet, horn: motifs.fang, noseRing: motifs.periscope,
+  tusk: motifs.harpoon, frostFlipper: motifs.echoFin, flukes: motifs.fluke,
+  electrode: motifs.voltaic, positiveFin: motifs.northPole, negativeFin: motifs.southPole,
+  coupler: motifs.ram, whistle: motifs.blowhole, boiler: motifs.furnace,
+  astrolabe: motifs.dial, scroll: motifs.hourglass, thirdEye: motifs.pupil,
+  helix: motifs.cyclone, eyeStalk: motifs.ocellus, slime: motifs.sap,
+  wick: motifs.furnace, runePaper: motifs.shard, tassel: motifs.gills,
+  hook: motifs.sickle, skull: motifs.maw, broadside: motifs.mortar,
+  tuningPin: motifs.pendulum, soundHole: motifs.howl, strings: motifs.baleen,
+  sandEye: motifs.pupil, scarab: motifs.carapace, sundial: motifs.dial,
+  corona: motifs.diadem, redGiant: motifs.sun, darkStar: motifs.singularity,
 }
 
 // The circle is drawn in the part's own coordinate system. Its centre never

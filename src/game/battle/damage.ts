@@ -34,6 +34,8 @@ export function hurt(
   if (!pierce) {
     if (b.challenge) damage *= 1 - b.challenge.reduction
     if (m.family === 2) damage *= 0.72
+    // Armor keeps growing without ever granting immunity. Piercing bypasses it and shields.
+    if (e.armor) damage *= 100 / (100 + e.armor)
     if (!e.encounter) {
       const shield = Math.min(damage, e.shield)
       e.shield -= shield
@@ -42,9 +44,8 @@ export function hurt(
   }
   const boss = e.encounter
   if (boss) {
-    boss.shield = pierce ? 0 : e.shield
-    const events = boss.damage(damage, part)
-    if (pierce) boss.shield = e.shield
+    boss.shield = e.shield
+    const events = boss.damage(damage, part, el, pierce)
     applyBossEvents(b, modifiers, e, boss, events)
   } else e.hp -= damage
   e.hit = 0.12

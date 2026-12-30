@@ -400,6 +400,72 @@ describe('battle defeat',()=>{
  })
 })
 describe('fixed-step engine',()=>{
+ test('late waves punish repeated elements across guards, even through armour piercing',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
+  b.wave=b.total-1
+  b.enemies=[]
+  for(const [col,id] of [0,2,5].entries())expect(b.deploy(id,col,0)).toBe('')
+  const [bow,wall,bolt]=b.units
+  const e=b.spawn(mobId(0,2),0,6)
+  const hit=(u=bow,pierce=false)=>{
+   const before=e.hp
+   b.strike(u,e,100,pierce)
+   return before-e.hp
+  }
+  expect(hit()).toBeCloseTo(100)
+  expect(hit(wall)).toBeCloseTo(10) // the wall and bow both leave a forest mark
+  e.shield=50
+  expect(hit(bow,true)).toBeCloseTo(10)
+  expect(e.shield).toBe(50)
+  expect(hit(bolt)).toBeCloseTo(50) // full strength against the remaining shield
+  expect(b.fields.counts.get('bio')).toBe(1)
+  expect(hit()).toBeCloseTo(100)
+ })
+ test('innate resistance, inverse matchups and adaptation stay distinct from the mark',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
+  b.wave=b.total-1
+  expect(b.deploy(0,0,0)).toBe('')
+  const pair=(el:number)=>{
+   const e=b.spawn(mobId(0,el),0,6)
+   const hit=()=>{
+    const before=e.hp
+    b.strike(b.units[0],e,100)
+    return before-e.hp
+   }
+   return [hit(),hit()]
+  }
+  const [strong,repeated]=pair(1)
+  expect(strong).toBeCloseTo(180)
+  expect(repeated).toBeCloseTo(34.2)
+  expect(pair(4)[0]).toBeCloseTo(55)
+  b.build.stacks.adapt=1
+  const [adapted,again]=pair(4)
+  expect(adapted).toBeCloseTo(120)
+  expect(again).toBeCloseTo(12)
+  const [same,stacked]=pair(0)
+  expect(same).toBeCloseTo(77.5)
+  expect(stacked).toBeCloseTo(7.75)
+ })
+ test('an exposed starter archer falls to an elite that the wall can hold off',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
+  b.wave=b.total-1
+  b.enemies=[]
+  expect(b.deploy(0,1,0)).toBe('')
+  expect(b.deploy(2,3,0)).toBe('')
+  const [bow,wall]=b.units
+  expect([guards[0].atk,bow.max,guards[2].atk,wall.max]).toEqual([20,150,18,930])
+  const enemy=b.spawn(mobId(4,0,2),0,3.6)
+  enemy.timer=0
+  b.start()
+  b.advance(STEP)
+  expect(wall.hp).toBeCloseTo(wall.max-enemy.attack)
+  expect(wall.hp).toBeGreaterThan(0)
+  expect(bow.hp).toBe(bow.max)
+  expect(b.recycle(3,0)).toBe('')
+  enemy.timer=0
+  b.advance(STEP)
+  expect(b.at(1,0)).toBeUndefined()
+ })
  test('pursuit requires live mixed neighbours at impact and resets each wave',()=>{
   const wave=[{row:4,id:0,at:0},{row:4,id:0,at:1}]
   const b=new Battle({...campaign[16],waves:[wave,wave],weather:0,mod:0},fresh())
@@ -581,7 +647,7 @@ describe('fixed-step engine',()=>{
  const a=b.spawn(bossId(1,1),0,5),near=b.spawn(1,1,5)
  a.mark=1
  b.strike(b.units[0],a,10);expect(a.root).toBeGreaterThan(0)
- expect(a.max-a.hp).toBeCloseTo(14.5)
+ expect(a.max-a.hp).toBeCloseTo(18)
  a.mark=3;b.strike(b.units[1],a,20)
  expect(a.burn).toBeGreaterThan(0);expect(near.hp).toBeLessThan(near.max)
  })

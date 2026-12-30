@@ -2,7 +2,8 @@ import { BossEncounter, bossForm } from '../bosses'
 import { near } from '../powers'
 import { reflectRate, thornReflect } from '../skills'
 import { guards, mobId, monsterFor } from '../content'
-import { waveScale } from '../levels'
+import { festivalArmorPerWave } from '../festival'
+import { eliteAttackFactor, waveScale } from '../levels'
 import { type Unit, type Enemy, distance, alive } from './model'
 import type { Battle } from './engine'
 import type { BattleModifiers } from './modifiers'
@@ -12,7 +13,7 @@ export function spawnEnemy(b: Battle, id: number, y: number, x: number, child: b
   const m = monsterFor(id)
   const rush = b.level.mode === 'rush'
   const factor = b.level.scale * waveScale(b.level, b.wave) * (b.level.mod === 4 ? 1.2 : 1)
-  const attackMultiplier = rush ? 1.4 : (b.challenge?.attack ?? 1)
+  const attackMultiplier = (rush ? 1.4 : (b.challenge?.attack ?? 1)) * (m.rank >= 2 ? eliteAttackFactor(b.level, b.wave) : 1)
   const max = Math.round(m.hp * factor * (child ? 0.45 : 1))
   const e: Enemy = {
     uid: ++b.nextId,
@@ -25,6 +26,7 @@ export function spawnEnemy(b: Battle, id: number, y: number, x: number, child: b
     action: 0,
     timer: 0.5,
     attack: m.atk * Math.sqrt(factor) * attackMultiplier * (child ? 0.55 : 1),
+    armor: b.festival && b.level.mode === 'endless' ? b.wave * festivalArmorPerWave : 0,
     speed: m.speed * (b.level.mod === 1 ? 1.16 : 1) * (1 + 0.18 * b.build.stacks.rush),
     age: 0,
     shield: b.level.mod === 2 || m.rank === 2 ? 0.23 * max : 0,
@@ -130,7 +132,7 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
   if (e.root > 0 || (b.festival?.kind === 'ice' && b.festival.frozenFor(e))) return
   e.timer -= dt
   e.skill -= dt
-  if (e.hidden && e.x <= 4.9) e.hidden = false
+  if (e.hidden && !e.encounter && e.x <= 4.9) e.hidden = false
   if (!b.world && f === 8 && e.x < 5.7 && !e.shifted) {
     e.shifted = true
     e.y += e.y === 4 || (e.y > 0 && random() < 0.5) ? -1 : 1
@@ -190,6 +192,7 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
     const distance =
       dt *
       e.speed *
+      (e.encounter?.stride ?? 1) *
       (e.slow > 0 ? 0.52 : 1) *
       (b.dark ? 1.12 : 1) *
       (b.level.weather === 3 ? 0.88 : 1) *

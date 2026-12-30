@@ -1,6 +1,6 @@
 import {rng} from '../game/content'
-import type {CareTool,cropProgress} from '../game/profile'
-import {painter,ice,jade,lime,violet,tau,type Ink} from './paint'
+import {crops,type CareTool,type cropProgress} from '../game/profile'
+import {painter,flame,gold,ice,jade,lime,violet,wood,tau,type Ink} from './paint'
 
 export type CropStage=ReturnType<typeof cropProgress>['stage']
 
@@ -93,8 +93,9 @@ export function paintBed(c:Ink,slot:number,surplusCrop?:number){
 export function paintCrop(c:Ink,crop:number,stage:CropStage){
  const {path,line,leaf,shade,grad,move,oval,dot,star,glow,gem}=painter(c)
  const ripe=stage==='ripe',young=stage==='seedling'
- const foliage=[lime,['#f7ceff','#a38bea','#306f92'],jade][crop]
- const edge=['#23442d','#382c62','#174d58'][crop]
+ const art=crops[crop].art
+ const foliage=art==='berry'?lime:art==='fern'?['#f7ceff','#a38bea','#306f92']:jade
+ const edge=art==='berry'?'#23442d':art==='fern'?'#382c62':'#174d58'
  const stem=(d:string)=>{
   line(d,edge,9)
   line(d,foliage[1],5)
@@ -102,13 +103,17 @@ export function paintCrop(c:Ink,crop:number,stage:CropStage){
  move(80,143,0,()=>{
   oval(0,1,young?24:53,8,'#2d172c57')
   if(ripe)glow(0,-65,77,'#fff6a0b0')
+  if(art!=='berry'&&art!=='fern'&&art!=='dew'){
+   paintVariety(c,art,stage)
+   return
+  }
   if(young){
    stem('M0 0Q-8 -20 1 -38')
    leaf(-3,-17,43,-1.12,foliage,edge)
    leaf(0,-30,47,.95,foliage,edge)
-   if(crop===0)leaf(0,-34,25,-.28,lime,edge)
-   if(crop===1)gem(0,-45,10,violet,edge)
-   if(crop===2)dot(-19,-35,7,grad(-21,-38,10,...ice),edge,2)
+   if(art==='berry')leaf(0,-34,25,-.28,lime,edge)
+   if(art==='fern')gem(0,-45,10,violet,edge)
+   if(art==='dew')dot(-19,-35,7,grad(-21,-38,10,...ice),edge,2)
    return
   }
   move(0,0,0,()=>{
@@ -116,7 +121,7 @@ export function paintCrop(c:Ink,crop:number,stage:CropStage){
     leaf(side*4,-8,67,side*1.19,foliage,edge)
     leaf(side*3,-28,64,side*.84,foliage,edge)
    }
-   if(crop===0){
+   if(art==='berry'){
     stem('M0 0Q-3 -85 12 -100M0 -30Q-9 -68 -35 -73M0 -19Q13 -55 36 -55')
     leaf(3,-75,54,-.75,lime,edge)
     leaf(7,-78,52,.62,lime,edge)
@@ -127,7 +132,7 @@ export function paintCrop(c:Ink,crop:number,stage:CropStage){
      star(x-3,y+1,size*.62,'#fff694',.25)
      dot(x+size*.55,y+size*.21,size*.11,'#fff6b4')
     }
-   }else if(crop===1){
+   }else if(art==='fern'){
     for(const tilt of [-.83,.83,0])move(0,-4,tilt,()=>{
      stem('M0 0Q-5 -50 0 -97')
      for(let i=0;i<4;i++)for(const side of [-1,1]){
@@ -159,6 +164,308 @@ export function paintCrop(c:Ink,crop:number,stage:CropStage){
    star(-57,-99,12);star(54,-114,8);star(66,-66,10,'#fffd9a')
   }
  })
+}
+
+type Variety=Exclude<typeof crops[number]['art'],'berry'|'fern'|'dew'>
+const rose=['#fff2bd','#ff8ca0','#d6366b']
+const silver=['#ffffff','#bde4eb','#718fba']
+const twilight=['#b2f6ff','#8985dc','#442373']
+const rainbow=['#ffbff1','#ffdb6b','#64ffca','#7ba6ff','#a462db']
+const leaves:Record<Variety,string[]>={
+ shoot:jade,lotus:jade,orchid:lime,sunflower:lime,peach:lime,bamboo:jade,pepper:lime,
+ acorn:jade,bell:ice,butterfly:twilight,wheat:gold,lantern:jade,mushroom:twilight,
+ vine:lime,thistle:twilight,pine:jade,shell:ice,aurora:twilight,dragon:jade
+}
+
+// Local origin is the soil line. A seedling carries a small identifying bud.
+// New stems, opening petals and fruit appear as the plant progresses.
+function paintVariety(c:Ink,art:Variety,stage:CropStage){
+ const {path,line,leaf,shade,grad,move,oval,dot,box,star,gem}=painter(c)
+ const young=stage==='seedling',ripe=stage==='ripe'
+ const foliage=leaves[art],edge='#183f42',ink='#362845',sides=[-1,1]
+ function stem(d:string,color=foliage[1],width=6){
+  line(d,edge,width+4)
+  line(d,color,width)
+ }
+ function rosette(angle=1.2){
+  for(const side of sides){
+   leaf(side*3,-2,young?46:62,side*angle,foliage,edge)
+   if(!young)leaf(side*3,-8,52,side*(angle-.48),foliage,edge)
+  }
+ }
+ function petal(a:number,length:number,width:number,palette:string[]){
+  move(0,0,a,()=>{
+   path('M0 4Q-33 -12 0 -44Q33 -12 0 4Z',shade(-44,4,...palette),ink,2.5)
+   line('M0 -5V-29','#ffffffa8',2.2)
+  },width/33,length/44)
+ }
+ // A branch on each side develops after the first central bud.
+ const branches=young?[0]:ripe?[-1,1,0]:[-1,0]
+ move(0,0,0,()=>{
+  switch(art){
+   case 'shoot':
+    for(const side of branches)move(0,0,side*.61,()=>{
+     path('M-25 -29L-18 -93L0 -128L18 -93L25 -29L0 -4Z',
+      shade(-124,-15,...(ripe?rainbow:ice)),ink,3)
+     path('M0 -128L-7 -89L-8 -32L-25 -29L-18 -93Z','#ffffff99','')
+     path('M0 -128L18 -93L25 -29L8 -41L7 -86Z','#4d248f59','')
+     line('M-17 -93L7 -86L18 -93M7 -86L8 -41','#fff7d5',2)
+     if(!young)for(const s of sides)leaf(0,-17,54,.51*s,jade,edge)
+    },side?.67:1)
+    rosette()
+    break
+   case 'lotus':
+    for(const side of sides){
+     oval(side*26,-15,39,17,shade(-35,0,...jade),edge,3,side*-.28)
+     line('M0 -9L'+side*53+' -24','#c7ffb6',2)
+    }
+    stem('M0 -8Q-10 -37 0 -69')
+    move(0,-56,0,()=>{
+     const spread=young?.26:ripe?1.37:.78
+     for(const side of sides){
+      petal(spread*side,67,38,jade)
+      petal(spread*.62*side,74,39,lime)
+     }
+     petal(0,ripe?72:53,43,jade)
+     if(ripe){
+      dot(0,-17,23,grad(-7,-26,32,...gold),ink)
+      for(const side of sides)leaf(0,-6,28,side*.69,lime,edge)
+      for(const side of sides)petal(side*1.97,48,31,jade)
+     }
+    })
+    break
+   case 'orchid':
+    rosette()
+    stem('M0 -2C-31 -41 13 -56 0 -84')
+    move(0,-79,0,()=>{
+     for(const side of sides){
+      if(!young)petal(side*(ripe?1.28:.77),62,30,flame)
+      petal(side*(ripe?.58:.27),54,29,rose)
+      if(ripe)petal(side*2.28,46,37,flame)
+     }
+     path('M0 22C-32 12 -12 -10 -17 -20Q-6 -16 -5 -8L5 -43Q30 3 0 22Z',
+      shade(-41,21,...flame),ink,3)
+     if(ripe)gem(0,2,13,gold,ink)
+    })
+    break
+   case 'sunflower':
+    rosette()
+    stem('M0 -1Q13 -54 0 -85')
+    move(0,-83,0,()=>{
+     if(young){
+      for(const side of sides)petal(.47*side,36,28,silver)
+      dot(0,0,15,shade(-16,13,...gold),ink)
+     }else{
+      for(let i=0;i<12;i++)petal(i*tau/12,ripe?51:39,21,ripe?silver:gold)
+      dot(0,0,27,shade(-26,27,...gold),ink)
+      if(ripe){
+       for(let i=0;i<8;i++)move(0,0,i*tau/8,()=>box(-5,-24,10,13,2,ink))
+       dot(0,0,17,ink)
+       dot(0,0,10,shade(-9,10,...silver))
+      }
+     }
+    })
+    break
+   case 'peach':
+    rosette()
+    stem('M0 0Q-23 -78 14 -114',wood[1])
+    if(!young)leaf(6,-100,51,-1.17,lime,edge)
+    leaf(6,-102,50,1.18,lime,edge)
+    move(0,-72,0,()=>{
+     path('M0 44C-89 -5 -28 -61 0 -30C28 -61 89 -5 0 44Z',
+      grad(-12,-23,66,...(ripe?rose:young?lime:['#ffffae','#ffc285','#f3766a'])),ink,3)
+     line('M-20 -24Q-32 -24 -33 -10','#fff9da',6)
+     if(ripe)star(12,2,16)
+    },young?.49:ripe?1:.75)
+    break
+   case 'bamboo':
+    for(const side of branches)move(side*13,0,side*.37,()=>{
+     const height=young?71:side?86:118
+     box(-9,-height,18,height,9,shade(-height,0,...jade),edge)
+     for(let y=-height+9;y<-12;y+=34){
+      box(-13,y,26,8,4,'#d9f498',edge,2)
+      leaf(1,y,side?37:45,(y%2?1:-1)*(side||-1)*1.16,jade,edge)
+     }
+     if(!young)leaf(0,-height+22,36,.91,ice,edge)
+     if(ripe)dot(0,-height-7,10,grad(-3,-height-12,14,...ice),edge,2)
+    })
+    break
+   case 'pepper':
+    rosette()
+    stem('M0 -3Q-12 -66 4 -110')
+    for(const side of sides)leaf(4,-104,48,side*1.16,lime,edge)
+    for(const side of branches)move(side*31,-100+Math.abs(side)*17,side*-.43,()=>{
+     path('M-15 1C-54 41 -4 90 26 69C-6 62 31 24 16 6Q3 -6 -15 1Z',
+      shade(0,73,...(ripe?flame:lime)),ink,3)
+     line('M-12 12Q-22 23 -14 37','#ffffb0',5)
+     path('M-22 10L-12 -4L-2 -5L2 -18L9 -17L7 -6L22 10L2 4L-6 12L-8 4Z',lime[1],edge,2)
+    },young?.51:side?.66:1)
+    break
+   case 'acorn':
+    rosette()
+    stem('M0 0Q17 -69 0 -110',wood[1])
+    for(const side of sides)leaf(0,-97,50,side*1.07,foliage,edge)
+    move(0,-74,0,()=>{
+     path('M-39 -8Q-42 34 0 53Q42 34 39 -8Z',shade(-6,51,...(ripe?wood:lime)),ink)
+     path('M-43 -6Q-41 -42 0 -37Q41 -42 43 -6Q0 6 -43 -6Z',shade(-39,0,...gold),ink)
+     line('M-29 -21L-15 -10L0 -26L15 -10L29 -21','#955027',4)
+     if(ripe){
+      path('M0 -9L25 2Q22 29 0 40Q-22 29 -25 2Z',shade(-8,38,...ice),ink,3)
+      line('M0 2V27M-12 13H12','#fffab6',5)
+     }
+    },young?.52:ripe?1:.74)
+    break
+   case 'bell':
+    rosette()
+    for(const side of branches)move(side*31,side?-60:-105,side*-.23,()=>{
+     stem(side?'M-14 46Q-9 -31 0 0':'M0 104C-76 31 -12 -42 0 0')
+     if(ripe)dot(0,43,9,shade(34,49,...gold),ink,2)
+     path('M-31 40C-13 25 -30 1 0 -3C30 1 13 25 31 40Q0 51 -31 40Z',
+      shade(-3,44,...(ripe?ice:silver)),ink)
+     line('M-22 34Q0 41 22 34','#fff',3)
+     if(ripe)star(0,18,12)
+    },side?.76:1)
+    break
+   case 'butterfly':
+    rosette()
+    stem('M0 -5Q-12 -50 0 -77')
+    move(0,-78,0,()=>{
+     for(const side of sides)move(0,0,0,()=>{
+      if(!young)path('M0 8C69 -11 42 54 23 42L13 52Z',shade(0,53,...violet),ink)
+      path('M2 21Q-15 -50 61 -51Q76 1 2 21Z',shade(-49,22,...(ripe?rainbow:violet)),ink)
+      if(ripe){
+       gem(35,-21,12,violet,ink)
+       dot(24,24,7,gold[0],ink,2)
+      }
+      line('M0 -7Q1 -24 13 -34',ink,3)
+      dot(13,-34,4,gold[1],ink,2)
+     },side*(young?.34:ripe?1:.69),1)
+     oval(0,2,8,23,shade(-22,21,...gold),ink)
+    })
+    break
+   case 'wheat':
+    rosette(.97)
+    for(const side of branches)move(side*8,0,side*.43,()=>{
+     stem('M0 0V-113',gold[1],4)
+     for(let i=0;i<(young?2:ripe?5:3);i++)for(const s of sides){
+      const y=-48-i*13
+      line('M0 '+y+'l'+s*21+' -34',gold[0],2.4)
+      oval(s*9,y,9,16,shade(y-18,y+12,...(ripe?gold:lime)),ink,2,s*.64)
+     }
+     leaf(0,-102,29,0,ripe?gold:lime,edge)
+    },side?.84:1)
+    break
+   case 'lantern':
+    rosette()
+    stem('M-9 0C-67 -75 -29 -134 0 -106',wood[1])
+    for(const side of sides)leaf(0,-103,47,side*1.16,foliage,edge)
+    move(0,-73,0,()=>{
+     if(ripe)for(const side of [-1,0,1])line('M0 29L'+side*9+' 51','#ffdf6f',5)
+     oval(0,0,41,34,shade(-34,34,...(ripe?flame:lime)),ink)
+     oval(0,0,22,34,shade(-31,34,...(ripe?gold:jade)),ink,2)
+     for(const y of [-37,28])box(-17,y,34,10,4,gold[1],ink,2.5)
+     if(ripe)path('M10 -20A22 22 0 1 0 14 16Q-13 3 10 -20Z','#fffacc','#ba582c',2)
+    },young?.45:ripe?1:.77)
+    break
+   case 'mushroom':
+    for(const side of branches)move(side*41,0,side*.19,()=>{
+     const cap=young?-37:-73
+     oval(0,cap/2,21,-cap/2,shade(cap,1,...silver),ink)
+     oval(0,cap+6,52,15,shade(cap-10,cap+22,...twilight),ink)
+     path('M-56 '+(cap+6)+'q11 -93 96 -50q15 14 16 50q-49 -11 -112 0Z',
+      shade(cap-57,cap+8,...(ripe?rainbow:violet)),ink)
+     for(const [x,y,r] of [[-27,-19,8],[0,-39,11],[28,-16,6]]){
+      dot(x,cap+y,r,'#fff8c9',ink,2)
+     }
+     if(ripe)gem(0,cap+28,11,violet,ink)
+    },side?.47:1)
+    break
+   case 'vine':
+    rosette()
+    stem(young?'M0 0C50 -35 -32 -37 0 -85':'M0 0C89 -76 -73 -31 -20 -97C4 -129 48 -102 26 -82Q11 -71 10 -93')
+    if(!young){
+     leaf(-23,-72,47,-1.12,lime,edge)
+     leaf(12,-40,47,1.12,jade,edge)
+    }
+    for(const side of branches)move(side*37,side?-59+side*9:-98,.21,()=>{
+     path('M0 -29L9 -11L30 -8L15 6L19 27L0 16L-19 27L-15 6L-30 -8L-9 -11Z',
+      shade(-28,23,...(ripe?gold:lime)),ink,3)
+     if(ripe)gem(0,0,10,jade,edge)
+    },young?.52:side?.67:1)
+    break
+   case 'thistle':
+    rosette()
+    stem('M0 0V-76')
+    move(0,-70,0,()=>{
+     for(let i=-3;i<=3;i++)move(0,0,i*(young?.19:ripe?.44:.32),()=>{
+      path('M-11 4L-17 -26L-8 -21L0 -61L17 -16L9 -19L12 4Z',
+       shade(-61,0,...(ripe?violet:twilight)),ink,2.5)
+     })
+     oval(0,4,33,26,shade(-20,29,...twilight),ink)
+     if(ripe)path('M5 -35L-24 5H-4L-10 30L22 -11H3L16 -35Z',shade(-33,25,...gold),ink)
+    })
+    break
+   case 'pine':
+    stem('M0 -5V-111',wood[1],15)
+    for(let i=0;i<(young?1:ripe?3:2);i++)move(0,-29-i*27,0,()=>{
+     path('M-64 4L-35 -27H-45L0 -66L45 -27H35L64 4Q0 23 -64 4Z',
+      shade(-67,16,...jade),edge)
+     line('M-46 0Q0 11 46 0','#bbfff2',3)
+    },1-i*.17,1)
+    if(ripe){
+     dot(0,-56,29,shade(-85,-26,...gold),ink)
+     dot(0,-56,21,'#fff7c7',ink,2)
+     line('M0 -71V-55L13 -49',ink,4)
+     gem(0,-122,11,gold,ink)
+    }else gem(0,young?-88:-111,10,gold,ink)
+    break
+   case 'shell':
+    rosette(1.35)
+    move(0,-34,0,()=>{
+     for(let i=-3;i<=3;i++)move(0,0,i*(young?.11:ripe?.34:.24),()=>{
+      path('M-3 0Q-45 -96 0 -94Q45 -96 3 0Z',shade(-94,0,...(ripe?rose:silver)),ink,2.5)
+      line('M0 -19V-78','#fff9d2',3)
+     },.76,1-Math.abs(i)*.08)
+     if(!young)dot(0,-27,ripe?27:15,grad(-9,-36,38,'#fff','#c7ffff','#91a1fa'),ink,2.5)
+     path('M-53 -24Q0 0 53 -24Q5 36 -53 -24Z',shade(-22,15,...ice),edge)
+     if(ripe)star(-8,-39,13)
+    })
+    break
+   case 'aurora':
+    rosette(.88)
+    stem('M0 -4Q18 -51 0 -82')
+    move(0,-78,0,()=>{
+     for(const side of sides)move(0,0,0,()=>{
+      if(!young)path('M0 2Q25 -33 63 -16Q37 -4 47 22Q24 37 0 2Z',
+       shade(-18,26,...twilight),ink)
+      path('M0 19Q-8 -16 11 -48L17 -28L34 -56Q52 12 0 19Z',
+       shade(-51,20,...(ripe?rainbow:ice)),ink)
+      if(ripe)line('M6 1Q31 -9 35 16','#fffbac',4)
+     },side*(young?.55:1),1)
+     petal(0,49,28,ice)
+     if(ripe)gem(0,6,17,violet,ink)
+    })
+    break
+   case 'dragon':
+    rosette()
+    if(!young)for(const side of sides)move(0,-66,0,()=>{
+     path('M21 7Q30 -31 63 -41Q48 -20 68 6Q50 3 49 24L24 31Z',shade(-39,27,...flame),ink)
+     line('M27 0L52 -28L48 7','#ffeba1',3)
+    },side,1)
+    oval(0,-58,40,52,shade(-111,-7,...(ripe?rose:jade)),ink)
+    for(const side of sides)leaf(0,-87,46,side*.5,ripe?gold:lime,ink)
+    for(let row=0;row<(young?1:ripe?3:2);row++){
+     for(const x of row%2?[-23,0,23]:[-13,13])move(x,-83+row*23,x*.012,()=>{
+      path('M-14 -6L0 -19L14 -6Q14 14 0 18Q-14 14 -14 -6Z',shade(-18,18,...(ripe?flame:lime)),ink,2.5)
+      line('M-6 -4L0 -10L6 -4','#ffffc6',2)
+     })
+    }
+    break
+  }
+ },young?.54:ripe?1:.79)
+ if(ripe){
+  star(-56,-106,11);star(54,-117,8);star(64,-61,9,'#fffd9a')
+ }
 }
 
 // Draw around the origin in a 64 × 64 box. The toolbar and the moving

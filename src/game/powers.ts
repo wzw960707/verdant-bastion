@@ -1,5 +1,5 @@
 import type {Battle,Enemy,Unit} from './battle'
-import {guards,monsterFor} from './content'
+import {guards,matchup,monsterFor} from './content'
 
 type Point={x:number;y:number}
 export const near=(a:Point,b:Point)=>Math.abs(a.y-b.y)<=1&&Math.abs(a.x-b.x)<=1.1
@@ -34,7 +34,7 @@ export function attackFactor(b:Battle,u:Unit,e:Enemy,tile:number,counter:number)
  }
  if(traits.get(u.id)==='keen')bonus+=.38
  let factor=1+bonus
- if(s.adapt&&counter<1)factor*=1.5
+ if(s.adapt&&counter===matchup.weak)factor*=matchup.adapted/counter
  if(s.cycle&&counter>1)factor*=1.25
  if(s.overload&&b.energy>=2){b.spend(2);factor*=1.65}
  return factor

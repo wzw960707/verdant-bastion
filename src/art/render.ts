@@ -355,7 +355,9 @@ export class Renderer{
   const boss=a.encounter,{left,top,size}=bossFrame(a,view)
   c.save()
   c.translate(left,top);c.scale(size/160,size/160)
+  if(a.hidden)c.globalAlpha=.45
   drawBoss(c,boss,rich)
+  c.globalAlpha=1
   const target=boss.parts.find(p=>p.id===a.focus&&p.hp>0)
   if(target)oval(target.x,target.y,target.radius+6,target.radius+6,'','#ffed85',3)
   box(18,-5,124,10,5,'#1e1b33')

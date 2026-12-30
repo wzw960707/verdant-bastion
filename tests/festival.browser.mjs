@@ -130,6 +130,7 @@ try{
   assert.equal(outside,0,name+' changed an unrelated row')
  }
  console.log('Canvas changes [mechanic, target pixels, unrelated pixels]',results)
+ await checkFestivalEndless(page)
  await page.close()
 
  for(const [width,height,index] of [[1280,720,6],[1600,940,0],[667,375,7],[667,375,5],[844,390,6],[932,430,1],[390,700,6],[390,844,7]]){
@@ -146,6 +147,7 @@ try{
   assert.match(await p.locator('.festivalAdvice').innerText(),/主场攻击 \+20%.*非节日守卫攻击 -20%、产露 -50%/)
   await press('.eventCenter .levelStart')
   await p.locator('.festivalSkill').waitFor()
+  assert.match(await p.locator('.waveText').innerText(),/1\s*\/\s*20 波/)
   assert(rules.includes(await p.locator('.festivalSkill').getAttribute('aria-label')))
   assert.match(await p.locator('.fieldTip').innerText(),/推荐节日专属守卫.*攻击 -20%、产露 -50%/)
   assert.match(await p.locator('.hand .gcard').nth(1).getAttribute('aria-description'),/产露 -50%.*产露 12/)
@@ -237,6 +239,48 @@ function monitor(page){
  page.setDefaultTimeout(10000)
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
+}
+
+async function checkFestivalEndless(page){
+ const events=await page.evaluate(async()=>(await import('/src/game/content.ts')).eventDefinitions.map(e=>e.name))
+ const sizes=[[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1280,720],[1600,940]]
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const open=async i=>{
+  await button('活动与挑战').click()
+  await button('节日活动中心').click()
+  await page.locator('.eventCard').nth(i).click()
+ }
+ for(const [i,name] of events.entries()){
+  const [width,height]=sizes[i]
+  await page.setViewportSize({width,height})
+  await open(i)
+  assert.match(await page.locator('.eventProgress').innerText(),/标准 20 波.*无尽最高分 0/)
+  const rules=await page.locator('.eventRules').innerText()
+  const start=button('节日无尽')
+  const box=await start.boundingBox()
+  assert(box&&box.height>=40&&box.x>=0&&box.x+box.width<=width+1&&box.y>=0&&box.y+box.height<=height+1,
+   name+' endless entry outside initial viewport '+JSON.stringify(box))
+  await start.click()
+  assert.match(await page.locator('.waveText').innerText(),/1\s*\/\s*∞ 波/)
+  assert((await page.locator('.stageTag').getAttribute('aria-label')).includes('节日无尽 '+name))
+  assert(rules.includes(await page.locator('.festivalSkill').getAttribute('aria-label')))
+  await page.locator('.stageTag').click()
+  const detail=await page.locator('.lvlInfo').innerText()
+  assert.match(detail,/每 5 波.*护甲/)
+  assert.doesNotMatch(detail,/技艺挑战/)
+  await button('关闭').click()
+  await button('开始战斗').click()
+  await button('暂停').click()
+  await button('撤离结算').click()
+  const report=page.getByRole('dialog',{name:'节日无尽战报'})
+  await report.waitFor()
+  assert((await report.innerText()).includes(name))
+  await report.getByRole('button',{name:'返回家园'}).click()
+ }
+ await page.reload({waitUntil:'networkidle'})
+ await open(events.length-1)
+ assert.match(await page.locator('.eventProgress').innerText(),/星章 0 \/ 3.*无尽最高分 [1-9]\d*/)
+ console.log('All festival endless entries, skill buttons, withdrawals and saved scores passed')
 }
 
 // Rasterize through the same atlas as the lobby and the battle. Compare at

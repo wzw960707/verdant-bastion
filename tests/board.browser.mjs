@@ -14,6 +14,34 @@ export async function boardGeometry(page){
  return {cells,top,bottom,point}
 }
 
+// The first rush boss is already present during preparation. Switch between
+// focus, feedback and aiming without starting the clock or changing the wave.
+export async function checkBossReadout(page,method){
+ const targets=page.locator('.partTargets button')
+ const fixed=page.locator('.arena').locator('.scene,.world,.battleTop,.fieldReadout,.dock,button:not(.partTargets button)')
+ const boxes=nodes=>nodes.evaluateAll(list=>list.map(el=>{
+  const {x,y,width,height}=el.getBoundingClientRect()
+  return [x,y,width,height]
+ }))
+ await targets.first().waitFor()
+ await page.evaluate(()=>document.fonts.ready)
+ const layout=await boxes(fixed),parts=await boxes(targets)
+ await targets.first()[method]()
+ await page.locator('.partTargets [aria-pressed=true]').waitFor()
+ await targets.first().evaluate(el=>Promise.allSettled(el.getAnimations().map(a=>a.finished)))
+ assert.deepEqual(await boxes(targets),parts,'focus text moved the target buttons')
+ for(const [key,selector] of [['q','.fieldReadout .toast'],['r','.fieldTip.notice']]){
+  await page.keyboard.press(key)
+  await page.locator(selector).waitFor()
+  assert.equal(await targets.count(),0)
+  assert.deepEqual(await boxes(fixed),layout,selector+' shifted the battlefield')
+  await page.keyboard.press('Escape')
+  await targets.first().waitFor()
+  assert.deepEqual(await boxes(fixed),layout,'boss introduction shifted the battlefield')
+  assert.deepEqual(await boxes(targets),parts,'target buttons returned to different positions')
+ }
+}
+
 // Observe one live ready frame, without drawing a substitute board or touching
 // game state. A click-only test would miss an inverted renderer and HUD.
 export async function checkPortraitOpening(page){

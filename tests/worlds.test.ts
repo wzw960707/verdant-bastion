@@ -4,8 +4,8 @@ import { MAX_ADVANCEMENT } from '../src/game/advancement'
 import { BASE_MAX_LEVEL } from '../src/game/base'
 import { Battle } from '../src/game/battle'
 import { bossForm, bossIds, type BossId } from '../src/game/bosses'
-import { BOARD_COLS, BOARD_ROWS, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
-import { campaign, makeLevel, makeWorldLevel, waveScale } from '../src/game/levels'
+import { BOARD_COLS, BOARD_ROWS, guards, isBoardCell, mobId, mods, monsters, weathers } from '../src/game/content'
+import { campaign, makeLevel, makeWorldLevel, repeatResistance, waveScale } from '../src/game/levels'
 import { buy, decode, equip, fresh, settle } from '../src/game/profile'
 import { react, recipes } from '../src/game/reactions'
 import { pickBoon, targetColumn } from './battleActions'
@@ -21,6 +21,35 @@ const idAt = (col: number, row: number) => row * BOARD_COLS + col
 const unique = <T>(items: T[]) => new Set(items).size === items.length
 
 describe('six-world campaign', () => {
+  test('mark resistance ramps up earlier in both campaigns and stays below immunity', () => {
+    for (const make of [makeLevel, makeWorldLevel]) {
+      for (const [mode, peak] of [['story', .9], ['elite', .94], ['abyss', .98]] as const) {
+        const last = make(mode, make === makeLevel ? 47 : mainLevels.length - 1)
+        const final = last.waves.length - 1
+        expect(repeatResistance(make(mode, 4), final)).toBe(0)
+        expect(repeatResistance(last, 0)).toBe(0)
+        expect(repeatResistance(last, final / 2)).toBeCloseTo(peak * .75)
+        expect(repeatResistance(last, final)).toBeCloseTo(peak)
+        expect(repeatResistance(last, final + 1)).toBeCloseTo(peak)
+      }
+    }
+  })
+
+  test('only elites and bosses gain the extra attack as a campaign siege progresses', () => {
+    const level = makeWorldLevel('story', mainLevels.length - 1)
+    const b = new Battle(level, fresh())
+    for (const wave of [0, b.total - 1]) {
+      b.wave = wave
+      const factor = level.scale * waveScale(level, wave)
+      for (const id of [mobId(0, 0), mobId(0, 0, 1), mobId(0, 0, 2), level.boss]) {
+        const e = b.spawn(id, 2)
+        const base = e.encounter?.definition.atk ?? monsters[id].atk
+        const boost = wave && monsters[id].rank >= 2 ? 1.25 : 1
+        expect(e.attack).toBeCloseTo(base * Math.sqrt(factor) * boost)
+      }
+    }
+  })
+
   test('200 ordered stages with four boss strongholds and eight elite formations per world', () => {
     expect(worlds.map(w => w.name)).toEqual(['星芽森林', '烈焰峡谷', '永冻群岛', '雷鸣荒原', '机械遗迹', '虚空边境'])
     expect(new Set(worlds.map(w => w.id)).size).toBe(6)
@@ -359,17 +388,17 @@ describe('20 special challenges', () => {
 })
 
 describe('boss rush', () => {
-  test('the preview lists all 20 boss forms exactly once', () => {
+  test('the preview lists all 50 boss forms exactly once', () => {
     const level = makeWorldLevel('rush')
     const forms = bossRush.objective.bosses.map(bossForm)
-    expect(level.name).toContain('二十王座')
+    expect(level.name).toContain('五十王座')
     expect(level.boss).toBe(bossRush.objective.bosses[0])
-    expect(level.waves).toHaveLength(20)
-    expect(forms).toHaveLength(20)
+    expect(level.waves).toHaveLength(50)
+    expect(forms).toHaveLength(50)
     expect(unique(bossRush.objective.bosses)).toBe(true)
     expect(unique(forms)).toBe(true)
     expect(new Set(forms)).toEqual(new Set(bossIds))
-    expect(describeObjective(bossRush.objective)).toContain('全部 20 位首领')
+    expect(describeObjective(bossRush.objective)).toContain('全部 50 位首领')
   })
 
   test('each throne brings mixed ranks in dense five-lane squads with a growing elite escort', () => {
@@ -381,9 +410,9 @@ describe('boss rush', () => {
     for (const [i, wave] of level.waves.entries()) {
       const [leader, ...escorts] = wave
       expect(leader).toMatchObject({ id: bossRush.objective.bosses[i], at: 0 })
-      expect(escorts).toHaveLength(12 + 2 * i)
+      expect(escorts).toHaveLength(12 + i)
       const elites = escorts.filter(s => monsters[s.id].rank === 2)
-      expect(elites.length).toBeGreaterThanOrEqual(Math.max(previousElites, i < 10 ? 5 : 19))
+      expect(elites.length).toBeGreaterThanOrEqual(Math.max(previousElites, i < 25 ? 5 : 22))
       previousElites = elites.length
       expect(elites[0].row).toBe(leader.row)
       expect(elites.every(s => monsters[s.id].el === monsters[leader.id].el)).toBe(true)
@@ -394,10 +423,10 @@ describe('boss rush', () => {
         const group = escorts.slice(start, start + BOARD_ROWS)
         expect(unique(group.map(s => s.row))).toBe(true)
         expect(group.at(-1)!.at - group[0].at).toBeLessThan(1)
-        expect(group.filter(s => monsters[s.id].rank === 2)).toHaveLength(i < 10 ? 2 : 3)
+        expect(group.filter(s => monsters[s.id].rank === 2)).toHaveLength(i < 25 ? 2 : 3)
       }
     }
-    expect(previousElites).toBe(30)
+    expect(previousElites).toBe(37)
   })
 
   test('rush growth reaches live enemies and bosses without leaking to other world modes', () => {
@@ -436,7 +465,7 @@ describe('boss rush', () => {
     }
   })
 
-  test('the upgraded formation defeats all 20 bosses in preview order and earns the rush achievement', () => {
+  test('the upgraded formation defeats all 50 bosses in preview order and earns the rush achievement', () => {
     // Use the starter roster and ordinary relics. Both runs play the same
     // deployment plan, with no extra dew, direct damage or forced drafts.
     const columns = [5, 1, 3, 5, 3, 2, 5, 3]
@@ -479,22 +508,24 @@ describe('boss rush', () => {
     const { battle: victory, liveForms, profile } = play(MAX_ADVANCEMENT)
     expect(victory.phase).toBe('won')
     expect(liveForms).toEqual(bossRush.objective.bosses.map(bossForm))
-    expect(victory.bossKills).toBe(20)
+    expect(victory.bossKills).toBe(50)
     expect(bossRush.objective.bosses.every(id => victory.world!.kills.get(id) === 1)).toBe(true)
     expect(achievements(profile).find(a => a.id === 'thrones')).toMatchObject({
-      name: '二十王座', description: expect.stringContaining('20 波首领连战'), unlocked: true, claimed: false,
+      name: '五十王座', description: expect.stringContaining('50 波首领连战'), unlocked: true, claimed: false,
     })
     expect(claimAchievement(profile, 'thrones')).toBe(true)
     expect(claimAchievement(decode(JSON.stringify(profile)), 'thrones')).toBe(false)
   }, 15_000)
 
-  test('one stronghold boss per wave with all six worlds represented', () => {
+  test('one boss per wave with 20 stronghold forms and 30 new challengers', () => {
     const { waves, objective: { bosses } } = bossRush
     expect(bossRush.kind).toBe('bossRush')
     expect(waves).toHaveLength(bossIds.length)
     expect(bosses).toHaveLength(waves.length)
-    const strongholds = mainLevels.filter(l => l.kind === 'boss' && bosses.includes(l.boss))
-    expect(strongholds).toHaveLength(bosses.length)
+    const strongholds = mainLevels.filter(l => l.kind === 'boss').filter(l => bosses.includes(l.boss))
+    expect(strongholds).toHaveLength(20)
+    expect(bosses.slice(0, 20)).toEqual(expect.arrayContaining(strongholds.map(l => l.boss)))
+    expect(bosses.slice(20)).toHaveLength(30)
     expect(new Set(strongholds.map(l => l.worldId))).toEqual(new Set(worlds.map(w => w.id)))
     waves.forEach((wave, i) => {
       expect(wave.filter(s => monsters[s.id].boss).map(s => s.id)).toEqual([bosses[i]])
@@ -508,7 +539,7 @@ describe('boss rush', () => {
     expect(objectiveStatus(goal, result({ kills, outcome: 'playing' }))).toBe('pending')
     expect(objectiveStatus(goal, result({ kills, outcome: 'lost' }))).toBe('failed')
     expect(objectiveStatus(goal, result({ kills }))).toBe('won')
-    kills.delete(goal.bosses[19])
+    kills.delete(goal.bosses[49])
     kills.set(goal.bosses[0], 2)
     expect(objectiveStatus(goal, result({ kills }))).toBe('failed')
     for (const l of mainLevels) {

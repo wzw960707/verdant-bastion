@@ -1,7 +1,7 @@
 import {calculateBaseBonuses} from './base'
 import type {Battle} from './battle'
 import {elements,eventDefinitions,goods,guards,mods,terrains,weathers} from './content'
-import {label,levelObjective,repeatResistance,waveScale} from './levels'
+import {label,levelObjective,waveScale} from './levels'
 import {squadBonuses} from './loadout'
 import {guardBonuses,stats,type Profile} from './profile'
 import {calculateRelicBonuses,relicById,relicLoadout,relicSets} from './relics'
@@ -47,7 +47,7 @@ function battleSummary(b:Battle){
   kills:b.kills,bossKills:b.bossKills,escaped:b.escaped,placed:b.placed,
   enemiesAlive:b.enemies.filter(e=>e.hp>0).length,
   levelScale:rounded(l.scale),waveScale:rounded(waveScale(l,b.wave)),
-  repeatResistance:rounded(repeatResistance(l,b.wave)),
+  repeatResistance:rounded(b.repeatResistance),
   evolutions:b.evolved,ultimates:b.ultimates,
   boons:Object.fromEntries(Object.entries(b.build.stacks).filter(([,count])=>count>0)),
   reactions:Object.fromEntries(b.fields.counts),

@@ -1,4 +1,6 @@
 import { bossId } from './content'
+import { rushBosses, rushSpecies } from './rushBosses'
+import { rushTactics, type RushTactic } from './bossTactics'
 import { BOARD_COLS, BOARD_ROWS, isBoardCell } from './grid'
 
 // Families refer to content.behaviors, independent of rank and element. The
@@ -150,7 +152,7 @@ export const phaseThresholds = [.68, .34] as const
 const rushRecovery = [.65, .52, .4] as const
 export type BossCell = { readonly col: number; readonly row: number }
 type Pattern = 'point' | 'pair' | 'sweep' | 'cross' | 'diagonal' | 'lane' | 'column' | 'axes' | 'board'
-  | 'fan' | 'burst' | 'diamond'
+  | 'fan' | 'burst' | 'diamond' | 'saltire' | 'knight' | 'checker' | 'rails' | 'ranks'
 type Status = 'frozen' | 'jam' | 'scorch' | 'poison'
 type Effect =
   | { kind: Status | 'rupture' | 'swallow' | 'delay'; seconds: number }
@@ -474,6 +476,7 @@ export const bosses = {
         windup: 2, recovery: 2.9, damage: 48, effect: { kind: 'scorch', seconds: 3 } },
     ],
   },
+  ...rushBosses,
 } as const satisfies Record<string, BossDefinition>
 
 export type BossId = keyof typeof bosses
@@ -484,6 +487,7 @@ export const bossIds = Object.keys(bosses) as BossId[]
 const formsByFamily: readonly BossId[] = ['tree', 'time', 'lava', 'frost', 'storm', 'void',
   'frost', 'tree', 'machine', 'lava', 'time', 'chaos']
 const strongholdForms: Partial<Record<number, BossId>> = {
+  ...Object.fromEntries(Object.entries(rushSpecies).map(([form, id]) => [id, form])),
   [bossId(0, 1)]: 'dragon', [bossId(10, 0)]: 'spore',
   [bossId(2, 0)]: 'mantis', [bossId(8, 2)]: 'tank',
   [bossId(6, 3)]: 'crab', [bossId(7, 3)]: 'moth',
@@ -508,12 +512,29 @@ export type BossGuard = {
   readonly y: number
   readonly hp: number
   readonly tree?: boolean
+  readonly atk?: number
+  readonly max?: number
   timer: number
 } & Record<Status, number>
 
 /** Bind damageUnit to the host's normal damage/block pipeline. A false return
  * also stops status effects, lifesteal and draining for this target. */
+export interface BossEscort {
+  readonly uid: number
+  readonly x: number
+  readonly y: number
+  readonly max: number
+  hp: number
+  shield: number
+  slow: number
+  root: number
+  burn: number
+}
+
 export interface BossField extends EnemyField {
+  readonly escorts?: readonly BossEscort[]
+  advance?(distance: number, escort?: BossEscort): void
+  starCD?: number
   readonly units: readonly BossGuard[]
   damageUnit(unit: BossGuard, value: number): boolean
 }
@@ -525,7 +546,17 @@ export interface BossWarning {
   readonly endsAt: number
 }
 
+type Hazard = {
+  kind: 'vent' | 'echo' | 'mirror' | 'ice' | 'bomb' | 'web' | 'sand'
+  partId: BossPartId
+  cells: readonly BossCell[]
+  endsAt: number
+  delay: number
+}
+
 export type BossEvent =
+  | { type: 'revive' }
+  | { type: 'hazard'; hazard: Hazard }
   | { type: 'hit'; partId?: BossPartId; damage: number; absorbed: number }
   | { type: 'break' | 'interrupt'; partId: BossPartId }
   | { type: 'phase'; phase: BossPhase }
@@ -537,11 +568,12 @@ const occupies = (u: BossGuard, c: BossCell) => Math.floor(u.x) === c.col && u.y
 
 // Lock cells, not guard references. An empty board still has a deterministic
 // target so that a summon, a repair or a terrain attack can resolve normally.
-function footprint(skill: BossSkill, targets: BossGuard[]): BossCell[] {
-  targets.sort((a, b) => b.x - a.x || a.uid - b.uid)
+function footprint(skill: BossSkill, targets: BossGuard[], tactic?: RushTactic, previousColor?: number): BossCell[] {
+  targets.sort((a, b) => tactic?.priority?.(a, b) || b.x - a.x || a.uid - b.uid)
   const col = targets.length ? Math.floor(targets[0].x) : Math.floor(BOARD_COLS / 2)
   const row = targets.length ? targets[0].y : Math.floor(BOARD_ROWS / 2)
-  const cells = [{ col, row }]
+  const alternate = skill.pattern === 'checker' && tactic?.alternate && (col + row) % 2 === previousColor
+  const cells: BossCell[] = alternate ? [] : [{ col, row }]
   const add = (x: number, y: number) => {
     if (isBoardCell(x, y) && (x !== col || y !== row)) cells.push({ col: x, row: y })
   }
@@ -571,6 +603,11 @@ function footprint(skill: BossSkill, targets: BossGuard[]): BossCell[] {
           || (skill.pattern === 'diagonal' && dx === dy)
           || (skill.pattern === 'burst' && Math.max(dx, dy) <= 1)
           || (skill.pattern === 'diamond' && dx + dy <= 2)
+          || (skill.pattern === 'saltire' && dx === 1 && dy === 1)
+          || (skill.pattern === 'knight' && dx * dy === 2)
+          || (skill.pattern === 'checker' && (dx + dy) % 2 === (alternate ? 1 : 0))
+          || (skill.pattern === 'rails' && (x === col || x === (col >= 2 ? col - 2 : col + 2)))
+          || (skill.pattern === 'ranks' && dy <= 1)
           || (skill.pattern === 'fan' && x <= col && dx <= 2 && dy <= dx)) add(x, y)
       }
   }
@@ -602,6 +639,12 @@ export class BossEncounter {
   time = 0
   hitUntil = 0
   warning?: BossWarning
+  hazard?: Hazard
+  powerUntil = 0
+  previousElement?: number
+  lastRetreat?: BossPhase
+  private previousColor?: number
+  private revived = false
   private bindings: Binding[] = []
   private nextAt: number
   private cursor = 0
@@ -619,6 +662,9 @@ export class BossEncounter {
     })
   }
 
+  get tactic() { return this.rush && this.hp && this.parts[0].hp ? rushTactics[this.id] : undefined }
+  get burrowing() { return this.powerUntil > this.time && !!this.tactic?.stealth }
+  get stride() { return this.powerUntil > this.time ? this.tactic?.sprint ?? 1 : 1 }
   get speed() { return this.definition.speed * 1.12 ** (this.phase - 1) }
   get attack() { return this.definition.atk * 1.2 ** (this.phase - 1) }
   get vulnerability() { return 1 + .15 * this.parts.filter(p => !p.hp).length }
@@ -637,7 +683,7 @@ export class BossEncounter {
     this.nextAt = this.time + 2
   }
 
-  damage(amount: number, partId?: BossPartId): BossEvent[] {
+  damage(amount: number, partId?: BossPartId, element?: number, pierce = false): BossEvent[] {
     if (!valid(amount) || !this.hp) return []
     const events: BossEvent[] = []
     if (partId !== undefined) {
@@ -652,6 +698,8 @@ export class BossEncounter {
       events.push({ type: 'hit', partId, damage, absorbed: 0 })
       if (!target.hp) {
         if (charging) this.cancel(events)
+        if (target === this.parts[0] || this.hazard?.partId === partId) this.hazard = undefined
+        if (this.rush && target === this.parts[0]) this.powerUntil = 0
         this.bindings = this.bindings.filter(b => b.partId !== partId)
         if (this.definition.phases.some(s => s.part.id === partId && s.effect.kind === 'shield')) this.shield = 0
         events.push({ type: 'break', partId })
@@ -659,15 +707,23 @@ export class BossEncounter {
       return events
     }
 
+    const tactic = this.tactic
+    if (element !== undefined && tactic?.defend) amount = tactic.defend(this, amount, element)
     const incoming = amount * this.vulnerability
-    const absorbed = Math.min(this.shield, incoming)
+    const absorbed = pierce ? 0 : Math.min(this.shield, incoming)
     this.shield -= absorbed
     const damage = Math.min(this.hp, incoming - absorbed)
     this.hp -= damage
     this.hitUntil = this.time + .16
     events.push({ type: 'hit', damage, absorbed })
+    if (!this.hp && tactic?.revive && !this.revived) {
+      this.revived = true
+      this.hp = Math.max(1, Math.round(this.max * tactic.revive))
+      events.push({ type: 'revive' })
+    }
     if (!this.hp) {
       this.cancel(events)
+      this.hazard = undefined
       this.bindings = []
       events.push({ type: 'defeat' })
       return events
@@ -701,7 +757,7 @@ export class BossEncounter {
         damage: Math.round(base.damage * 1.45),
       } : base
       this.nextAt = this.time + skill.windup
-      this.warning = { partId: part.id, skill, cells: footprint(skill, this.targets(field)), endsAt: this.nextAt }
+      this.warning = { partId: part.id, skill, cells: footprint(skill, this.targets(field), this.tactic, this.previousColor), endsAt: this.nextAt }
       events.push({ type: 'warning', warning: this.warning })
       return
     }
@@ -709,25 +765,74 @@ export class BossEncounter {
     this.nextAt = Infinity
   }
 
+  reinforce(field: BossField, type: EnemyType, row: number, count = 1) {
+    reinforce(field, type, row, count)
+  }
+
+  // A second, visible lock survives phase changes but belongs to the organ
+  // that fired it. Delays are shorter than the time to the next trap.
+  trap(kind: Hazard['kind'], warning: BossWarning, delay: number, shift = 0) {
+    const cells: BossCell[] = []
+    for (const { col, row } of warning.cells) {
+      if (kind === 'ice') {
+        for (const y of [row - 1, row + 1]) if (isBoardCell(col, y)) cells.push({ col, row: y })
+      } else {
+        const x = kind === 'mirror' ? BOARD_COLS - 1 - col : col + shift
+        if (isBoardCell(x, row)) cells.push({ col: x, row })
+      }
+    }
+    if (cells.length) this.hazard = { kind, cells, partId: warning.partId, delay, endsAt: this.time + delay }
+  }
+
+  private detonate(field: BossField, hazard: Hazard) {
+    const { cells, kind, partId } = hazard
+    if (kind === 'sand') {
+      this.bindings.push({ kind: 'rupture', partId, cells, until: this.time + 4 })
+      return
+    }
+    for (const u of this.targets(field)) {
+      if (!cells.some(c => occupies(u, c))) continue
+      const hit = field.damageUnit(u, kind === 'bomb' ? 55 : 15)
+      if (!this.hp) return
+      if (!hit || u.hp <= 0) continue
+      switch (kind) {
+        case 'vent': u.scorch = Math.max(3, u.scorch); break
+        case 'echo': u.frozen = Math.max(1, u.frozen); break
+        case 'mirror': u.poison = Math.max(4, u.poison); break
+        case 'ice': u.frozen = Math.max(1.5, u.frozen); break
+        case 'web': u.timer += 2.5; break
+      }
+    }
+  }
+
   private resolve(field: BossField, warning: BossWarning) {
     const { skill, partId, cells } = warning
     const effect = skill.effect
+    const tactic = this.tactic
+    if (tactic?.alternate && skill.pattern === 'checker') this.previousColor = (cells[0].col + cells[0].row) % 2
     if (effect.kind === 'summon') {
-      reinforce(field, effect.type, cells[0].row, effect.count)
+      this.reinforce(field, effect.type, cells[0].row, effect.count)
+      tactic?.cast?.(this, field, warning, [], 0)
       return 0
     }
     if (effect.kind === 'rupture') {
       this.bindings.push({ kind: 'rupture', partId, cells, until: this.time + effect.seconds })
     }
-    let hits = 0
-    for (const u of this.targets(field)) {
+    const hit: BossGuard[] = []
+    const targets = this.targets(field)
+    for (const u of targets) {
       if (!cells.some(cell => occupies(u, cell))) continue
       if (effect.kind === 'swallow') {
         this.bindings.push({ kind: 'swallow', partId, uid: u.uid, until: this.time + effect.seconds })
-        return 1
+        hit.push(u)
+        break
       }
-      if (!field.damageUnit(u, skill.damage)) continue
-      hits++
+      const damage = tactic?.impact?.(u, targets, skill.damage) ?? skill.damage
+      const landed = field.damageUnit(u, damage)
+      // Reflected damage can defeat the caster inside the host's block pipeline.
+      if (!this.hp) return hit.length + Number(landed)
+      if (!landed) continue
+      hit.push(u)
       if (u.hp <= 0) continue
       switch (effect.kind) {
         case 'frozen': case 'jam': case 'scorch': case 'poison':
@@ -736,13 +841,15 @@ export class BossEncounter {
         case 'delay': u.timer += effect.seconds; break
       }
     }
+    let stolen = 0
     switch (effect.kind) {
-      case 'drain': if (hits) drain(field, effect.amount); break
+      case 'drain': if (hit.length) stolen = drain(field, effect.amount); break
       case 'shield': this.shield = Math.max(this.shield, effect.amount); break
       case 'heal': this.hp = Math.min(this.max, this.hp + effect.amount); break
-      case 'leech': this.hp = Math.min(this.max, this.hp + hits * effect.amount); break
+      case 'leech': this.hp = Math.min(this.max, this.hp + hit.length * effect.amount); break
     }
-    return hits
+    tactic?.cast?.(this, field, warning, hit, stolen)
+    return hit.length
   }
 
   private advanceTo(time: number) {
@@ -755,7 +862,15 @@ export class BossEncounter {
     const events: BossEvent[] = []
     if (!valid(dt) || !this.hp) return events
     const end = this.time + dt
-    while (this.nextAt <= end + epsilon) {
+    while (this.hp && Math.min(this.nextAt, this.hazard?.endsAt ?? Infinity) <= end + epsilon) {
+      const hazard = this.hazard
+      if (hazard && hazard.endsAt <= this.nextAt) {
+        this.advanceTo(hazard.endsAt)
+        this.hazard = undefined
+        this.detonate(field, hazard)
+        events.push({ type: 'hazard', hazard })
+        continue
+      }
       this.advanceTo(this.nextAt)
       const warning = this.warning
       if (!warning) this.prepare(field, events)

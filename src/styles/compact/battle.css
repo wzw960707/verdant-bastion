@@ -85,6 +85,12 @@
   border-radius:12px;
 }
 .fieldTip svg { width:15px; height:15px }
+.partTargets { gap:3px }
+.partTargets button { width:9em; min-height:36px; font-size:12px; gap:2px; border-radius:9px; padding:2px 5px }
+.partTargets button span { font-size:11px }
+@container (max-width:700px) {
+  .partTargets button { width:6em; flex-direction:column; line-height:1.1; padding:1px }
+}
 @media(max-width:610px) {
  .arena{--tip-height:50px}
  .fieldReadout :is(.fieldTip,.toast){padding:1px 6px}

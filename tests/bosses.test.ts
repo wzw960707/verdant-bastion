@@ -184,7 +184,12 @@ describe('boss rush encounters', () => {
     assert.deepEqual(rush.parts, normal.parts)
     const field = new Field()
     for (const phase of phases) {
-      if (phase > 1) rush.damage(rush.max * .34)
+      if (phase > 1) {
+        // The previous cast may have restored health or granted a shield.
+        const targetHp = rush.max * phaseThresholds[phase - 2]
+        const events = rush.damage(rush.hp + rush.shield - targetHp)
+        assert.deepEqual(events.filter(e => e.type === 'phase'), [{ type: 'phase', phase }])
+      }
       const skill = bosses[id].phases[phase - 1]
       const delay = phase === 1 ? 1.25 : .5
       assert.equal(rush.phase, phase)
@@ -202,8 +207,10 @@ describe('boss rush encounters', () => {
       assert.deepEqual(rush.tick(skill.windup - .01, field), [])
       const [cast] = rush.tick(.01, field)
       assert.ok(cast.type === 'cast' && cast.warning === warning)
-      assert.deepEqual(rush.tick(warning.skill.recovery - .01, field), [])
-      const [next] = rush.tick(.01, field)
+      const recoveryEvents = rush.tick(warning.skill.recovery - .01, field)
+      assert.ok(recoveryEvents.every(e => e.type === 'hazard'))
+      const next = rush.tick(.01, field).find(e => e.type === 'warning')
+      assert.ok(next)
       assert.ok(next.type === 'warning')
       assert.equal(next.warning.partId, rush.parts[0].id)
       assert.equal(next.warning.skill.recovery, bosses[id].phases[0].recovery * [.65, .52, .4][phase - 1])
@@ -243,23 +250,31 @@ describe('boss rush encounters', () => {
 })
 
 describe('boss roster', () => {
-  test('20 distinct bosses have 60 independent weak points and signature skills', () => {
+  test('50 distinct bosses have 150 independent weak points and signature skills', () => {
     assert.deepEqual(Object.fromEntries(bossIds.map(id => [id, bosses[id].name])), {
       lava: '熔岩巨兽', storm: '风暴领主', frost: '冰霜女王', void: '虚空吞噬者',
       machine: '机械母体', tree: '远古树灵', time: '时空旅者', chaos: '混沌之核',
       magnet: '磁极巨像', dragon: '碧潭蛟王', mantis: '翡翠刀螳', crab: '霜礁巨蟹',
       whale: '鸣潮天鲸', anchor: '深海潜航者', wolf: '极夜白狼', spore: '梦孢菇皇',
       tank: '赤铜战车', moth: '幻雪蝶后', scorpion: '雷砂巨蝎', serpent: '碎镜蛇后',
+      hive: '蜜蜡蜂母', forge: '铸日铁砧', penguin: '极光帝企鹅', kite: '引雷纸鸢',
+      drill: '穿山钻鼹', portal: '折界魔门', orchid: '食梦兰姬', phoenix: '烬羽朱雀',
+      beacon: '雾海灯塔', drummer: '战鼓雷猿', chess: '黑曜棋王', bat: '血月翼爵',
+      stag: '繁花鹿神', tortoise: '焦土火龟', jelly: '星灯水母', compass: '逆极罗盘',
+      spider: '锁魂蛛妃', mimic: '贪宝魔箱', totem: '苔石图腾', bull: '爆角蛮牛',
+      narwhal: '霜矛独角鲸', eel: '双生雷鳗', train: '幽轨列车', oracle: '星轨先知',
+      snail: '晶蔓蜗皇', lantern: '鬼火提灯', pirate: '断帆海盗', harp: '弦音妖琴',
+      pyramid: '流沙金字塔', eclipse: '终焉星冕',
     })
-    assert.equal(new Set(bossIds.map(id => bosses[id].name)).size, 20)
-    assert.equal(new Set(bossIds.map(id => bosses[id].color)).size, 20)
+    assert.equal(new Set(bossIds.map(id => bosses[id].name)).size, 50)
+    assert.equal(new Set(bossIds.map(id => bosses[id].color)).size, 50)
     const layouts = bossIds.map(id => bosses[id].phases.map(({ part }) => [part.x, part.y].join(',')).sort().join('/'))
-    assert.equal(new Set(layouts).size, 20)
+    assert.equal(new Set(layouts).size, 50)
     assert.deepEqual(phaseThresholds, [.68, .34])
     const skills = bossIds.flatMap(id => bosses[id].phases as readonly BossSkill[])
-    assert.equal(new Set(skills.map(s => s.name)).size, 60)
-    assert.equal(new Set(skills.map(s => s.part.id)).size, 60)
-    assert.equal(new Set(skills.map(s => s.part.name)).size, 60)
+    assert.equal(new Set(skills.map(s => s.name)).size, 150)
+    assert.equal(new Set(skills.map(s => s.part.id)).size, 150)
+    assert.equal(new Set(skills.map(s => s.part.name)).size, 150)
   })
 
   test('invalid scaling and non-positive or non-finite inputs cannot corrupt encounter state', () => {
@@ -369,6 +384,11 @@ const footprints: Record<BossSkill['pattern'], number[]> = {
   diagonal: [2, 6, 12, 14, 22, 30, 32, 38, 42], board,
   fan: [2, 11, 12, 20, 21, 22, 29, 30, 38],
   burst: [12, 13, 14, 21, 22, 23, 30, 31, 32],
+  saltire: [12, 14, 22, 30, 32],
+  knight: [3, 5, 11, 15, 22, 29, 33, 39, 41],
+  checker: board.filter(i => i % 2 === 0),
+  rails: [2, 4, 11, 13, 20, 22, 29, 31, 38, 40],
+  ranks: board.slice(9, 36),
   diamond: [4, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 40],
 }
 type Attack = [BossSkill['pattern'], BossSkill['effect']['kind'], number]
@@ -393,6 +413,36 @@ const attacks: Record<BossId, [Attack, Attack, Attack]> = {
   moth: [['fan', 'frozen', 27], ['cross', 'jam', 33], ['diagonal', 'heal', 57]],
   scorpion: [['point', 'poison', 49], ['pair', 'leech', 42], ['diamond', 'rupture', 55]],
   serpent: [['diagonal', 'delay', 30], ['lane', 'poison', 39], ['axes', 'scorch', 48]],
+  hive: [['point', 'summon', 0], ['saltire', 'jam', 30], ['checker', 'poison', 37]],
+  forge: [['column', 'shield', 38], ['fan', 'scorch', 35], ['burst', 'rupture', 57]],
+  penguin: [['lane', 'frozen', 31], ['point', 'summon', 0], ['rails', 'delay', 49]],
+  kite: [['rails', 'strike', 26], ['cross', 'drain', 33], ['checker', 'delay', 44]],
+  drill: [['saltire', 'rupture', 27], ['knight', 'strike', 50], ['diamond', 'delay', 48]],
+  portal: [['sweep', 'jam', 28], ['point', 'swallow', 0], ['rails', 'rupture', 49]],
+  orchid: [['point', 'swallow', 0], ['burst', 'poison', 32], ['diagonal', 'leech', 48]],
+  phoenix: [['rails', 'scorch', 30], ['point', 'summon', 0], ['board', 'scorch', 36]],
+  beacon: [['lane', 'delay', 30], ['point', 'summon', 0], ['diagonal', 'jam', 50]],
+  drummer: [['cross', 'strike', 36], ['knight', 'delay', 33], ['ranks', 'jam', 45]],
+  chess: [['checker', 'rupture', 24], ['knight', 'frozen', 38], ['axes', 'strike', 63]],
+  bat: [['pair', 'leech', 37], ['fan', 'drain', 35], ['saltire', 'poison', 52]],
+  stag: [['diamond', 'heal', 27], ['rails', 'poison', 34], ['ranks', 'leech', 40]],
+  tortoise: [['diamond', 'scorch', 28], ['lane', 'shield', 42], ['knight', 'scorch', 50]],
+  jelly: [['burst', 'jam', 29], ['column', 'poison', 36], ['board', 'drain', 39]],
+  compass: [['diagonal', 'jam', 30], ['rails', 'frozen', 36], ['diamond', 'drain', 50]],
+  spider: [['cross', 'jam', 26], ['diagonal', 'poison', 37], ['point', 'summon', 0]],
+  mimic: [['burst', 'drain', 32], ['point', 'summon', 0], ['sweep', 'leech', 57]],
+  totem: [['saltire', 'shield', 35], ['fan', 'rupture', 38], ['ranks', 'strike', 53]],
+  bull: [['fan', 'strike', 40], ['pair', 'rupture', 44], ['lane', 'scorch', 52]],
+  narwhal: [['cross', 'frozen', 28], ['ranks', 'frozen', 30], ['diamond', 'strike', 59]],
+  eel: [['rails', 'jam', 32], ['diamond', 'shield', 36], ['checker', 'leech', 43]],
+  train: [['point', 'summon', 0], ['fan', 'delay', 34], ['ranks', 'scorch', 46]],
+  oracle: [['saltire', 'delay', 30], ['cross', 'heal', 34], ['knight', 'rupture', 56]],
+  snail: [['pair', 'shield', 34], ['checker', 'jam', 32], ['fan', 'poison', 50]],
+  lantern: [['sweep', 'scorch', 32], ['knight', 'poison', 35], ['burst', 'leech', 49]],
+  pirate: [['pair', 'drain', 37], ['point', 'summon', 0], ['burst', 'delay', 53]],
+  harp: [['sweep', 'delay', 32], ['saltire', 'frozen', 38], ['ranks', 'delay', 46]],
+  pyramid: [['rails', 'rupture', 33], ['ranks', 'poison', 32], ['rails', 'heal', 55]],
+  eclipse: [['checker', 'strike', 39], ['ranks', 'shield', 42], ['board', 'leech', 52]],
 }
 
 describe('signature skills', () => {
@@ -426,10 +476,11 @@ describe('signature skills', () => {
         assert.equal(u.timer, target && effect.kind === 'delay' ? 1 + effect.seconds : 1)
       }
       assert.equal(field.energy, effect.kind === 'drain' ? 100 - effect.amount : 100)
-      assert.deepEqual(field.spawns, kind !== 'summon' ? [] : id === 'tree'
-        ? [['flyer', 2]] : id === 'wolf' ? [['stalker', 2], ['stalker', 3]] : [['raider', 2], ['raider', 3]])
+      assert.deepEqual(field.spawns, effect.kind === 'summon'
+        ? Array.from({ length: effect.count }, (_, i) => [effect.type, 2 + i]) : [])
       assert.equal(boss.shield, effect.kind === 'shield' ? effect.amount : 0)
-      assert.equal(boss.hp, hp + (effect.kind === 'heal' ? effect.amount : effect.kind === 'leech' ? effect.amount * hits : 0))
+      const healing = effect.kind === 'heal' ? effect.amount : effect.kind === 'leech' ? effect.amount * hits : 0
+      assert.equal(boss.hp, Math.min(boss.max, hp + healing))
       assert.deepEqual(boss.tick(skill.recovery - .01, field), [])
       const next = boss.tick(.01, field)
       assert.equal(next.length, 1)

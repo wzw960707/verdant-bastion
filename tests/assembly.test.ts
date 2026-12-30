@@ -132,9 +132,9 @@ describe('encounters and permanent loadout',()=>{
   setRelicState(p,equipRelic(order.state,0,'twin-leaves')!)
   p.coins=order.coins
   const restored=decode(JSON.stringify(p))
-  expect(stats(restored,0).atk).toBe(28)
+  expect(stats(restored,0).atk).toBe(22) // 20 base, +9% relic and +3% training
   const b=new Battle(makeLevel(),restored)
-  expect(b.at(1,0)?.atk).toBe(28)
+  expect(b.at(1,0)?.atk).toBe(22)
   expect(b.rate).toBeCloseTo(5.5*1.04+.5)
   expect(restored.relics).toEqual([1,0,0,0])
  })

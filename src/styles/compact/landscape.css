@@ -41,8 +41,6 @@
   .eventArchive .eventCards { margin-top:7px; gap:4px 6px }
   .eventCard { min-height:42px; padding-block:2px }
   .eventActions { margin:9px 0 2px }
-  .eventActions .gold { flex:1 1 136px; width:auto; padding-inline:6px }
-  .eventProgress { flex:1 1 110px }
   .rosterGrid .gcard { max-height:90px }
   .heroInfo .heroHead { order:-2 }
   .heroInfo>.row:last-child { order:-1 }

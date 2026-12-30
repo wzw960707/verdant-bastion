@@ -1,11 +1,12 @@
 import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
-export const counters = (a:number,b:number)=> (a+1)%5===b?1.45:(b+1)%5===a?.8:1
-// Only consecutive hits of the marked element meet resistance. A favourable
-// matchup ignores a quarter of it. Keep the 145% / 80% base cycle intact.
+export const matchup = {strong:1.8,weak:.55,adapted:1.2} as const
+export const counters = (a:number,b:number)=> (a+1)%5===b?matchup.strong:(b+1)%5===a?matchup.weak:1
+// All guards share the target's mark. A favourable hit still faces 90%
+// of the repeat penalty, even if it also pierces physical armour.
 export function markedHitFactor(mark:number,element:number,counter:number,resistance:number){
- return mark===element?1-resistance*(counter>1?.75:1):1
+ return mark===element?1-resistance*(counter>1?.9:1):1
 }
 export type Role = 'bow'|'sun'|'wall'|'fire'|'ice'|'bolt'|'heal'|'mine'|'pierce'|'wind'|'aura'|'blade'|'lotus'|'iris'
 export type Guard={name:string;el:number;role:Role;cost:number;hp:number;atk:number;cd:number;skill:string;desc:string;describe:SkillText;story:string;theme:string;event?:string}
@@ -14,12 +15,12 @@ const guard=(name:string,el:number,role:Role,cost:number,hp:number,atk:number,cd
  return {name,el,role,cost,hp,atk,cd,skill,desc:describe(cd),describe,story,theme,event}
 }
 export const guards=[
-guard('芽弓手',0,'bow',75,170,25,1.12,'连珠叶矢',bowText,'听见了芽尖顶开泥土的声音，便循着它来到了岸边。','#66ba50'),
-guard('日铃灵',1,'sun',50,150,0,6,'采光铃',bellText,'日出前先摇一摇铃，让睡过头的露水醒来。','#edac39'),
-guard('岩木卫',0,'wall',100,930,22,1.4,'荆棘重甲',wallText,'背上的那一小片森林，曾是一座岛。','#9a7545'),
-guard('焰尾狐',2,'fire',125,160,48,1.85,'焰心爆',fireText,'收拢九十九颗坠落的火种，换来尾巴上的一束焰。','#df6439'),
-guard('霜翼龙',3,'ice',100,180,24,1.38,'霜息',iceText,'北海最后一缕冬风藏在翅膀下面。','#399bcd'),
-guard('星咒鸮',4,'bolt',150,165,43,1.7,'跃迁电弧',boltText,'她把夜空的裂纹抄在了帽檐内侧。','#9556c7'),
+guard('芽弓手',0,'bow',75,150,20,1.12,'连珠叶矢',bowText,'听见了芽尖顶开泥土的声音，便循着它来到了岸边。','#66ba50'),
+guard('日铃灵',1,'sun',50,135,0,6,'采光铃',bellText,'日出前先摇一摇铃，让睡过头的露水醒来。','#edac39'),
+guard('岩木卫',0,'wall',100,930,18,1.4,'荆棘重甲',wallText,'背上的那一小片森林，曾是一座岛。','#9a7545'),
+guard('焰尾狐',2,'fire',125,140,44,1.85,'焰心爆',fireText,'收拢九十九颗坠落的火种，换来尾巴上的一束焰。','#df6439'),
+guard('霜翼龙',3,'ice',100,150,22,1.38,'霜息',iceText,'北海最后一缕冬风藏在翅膀下面。','#399bcd'),
+guard('星咒鸮',4,'bolt',150,145,43,1.7,'跃迁电弧',boltText,'她把夜空的裂纹抄在了帽檐内侧。','#9556c7'),
 guard('泡沫使',1,'heal',100,240,18,1.5,'回潮之歌',healText,'她在海螺里养了一场只下在伤口的雨。','#35bdad'),
 guard('赤伞菇',2,'mine',50,110,195,1,'喷发孢子',mineText,'伞下的星火总在最需要时绽开。','#d84a40'),
 guard('曦鬃狮',2,'pierce',175,280,44,1.8,'穿云日矛',lionText,'上一位守种人留给他的长矛仍然温热。','#e78832'),

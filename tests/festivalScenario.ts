@@ -24,7 +24,7 @@ export function playFestival(i:number,p=fresh()){
   }
  }
  b.start()
- while(b.active&&b.time<480){
+ while(b.active&&b.time<b.total*40){
   const living=b.enemies.filter(e=>e.hp>0&&e.x<=9).sort((a,z)=>a.x-z.x)
   if(!f.mastered&&!f.cooldown){
    if(f.kind==='harvest'){
@@ -58,11 +58,12 @@ export function playFestival(i:number,p=fresh()){
   b.advance(.5);pickBoon(b);b.effects.length=0
   recordMastery()
  }
- const reward=settle(p,b.result())
  assert.equal(b.phase,'won',event.id)
+ assert.equal(b.wave+1,20)
+ const reward=settle(p,b.result())
  assert(reward?.mastery,event.id+' mastery not earned')
  const restored=decode(JSON.stringify(p))
  assert.equal(restored.eventTokens[event.id],reward.tokens)
  assert(masteryTime!==undefined&&masteryWave!==undefined)
- return {kind:f.kind,seconds:Math.round(b.time),hp:b.hp,masteryTime,masteryWave,tokens:reward.tokens}
+ return {kind:f.kind,seconds:Math.round(b.time),hp:b.hp,kills:b.kills,masteryTime,masteryWave,tokens:reward.tokens}
 }

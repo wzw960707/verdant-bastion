@@ -1,5 +1,6 @@
 import type { WorldIcon, WorldMotif } from '../art/items/expedition'
 import { bossForm, bossIds } from './bosses'
+import { rushSpecies } from './rushBosses'
 import { BOARD_COLS, BOARD_ROWS, bossId, isBoardCell, mobId, monsters, rng } from './content'
 import type { Spawn } from './levels'
 import { react, recipes, type Reaction } from './reactions'
@@ -686,7 +687,7 @@ export const specialChallenges: SpecialChallenge[] = [
   challenge('frontier', 'outpost', ['孤星前哨', 'tent', '孤哨', 2, 2], 'dynamic', { kind: 'guards', limit: 6 }),
 ]
 
-export const bossRushTitle = '二十王座'
+export const bossRushTitle = '五十王座'
 
 function buildBossRush(): BossRush {
   const id = 'boss-rush', seed = seedFor(id)
@@ -700,6 +701,13 @@ function buildBossRush(): BossRush {
       if (remaining.delete(bossForm(boss))) lineup.push({ plan, boss })
     }
   }
+  // The new court alternates between the six worlds, retaining the escort
+  // families and the leader's element without duplicating story strongholds.
+  Object.values(rushSpecies).forEach((boss, index) => {
+    if (!remaining.delete(bossForm(boss))) throw new Error('Duplicate rush boss ' + boss)
+    lineup.push({ plan: worldPlans[index % worldPlans.length], boss })
+  })
+  if (remaining.size) throw new Error('Missing rush forms: ' + [...remaining].join(', '))
   const bosses = lineup.map(({ boss }) => boss)
   const formation = [0, -1, 1, -2, 2]
   const waves = lineup.map(({ plan, boss }, i) => {
@@ -707,16 +715,19 @@ function buildBossRush(): BossRush {
     const wave: Spawn[] = [{ id: boss, row: bossRow, at: 0 }]
     // Five-lane squads start in the boss's lane, then shift their lead
     // lane. The second half adds a third elite without dropping the fodder.
-    // Even the last ten squads arrive within ten seconds, in order.
-    const interval = 2.7 / (1 + .1 * i)
-    for (let n = 0; n < 12 + 2 * i; n++) {
+    // Keep the schedule ordered as squads get denser. Leave headroom
+    // under the 70-actor reinforcement limit, even in the final wave.
+    const count = 12 + i
+    const interval = Math.min(2.7, 9.5 / Math.ceil(count / BOARD_ROWS))
+    const stagger = Math.min(.21, interval / BOARD_ROWS)
+    for (let n = 0; n < count; n++) {
       const squad = Math.floor(n / BOARD_ROWS), slot = n % BOARD_ROWS
       const row = (bossRow + squad * 2 + formation[slot] + BOARD_ROWS) % BOARD_ROWS
       const family = plan.families[(n + i * 2) % plan.families.length]
       const elite = slot === 0 || slot === 2 || (i >= lineup.length / 2 && slot === 4)
       const rank = elite ? 2 : slot === 1 ? 0 : 1
       const element = elite ? monsters[boss].el : (plan.element + squad + slot) % 5
-      wave.push({ id: mobId(family, element, rank), row, at: .35 + squad * interval + slot * .21 })
+      wave.push({ id: mobId(family, element, rank), row, at: .35 + squad * interval + slot * stagger })
     }
     return wave
   })

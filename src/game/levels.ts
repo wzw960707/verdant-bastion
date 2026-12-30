@@ -9,6 +9,7 @@ export type Mode=CampaignMode|'special'|'rush'|'daily'|'weekly'|'season'|'endles
 export type Spawn={id:number;row:number;at:number;x?:number;guardian?:string}
 export type Expedition=WorldLevel|SpecialChallenge|BossRush
 export type Level={world?:Expedition;mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
+export const festivalWaveCount=20,endlessBossInterval=5
 export const modeNames={special:'特殊挑战',rush:'首领连战',story:'主线战役',elite:'精英挑战',abyss:'深渊挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
 export const isChallenge=(mode:Mode):mode is ChallengeMode=>mode==='elite'||mode==='abyss'
 export const isCampaign=(mode:Mode):mode is CampaignMode=>mode==='story'||isChallenge(mode)
@@ -61,14 +62,20 @@ function campaignDepth(level:Level){
 function waveProgress(level:Level,wave:number){
  return clamp(wave/Math.max(1,level.waves.length-1),0,1)
 }
-// Repeating one element into an existing mark becomes less effective as
-// the siege progresses. Early lessons and the separate timed modes are exempt.
+// Front-load the penalty so a single element can't build an overwhelming
+// lead before the final wave. Keep the opener and first five lessons clear.
 export function repeatResistance(level:Level,wave:number){
  if(!isCampaign(level.mode)||level.index<5)return 0
  const depth=campaignDepth(level)
  const progress=waveProgress(level,wave)
- const difficulty=level.mode==='abyss'?.1:level.mode==='elite'?.05:0
- return Math.min(.75,progress*(.5+.25*depth+difficulty))
+ const difficulty=level.mode==='abyss'?.08:level.mode==='elite'?.04:0
+ return progress*(2-progress)*(.76+.14*depth+difficulty)
+}
+// Elites and bosses hit harder as the siege progresses. Keep this separate
+// from health growth so a front line buys time without extending every fight.
+export function eliteAttackFactor(level:Level,wave:number){
+ if(!isCampaign(level.mode)||level.index<5)return 1
+ return 1+.25*campaignDepth(level)*waveProgress(level,wave)
 }
 export function waveScale(level:Level,wave:number){
  if(level.mode==='endless')return 1+wave*.095
@@ -96,18 +103,20 @@ export function waveFor(level:Level,n:number){
  const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap),event=level.event&&eventById(level.event)
  const main=isCampaign(mode), first=mode==='story'&&index===0, endless=mode==='endless'
  const challenge=isChallenge(mode)?challengeRules[mode]:undefined
- if(mode==='event'&&event){
+ const isBoss=endless?(n+1)%endlessBossInterval===0:n===level.waves.length-1
+ if(event){
   const count=Math.min(22,7+n*3), wave:Spawn[]=[]
   const {rows,gap,opening}=formations[event.mechanic],group=opening.length
   const rotate=event.mechanic==='harvest'?0:(n+index)%5
-  const interval=1.24-n*.07
+  // Even at peak density the next pack must start after the scripted opener.
+  const interval=Math.max(.72,1.24-n*.07)
   for(let i=0;i<count;i++){
    const row=(rows[i%rows.length]+rotate)%5
    const at=Math.floor(i/group)*group*interval+(i%group)*gap
    const slot=opening[i]??(i%group===0?(n<2?0:2):int(3))
    wave.push({id:event.enemyIds[slot],row,at})
   }
-  if(n===4)wave.push({id:event.boss,row:rows[0],at:4+group*.5})
+  if(isBoss)wave.push({id:event.boss,row:rows[0],at:4+group*.5})
   return wave.sort((a,b)=>a.at-b.at)
  }
  const cap=main?Math.min(16,2+index+(challenge?.extra??0)):16
@@ -139,19 +148,25 @@ export function waveFor(level:Level,n:number){
   wave.push({id,row,at:(i-within+within*pattern.pace)*pace})
  }else wave.push({id,row:(i+offset+Math.floor(i/5))%5,at:i*pace})
  }
- const isBoss=endless?(n+1)%5===0:n===level.waves.length-1
- if(isBoss)wave.push({id:endless&&n>=5?bossId(Math.floor(n/5)%12,int(5)):boss,row:2,at:Math.min(6,count*.65)})
+ if(isBoss)wave.push({id:endless&&n>=endlessBossInterval?bossId(Math.floor(n/endlessBossInterval)%12,int(5)):boss,row:2,at:Math.min(6,count*.65)})
  return wave.sort((a,b)=>a.at-b.at)
 }
-export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
+// Numeric endless selections still open the original abyss. An event ID
+// selects that festival's map and roster with an independent endless record.
+export function makeLevel(mode:'endless',eventId:EventId,date?:Date):Level
+export function makeLevel(mode?:Mode,index?:number,date?:Date):Level
+export function makeLevel(mode:Mode='story',selection:number|EventId=0,date=new Date()):Level{
+ let index=typeof selection==='number'?selection:eventDefinitions.findIndex(e=>e.id===selection)
  if(mode==='special'||mode==='rush')return makeWorldLevel(mode,index,date)
  const {day,serial,week,season,month}=calendar(date)
- const main=isCampaign(mode),daily=mode==='daily',seasonMode=mode==='season',eventMode=mode==='event',endless=mode==='endless'
+ const main=isCampaign(mode),daily=mode==='daily',seasonMode=mode==='season',endless=mode==='endless'
+ const eventMode=mode==='event'||(endless&&typeof selection==='string')
  index=clamp(Math.floor(index),0,main?47:eventMode?eventDefinitions.length-1:0)
  const event=eventMode?eventDefinitions[index]:undefined
  const id=main?index:daily?serial:seasonMode?date.getFullYear()*12+month:eventMode?index:endless?17:week
  // Share the map seed across difficulties, including fixed tiles and weather.
- const seed=(id+13)*7919+(['story','daily','weekly','season','endless','event'].indexOf(main?'story':mode)+1)*27457
+ const seedMode=main?'story':eventMode?'event':mode
+ const seed=(id+13)*7919+(['story','daily','weekly','season','endless','event'].indexOf(seedMode)+1)*27457
  const rand=rng(seed), int=(n:number)=>Math.floor(rand()*n)
  const chapter=main?Math.floor(index/8):eventMode?event!.featuredMonth%6:seasonMode?month%6:int(6)
  const terrain=main?index%7:daily?1+(serial%6):eventMode?(index%6)+1:1+int(6)
@@ -165,8 +180,8 @@ export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
  const name=main?chapters[chapter][index%8+2]:eventMode?event!.name:seasonMode?seasons[month]:endless?'无尽深渊':weathers[weather]+' · '+terrains[terrain]+(daily?'秘境':'试炼')
  const base=index===0?.72:.88+index*.026+1.3*(index/47)**3+(index%8===7?.08:0)
  const scale=main?base*(isChallenge(mode)?challengeRules[mode].health:1):
-  endless?.92:daily?1.06:eventMode?1.14:seasonMode?1.27:1.43
- const count=mode==='story'?storyWaves(index):isChallenge(mode)?20:endless?1:eventMode?5:6
+  eventMode?1.14:endless?.92:daily?1.06:seasonMode?1.27:1.43
+ const count=mode==='story'?storyWaves(index):isChallenge(mode)?20:endless?1:eventMode?festivalWaveCount:6
  const level:Level={mode,key,day,index,chapter,seed,terrain,weather,mod,tiles,name,boss,goal,scale,
   waves:new Array(count),event:event?.id}
  level.waves=Array.from(level.waves,(_,i)=>waveFor(level,i))
@@ -174,6 +189,7 @@ export function makeLevel(mode:Mode='story',index=0,date=new Date()):Level{
 }
 export const campaign=Array.from({length:48},(_,i)=>makeLevel('story',i))
 export function label(level:Level){
+ if(level.mode==='endless'&&level.event)return '节日无尽'
  const number=(level.chapter+1)+'-'+(level.world&&'number' in level.world?level.world.number:level.index%8+1)
  return level.mode==='story'?number:modeNames[level.mode]+(isChallenge(level.mode)?' '+number:'')
 }

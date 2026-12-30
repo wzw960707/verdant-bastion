@@ -46,14 +46,24 @@ interface BossBoardView {
 
 /** Paint the locked cells under the actors, including cells vacated mid-cast. */
 export function drawBossWarning(c: Ink, boss: BossEncounter, view: BossBoardView) {
-  if (!boss.warning || boss.hp <= 0) return
+  if ((!boss.warning && !boss.hazard) || boss.hp <= 0) return
   c.save()
   const p = brush(c, 0, 0)
   const charge = windupProgress(boss)
   const unit = Math.min(view.cw, view.ch)
   const w = view.cw - unit * .09, h = view.ch - unit * .09
   const inset = unit * .07
-  for (const { col, row } of boss.warning.cells) {
+  // Keep the delayed blast visible even during the next windup. A shrinking
+  // amber ring remains readable when both locks occupy the same tile.
+  if (boss.hazard) {
+    const remaining = (boss.hazard.endsAt - boss.time) / boss.hazard.delay
+    for (const { col, row } of boss.hazard.cells) {
+      const { x, y } = view.point(col + .5, row)
+      p.dot(x, y, unit * .4, '#ff951555', '#ffc156', unit * .04)
+      p.dot(x, y, unit * (.1 + .28 * remaining), '', '#fff7b5', unit * .03)
+    }
+  }
+  for (const { col, row } of boss.warning?.cells ?? []) {
     const { x, y } = view.point(col + .5, row)
     p.move(x, y, 0, () => {
       p.box(-w / 2, -h / 2, w, h, inset, '#e7253d44', '#721634', unit * .055)

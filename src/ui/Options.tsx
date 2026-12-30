@@ -5,7 +5,7 @@ import {BACKUP,decode,type Profile} from '../game/profile'
 import {DRAFT_SECONDS,type Battle} from '../game/battle'
 import {offThemePercent,warningSeconds} from '../game/disaster'
 import {markSeconds,mineRoot,refundPercent,relayMultiplier} from '../game/skills'
-import {elements} from '../game/content'
+import {elements,matchup} from '../game/content'
 import {Icon,El,Pop,Portrait,type Actions} from './common'
 import './options.css'
 
@@ -110,7 +110,8 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <p><strong>留意灾害预警。</strong> 红框标记的格子将在 {warningSeconds} 秒后受袭，可提前回收守卫。点击天气查看灾害范围和效果。</p>
  <p>点击已部署的守卫或敌人可以查看技能。常规守卫均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
  <p><strong>根据关卡情报选卡。</strong> 每关契合两种元素，其他元素仅保留 {offThemePercent}% 攻击力。卡面显示计入节日规则后的攻击比例，战场上的红色数字标出不契合的攻击守卫。可在家园的守卫殿堂替换出战阵容。</p>
- <p>沿箭头攻击基础倍率为 145%，逆向为 {s?.adapt?120:80}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
+ <p>沿箭头攻击造成 {matchup.strong*100}% 伤害，逆向为 {Math.round((s?.adapt?matchup.adapted:matchup.weak)*100)}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
+ <p>主线第 6 关起，同印减伤随波次提高{battle?.repeatResistance?'，本波为 '+Math.round(battle.repeatResistance*100)+'%':''}。穿透也受同印影响。敌人对自身元素还有额外抗性，建议前排用岩木卫挡敌，后排交替使用不同元素。</p>
  <div className="fact"><Icon name="star"/>普通接力追加 {Math.round((relayMultiplier(s)-1)*100)}% 伤害，烬霜震爆可{s?.shatter?'清空护盾':'削盾'}并波及邻线。</div>
  <div className="fact"><Icon name="fire"/>焰尾狐站在风眼或暗影遗迹上可触发不同反应。想引发熔岩，就把它放在与岩石同一战线的相邻草地上。</div>
  <div className="fact"><Icon name="book"/>点击战场上的天气按钮，查看地块位置与八种反应。每波第 6 秒地形会变化，活动关沿用主题机关。</div></>:<>

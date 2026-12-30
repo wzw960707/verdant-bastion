@@ -2,9 +2,9 @@ import {describe,expect,test} from 'vitest'
 import {playFestival,deployFestivalGuard} from './festivalScenario'
 import {pickBoon,castMeteor} from './battleActions'
 import {Battle,STEP} from '../src/game/battle'
-import {eventDefinitions,type EventMechanic} from '../src/game/content'
-import {makeLevel} from '../src/game/levels'
-import {decode,fresh,settle,stats} from '../src/game/profile'
+import {eventDefinitions,monsterFor,type EventMechanic} from '../src/game/content'
+import {makeLevel,waveFor} from '../src/game/levels'
+import {decode,fresh,masteryBonus,settle,stats} from '../src/game/profile'
 
 function expectFirstWave(b:Battle){
  expect(b.festival?.masteryProgress).toBe(1)
@@ -419,6 +419,7 @@ describe('festival timing and counterplay',()=>{
    const level=makeLevel('event',i,new Date(2026,0,1))
    expect(makeLevel('event',i,new Date(2027,5,1)).waves).toEqual(level.waves)
    for(const wave of level.waves){
+    expect(wave.every((s,j)=>Number.isFinite(s.at)&&s.at>=0&&(!j||s.at>=wave[j-1].at))).toBe(true)
     const [a,b,c]=wave
     const rows=[a.row,b.row,c.row]
     switch(event.mechanic){
@@ -444,6 +445,105 @@ describe('festival timing and counterplay',()=>{
  })
 })
 
+describe('festival endless battles',()=>{
+ test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s keeps its map, skill and roster beyond wave 20',(id,i)=>{
+  const event=eventDefinitions[i],standard=makeLevel('event',i)
+  const level=makeLevel('endless',id,new Date(2026,0,1))
+  expect(level).toMatchObject({mode:'endless',event:id,index:i,key:'endless-'+id,boss:event.boss,
+   weather:event.weather,mod:event.mod,seed:standard.seed,tiles:standard.tiles})
+  expect(level.waves).toEqual([standard.waves[0]])
+  const b=new Battle(level,fresh()),normal=new Battle(standard,fresh())
+  expect(b.total).toBe(Infinity)
+  expect(b.festival?.kind).toBe(event.mechanic)
+  expect(b.festival?.attackFactor(event.guard)).toBe(1.2)
+  expect(b.disaster.theme).toEqual(normal.disaster.theme)
+  expect(b.terrain.change).toBeUndefined()
+  const replay=makeLevel('endless',id,new Date(2027,7,1))
+  for(const n of [0,1,4,5,9,18,19,20,24,99,9999,10000]){
+   const wave=waveFor(level,n)
+   expect(wave).toEqual(waveFor(replay,n))
+   expect(wave.length).toBeGreaterThan(0)
+   expect(wave.length).toBeLessThanOrEqual(23)
+   expect(wave.every((s,j)=>monsterFor(s.id).event===id&&s.row>=0&&s.row<5&&
+    Number.isFinite(s.at)&&s.at>=0&&(!j||s.at>=wave[j-1].at))).toBe(true)
+   expect(wave.filter(s=>s.id===event.boss)).toHaveLength((n+1)%5===0?1:0)
+  }
+ })
+
+ test('health, attack and armor grow on successive waves for mobs, elites, bosses and summoned enemies',()=>{
+  const event=eventDefinitions[0],b=new Battle(makeLevel('endless',event.id),fresh())
+  for(const id of [...event.enemyIds,event.boss]){
+   for(const child of [false,true]){
+    b.wave=0
+    let last=b.spawn(id,0,8,child)
+    for(const wave of [1,2,19,20,21,99,100,9999,10000]){
+     b.wave=wave
+     const enemy=b.spawn(id,0,8,child)
+     expect(enemy.hp).toBe(enemy.max)
+     expect(enemy.max).toBeGreaterThan(last.max)
+     expect(enemy.attack).toBeGreaterThan(last.attack)
+     expect(enemy.armor).toBeGreaterThan(last.armor)
+     if(id===event.enemyIds[2])expect(enemy.shield).toBeGreaterThan(last.shield)
+     last=enemy
+    }
+   }
+  }
+ })
+
+ test('armor reduces actual damage, piercing bypasses it and other modes keep their normal defenses',()=>{
+  const event=eventDefinitions[0],b=new Battle(makeLevel('endless',event.id),fresh())
+  b.wave=50
+  const target=b.spawn(event.enemyIds[0],2)
+  expect(target.armor).toBe(100)
+  b.hurt(target,80,0)
+  expect(target.max-target.hp).toBe(40)
+  target.shield=100
+  b.hurt(target,80,0,true)
+  expect(target.max-target.hp).toBe(120)
+  expect(target.shield).toBe(100)
+  for(const level of [makeLevel('event',0),makeLevel('endless')]){
+   const other=new Battle(level,fresh())
+   other.wave=19
+   expect(other.spawn(level.boss,2).armor).toBe(0)
+  }
+ })
+
+ test('the scheduler reaches wave 26, keeps summoning themed reinforcements and settles only its own record',()=>{
+  const p=fresh(),event=eventDefinitions[0],level=makeLevel('endless',event.id)
+  const b=new Battle(level,p)
+  const bossWaves=new Set<number>()
+  b.start()
+  expect(b.eventAction(8,0)).toBe('')
+  // Clear each arriving group with piercing damage, letting bosses change phase first.
+  while(b.active&&b.wave<25&&b.time<600){
+   for(const e of b.enemies){
+    if(e.id===event.boss)bossWaves.add(b.wave+1)
+    b.hurt(e,e.id===event.boss&&e.stage===0?e.max*.4:e.max,0,true)
+   }
+   b.advance(1)
+   pickBoon(b)
+   if(b.breakTime)b.nextWave()
+   b.effects.length=0
+  }
+  expect(b.wave+1).toBe(26)
+  expect([...bossWaves]).toEqual([5,10,15,20,25])
+  expect(b.bossKills).toBe(5)
+  expect(b.seen).toEqual(new Set([...event.enemyIds,event.boss]))
+  expect(level.waves).toHaveLength(1)
+  expect(b.active).toBe(true)
+  b.pause();b.retreat()
+  expect(b.reason).toBe('已安全撤离')
+  const result=b.result(),reward=settle(p,result)!
+  expect(reward).toMatchObject({gems:Math.floor(b.kills/120),tokens:0,first:false,mastery:false,unlocked:false})
+  expect(settle(p,result)).toBeNull()
+  expect(p.records).toEqual({[level.key]:reward.score})
+  expect(p.best).toBe(0)
+  expect(p.eventProgress[event.id]).toBe(0)
+  expect(p.cleared).toEqual([])
+  expect(decode(JSON.stringify(p))).toEqual(p)
+ })
+})
+
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
@@ -451,7 +551,7 @@ describe('archive progression and rule stability',()=>{
   // Harvest also needs three waves for the wheat to ripen.
   const expectedWave=['disguise','waterpark','harvest'].includes(run.kind)?3:2
   expect(run.masteryWave).toBe(expectedWave)
-  expect(run.tokens).toBe(107)
+  expect(run.tokens).toBe(80+Math.floor(run.kills/10)+masteryBonus)
   expect(run.hp).toBe(5)
  })
  test('successful casts count at most once in a wave, with no carryover to a different run',()=>{
@@ -512,7 +612,7 @@ describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with theme-matched starters and no festival skills',(_,i)=>{
   const profile=fresh(),b=new Battle(makeLevel('event',i),profile)
   b.start()
-  while(b.active&&b.time<480){
+  while(b.active&&b.time<b.total*40){
    deployFestivalGuard(b)
    if(!b.starCD&&b.enemies.length)castMeteor(b,b.enemies.reduce((a,z)=>a.x<z.x?a:z))
    b.advance(.5);pickBoon(b);b.effects.length=0

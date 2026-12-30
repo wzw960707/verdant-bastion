@@ -12,7 +12,7 @@ import { Terrain } from '../terrain'
 import { Disaster, offThemePercent } from '../disaster'
 import { Festival } from '../festival'
 import { BOARD_COLS, elements, guards, isBoardCell, monsterFor, rng, eventById } from '../content'
-import { challengeRules, isChallenge, type Level } from '../levels'
+import { challengeRules, isChallenge, repeatResistance, type Level } from '../levels'
 import type { Profile, Result } from '../profile'
 import {
   type Phase,
@@ -100,7 +100,8 @@ export class Battle {
     this.build = new Build(level.seed ^ profile.kills)
     this.terrain = new Terrain(level, this.build.stacks, this.bonuses, this.world)
     this.disaster = new Disaster(level)
-    if (level.mode === 'event' && this.event) this.festival = new Festival(this.event)
+    const event = this.event
+    if (event) this.festival = new Festival(event)
     this.waves = new WaveSchedule(level)
     this.waves.prepare(this, this.modifiers, this.random)
     this.effects = []
@@ -114,6 +115,9 @@ export class Battle {
   }
   get markDuration() {
     return markSeconds(this.build.stacks)
+  }
+  get repeatResistance() {
+    return repeatResistance(this.level, this.wave)
   }
   get combatRefund() {
     return skillBonuses(this.bonuses, { refundPercent: refundPercent(this.build.stacks) }).refundPercent

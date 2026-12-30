@@ -1,5 +1,5 @@
 import {describe,expect,test,vi} from 'vitest'
-import {buyPlotExpansion,careTools,cropCare,maxPlots,previewPlotExpansion,previewTalent,setTalent,talentCosts} from '../src/game/profile'
+import {buyPlotExpansion,careTools,cropCare,cropDrops,cropResources,cropStock,itemLimit,maxPlots,previewPlotExpansion,previewSowing,previewTalent,setTalent,talentCosts} from '../src/game/profile'
 import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
 import {claimAchievement} from '../src/game/achievements'
 import {trainingGoal} from '../src/game/training'
@@ -107,7 +107,7 @@ describe('progression and persistence',()=>{
  expect(grow(p,0,0,1000)).toBe(true)
  expect(grow(p,0,0,1800999)).toBe(false)
  expect(grow(p,0,0,1801000)).toBe(true)
- expect(p.coins).toBe(428);expect(p.harvest).toBe(1)
+ expect(p.coins).toBe(428-crops[0].seedCost);expect(p.harvest).toBe(1)
  grow(p,0,1,1801000);grow(p,0,1,1801001,true)
  expect(p.bag[2]).toBe(1);expect(p.gems).toBe(36)
  expect(p.harvest).toBe(2)
@@ -328,6 +328,112 @@ describe('guard appearance migration',()=>{
 })
 
 describe('greenhouse',()=>{
+ const indices=crops.map((_,i)=>i)
+ test('every seed has a unique price, plant and harvest, with no instant fertilizer loop',()=>{
+  expect(crops.length).toBeGreaterThanOrEqual(20)
+  expect(crops.slice(0,3).map(c=>c.name)).toEqual(['星莓','幻晶蕨','朝露花'])
+  for(const field of ['seedCost','name','art'] as const){
+   expect(new Set(crops.map(c=>c[field])).size).toBe(crops.length)
+  }
+  const yields=indices.map(i=>cropDrops(i))
+  expect(new Set(yields.map(drops=>JSON.stringify(drops))).size).toBe(crops.length)
+  expect(new Set(yields.flat().map(d=>d.resource))).toEqual(new Set(Object.keys(cropResources)))
+  for(const [i,crop] of crops.entries()){
+   expect(new Set(yields[i].map(d=>d.resource)).size).toBe(yields[i].length)
+   for(const n of [crop.seedCost,crop.time,...yields[i].map(d=>d.amount)]){
+    expect(Number.isSafeInteger(n)&&n>0).toBe(true)
+   }
+   if(crop.resource==='coins'){
+    expect(crop.amount).toBeGreaterThan(crop.seedCost)
+    expect(crop.amount+Math.ceil(crop.amount/4)-crop.seedCost).toBeLessThan(goods[2].price)
+   }
+  }
+ })
+
+ test.each(indices)('crop %i charges once, saves offline and deposits only its advertised rewards',i=>{
+  const p=fresh(),crop=crops[i],time=9000
+  p.coins=crop.seedCost-1
+  const before=structuredClone(p)
+  expect(tendPlots(p,{type:'sow',crop:i},time)).toEqual([])
+  expect(p).toEqual(before)
+  p.coins++
+  expect(tendPlots(p,{type:'sow',crop:i},time)).toEqual([0])
+  expect(p.coins).toBe(0)
+  const q=decode(JSON.stringify(p))
+  expect(q.plots).toEqual([{crop:i,time},null,null])
+  expect(tendPlots(q,{type:'sow',crop:0,slot:0},time)).toEqual([])
+  const expected=fresh()
+  expected.coins=0
+  for(const {resource,amount} of crop.extra?[crop,crop.extra]:[crop]){
+   if(resource==='coins'||resource==='gems'||resource==='prismStones')expected[resource]+=amount
+   else if(resource==='sproutCore'||resource==='elementCore'||resource==='mithrilGear')expected.parts[resource]+=amount
+   else expected.bag[goods.findIndex(g=>g.effect===resource)]+=amount
+  }
+  expected.harvest=1
+  expected.xp=harvestXp
+  const ripe=time+cropSeconds(q,i)*1000
+  expect(tendPlots(q,{type:'harvest'},ripe)).toEqual([0])
+  expect(tendPlots(q,{type:'harvest'},ripe)).toEqual([])
+  expect(q).toEqual(expected)
+  expect(decode(JSON.stringify(q))).toEqual(expected)
+ })
+
+ test('batch costs count affordable empty beds in slot order, ignoring occupied beds',()=>{
+  const p=fresh(),index=crops.length-1,{seedCost}=crops[index]
+  p.gems=60
+  buyPlotExpansion(p,3)
+  grow(p,1,0,0)
+  p.coins=3*seedCost-1
+  expect(previewSowing(p,index)).toEqual({empty:5,count:2,cost:2*seedCost,missing:0})
+  expect(tendPlots(p,{type:'sow',crop:index},1)).toEqual([0,2])
+  expect(p.plots[1]).toEqual({crop:0,time:0})
+  expect(p.coins).toBe(seedCost-1)
+  expect(previewSowing(p,index)).toEqual({empty:3,count:0,cost:0,missing:1})
+  const before=structuredClone(p)
+  expect(tendPlots(p,{type:'sow',crop:index,slot:4},1)).toEqual([])
+  expect(tendPlots(p,{type:'sow',crop:index},1)).toEqual([])
+  expect(p).toEqual(before)
+ })
+
+ test('invalid balances and planting requests cannot spend coins or create plants',()=>{
+  const p=fresh(),before=structuredClone(p)
+  for(const index of [-1,NaN,1.5,crops.length]){
+   expect(previewSowing(p,index)).toBeNull()
+   expect(tendPlots(p,{type:'sow',crop:index},0)).toEqual([])
+  }
+  expect(grow(p,0,1,0,true)).toBe(false)
+  expect(tendPlots(p,{type:'sow',crop:0},-1)).toEqual([])
+  expect(p).toEqual(before)
+  for(const coins of [-1,NaN,Infinity,7.5,itemLimit+1]){
+   p.coins=coins
+   const snapshot=structuredClone(p)
+   expect(previewSowing(p,0)).toBeNull()
+   expect(grow(p,0,0,0)).toBe(false)
+   expect(p).toEqual(snapshot)
+  }
+ })
+
+ test('a full destination blocks the whole harvest before using fertilizer or changing any inventory',()=>{
+  for(const i of indices)for(const drop of cropDrops(i)){
+   const p=fresh(),target=cropResources[drop.resource]
+   grow(p,0,i,0)
+   const full=itemLimit-drop.amount+1
+   if('slot' in target)p.bag[target.slot]=full
+   else if('part' in target)p.parts[target.part]=full
+   else p[target.currency]=full
+   const before=structuredClone(p)
+   expect(tendPlots(p,{type:'fertilize',slot:0},1)).toEqual([])
+   expect(tendPlots(p,{type:'harvest'},86400000)).toEqual([])
+   expect(p).toEqual(before)
+   if('slot' in target)p.bag[target.slot]--
+   else if('part' in target)p.parts[target.part]--
+   else p[target.currency]--
+   expect(tendPlots(p,{type:'fertilize',slot:0},1)).toEqual([0])
+   expect(cropStock(p,drop.resource)).toBe(itemLimit)
+   expect(p.bag[2]).toBe(before.bag[2]-1)
+  }
+ })
+
  test.each([1,2,3,4,5,6,7])('v%i gardens retain the original three beds, care and balance without buying a row',v=>{
   const p=fresh()
   p.plots[1]={crop:1,time:12345,care:{water:true,feed:false,spray:true}}
@@ -419,7 +525,7 @@ describe('greenhouse',()=>{
    {gardenLevel:undefined},{gardenLevel:-1},{gardenLevel:1.5},{gardenLevel:3},{gardenLevel:'2'},
    {v:7},{v:7,gardenLevel:undefined},{gardenLevel:0},{plots:undefined},
    ...[0,3,6,8,10].map(n=>({plots:Array(n).fill(null)})),
-   {plots:[...p.plots.slice(0,8),{crop:9,time:0}]},
+   {plots:[...p.plots.slice(0,8),{crop:crops.length,time:0}]},
    {plots:[...p.plots.slice(0,8),{crop:0,time:0,care:{feed:true}}]}
   ]){
    const corrupt=JSON.stringify({...p,...data})
@@ -469,13 +575,14 @@ describe('greenhouse',()=>{
   expect(tendPlots(q,{type:'harvest'},start+seconds*900)).toEqual([slot])
  })
 
- test.each([0,1,2])('compost boosts crop %i, pests eat its surplus unless sprayed, and only harvest pays out',crop=>{
+ test.each(indices)('compost boosts crop %i, pests eat its surplus unless sprayed, and only harvest pays out',crop=>{
   const p=fresh(),seconds=cropSeconds(p,crop),now=seconds*600
   p.bag[2]=0
   tendPlots(p,{type:'sow',slot:0,crop},0)
   const state=(q:typeof p)=>cropCare(q.plots[0]!,0,seconds,now)
-  const stock=(q:typeof p)=>[q.coins,q.gems,q.bag[0]][crop]
-  const before=stock(p),base=crops[crop].amount,extra=crop===0?2:1
+  const stock=(q:typeof p)=>cropStock(q,crops[crop].resource)
+  const before=stock(p),base=crops[crop].amount,extra=Math.ceil(base/4)
+  const secondary=crops[crop].extra,initial=secondary&&cropStock(p,secondary.resource)
   expect(tendPlots(p,{type:'feed',slot:0},now)).toEqual([0])
   expect(tendPlots(p,{type:'feed',slot:0},now)).toEqual([])
   expect(state(p)).toMatchObject({progress:.75,infested:true,amount:base})
@@ -493,6 +600,7 @@ describe('greenhouse',()=>{
   expect(tendPlots(saved,{type:'harvest'},seconds*700)).toEqual([0])
   expect(tendPlots(saved,{type:'harvest'},seconds*1000)).toEqual([])
   expect([stock(saved),saved.harvest,saved.xp]).toEqual([before+base+extra,1,harvestXp])
+  if(secondary)expect(cropStock(saved,secondary.resource)).toBe(initial!+secondary.amount)
   tendPlots(saved,{type:'sow',slot:0,crop},seconds*1000)
   expect(saved.plots[0]?.care).toBeUndefined()
  })
@@ -511,7 +619,7 @@ describe('greenhouse',()=>{
   }
  })
 
- test.each([0,1,2])('growth of crop %i uses the discounted time and the same boundary as harvest',crop=>{
+ test.each(indices)('growth of crop %i uses the discounted time and the same boundary as harvest',crop=>{
   const p=fresh()
   p.baseLevels={...p.baseLevels,warehouse:1}
   const start=1000,seconds=cropSeconds(p,crop),duration=seconds*1000
@@ -546,11 +654,12 @@ describe('greenhouse',()=>{
 
  test('mixed mature crops grant each reward exactly once without spending fertilizer',()=>{
   const p=fresh(),before=structuredClone(p)
-  crops.forEach((_,slot)=>tendPlots(p,{type:'sow',crop:slot,slot},0))
+  const planted=crops.slice(0,p.plots.length)
+  planted.forEach((_,slot)=>tendPlots(p,{type:'sow',crop:slot,slot},0))
   expect(tendPlots(p,{type:'harvest'},86400000)).toEqual([0,1,2])
   expect(tendPlots(p,{type:'harvest'},86400000)).toEqual([])
   expect(p.plots).toEqual([null,null,null])
-  expect(p.coins).toBe(before.coins+crops[0].amount)
+  expect(p.coins).toBe(before.coins-planted.reduce((sum,crop)=>sum+crop.seedCost,0)+crops[0].amount)
   expect(p.gems).toBe(before.gems+crops[1].amount)
   expect(p.bag[0]).toBe(before.bag[0]+crops[2].amount)
   expect(p.bag[2]).toBe(before.bag[2])
