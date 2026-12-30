@@ -9,6 +9,7 @@ export const relicCategories = {
 } as const
 export type RelicCategory = keyof typeof relicCategories
 export const relicRarities = ['普通', '稀有', '史诗', '传说'] as const
+export const relicGemPrices = [0, 0, 6, 12] as const
 
 // Values are additive percentage points unless the unit says otherwise.
 // Share caps and labels between combat, building previews and the codex.
@@ -35,9 +36,9 @@ const bonusRules = {
   life: ['生命领域每次治疗', 22, ''], void: ['虚空爆燃伤害', 100, ''],
   blizzard: ['极寒风暴每次伤害', 20, ''], bio: ['生物电场行动速度', 40, '%'],
   coins: ['战斗金币', 45, '%'], victoryCoins: ['胜利金币', 50, ''],
-  firstGems: ['首通幻晶', 4, ''], xp: ['赛季经验', 60, '%'],
+  firstGems: ['首通晶石', 4, ''], xp: ['赛季经验', 60, '%'],
   tokens: ['活动代币', 35, '%'], growth: ['作物生长时间', 40, '%', '-'],
-  forgeDiscount: ['遗物购买价格', 35, '%', '-'], refund: ['战中回收比例', 30, '%'],
+  forgeDiscount: ['遗物金币价格', 35, '%', '-'], refund: ['战中回收比例', 30, '%'],
   meteorDamage: ['星雨伤害', 90, '%'], meteorCooldown: ['星雨冷却', 50, '%', '-'],
   meteorWidth: ['星雨横向半径', 1.5, '格'], meteorRoot: ['星雨定身', 2.4, '秒'],
   meteorDew: ['星雨回露', 65, ''], evolutionDiscount: ['进化消耗', 40, '%', '-'],
@@ -91,7 +92,7 @@ function relic<Id extends string>(
   tier: 0 | 1 | 2 | 3, effects: Bonuses, price = [140, 210, 300, 420][tier],
 ) {
   const category = relicSets[setId].category
-  return { id, setId, name, icon, tier, price, category, effects,
+  return { id, setId, name, icon, tier, price, gemPrice: relicGemPrices[tier], category, effects,
     scope: category === 'battle' ? 'wearer' as const : 'team' as const,
     desc: describeBonuses(effects).join('、') }
 }
@@ -266,13 +267,26 @@ export function relicPrice(item: Relic, bonuses: Bonuses = {}) {
   return discounted(item.price, combineBonuses(bonuses).forgeDiscount)
 }
 
-export function buyRelic(state: RelicState, id: RelicId, coins: number, bonuses: Bonuses = {}) {
+type RelicWallet = { coins: number; gems: number }
+
+/** Workshop and loadout discounts apply to gold only. */
+export function previewRelicPurchase(state: RelicState, item: Relic, { coins, gems }: RelicWallet, bonuses: Bonuses = {}) {
+  const cost = { coins: relicPrice(item, bonuses), gems: item.gemPrice }
+  const missing = { coins: Math.max(0, cost.coins - coins), gems: Math.max(0, cost.gems - gems) }
+  const full = relicCount(state, item.id) >= countLimit
+  const canBuy = !full && validCount(coins) && validCount(gems) && !missing.coins && !missing.gems
+  return { cost, missing, full, canBuy }
+}
+
+/** Legacy gold-only callers have no gems available for high-tier purchases. */
+export function buyRelic(state: RelicState, id: RelicId, wallet: RelicWallet | number, bonuses: Bonuses = {}) {
   const item = relicById(id)
-  if (!item || !validCount(coins) || relicCount(state, id) >= countLimit) return null
-  const price = relicPrice(item, bonuses)
-  if (coins < price) return null
+  if (!item || wallet == null) return null
+  const funds = typeof wallet === 'number' ? { coins: wallet, gems: 0 } : wallet
+  const { cost, canBuy } = previewRelicPurchase(state, item, funds, bonuses)
+  if (!canBuy) return null
   const bag = { ...state.bag, [id]: (state.bag[id] ?? 0) + 1 }
-  return { state: { ...state, bag }, coins: coins - price }
+  return { state: { ...state, bag }, coins: funds.coins - cost.coins, gems: funds.gems - cost.gems }
 }
 
 /** Replace in one transaction. The caller selects a recruited guard from the current team. */

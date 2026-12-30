@@ -32,6 +32,7 @@ export type GuardSkin={
  readonly colors:Palette
  readonly level:number
  readonly price:number
+ readonly dye?:{readonly baseId:string;readonly label:string}
 }
 
 // Each row follows the permanent guard ID. Changing a display name or palette
@@ -144,6 +145,23 @@ const collections=designs.map((row,guard):GuardSkin[]=>{
  return [...classic,...themed]
 })
 export const guardSkins:readonly GuardSkin[]=collections.flat()
+
+// One daily task pays 3 gems, a full set pays 9 and a first clear pays 12.
+// Keep level rewards free. Each dye is a permanent variant of one design.
+const dyePrices={'稀有':6,'史诗':9,'传说':12} as const
+const dyePalettes=[
+ ['jade','青瓷','#0e2339','#067455','#ffd0f9'],
+ ['amber','琥珀','#772109','#a55f00','#eed6ff'],
+ ['iris','鸢尾','#510f5c','#6b36bc','#80ffb1'],
+ ['rose','蔷薇','#631432','#b31f61','#e5ff81'],
+ ['ink','墨银','#041628','#364766','#fff0ce']
+] as const
+const dyesBySkin=new Map(guardSkins.map(s=>[s.id,dyePalettes.map(([key,label,...colors]):GuardSkin=>({
+ ...s,id:s.id+'-dye-'+key,name:s.name+' · '+label,colors,price:dyePrices[s.rarity],dye:{baseId:s.id,label}
+}))]))
+export function dyesFor(skinId:string):readonly GuardSkin[]{return dyesBySkin.get(skinId)??[]}
+export const skinDyes:readonly GuardSkin[]=guardSkins.flatMap(s=>dyesFor(s.id))
+
 // The order matches the colour indices in v1–v5 saves. A colour is bought
 // once, but occupies only the wearer's slot, just like an exclusive skin.
 export const guardColors=[
@@ -154,7 +172,7 @@ export const guardColors=[
 ] as const
 type Appearance=GuardSkin|typeof guardColors[number]
 const byId=new Map<string,Appearance>()
-for(const style of [...guardSkins,...guardColors]){
+for(const style of [...guardSkins,...guardColors,...skinDyes]){
  if(style.id!==null)byId.set(style.id,style)
 }
 export function skinsFor(guard:number):readonly GuardSkin[]{return collections[guard]??[]}
@@ -180,23 +198,43 @@ export function unlockGuardSkins(p:Wardrobe,guard:number){
   if(!s.price&&p.levels[guard]>=s.level&&!unlocked.includes(s.id))unlocked.push(s.id)
  }
 }
+// The panel and purchase path use the same quote. Recheck on the profile
+// being committed, since the balance or ownership can change after preview.
+export function previewGuardSkin(p:Wardrobe,guard:number,id:string|null){
+ const style=appearanceFor(guard,id)
+ if(!style)return
+ const {unlocked,equipped}=p.guardSkins
+ const owned=id===null||unlocked.includes(id)
+ const price=owned?0:style.price
+ const level=p.levels[guard]
+ const requirement=!Number.isInteger(level)||level<1?'尚未招募':
+  'level' in style&&level<style.level?'达到 '+style.level+' 级解锁':
+  'dye' in style&&style.dye&&!unlocked.includes(style.dye.baseId)?'请先解锁原皮肤':''
+ const validBalance=Number.isSafeInteger(p.gems)&&p.gems>=0
+ const missing=price&&validBalance?Math.max(0,price-p.gems):0
+ const locked=requirement||(price&&!validBalance?'晶石余额无效':
+  missing?'还差 '+missing+' 晶石':'')
+ return {style,owned,price,active:equipped[guard]===id,locked,requirement,missing}
+}
 function canEquip(p:Wardrobe,guard:number,id:string|null){
- return p.levels[guard]>0&&!!appearanceFor(guard,id)&&(id===null||p.guardSkins.unlocked.includes(id))
+ const preview=previewGuardSkin(p,guard,id)
+ return !!preview?.owned&&!preview.locked
 }
 export function validGuardSkins(p:Wardrobe){
  const {unlocked,equipped}=p.guardSkins
  if(!Array.isArray(unlocked)||!Array.isArray(equipped)||equipped.length!==guards.length||
-    unlocked.length>byId.size||new Set(unlocked).size!==unlocked.length)return false
+    unlocked.length>byId.size)return false
+ const owned=new Set(unlocked)
+ if(owned.size!==unlocked.length)return false
  return unlocked.every(id=>{
   const s=byId.get(id)
-  return s&&(!('guard' in s)||p.levels[s.guard]>=s.level)
+  return s&&(!('guard' in s)||p.levels[s.guard]>=s.level&&(!s.dye||owned.has(s.dye.baseId)))
  })&&equipped.every((id,i)=>id===null||canEquip(p,i,id))
 }
 export function buyGuardSkin(p:Wardrobe,guard:number,id:string){
- const s=appearanceFor(guard,id)
- if(!s||!s.price||!p.levels[guard]||('level' in s&&p.levels[guard]<s.level)||
-    p.gems<s.price||p.guardSkins.unlocked.includes(id))return false
- p.gems-=s.price
+ const preview=previewGuardSkin(p,guard,id)
+ if(!preview?.price||preview.locked)return false
+ p.gems-=preview.price
  p.guardSkins.unlocked.push(id)
  return true
 }

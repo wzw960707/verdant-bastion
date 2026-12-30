@@ -1,0 +1,18 @@
+.relicBuy {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.relicBuy span {
+  display: inline-flex;
+  align-items: center;
+  gap: .2em;
+  white-space: nowrap;
+}
+.relicBuy svg { width: 1.1em; height: 1.1em }
+.relicBuy s { font-size: .8em; opacity: .72 }
+.relicBuy small {
+  flex-basis: 100%;
+  white-space: normal;
+  font-size: max(12px, .84em);
+  line-height: 1.3;
+}

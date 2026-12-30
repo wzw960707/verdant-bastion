@@ -1,10 +1,15 @@
 import {describe,expect,test} from 'vitest'
+import {claimAchievement} from '../src/game/achievements'
+import {balanceSnapshot} from '../src/game/balanceSnapshot'
 import {Battle} from '../src/game/battle'
 import {eventDefinitions,guards} from '../src/game/content'
 import {evolutions,pathsFor} from '../src/game/evolution'
+import {attackGuildBoss,buyGuildItem,claimGuildBossReward,guildState} from '../src/game/guild'
 import {campaign,makeLevel} from '../src/game/levels'
-import {decode,fresh,settle,stats,upgrade,type Profile} from '../src/game/profile'
-import {appearanceFor,buyGuardSkin,equipGuardSkin,guardColors,guardSkins,motifNames,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
+import {setRelicState} from '../src/game/loadout'
+import {claim,claimPass,decode,fresh,grow,rollover,settle,stats,tasks,upgrade,type Profile} from '../src/game/profile'
+import {equipRelic} from '../src/game/relics'
+import {appearanceFor,buyGuardSkin,dyesFor,equipGuardSkin,guardColors,guardSkins,motifNames,previewGuardSkin,skinDyes,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
 
 const reload=(p:Profile)=>decode(JSON.stringify(p))
 const [first,veteran,legend]=skinsFor(0)
@@ -65,8 +70,8 @@ describe('guard wardrobe',()=>{
    }
   }
  })
- test('festival trim contrasts with its silk in both hue and luminance',()=>{
-  for(const skin of guardSkins.filter(s=>s.motif==='festival')){
+ test('festival and dye trim contrast with their fabrics in both hue and luminance',()=>{
+  for(const skin of [...guardSkins.filter(s=>s.motif==='festival'),...dyesFor(first.id)]){
    const [,base,trim]=skin.colors.map(swatch)
    expect(hueGap(base.hue,trim.hue),skin.name).toBeGreaterThanOrEqual(80)
    expect((trim.luminance+.05)/(base.luminance+.05),skin.name).toBeGreaterThanOrEqual(3)
@@ -234,15 +239,18 @@ describe('guard wardrobe',()=>{
   expect(equipGuardSkin(p,6,maple.id)).toBe(true)
   expect(reload(p).guardSkins.equipped[6]).toBe(maple.id)
  })
- test('a full wardrobe can retain every design and colour at once',()=>{
+ test('a full wardrobe can retain every design, colour and dye at once',()=>{
   const p=fresh()
   p.levels.fill(10)
-  p.gems=1000
+  p.gems=balanceSnapshot(p,null).wardrobe.totalGems
   const q=reload(p)
   for(const skin of guardSkins.filter(s=>s.price))expect(buyGuardSkin(q,skin.guard,skin.id)).toBe(true)
   for(const color of [maple,moon,dusk])expect(buyGuardSkin(q,0,color.id)).toBe(true)
-  for(const [id] of guards.entries())expect(equipGuardSkin(q,id,guardColors[id%4].id)).toBe(true)
-  expect(q.guardSkins.unlocked).toHaveLength(guardSkins.length+3)
+  for(const dye of skinDyes)expect(buyGuardSkin(q,dye.guard,dye.id),dye.id).toBe(true)
+  for(const [id] of guards.entries())expect(equipGuardSkin(q,id,dyesFor(skinsFor(id)[5].id)[0].id)).toBe(true)
+  expect(q.guardSkins.unlocked).toHaveLength(guardSkins.length+3+skinDyes.length)
+  expect(q.gems).toBe(0)
+  expect(balanceSnapshot(q,null).wardrobe).toMatchObject({remainingGems:0,availableGems:0,affordableCount:0})
   expect(reload(q).guardSkins).toEqual(q.guardSkins)
  })
  test.each([1,2,3,4,5])('a v%i save without the wardrobe retains purchased colours and earned rewards',v=>{
@@ -280,7 +288,10 @@ describe('guard wardrobe',()=>{
  })
  test('changing appearance never changes battle stats, upgrade costs, or branch charges',()=>{
   const plain=fresh(),dressed=fresh()
-  expect(equipGuardSkin(dressed,0,first.id)).toBe(true)
+  const dye=dyesFor(first.id)[0]
+  dressed.gems+=dye.price
+  expect(buyGuardSkin(dressed,0,dye.id)).toBe(true)
+  expect(equipGuardSkin(dressed,0,dye.id)).toBe(true)
   expect(buyGuardSkin(dressed,1,maple.id)).toBe(true)
   expect(equipGuardSkin(dressed,1,maple.id)).toBe(true)
   for(const path of pathsFor(0)){
@@ -295,5 +306,144 @@ describe('guard wardrobe',()=>{
    })
    expect(snapshots[1],evolutions[path].name).toEqual(snapshots[0])
   }
+ })
+})
+
+describe('wardrobe gem economy',()=>{
+ test('each design offers five permanent dyes priced below the exclusive skin and shared colours',()=>{
+  expect([legend.price,maple.price,moon.price,dusk.price]).toEqual([25,35,35,35])
+  expect(skinDyes).toHaveLength(guardSkins.length*5)
+  const ids=new Set([...guardSkins,...guardColors].map(s=>s.id))
+  for(const skin of guardSkins){
+   const dyes=dyesFor(skin.id)
+   expect(dyes).toHaveLength(5)
+   expect(new Set([skin,...dyes].map(s=>s.colors.join())).size).toBe(6)
+   for(const dye of dyes){
+    expect(ids.has(dye.id)).toBe(false)
+    ids.add(dye.id)
+    expect(dye.dye?.baseId).toBe(skin.id)
+    expect(dye.price).toBe({'稀有':6,'史诗':9,'传说':12}[skin.rarity])
+    expect(skinForGuard(skin.guard,dye.id)).toBe(dye)
+    expect(appearanceFor((skin.guard+1)%guards.length,dye.id)).toBeUndefined()
+    expect(dyesFor(dye.id)).toEqual([])
+   }
+  }
+ })
+
+ test.each(['story','elite','abyss'] as const)('%s gems include kills, first-clear relic and victory bonuses exactly once per run',mode=>{
+  const p=fresh(),level=makeLevel(mode,0)
+  const state={...p.relicState,bag:{...p.relicState.bag,'prism-map':1}}
+  setRelicState(p,equipRelic(state,0,'prism-map')!)
+  const bonus={story:0,elite:6,abyss:12}[mode]
+  const result=new Battle(level,p).result()
+  for(const [won,kills,expected] of [[false,119,0],[true,120,12+1+1+bonus],[true,0,2+bonus],[false,240,2]] as const){
+   const r={...result,run:mode+'-'+kills,won,kills}
+   const before=p.gems
+   expect(settle(p,r)?.gems).toBe(expected)
+   expect(settle(p,r)).toBeNull()
+   expect(p.gems).toBe(before+expected)
+  }
+ })
+
+ test('combat, tasks, pass, achievements, garden and guild replenish the same wallet used for cosmetics',()=>{
+  const p=rollover(fresh(),new Date(2026,11,28,12))
+  expect(p.gems).toBe(35)
+  expect(buyGuardSkin(p,0,maple.id)).toBe(true)
+  expect(p.gems).toBe(0)
+  expect(settle(p,{...new Battle(campaign[0],p).result(),won:true,kills:300})?.gems).toBe(14)
+  const collectOnce=(collect:()=>boolean,gems:number)=>{
+   const before=p.gems
+   expect(collect()).toBe(true)
+   expect(collect()).toBe(false)
+   expect(p.gems).toBe(before+gems)
+  }
+  for(const [type,gems] of [3,12,5].entries()){
+   const {id}=tasks(p,type)[0]
+   collectOnce(()=>claim(p,type,id),gems)
+  }
+  collectOnce(()=>claimPass(p,1),5)
+  collectOnce(()=>claimAchievement(p,'dawn'),2)
+  expect(grow(p,0,1,0)).toBe(true)
+  expect(grow(p,0,1,21600000-1)).toBe(false)
+  expect(grow(p,0,1,21600000)).toBe(true)
+  expect(p.gems).toBe(42)
+  for(let i=0;i<6;i++)expect(attackGuildBoss(p,guildState(p).boss.attackId!)).toBe(true)
+  const chest=guildState(p).boss.chestId
+  collectOnce(()=>claimGuildBossReward(p,chest),5)
+  const crystals=guildState(p).shop.find(s=>s.key==='crystals')!
+  collectOnce(()=>buyGuildItem(p,crystals.id),8)
+  const dye=dyesFor(legend.id)[0]
+  const {coins,prismStones,parts}=structuredClone(p)
+  expect(buyGuardSkin(p,0,legend.id)).toBe(true)
+  expect(buyGuardSkin(p,0,dye.id)).toBe(true)
+  expect(equipGuardSkin(p,0,dye.id)).toBe(true)
+  const q=reload(p)
+  expect(q).toMatchObject({gems:55-25-12,coins,prismStones,parts})
+  expect(q.guardSkins.equipped[0]).toBe(dye.id)
+  expect(buyGuardSkin(q,0,dye.id)).toBe(false)
+  expect(q.gems).toBe(p.gems)
+ })
+
+ test('preview and failed purchases never charge, grant the parent or bypass recruitment and levels',()=>{
+  const p=fresh(),before=structuredClone(p)
+  const paidDye=dyesFor(legend.id)[0]
+  for(const [guard,skin,reason] of [[0,legend,'请先解锁原皮肤'],[0,veteran,'达到 3 级解锁'],[6,skinsFor(6)[0],'尚未招募']] as const){
+   const dye=dyesFor(skin.id)[0]
+   expect(previewGuardSkin(p,guard,dye.id)?.locked).toBe(reason)
+   expect(buyGuardSkin(p,guard,dye.id)).toBe(false)
+   expect(equipGuardSkin(p,guard,dye.id)).toBe(false)
+  }
+  expect(buyGuardSkin(p,1,dyesFor(first.id)[0].id)).toBe(false)
+  expect(p).toEqual(before)
+  p.guardSkins.unlocked.push(paidDye.id)
+  expect(validGuardSkins(p)).toBe(false)
+  expect(()=>reload(p)).toThrow()
+ })
+
+ test('a new level opens dyes without granting them, and every purchased variant can be worn again for free',()=>{
+  const p=fresh(),dye=dyesFor(veteran.id)[0]
+  expect(upgrade(p,0)).toBe(true)
+  expect(upgrade(p,0)).toBe(true)
+  p.gems=dye.price
+  expect(previewGuardSkin(p,0,dye.id)).toMatchObject({price:9,owned:false,locked:'',missing:0})
+  p.gems--
+  expect(previewGuardSkin(p,0,dye.id)).toMatchObject({locked:'还差 1 晶石',missing:1})
+  expect(buyGuardSkin(p,0,dye.id)).toBe(false)
+  expect(p.gems).toBe(8)
+  p.gems++
+  expect(buyGuardSkin(p,0,dye.id)).toBe(true)
+  expect(p.guardSkins.equipped[0]).toBeNull()
+  expect(previewGuardSkin(p,0,dye.id)).toMatchObject({price:0,owned:true,locked:''})
+  for(const id of [dye.id,veteran.id,null,dye.id])expect(equipGuardSkin(p,0,id)).toBe(true)
+  expect(equipGuardSkin(p,1,dye.id)).toBe(false)
+  expect(reload(p).gems).toBe(0)
+  expect(reload(p).guardSkins).toEqual(p.guardSkins)
+ })
+
+ test.each([NaN,Infinity,-1,35.5,Number.MAX_SAFE_INTEGER+1])('invalid gem balance %s cannot buy any category',gems=>{
+  const p={...fresh(),gems},before=structuredClone(p)
+  for(const style of [maple,legend,dyesFor(first.id)[0]])expect(buyGuardSkin(p,0,style.id)).toBe(false)
+  expect(p).toEqual(before)
+ })
+
+ test('snapshot separates long-term cost, available offers and affordability from the battle outfit',()=>{
+  const p=fresh(),b=new Battle(campaign[0],p),live=structuredClone(p)
+  const start=balanceSnapshot(live,b)
+  expect(start.wardrobe).toEqual({
+   skins:{unlocked:6,total:guardSkins.length},colors:{unlocked:0,total:3},dyes:{unlocked:0,total:skinDyes.length},
+   totalGems:6595,remainingGems:6595,availableGems:6*(25+5*6)+3*35,affordableCount:39,
+  })
+  expect(buyGuardSkin(live,0,legend.id)).toBe(true)
+  const bought=balanceSnapshot(live,b)
+  expect(bought.wardrobe).toMatchObject({remainingGems:6570,availableGems:435-25+5*12,affordableCount:30})
+  const dye=dyesFor(first.id)[0]
+  expect(buyGuardSkin(live,0,dye.id)).toBe(true)
+  expect(equipGuardSkin(live,0,dye.id)).toBe(true)
+  const paused=balanceSnapshot(live,b)
+  expect(paused.resources.gems).toBe(4)
+  expect(paused.wardrobe).toMatchObject({dyes:{unlocked:1},remainingGems:6564,availableGems:464,affordableCount:0})
+  expect(paused.team[0].skinId).toBeNull()
+  expect(balanceSnapshot(live,null).team[0].skinId).toBe(dye.id)
+  expect(start.wardrobe.dyes.unlocked).toBe(0)
  })
 })

@@ -8,8 +8,9 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Settings,BookOpen,Lock,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
-import {challengeBonus,tasks,type Profile} from '../game/profile'
+import {challengeBonus,purchaseRelic,tasks,type Profile} from '../game/profile'
 import {setRelicState} from '../game/loadout'
+import {equipRelic,relicById,type RelicId} from '../game/relics'
 import {havenArt} from '../art/haven'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,Pop,Portrait,type Actions,type Page} from './common'
@@ -119,16 +120,20 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
 
 export function Hub(a:Actions){
  const [page,go]=useState<Page>('home')
+ const [initialRelic,selectRelic]=useState<RelicId>()
  const [training,setTraining]=useState(false)
  const bg=useRef<HTMLCanvasElement>(null)
  const {p}=a,home=page==='home'
+ function buyRelic(id:RelicId){
+  if(a.update(s=>purchaseRelic(s,id),relicById(id)!.name+' 已入背包'))audio.play('claim')
+ }
  useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
  useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
  const classic=campaignProgress('story',p),expedition=campaignProgress('worlds',p)
  return <div className={'hub '+(home?'':'inside')}>
  <canvas width={2400} height={1410} ref={bg} className="haven"/>
  {home?<Home {...a} go={go} train={()=>{setTraining(true);go('team')}} classic={classic} expedition={expedition}/>:<>
- <Top p={p} title={page==='story'?classic.title:page==='worlds'?expedition.title:pages[page]} back={()=>{setTraining(false);go('home')}}/>
+ <Top p={p} title={page==='story'?classic.title:page==='worlds'?expedition.title:pages[page]} back={()=>{setTraining(false);selectRelic(undefined);go('home')}}/>
  <div className={'page page-'+page} key={page}>
  {page==='base'?<BasePanel effects={p.settings.effects} state={{levels:p.baseLevels,coins:p.coins,gems:p.gems}} onOpenRelics={()=>go('relics')}
  onUpgrade={(_,id)=>a.update(d=>{
@@ -144,12 +149,14 @@ export function Hub(a:Actions){
  page==='events'?<EventCenter {...a}/>:page==='team'?<Roster {...a} training={training}/>:page==='book'?<Bestiary {...a}/>:
  page==='quests'?<Quests {...a}/>:page==='garden'?<Garden {...a}/>:page==='rank'?<Ranking {...a}/>:
  page==='season'?<Season {...a}/>:
- page==='relics'?<RelicCodex state={p.relicState} coins={p.coins} team={p.team} baseBonuses={calculateBaseBonuses(p.baseLevels)}
-  onChange={({state,coins})=>a.update(s=>{
-   if(p.coins!==s.coins)return false
-   setRelicState(s,state);s.coins=coins
-  },coins<p.coins?'遗物已入藏':'遗物装备已更新')}/>:
- <Store {...a} shop={page==='shop'} go={go}/>}
+ page==='relics'?<RelicCodex state={p.relicState} coins={p.coins} gems={p.gems} team={p.team}
+  initialId={initialRelic} baseBonuses={calculateBaseBonuses(p.baseLevels)} onBuy={buyRelic}
+  onEquip={(guard,id)=>a.update(s=>{
+   const next=equipRelic(s.relicState,guard,id)
+   if(!next)return false
+   setRelicState(s,next)
+  },'遗物装备已更新')}/>:
+ <Store {...a} shop={page==='shop'} go={go} onBuy={buyRelic} openRelic={id=>{selectRelic(id);go('relics')}}/>}
  </div></>}
  </div>
 }

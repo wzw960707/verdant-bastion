@@ -1,5 +1,8 @@
 import {describe,expect,test} from 'vitest'
-import {careTools,cropCare} from '../src/game/profile'
+import {careTools,cropCare,previewTalent,setTalent,talentCosts} from '../src/game/profile'
+import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
+import {claimAchievement} from '../src/game/achievements'
+import {trainingGoal} from '../src/game/training'
 import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade,crops,cropSeconds,cropProgress,tendPlots,harvestXp} from '../src/game/profile'
 import {campaign,makeLevel} from '../src/game/levels'
 import {goods,guards} from '../src/game/content'
@@ -111,6 +114,108 @@ describe('progression and persistence',()=>{
  })
 })
 
+
+describe('talent and advancement gem economy',()=>{
+ test('unlock once per guard and charge only for actual changes, including after a reload',()=>{
+  const p=fresh()
+  upgrade(p,0);upgrade(p,1)
+  const base=stats(p,0)
+  expect(talentCosts).toEqual({unlock:8,switch:2})
+  p.gems=talentCosts.unlock+talentCosts.switch
+  expect(previewTalent(p,0,1)).toMatchObject({cost:8,canActivate:true})
+  expect(setTalent(p,0,1,0)).toBe(true)
+  expect(p.gems).toBe(2)
+  expect(stats(p,0).atk).toBeGreaterThan(base.atk)
+  expect(stats(p,0).cd).toBeLessThan(base.cd)
+  const before=structuredClone(p)
+  expect(previewTalent(p,0,1)).toMatchObject({active:true,cost:0,canActivate:false})
+  expect(setTalent(p,0,1)).toBe(false)
+  expect(setTalent(p,0,2,0)).toBe(false)
+  expect(setTalent(p,1,2)).toBe(false)
+  expect(p).toEqual(before)
+  const restored=decode(JSON.stringify(p))
+  expect(restored).toEqual(before)
+  expect(previewTalent(restored,0,2)).toMatchObject({cost:2,canActivate:true})
+  expect(setTalent(restored,0,2,1)).toBe(true)
+  before.talents[0]=2;before.gems=0
+  expect(restored).toEqual(before)
+  expect(stats(restored,0).atk).toBe(base.atk)
+  expect(stats(restored,0).hp).toBeGreaterThan(base.hp)
+  expect(setTalent(restored,0,1)).toBe(false)
+  expect(restored).toEqual(before)
+ })
+ test('a legacy talent needs only the switch fee and keeps its rank, even one gem short',()=>{
+  const p=fresh()
+  upgrade(p,0)
+  p.talents[0]=2;p.advancementRanks[0]=2;p.gems=talentCosts.switch-1
+  const restored=decode(JSON.stringify({...p,v:6}))
+  expect(restored).toEqual(p)
+  expect(setTalent(restored,0,1)).toBe(false)
+  expect(restored).toEqual(p)
+  expect(grow(restored,0,1,0)).toBe(true)
+  expect(grow(restored,0,1,cropSeconds(restored,1)*1000)).toBe(true)
+  expect(setTalent(restored,0,1)).toBe(true)
+  expect([restored.talents[0],restored.advancementRanks[0],restored.gems]).toEqual([1,2,0])
+ })
+ test('locked guards, bad selections and invalid balances cannot alter the profile',()=>{
+  const p=fresh()
+  upgrade(p,0)
+  const before=structuredClone(p)
+  for(const id of [-1,NaN,.5,guards.length,1,6,12])expect(setTalent(p,id,1)).toBe(false)
+  for(const value of [-1,0,1.5,3,NaN])expect(setTalent(p,0,value)).toBe(false)
+  expect(p).toEqual(before)
+  for(const gems of [talentCosts.unlock-1,-1,8.5,NaN,Infinity,100_000_001]){
+   p.gems=gems
+   const snapshot=structuredClone(p)
+   expect(previewTalent(p,0,2)?.canActivate).toBe(false)
+   expect(setTalent(p,0,2)).toBe(false)
+   expect(p).toEqual(snapshot)
+  }
+ })
+ test('a first clear funds the talent and first rank from zero, then a replay funds a switch',()=>{
+  const p=rollover(fresh())
+  p.gems=0
+  expect(upgrade(p,0)).toBe(true)
+  expect(trainingGoal(p)?.detail).toContain('还缺 8 晶石')
+  expect(settle(p,result)?.gems).toBe(12)
+  expect(trainingGoal(p)?.detail).toContain('解锁需 8 晶石')
+  expect(setTalent(p,0,2)).toBe(true)
+  expect(advanceGuard(p,0)).toBe(true)
+  expect(p.gems).toBe(0)
+  expect(trainingGoal(p)?.detail).toContain('8 晶石')
+  expect(previewTalent(p,0,1)?.reason).toBe('晶石不足')
+  expect(settle(p,{...result,run:'replay'})?.gems).toBe(2)
+  expect(setTalent(p,0,1)).toBe(true)
+  expect(p.gems).toBe(0)
+ })
+ test('ordinary story wins, daily and weekly tasks, achievements and untended crops fund all five ranks',()=>{
+  const p=fresh()
+  p.gems=0
+  // Five clears of the same stage per day, no pass, challenges or fertilizer.
+  for(let day=0;day<3;day++){
+   const date=new Date(2027,0,4+day)
+   rollover(p,date)
+   for(let i=0;i<5;i++)settle(p,{...result,run:`free-${day}-${i}`,bossKills:1})
+   const before=p.gems
+   for(const t of tasks(p,0))expect(claim(p,0,t.id)).toBe(true)
+   expect(p.gems-before).toBe(9)
+   tendPlots(p,{type:'sow',crop:1},date.getTime())
+   tendPlots(p,{type:'harvest'},date.getTime()+6*60*60*1000)
+   expect(p.gems-before).toBe(12)
+  }
+  const before=p.gems
+  for(const t of tasks(p,1))expect(claim(p,1,t.id)).toBe(true)
+  expect(p.gems-before).toBe(36)
+  expect(claim(p,2,tasks(p,2)[0].id)).toBe(true)
+  expect(claimAchievement(p,'dawn')).toBe(true)
+  expect(p.gems-before).toBe(43)
+  expect(upgrade(p,0)).toBe(true)
+  expect(setTalent(p,0,1)).toBe(true)
+  for(let rank=0;rank<MAX_ADVANCEMENT;rank++)expect(advanceGuard(p,0,rank)).toBe(true)
+  expect(p.gems).toBe(11)
+  expect(decode(JSON.stringify(p))).toEqual(p)
+ })
+})
 
 describe('guard appearance migration',()=>{
  const [,maple,moon,dusk]=guardColors

@@ -1,6 +1,6 @@
 import { advancementCost, MAX_ADVANCEMENT, partNames, PASSIVE_RANK, specialties } from './advancement'
 import { guards } from './content'
-import { upgradeCost, type Profile } from './profile'
+import { talentCosts, upgradeCost, type Profile } from './profile'
 
 export const trainingSteps = 2 + PASSIVE_RANK
 
@@ -28,18 +28,21 @@ export function trainingGoal(p: Profile) {
   const base = { id, beginner, label }
   if (!upgrade && !talents[id]) {
     const talent = guards[id].atk && guards[id].role !== 'wall' ? '锐意' : '坚毅'
-    return { ...base, tab: 1, title: `${name}选择天赋`, detail: `推荐「${talent}」· 可免费切换` }
+    const missing = talentCosts.unlock - p.gems
+    const price = missing > 0 ? `还缺 ${missing} 晶石` : `解锁需 ${talentCosts.unlock} 晶石`
+    return { ...base, tab: 1, title: `${name}选择天赋`, detail: `推荐「${talent}」· ${price}` }
   }
   const cost = upgrade ? null : advancementCost(id, rank)
   const coins = cost?.coins ?? upgradeCost(level)
   const shortages: string[] = []
   if (coins > p.coins) shortages.push(`${coins - p.coins} 金币`)
   if (cost) {
+    if (cost.gems > p.gems) shortages.push(`${cost.gems - p.gems} 晶石`)
     if (cost.prismStones > p.prismStones) shortages.push(`${cost.prismStones - p.prismStones} 彩石`)
     if (cost.parts > p.parts[cost.part]) shortages.push(`${cost.parts - p.parts[cost.part]} ${partNames[cost.part]}`)
   }
   const title = upgrade ? `${name}升至 ${level + 1} 级` : `${name}进阶至 ${rank + 1} 阶`
-  const ready = upgrade ? `${coins} 金币 · ${level === 1 ? '解锁天赋' : '提高基础属性'}` :
+  const ready = upgrade ? `${coins} 金币 · ${level === 1 ? '可选择天赋' : '提高基础属性'}` :
     rank + 1 === PASSIVE_RANK ? `材料齐备 · 解锁「${specialties[id].name}」` : '材料齐备 · 提高基础属性'
   return { ...base, tab: upgrade ? 0 : 3, title, detail: shortages.length ? '还缺 ' + shortages.join('、') : ready }
 }

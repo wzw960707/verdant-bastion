@@ -1,5 +1,4 @@
 import {advanceGuard,MAX_ADVANCEMENT,partNames,PASSIVE_RANK,previewAdvancement,specialties} from '../game/advancement'
-import type {Profile} from '../game/profile'
 import {SkinPanel} from './SkinPanel'
 import {relicById} from '../game/relics'
 import {evolutions,pathsFor} from '../game/evolution'
@@ -8,7 +7,7 @@ import {trainingGoal} from '../game/training'
 import './training.css'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Gem,Cog,Leaf,Hexagon,ChevronsUp} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
-import {equip,stats,upgrade,upgradeCost} from '../game/profile'
+import {equip,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
@@ -34,15 +33,46 @@ function useDetailPanel(autoReveal=false){
  return {ref,reveal}
 }
 
+type GuardPanelProps=Pick<Actions,'p'|'update'>&{id:number}
+function GemShortage({missing}:{missing:number}){
+ if(missing<=0)return null
+ return <small className="gemShortage">还差 {missing} 晶石。主线首通至少得 {victoryGems.first} 颗，重复通关至少得 {victoryGems.repeat} 颗。每日和每周任务、成就及温室幻晶蕨也可获得晶石。</small>
+}
+
+const talentOptions=[
+ {value:1,name:'锐意',effect:'攻击 +15%，行动速度 +8%',icon:'swords'},
+ {value:2,name:'坚毅',effect:'最大生命 +40%',icon:'shield'},
+] as const
+function Talents({p,id,update}:GuardPanelProps){
+ return <>
+  <p>守卫达到 2 级后可选一项天赋。首次解锁 {talentCosts.unlock} 晶石，每次切换 {talentCosts.switch} 晶石。</p>
+  {talentOptions.map(({value,name,effect,icon})=>{
+   const {current,active,cost,reason,canActivate}=previewTalent(p,id,value)!
+   const action=current?'切换':'解锁'
+   function activate(){
+    if(update(d=>setTalent(d,id,value,current),`已${action}「${name}」 · 消耗 ${cost} 晶石`))audio.play('claim')
+   }
+   return <button className={'listItem '+(active?'highlight':'')} key={value} aria-pressed={active}
+    disabled={!canActivate} onClick={activate}>
+    <Icon name={icon} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>
+    {active?<Check/>:!canActivate?<Lock/>:null}
+    <span>{reason||`${action} ${cost} 晶石`}</span>
+   </button>
+  })}
+  {p.levels[id]>=2&&<GemShortage missing={(p.talents[id]?talentCosts.switch:talentCosts.unlock)-p.gems}/>}
+ </>
+}
+
 const partArt={sproutCore:Leaf,elementCore:Hexagon,mithrilGear:Cog}
-function Advancement({p,id,update}:{p:Profile;id:number;update:Actions['update']}){
+function Advancement({p,id,update}:GuardPanelProps){
  const {rank,cost,reason,canAdvance,current,next}=previewAdvancement(p,id)!
  const part=specialties[id].part,Part=partArt[part]
  const now=stats(p,id),after=next&&stats(p,id,undefined,rank+1)
  const passive=current.passive
  function advance(){
+  if(!cost)return
   const unlock=rank+1===PASSIVE_RANK?' · 解锁「'+passive.name+'」':rank+1===MAX_ADVANCEMENT?' · 强化「'+passive.name+'」':''
-  if(update(d=>advanceGuard(d,id,rank),guards[id].name+' 已进阶至 '+(rank+1)+' 阶'+unlock))audio.play('claim')
+  if(update(d=>advanceGuard(d,id,rank),guards[id].name+' 已进阶至 '+(rank+1)+' 阶'+unlock+' · 消耗 '+cost.gems+' 晶石'))audio.play('claim')
  }
  return <div className="advancement">
   <div className="rankHeader"><strong>突破 {rank} / {MAX_ADVANCEMENT} 阶</strong>
@@ -51,6 +81,7 @@ function Advancement({p,id,update}:{p:Profile;id:number;update:Actions['update']
   </div>
   <div className="rankMaterials">
    <span className={cost&&p.coins<cost.coins?'short':''}><Icon name="coin" size={25}/>金币<b>{p.coins}{cost&&' / '+cost.coins}</b></span>
+   <span className={cost&&p.gems<cost.gems?'short':''}><Icon name="crystal" size={25}/>晶石<b>{p.gems}{cost&&' / '+cost.gems}</b></span>
    <span className={cost&&p.prismStones<cost.prismStones?'short':''}><Gem/>彩石<b>{p.prismStones}{cost&&' / '+cost.prismStones}</b></span>
    <span className={cost&&p.parts[part]<cost.parts?'short':''}><Part/>{partNames[part]}<b>{p.parts[part]}{cost&&' / '+cost.parts}</b></span>
   </div>
@@ -64,6 +95,7 @@ function Advancement({p,id,update}:{p:Profile;id:number;update:Actions['update']
   <div className="rankAction"><small>{reason||'材料齐备'}</small>
    <button className="gold" disabled={!canAdvance} onClick={advance}><ChevronsUp/>{cost?'一键进阶至 '+(rank+1)+' 阶':'已达最高阶'}</button>
   </div>
+  {cost&&p.levels[id]>0&&<GemShortage missing={cost.gems-p.gems}/>}
   <small>通关可得彩石与三种零件，精英、深渊及击败首领可获得更多。</small>
  </div>
 }
@@ -95,6 +127,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
   </button>:<strong>出战守卫已全部满级、满阶</strong>}
   <div className="trainingSources">
    <span><b><Icon name="coin" size={24}/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
+   <span><b><Icon name="crystal" size={24}/>晶石</b>主线、日常、周常<br/>成就、温室幻晶蕨</span>
    <span><b><Gem/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
    <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
   </div>
@@ -108,8 +141,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  <div className="tabs">{['技能','天赋','圣物','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>{guide(false);choose(i)}}>{t}</button>)}
  <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button></div>
  <div key={id+'-'+tab} className="grow scroll">
- {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<><p>达到 2 级后解锁，可随时切换一项天赋。</p>
- {[['锐意','攻击 +15%，行动速度 +8%'],['坚毅','最大生命 +40%']].map(([name,effect],i)=><button className={'listItem '+(p.talents[id]===i+1?'highlight':'')} key={name} disabled={lv<2} onClick={()=>update(d=>{d.talents[id]=i+1},'天赋已激活')}><Icon name={i?'shield':'swords'} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>{p.talents[id]===i+1?<Check/>:lv<2?<Lock/>:null}</button>)}</>:<>
+ {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<Talents p={p} id={id} update={update}/>:<>
  {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下遗物')}>
  <Icon name={worn.icon} size={47}/><div className="grow"><strong>{worn.name}</strong><small>{worn.desc}</small></div>卸下</button>}
  {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下圣物':'圣物已装备')}>

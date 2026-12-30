@@ -2,7 +2,6 @@ import { createElement as h, Fragment, useRef, useState, type CSSProperties } fr
 import { ArrowLeft, BookOpen, Check, Coins, Gem, Layers, Search, Shield, Sparkles, X } from 'lucide-react'
 import { guards } from '../game/content'
 import {
-  buyRelic,
   calculateRelicBonuses,
   describeBonuses,
   equipRelic,
@@ -10,7 +9,6 @@ import {
   relicCategories,
   relicCount,
   relicLoadout,
-  relicPrice,
   relicRarities,
   relics,
   relicSetIds,
@@ -23,13 +21,16 @@ import {
   type RelicState,
 } from '../game/relics'
 import { Icon, Portrait } from './Picture'
+import { RelicBuyButton } from './RelicBuyButton'
 export interface RelicCodexProps {
   state: RelicState
   team: readonly number[]
   coins: number
+  gems: number
+  initialId?: RelicId
   baseBonuses?: Bonuses
-  /** Commit purchases and equipment changes against the same profile snapshot. */
-  onChange: (next: { state: RelicState; coins: number }) => void
+  onBuy: (id: RelicId) => void
+  onEquip: (guard: number, id: RelicId | null) => void
 }
 const rarityColors = ['#9aeab7', '#84dafa', '#d4afff', '#ffce78']
 const categories = Object.keys(relicCategories) as RelicCategory[]
@@ -52,14 +53,14 @@ function RelicArt({ item, size }: { item: Relic; size: number }) {
   )
 }
 type Filter = 'all' | 'owned' | 'equipped' | 'missing'
-export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicCodexProps) {
+export function RelicCodex({ state, coins, gems, team, initialId, baseBonuses, onBuy, onEquip }: RelicCodexProps) {
   const [category, filterCategory] = useState<RelicCategory | 'all'>('all')
   const [filter, setFilter] = useState<Filter>('all')
   const [query, search] = useState('')
   const [showSets, setShowSets] = useState(false)
-  const [selected, select] = useState<RelicId>(relics[0].id)
+  const [selected, select] = useState<RelicId>(initialId ?? relics[0].id)
   const [target, setTarget] = useState(team[0])
-  const [inspect, setInspect] = useState(false)
+  const [inspect, setInspect] = useState(!!initialId)
   const detail = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const squad = [...new Set(team)].filter(id => Number.isInteger(id) && !!guards[id]).slice(0, RELIC_SLOTS)
@@ -96,7 +97,6 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
   const progress = build.sets.find(s => s.id === item.setId)!
   const active = build.sets.filter(s => s.two).length
   const available = state.bag[item.id] ?? 0
-  const price = relicPrice(item, build.team)
   const worn = state.equipment[guard]
   const removing = worn === selected
   const owners = guards.flatMap((_, id) => (state.equipment[id] === selected ? [id] : []))
@@ -138,10 +138,6 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
     setShowSets(sets)
     setInspect(false)
     list.current?.scrollTo(0, 0)
-  }
-  function buy() {
-    const order = buyRelic(state, selected, coins, build.team)
-    if (order) onChange(order)
   }
   const switcher = h(
     'div',
@@ -189,7 +185,12 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
           h('span', null, '已收藏 ', h('b', null, owned.size, ' / ', relics.length)),
           h('progress', { value: owned.size, max: relics.length, 'aria-label': '遗物收藏进度' }),
         ),
-        h('span', { className: 'rc-coins' }, h(Coins, null), coins.toLocaleString('zh-CN')),
+        h(
+          'div',
+          { className: 'rc-wallet', 'aria-live': 'polite', 'aria-label': '当前余额' },
+          h('span', null, h(Coins, { 'aria-hidden': true }), coins.toLocaleString('zh-CN'), ' 金币'),
+          h('span', { className: 'rc-gems' }, h(Gem, { 'aria-hidden': true }), gems.toLocaleString('zh-CN'), ' 晶石'),
+        ),
         switcher,
       ),
       h(
@@ -333,7 +334,8 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
                       ),
                       h(RelicArt, { item: r, size: 88 }),
                       h('b', null, r.name),
-                      h('span', null, relicSets[r.setId].name),
+                      h('span', { className: 'rc-collection' }, relicSets[r.setId].name),
+                      r.gemPrice > 0 && h('span', { className: 'rc-gems' }, h(Gem, { 'aria-hidden': true }), '另需 ', r.gemPrice, ' 晶石'),
                     )
                   })
                 : h(
@@ -468,10 +470,7 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
                     type: 'button',
                     className: 'rc-soft',
                     key: id,
-                    onClick: () => {
-                      const next = equipRelic(state, id, null)
-                      if (next) onChange({ state: next, coins })
-                    },
+                    onClick: () => onEquip(id, null),
                   },
                   '从替补',
                   guards[id].name,
@@ -481,14 +480,7 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
             h(
               'div',
               null,
-              h(
-                'button',
-                { type: 'button', className: 'rc-buy', disabled: coins < price, onClick: buy },
-                h(Coins, null),
-                price,
-                ' 购买',
-                price < item.price && h('s', null, item.price),
-              ),
+              h(RelicBuyButton, { className: 'rc-buy', item, state, coins, gems, bonuses: build.team, onBuy }),
               squad.length > 0 &&
                 h(
                   'button',
@@ -496,12 +488,11 @@ export function RelicCodex({ state, coins, team, baseBonuses, onChange }: RelicC
                     type: 'button',
                     className: 'rc-equip',
                     disabled: !change,
-                    onClick: () => change && onChange({ state: change, coins }),
+                    onClick: () => onEquip(guard, removing ? null : selected),
                   },
                   removing ? '卸下' : !change ? '背包暂无' : worn ? '替换装备' : '装备',
                 ),
             ),
-            coins < price && h('span', null, '购买还差 ', price - coins, ' 金币'),
           ),
           h(
             'details',
@@ -528,13 +519,15 @@ const styles = `
 .relic-codex :is(h2,h3){font-size:1.45em;line-height:1.25;color:var(--gold)}
 .relic-codex svg{width:1.2em;height:1.2em;flex:none}
 .rc-frame{height:100%;display:flex;flex-direction:column;gap:.85em;padding:1em;background:radial-gradient(ellipse at 24% 0%,#245e53,transparent 60%),linear-gradient(144deg,#113e36,#0a2629);border:2px solid #dbbb79;border-radius:1.5em;box-shadow:inset 0 0 0 5px #092b29,0 10px 30px #041c2080;overflow:auto}
-.rc-head,.rc-switch,.rc-coins,.rc-filters,.rc-filters label,.rc-tabs,.rc-feature,.rc-effect,.rc-set-title,.rc-actions>div,.rc-bonuses summary{display:flex;align-items:center;gap:.6em}
+.rc-head,.rc-switch,.rc-wallet,.rc-filters,.rc-filters label,.rc-tabs,.rc-feature,.rc-effect,.rc-set-title,.rc-actions>div,.rc-bonuses summary{display:flex;align-items:center;gap:.6em}
 .rc-head{flex-wrap:wrap;gap:.8em;border-bottom:1px solid var(--line);padding:0 .3em .75em}
 .rc-head .rc-mark{width:1.9em;height:1.9em;color:var(--gold)}
 .rc-meter{display:grid;gap:.26em;color:var(--muted);font-size:.88em;margin-left:.75em}
-.rc-meter b,.rc-coins{color:var(--gold);font-variant-numeric:tabular-nums}
+.rc-meter b,.rc-wallet{color:var(--gold);font-variant-numeric:tabular-nums}
 .rc-meter progress{width:100%;height:6px;accent-color:var(--mint)}
-.rc-coins{margin-left:auto;gap:.3em;font-size:1.05em}
+.rc-wallet{margin-left:auto;flex-wrap:wrap;justify-content:flex-end;gap:.2em .9em}
+.rc-wallet span,.rc-gems{display:inline-flex;align-items:center;gap:.22em;white-space:nowrap}
+.rc-gems{color:#9ae7ff}
 .rc-switch{border-radius:.85em;background:#082d2a;border:1px solid var(--line);padding:3px;gap:2px}
 .relic-codex :is(.rc-switch,.rc-tabs) button,.relic-codex .rc-soft{font-size:.94em;min-height:max(40px,2.5em);padding:.38em .75em;border-radius:.68em;color:#d0eee0;border:1px solid transparent}
 .relic-codex .rc-soft,.relic-codex .rc-tabs button{background:#123a33;border-color:var(--line)}
@@ -557,7 +550,8 @@ const styles = `
 .relic-codex .rc-card{background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--rarity) 22%,transparent),transparent 64%),linear-gradient(145deg,#214c45,#113831)}
 .relic-codex :is(.rc-card,.rc-set)[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px #cda95e55,0 3px #061e1a}
 .rc-card b{font-size:1.04em;text-shadow:0 2px 2px #102520}
-.rc-card>span:last-child{font-size:.82em;color:var(--muted)}
+.rc-card .rc-collection,.rc-card .rc-gems{font-size:.82em}
+.rc-card .rc-collection{color:var(--muted)}
 .rc-rank,.rc-count{position:absolute;top:.55em;font-size:.82em;z-index:1}
 .rc-rank{color:var(--rarity);left:.7em;letter-spacing:.06em}
 .rc-count{right:.65em;color:var(--mint)}
@@ -598,7 +592,7 @@ const styles = `
 .rc-preview{color:var(--gold);font-size:.9em}
 .rc-actions{margin-top:auto}
 .rc-actions>div>button{flex:1;flex-wrap:wrap;min-height:max(44px,2.75em);padding:.4em .2em;border-radius:.7em;border:1px solid #ffe9b3;background:linear-gradient(#ffe7a2,#f6be60);color:#493117;box-shadow:inset 0 -3px #9e712c55,0 3px #082522}
-.rc-buy s{font-size:.8em;opacity:.72}
+.rc-actions>div>.rc-buy{flex:2}
 .rc-actions>div>.rc-equip{color:#133727;background:linear-gradient(#c8ffad,#7cdb9b);border-color:#d6ffbe}
 .rc-actions>div>button:disabled{color:#c3dad2;background:#34564e;border-color:#648479;box-shadow:none}
 .rc-bonuses summary{min-height:1.65em;color:var(--gold);font-size:.93em}
@@ -643,7 +637,7 @@ const styles = `
   .rc-head{display:grid;grid-template-columns:auto 1fr auto;gap:.4em .55em}
   .rc-meter{grid-column:1/3;grid-row:2}
   .rc-switch{grid-column:3;grid-row:2}
-  .rc-coins{grid-column:3;grid-row:1}
+  .rc-wallet{grid-column:3;grid-row:1;font-size:.9em;gap:.15em .5em}
   .rc-switch button svg{display:none}
   .relic-codex .rc-switch button{padding:.32em .6em;min-height:36px}
   .rc-filters input{font-size:16px}

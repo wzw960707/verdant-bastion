@@ -1,6 +1,7 @@
 import {appearanceFor} from '../game/skins'
 import {SkinPanel} from './SkinPanel'
-import {relicPrice,relics as designs,skillBonuses} from '../game/relics'
+import {describeBonuses,relicGemPrices,relicRarities,relics,relicSetIds,relicSets,skillBonuses,type RelicId,type RelicSetId} from '../game/relics'
+import {RelicBuyButton} from './RelicBuyButton'
 import {squadBonuses} from '../game/loadout'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Check,ChevronRight,Clock,Gift,Lock,Plus,Sparkles,Sprout} from 'lucide-react'
@@ -8,7 +9,7 @@ import {audio} from '../audio/sound'
 import {festivalAdvice,masteryGoal} from '../game/festival'
 import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,tasks,crops,cropCare,cropSeconds,careBoost,careTools,tendPlots,type CareTool,type GardenAction} from '../game/profile'
 import {badgeProgress,itemLimit,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
-import {goods,guards,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
+import {goods,guards,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
 import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop,ThemeInfo} from './common'
 import {paintBed,paintCrop,paintGardenEffect,paintNeeds,paintTool,type CropStage} from '../art/garden'
@@ -308,34 +309,66 @@ export function Garden({p,update}:Actions){
   <p>离线也能生长。施肥可增产，害虫会吃掉增产部分。催熟消耗 1 份月华肥。{experienceHint(p,'每次收获',harvestXp)}</p>
  </section>
 }
-export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void}){
+type RelicShelfProps={p:Profile;shop:boolean;onBuy:(id:RelicId)=>void;openRelic:(id?:RelicId)=>void}
+
+function RelicShelf({p,shop,onBuy,openRelic}:RelicShelfProps){
+ const [setId,selectSet]=useState<RelicSetId>('oath')
+ const {team:bonuses,sets}=squadBonuses(p)
+ const set=relicSets[setId],progress=sets.find(s=>s.id===setId)!
+ return <>
+ <div className="row between relicToolbar">
+  <label>套装 <select aria-label="圣物套装" value={setId} onChange={e=>selectSet(e.target.value as RelicSetId)}>
+   {relicSetIds.map(id=><option key={id} value={id}>{relicSets[id].name}</option>)}
+  </select></label>
+  <span aria-live="polite"><Icon name="crystal"/>晶石余额 {p.gems.toLocaleString('zh-CN')}</span>
+  <p>{shop?`除金币外，史诗另需 ${relicGemPrices[2]} 晶石，传说另需 ${relicGemPrices[3]} 晶石。`:'库存仅含未装备的圣物，可在图鉴中更换装备。'}</p>
+ </div>
+ <div className="wares relicWares">
+ {relics.filter(item=>item.setId===setId).map(item=>
+  <div key={item.id} className="ware">
+   <Icon name={item.icon} size={90}/>
+   <div className="relicCaption"><h3>{item.name}</h3><span>{relicRarities[item.tier]} · 库存 {p.relicState.bag[item.id]??0}</span></div>
+   <p>{item.desc}</p>
+   {shop?<RelicBuyButton className="gold" item={item} state={p.relicState} coins={p.coins} gems={p.gems} bonuses={bonuses} onBuy={onBuy}/>:
+    <button className="btn" onClick={()=>openRelic(item.id)}><Sparkles/>{p.relicState.bag[item.id]?'前往装备':'查看详情'}</button>}
+  </div>)}
+ <div className="ware">
+  <Icon name="book" size={90}/><div className="relicCaption"><h3>{set.name}</h3><span>出战 {progress.count} 件</span></div>
+  <p>{progress.four?'已激活 4 件':progress.two?'出战 4 件':'出战 2 件'} · {describeBonuses(progress.two?set.four:set.two).join('、')}</p>
+  <button className="btn" onClick={()=>openRelic()}>全部遗物与套装</button>
+ </div>
+ </div>
+ </>
+}
+
+export function Store({p,update,shop,go,onBuy,openRelic}:Actions&RelicShelfProps&{go:(x:Page)=>void}){
  const [tab,choose]=useState(0)
  const [guard,showSkins]=useState<number|null>(null)
- const items=tab===0?goods:relics,bonuses=squadBonuses(p).team
  return <section className="panel store">
  <div className="row between"><div className="tabs">{['补给道具','圣物','守卫外观'].map((t,i)=><button key={i} className={tab===i?'active':''} onClick={()=>choose(i)}>{t}</button>)}</div>
  <button className="btn" onClick={()=>go(shop?'bag':'shop')}><Icon name={shop?'bag':'chest'}/>{shop?'查看背包':'前往商店'}</button></div>
- {tab===1&&<button className="btn" onClick={()=>go('relics')}><Icon name="book"/>全部遗物与套装</button>}
- <p>{tab===2?'选择一名出战守卫试穿皮肤或配色。其他守卫可在守卫殿堂换装。':tab===1?shop?'使用战斗与任务获得的金币购买物品。':'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':
+ {tab===1?<RelicShelf p={p} shop={shop} onBuy={onBuy} openRelic={openRelic}/>:<>
+ <p>{tab===2?'选择一名出战守卫试穿皮肤或配色。其他守卫可在守卫殿堂换装。':
  (shop?'金币购买后存入背包。':'')+'点击战场的灵露图标使用补给，月华肥在温室使用。'}</p>
  <div className={'wares '+(tab===0?'supplies':'')}>
  {tab===2?p.team.map(id=>
  <div className="ware" key={id}><Portrait id={id} profile={p} size={152}/>
  <h3>{guards[id].name}</h3><p>{appearanceFor(id,p.guardSkins.equipped[id])?.name}</p>
  <button className="gold" aria-haspopup="dialog" aria-label={guards[id].name+'换装'} onClick={()=>showSkins(id)}>换装</button></div>
- ):items.map((it,i)=>{
- const count=tab?p.relics[i]:p.bag[i],price=tab?relicPrice(designs[i],bonuses):it.price
- const full=tab===0&&count>=itemLimit
- const garden='effect' in it&&it.effect==='fertilizer'
- const desc='effect' in it&&it.effect==='bottle'?`战斗中补充 ${skillBonuses(bonuses).bottle} 灵露`:it.desc
+ ):goods.map((it,i)=>{
+ const count=p.bag[i],price=it.price
+ const full=count>=itemLimit
+ const garden=it.effect==='fertilizer'
+ const desc=it.effect==='bottle'?`战斗中补充 ${skillBonuses(squadBonuses(p).team).bottle} 灵露`:it.desc
  return <div key={it.name} className="ware">
  <Icon name={it.icon} size={147}/><h3>{it.name} <span>× {count}</span></h3><p>{desc}</p>
  {shop?<button className="gold" disabled={full||p.coins<price} aria-label={full?it.name+' 库存已满':`购买${it.name}，${price} 金币`}
-  onClick={()=>{if(update(s=>buy(s,tab?'relic':'item',i),it.name+' 已入背包'))audio.play('claim')}}>
+  onClick={()=>{if(update(s=>buy(s,'item',i),it.name+' 已入背包'))audio.play('claim')}}>
   {full?'库存已满':<><Icon name="coin"/>{price} 购买</>}</button>:
- <button className="btn" onClick={()=>go(tab?'team':!count?'shop':garden?'garden':'story')}><Sparkles/>{tab?'前往装备':!count?'去购买':garden?'前往温室':'前往战役'}</button>}
+ <button className="btn" onClick={()=>go(!count?'shop':garden?'garden':'story')}><Sparkles/>{!count?'去购买':garden?'前往温室':'前往战役'}</button>}
  </div>})}
  </div>
+ </>}
  {guard!==null&&<SkinPanel key={guard} id={guard} p={p} update={update} close={()=>showSkins(null)}/>}
  </section>
 }

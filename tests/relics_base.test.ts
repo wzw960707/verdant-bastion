@@ -1,10 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { describe, test } from '@vitest/runner'
 import { guards, relics as legacyRelics } from '../src/game/content'
+import { setRelicState, squadBonuses } from '../src/game/loadout'
+import { buy, decode, fresh, purchaseRelic } from '../src/game/profile'
 import { recipes } from '../src/game/reactions'
 import {
   applyGuardBonuses, applyResourceBonuses, buyRelic, calculateRelicBonuses, combineBonuses,
-  createRelicState, describeBonuses, energyNetwork, equipRelic, growthTime, reactionBonuses,
+  createRelicState, describeBonuses, energyNetwork, equipRelic, growthTime, previewRelicPurchase, reactionBonuses,
   readRelicState, relicById, relicCategories, relicCount, relicLoadout, relicPrice, relicRarities,
   relics, relicSetIds, relicSets, RELIC_SLOTS, skillBonuses, terrainBonuses,
 } from '../src/game/relics'
@@ -38,14 +40,23 @@ describe('遗物图鉴与库存', () => {
     }
   })
 
-  test('逐件验证购买、穿戴、读档和卸下，库存与金币守恒', () => {
+  test('逐件验证购买、穿戴、读档和卸下，普通与稀有只收金币，史诗与传说加收晶石', () => {
     const start = createRelicState()
     for (const item of relics) {
       const { id, price } = item
+      const gems = [0, 0, 6, 12][item.tier]
+      const wallet = { coins: price, gems }
       const count = relicCount(start, id)
-      assert.equal(buyRelic(start, id, price - 1), null)
-      const purchase = buyRelic(start, id, price)!
+      assert.partialDeepStrictEqual(previewRelicPurchase(start, item, wallet), { cost: wallet, canBuy: true })
+      assert.equal(buyRelic(start, id, { coins: price - 1, gems }), null)
+      if (gems) {
+        assert.equal(buyRelic(start, id, { coins: 10_000, gems: gems - 1 }), null)
+        assert.equal(buyRelic(start, id, 10_000), null)
+      }
+      const purchase = buyRelic(start, id, wallet)!
       assert.equal(purchase.coins, 0)
+      assert.equal(purchase.gems, 0)
+      assert.deepEqual(wallet, { coins: price, gems })
       const equipped = equipRelic(purchase.state, 2, id)!
       assert.equal(equipped.equipment[2], id)
       assert.equal(equipped.bag[id] ?? 0, count)
@@ -55,6 +66,71 @@ describe('遗物图鉴与库存', () => {
       assert.deepEqual(equipRelic(saved, 2, null), purchase.state)
     }
     assert.deepEqual(start, createRelicState())
+  })
+
+  test('折扣只减金币，预览准确显示双币缺口，余额无效或库存已满时拒绝购买', () => {
+    const state = createRelicState()
+    const item = relicById('summer-diadem')!
+    const bonuses = { forgeDiscount: 99 }
+    assert.partialDeepStrictEqual(previewRelicPurchase(state, item, { coins: 270, gems: 7 }, bonuses), {
+      cost: { coins: 273, gems: 12 }, missing: { coins: 3, gems: 5 }, canBuy: false,
+    })
+    for (const invalid of [NaN, Infinity, -1, 500.5, 100_000_001]) {
+      assert.equal(buyRelic(state, item.id, { coins: 500, gems: invalid }), null)
+      assert.equal(buyRelic(state, item.id, { coins: invalid, gems: 12 }), null)
+    }
+    const wallet = { coins: 273, gems: 12 }
+    const order = buyRelic(state, item.id, wallet, bonuses)!
+    assert.partialDeepStrictEqual(order, { coins: 0, gems: 0 })
+    const full = { ...equipRelic(order.state, 0, item.id)!, bag: { [item.id]: 99_999_999 } }
+    assert.partialDeepStrictEqual(previewRelicPurchase(full, item, wallet, bonuses), { full: true, canBuy: false })
+    assert.equal(buyRelic(full, item.id, wallet, bonuses), null)
+    assert.deepEqual(state, createRelicState())
+  })
+
+  test('商店和图鉴共用存档余额，购买后可凑套、读档，重复购买失败不改动存档', () => {
+    const p = fresh()
+    p.baseLevels = { ...p.baseLevels, workshop: 1 }
+    p.coins = 2_000
+    p.gems = 18
+    assert.ok(buy(p, 'relic', 1))
+    assert.equal(p.gems, 18)
+    assert.ok(purchaseRelic(p, 'watch-horn'))
+    assert.equal(p.gems, 12)
+    assert.ok(purchaseRelic(p, 'summer-diadem'))
+    assert.equal(p.coins, 2_000 - 214 - 291 - 408)
+    assert.equal(p.gems, 0)
+    assert.deepEqual(p.relics, [1, 1, 0, 0])
+    const before = structuredClone(p)
+    assert.equal(purchaseRelic(p, 'watch-horn'), false)
+    assert.deepEqual(p, before)
+    const ids = ['sun-seal', 'moon-dew', 'watch-horn', 'summer-diadem'] as const
+    ids.forEach((id, guard) => setRelicState(p, equipRelic(p.relicState, guard, id)!))
+    const saved = decode(JSON.stringify(p))
+    assert.deepEqual(saved.relicState, p.relicState)
+    assert.deepEqual(saved.equipment.slice(0, 4), [0, 1, -1, -1])
+    assert.equal(saved.gems, 0)
+    assert.equal(saved.coins, before.coins)
+    assert.ok(squadBonuses(saved).sets.find(set => set.id === 'oath')?.four)
+  })
+
+  test('买入折扣遗物后须先出战才影响下一单，重复购买仍收足晶石', () => {
+    const p = fresh()
+    p.baseLevels = { ...p.baseLevels, workshop: 1 }
+    p.coins = 291 + 267
+    p.gems = 12
+    assert.ok(purchaseRelic(p, 'trade-scale'))
+    assert.equal(p.coins, 267)
+    assert.equal(p.gems, 6)
+    const before = structuredClone(p)
+    assert.equal(purchaseRelic(p, 'trade-scale'), false)
+    assert.deepEqual(p, before)
+    setRelicState(p, equipRelic(p.relicState, 0, 'trade-scale')!)
+    assert.equal(squadBonuses(p).team.forgeDiscount, 11)
+    assert.ok(purchaseRelic(p, 'trade-scale'))
+    assert.equal(p.coins, 0)
+    assert.equal(p.gems, 0)
+    assert.equal(relicCount(p.relicState, 'trade-scale'), 2)
   })
 
   test('旧存档保留四种索引与替补装备，替换时只归还原件', () => {

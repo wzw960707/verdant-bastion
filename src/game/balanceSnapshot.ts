@@ -5,8 +5,31 @@ import {label,levelObjective,repeatResistance,waveScale} from './levels'
 import {squadBonuses} from './loadout'
 import {guardBonuses,stats,type Profile} from './profile'
 import {calculateRelicBonuses,relicById,relicLoadout,relicSets} from './relics'
+import {guardColors,guardSkins,previewGuardSkin,skinDyes} from './skins'
 
 const rounded=(value:number)=>Number(value.toFixed(4))
+
+function wardrobeSummary(p:Profile){
+ const owned=new Set(p.guardSkins.unlocked)
+ const colors=guardColors.filter(color=>color.id!==null)
+ const count=(styles:readonly {id:string}[])=>({
+  unlocked:styles.filter(s=>owned.has(s.id)).length,total:styles.length,
+ })
+ // Count shared colours once. Available excludes locked prerequisites, while
+ // remaining includes the entire catalogue. Neither is a historical receipt.
+ let totalGems=0,remainingGems=0,availableGems=0,affordableCount=0
+ for(const s of [...guardSkins,...colors,...skinDyes]){
+  totalGems+=s.price
+  if(!s.price||owned.has(s.id))continue
+  remainingGems+=s.price
+  const offer=previewGuardSkin(p,'guard' in s?s.guard:p.team[0],s.id)
+  if(!offer||offer.requirement)continue
+  availableGems+=s.price
+  if(!offer.locked)affordableCount++
+ }
+ return {skins:count(guardSkins),colors:count(colors),dyes:count(skinDyes),
+  totalGems,remainingGems,availableGems,affordableCount}
+}
 
 function battleSummary(b:Battle){
  const l=b.level
@@ -47,7 +70,7 @@ export function balanceSnapshot(p:Profile,battle:Battle|null){
    const item=items[slot]?relicById(items[slot]):undefined
    const deployed=battle?.units.filter(u=>u.id===id&&!u.tree&&u.hp>0)
    return {
-    id,name:guard.name,element:elements[guard.el],level:roster.levels[id],
+    id,name:guard.name,element:elements[guard.el],level:roster.levels[id],skinId:roster.guardSkins.equipped[id],
     advancementRank:roster.advancementRanks[id],talent:roster.talents[id],
     passive:passive.unlocked?passive.description:null,
     stats:{hp,atk,cd:rounded(cd),cost},
@@ -65,6 +88,7 @@ export function balanceSnapshot(p:Profile,battle:Battle|null){
   },
   // The combined team effects already include the base, sets and bonus caps.
   teamBonuses:{...(battle?.bonuses??squad.team)},
+  wardrobe:wardrobeSummary(p),
   resources:{
    coins:p.coins,gems:p.gems,prismStones:p.prismStones,parts:{...p.parts},seasonXp:p.xp,
    bag:Object.fromEntries(goods.map(({name},i)=>[name,p.bag[i]])),

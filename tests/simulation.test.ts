@@ -6,7 +6,7 @@ import {themeFor} from '../src/game/disaster'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel,makeWorldLevel,repeatResistance,waveScale,worldCampaign} from '../src/game/levels'
-import {badgeProgress,buy,claim,equip,fresh,grow,harvestXp,rollover,settle,tasks,upgrade,type Profile} from '../src/game/profile'
+import {badgeProgress,buy,claim,equip,fresh,grow,harvestXp,rollover,settle,setTalent,tasks,upgrade,type Profile} from '../src/game/profile'
 import {pickBoon,castMeteor,squadFor} from './battleActions'
 
 // Each case simulates hundreds of thousands of fixed steps synchronously.
@@ -117,8 +117,9 @@ function prepare(p:Profile){
   if(p.relics[relic]||buy(p,'relic',relic))equip(p,id,relic)
  }
  for(let lv=1;lv<10;lv++)for(const id of p.team){
-  if(p.levels[id]===lv&&upgrade(p,id))p.talents[id]=1
+  if(p.levels[id]===lv)upgrade(p,id)
  }
+ for(const id of p.team)if(p.levels[id]>=2&&!p.talents[id])setTalent(p,id,1)
 }
 
 // Independent route probes use the same loadout at a given chapter depth.
@@ -278,6 +279,7 @@ describe('formation and progression balance',()=>{
    expect(settle(p,b.result())?.first,level.key).toBe(true)
   }
   expect(p.team.every(id=>p.advancementRanks[id]>0)).toBe(true)
+  expect(p.team.every(id=>p.talents[id]===1)).toBe(true)
   expect(p.worldStars.every(Boolean)).toBe(true)
  },240000)
 })

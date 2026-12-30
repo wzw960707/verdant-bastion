@@ -9,10 +9,15 @@
 .rankMarks{display:flex;gap:.38em;padding:.12em .32em}
 .rankMarks i{width:.66em;aspect-ratio:1;transform:rotate(45deg);border:1px solid #9fb8a0;border-radius:.12em;background:#112f2d}
 .rankMarks i.lit{background:linear-gradient(125deg,#fff3a7,#ed9c32);border-color:#fff4be;box-shadow:0 0 8px #ffc3587d}
-.rankMaterials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.36em}
+.heroInfo .listItem[aria-pressed=true]{filter:none}
+.heroInfo .gemShortage{display:block;color:#ffdfa6}
+.rankMaterials{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.36em}
+@container (max-width:350px){
+ .rankMaterials{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .rankMaterials>span{min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.18em .35em;padding:.42em .18em;border-radius:.72em;border:1px solid #98d48269;background:linear-gradient(152deg,#215145,#0c2f2f)}
 .rankMaterials svg,.rankMaterials .icon{width:1.15em;height:1.15em;color:#93f5b5}
-.rankMaterials>span:nth-child(2) svg{color:#e2abff}
+.rankMaterials .lucide-gem{color:#e2abff}
 .rankMaterials b{width:100%;color:#c0fcaa;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .rankMaterials .short{border-color:#f8a0747a}
 .rankMaterials .short b{color:#ffb497}

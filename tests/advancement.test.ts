@@ -13,6 +13,7 @@ import {
 function funded(){
  const p=fresh()
  p.coins=10000
+ p.gems=100
  p.prismStones=1000
  for(const part of partIds)p.parts[part]=1000
  return p
@@ -34,7 +35,7 @@ describe('guard advancement',()=>{
    expect(advancementEffects(id,MAX_ADVANCEMENT).passive.power).toBe(2*s.value)
   }
  })
- test('five atomic upgrades deduct all three prices and preserve levels, equipment and other inventories',()=>{
+ test('five atomic upgrades deduct all four prices and preserve levels, equipment and other inventories',()=>{
   const p=funded()
   expect(equip(p,0,0)).toBe(true)
   for(let rank=0;rank<MAX_ADVANCEMENT;rank++){
@@ -42,8 +43,10 @@ describe('guard advancement',()=>{
    const preview=previewAdvancement(p,0)!
    expect(preview.canAdvance).toBe(true)
    const cost=preview.cost!
+   expect(cost.gems).toBe([4,8,16,28,44][rank])
    expect(advanceGuard(p,0,rank)).toBe(true)
    before.coins-=cost.coins
+   before.gems-=cost.gems
    before.prismStones-=cost.prismStones
    before.parts[cost.part]-=cost.parts
    before.advancementRanks[0]++
@@ -52,14 +55,16 @@ describe('guard advancement',()=>{
    expect(stats(p,0).atk).toBeGreaterThan(a.atk)
    expect(stats(p,0).cd).toBeLessThan(a.cd)
    expect(advanceGuard(p,0,rank)).toBe(false)
+   expect(p).toEqual(before)
    expect(decode(JSON.stringify(p))).toEqual(p)
   }
+  expect(p.gems).toBe(0)
   const before=structuredClone(p)
   expect(advanceGuard(p,0)).toBe(false)
   expect(previewAdvancement(p,0)).toMatchObject({cost:null,next:null,canAdvance:false})
   expect(p).toEqual(before)
  })
- test.each(['coins','prismStones','parts'] as const)('one missing %s refuses the entire transaction',key=>{
+ test.each(['coins','gems','prismStones','parts'] as const)('one missing %s refuses the entire transaction',key=>{
   const p=funded(),cost=advancementCost(0,0)!
   if(key==='parts')p.parts[cost.part]=cost.parts-1
   else p[key]=cost[key]-1
@@ -68,14 +73,26 @@ describe('guard advancement',()=>{
   expect(previewAdvancement(p,0)?.reason).toContain('不足')
   expect(p).toEqual(before)
  })
+ test('the final breakthrough checks the gem balance again without consuming any materials on failure',()=>{
+  const p=funded()
+  p.advancementRanks[0]=MAX_ADVANCEMENT-1
+  const {gems}=previewAdvancement(p,0)!.cost!
+  for(const balance of [gems-1,-1,NaN,Infinity,gems+.5,MATERIAL_LIMIT+1]){
+   p.gems=balance
+   const before=structuredClone(p)
+   expect(previewAdvancement(p,0)).toMatchObject({canAdvance:false,reason:balance===gems-1?'晶石不足':'库存无效'})
+   expect(advanceGuard(p,0)).toBe(false)
+   expect(p).toEqual(before)
+  }
+ })
  test('exact price works, including for a newly recruited guard',()=>{
   const p=funded()
   for(const id of [-1,1.5,NaN,guards.length,6,12])expect(advanceGuard(p,id)).toBe(false)
   expect(upgrade(p,6)).toBe(true)
   const cost=advancementCost(6,0)!
-  p.coins=cost.coins;p.prismStones=cost.prismStones;p.parts[cost.part]=cost.parts
+  p.coins=cost.coins;p.gems=cost.gems;p.prismStones=cost.prismStones;p.parts[cost.part]=cost.parts
   expect(advanceGuard(p,6)).toBe(true)
-  expect([p.coins,p.prismStones,p.parts[cost.part]]).toEqual([0,0,0])
+  expect([p.coins,p.gems,p.prismStones,p.parts[cost.part]]).toEqual([0,0,0,0])
  })
  test('advancing never adds an unearned second source of natural dew',()=>{
   const p=funded()

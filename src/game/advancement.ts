@@ -26,11 +26,11 @@ export function readParts(value:unknown):Parts{
 
 // Prices are for a single step. Growth is cumulative relative to rank zero.
 export const advancementSteps=[
- {coins:120,prismStones:3,parts:2,attack:6,health:8,haste:2},
- {coins:240,prismStones:6,parts:4,attack:12,health:16,haste:4},
- {coins:420,prismStones:12,parts:7,attack:19,health:25,haste:6},
- {coins:680,prismStones:20,parts:12,attack:27,health:35,haste:8},
- {coins:1000,prismStones:30,parts:18,attack:36,health:46,haste:10},
+ {coins:120,gems:4,prismStones:3,parts:2,attack:6,health:8,haste:2},
+ {coins:240,gems:8,prismStones:6,parts:4,attack:12,health:16,haste:4},
+ {coins:420,gems:16,prismStones:12,parts:7,attack:19,health:25,haste:6},
+ {coins:680,gems:28,prismStones:20,parts:12,attack:27,health:35,haste:8},
+ {coins:1000,gems:44,prismStones:30,parts:18,attack:36,health:46,haste:10},
 ] as const
 export const MAX_ADVANCEMENT=advancementSteps.length
 export const PASSIVE_RANK=2
@@ -83,8 +83,8 @@ export const specialties=[
 function validGuard(id:number){return Number.isInteger(id)&&id>=0&&id<guards.length&&!!specialties[id]}
 export function advancementCost(id:number,rank:number){
  if(!validGuard(id)||!Number.isInteger(rank)||rank<0||rank>=MAX_ADVANCEMENT)return null
- const {coins,prismStones,parts}=advancementSteps[rank]
- return {coins,prismStones,parts,part:specialties[id].part}
+ const {coins,gems,prismStones,parts}=advancementSteps[rank]
+ return {coins,gems,prismStones,parts,part:specialties[id].part}
 }
 
 export function advancementEffects(id:number,rank:number){
@@ -123,8 +123,8 @@ export function previewAdvancement(p:Profile,id:number){
  if(!Number.isInteger(rank)||rank<0||rank>MAX_ADVANCEMENT)return null
  const cost=advancementCost(id,rank)
  const reason=!p.levels[id]?'请先招募守卫':!cost?'已达最高阶':
-  !validAmount(p.coins)||!validAmount(p.prismStones)||!validAmount(p.parts[cost.part])?'库存无效':
-  p.coins<cost.coins?'金币不足':p.prismStones<cost.prismStones?'彩石不足':
+  !validAmount(p.coins)||!validAmount(p.gems)||!validAmount(p.prismStones)||!validAmount(p.parts[cost.part])?'库存无效':
+  p.coins<cost.coins?'金币不足':p.gems<cost.gems?'晶石不足':p.prismStones<cost.prismStones?'彩石不足':
   p.parts[cost.part]<cost.parts?partNames[cost.part]+'不足':''
  return {rank,cost,reason,canAdvance:!reason,current:advancementEffects(id,rank),
   next:cost?advancementEffects(id,rank+1):null}
@@ -136,6 +136,7 @@ export function advanceGuard(p:Profile,id:number,expectedRank?:number){
  if(!preview?.canAdvance||!preview.cost||expectedRank!==undefined&&preview.rank!==expectedRank)return false
  const {cost}=preview
  p.coins-=cost.coins
+ p.gems-=cost.gems
  p.prismStones-=cost.prismStones
  p.parts[cost.part]-=cost.parts
  p.advancementRanks[id]++

@@ -4,7 +4,7 @@ import {allMonsters,clamp,goods,guards,relics,eventDefinitions,rng,type EventId,
 import {calendar,isChallenge,worldRecordKeys,type Level} from './levels'
 import {mainLevels} from './worlds'
 import {createBaseLevels,readBaseLevels} from './base'
-import {applyGuardBonuses,applyResourceBonuses,buyRelic,combineBonuses,createRelicState,equipRelic,growthTime,readRelicState,relicById,relics as designs,type Bonuses} from './relics'
+import {applyGuardBonuses,applyResourceBonuses,buyRelic,combineBonuses,createRelicState,equipRelic,growthTime,readRelicState,relicById,relics as designs,type Bonuses,type RelicId} from './relics'
 import {setRelicState,squadBonuses} from './loadout'
 import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
@@ -237,7 +237,8 @@ function earnTokens(p:Profile,id:EventId,amount:number){
  p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
  p.eventTokens[id]+=amount
 }
-// Added to the normal payout only on a win. First clears are per map and mode.
+// First clears are per map and mode, before kill and difficulty bonuses.
+export const victoryGems={first:12,repeat:2} as const
 export const challengeBonus={
  elite:{coins:120,gems:6},
  abyss:{coins:240,gems:12}
@@ -257,7 +258,7 @@ export function settle(p:Profile,r:Result){
  const mastery=!!(eventReward&&won&&r.mastered&&!p.claims.includes(masteryKey(eventReward.id)))
  const {coins,gems,xp,tokens}=applyResourceBonuses({
   coins:(won?65:0)+(first?110:0)+Math.floor(kills*.9)+(bonus?.coins??0),
-  gems:(first?12:won?2:0)+Math.floor(kills/120)+(bonus?.gems??0),
+  gems:(first?victoryGems.first:won?victoryGems.repeat:0)+Math.floor(kills/120)+(bonus?.gems??0),
   xp:(won?65:0)+kills,won,first,
   tokens:eventReward&&won?(first?80:12)+Math.floor(kills/10)+(mastery?masteryBonus:0):0,
  },bonuses)
@@ -321,13 +322,17 @@ export function claimPass(p:Profile,tier:number){
  if(!validInt(tier,passLevels,1)||p.xp<tier*tierXp||p.claims.includes(id))return false
  p.coins+=100;p.gems+=5;p.claims.push(id);return true
 }
+export function purchaseRelic(p:Profile,id:RelicId){
+ const order=buyRelic(p.relicState,id,p,squadBonuses(p).team)
+ if(!order)return false
+ setRelicState(p,order.state)
+ p.coins=order.coins
+ p.gems=order.gems
+ return true
+}
 export function buy(p:Profile,type:'relic'|'item',i:number){
  if(type==='relic'){
-  if(!relics[i])return false
-  const order=buyRelic(p.relicState,designs[i].id,p.coins,squadBonuses(p).team)
-  if(!order)return false
-  setRelicState(p,order.state);p.coins=order.coins
-  return true
+  return validInt(i,relics.length-1)&&purchaseRelic(p,designs[i].id)
  }
  if(type!=='item'||!validInt(i,goods.length-1)||!validInt(p.bag[i],itemLimit-1))return false
  const cost=goods[i].price
@@ -354,6 +359,28 @@ export function upgrade(p:Profile,g:number){
  if(!validInt(lv,9)||!lv&&guards[g].event||p.coins<cost)return false
  p.coins-=cost;p.levels[g]++;unlockGuardSkins(p,g);return true
 }
+
+// A first story clear covers the unlock and rank one. A replay covers a switch.
+export const talentCosts={unlock:8,switch:2} as const
+export function previewTalent(p:Profile,id:number,talent:number){
+ if(!validInt(id,guards.length-1)||!validInt(talent,2,1))return null
+ const current=p.talents[id],level=p.levels[id]
+ if(!validInt(current,2)||!validInt(level,10))return null
+ const active=current===talent
+ const cost=active?0:current?talentCosts.switch:talentCosts.unlock
+ const reason=!level?'请先招募守卫':level<2?'需达到 2 级':active?'已激活':
+  !validInt(p.gems)?'库存无效':p.gems<cost?'晶石不足':''
+ return {current,active,cost,reason,canActivate:!reason}
+}
+
+export function setTalent(p:Profile,id:number,talent:number,expectedTalent?:number){
+ const preview=previewTalent(p,id,talent)
+ if(!preview?.canActivate||expectedTalent!==undefined&&preview.current!==expectedTalent)return false
+ p.gems-=preview.cost
+ p.talents[id]=talent
+ return true
+}
+
 export function cropSeconds(p:Profile,index:number){
  return growthTime(crops[index].time,squadBonuses(p).team)
 }
