@@ -17,6 +17,7 @@ import {festivalHome,festivalPenalty} from '../game/festival'
 import {festivalIcons} from '../art/festival'
 import {BoardView,landscapeView} from '../art/board'
 import {isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
+import {bossRushTitle} from '../game/worlds'
 import {BOARD_COLS,BOARD_ROWS,elements,guards,goods,weathers,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
 import {battleText,Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
@@ -38,7 +39,9 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
   if('stage' in actor){
    const m=monsterFor(actor.id)
    if(actor.encounter)return actor.encounter.definition.name+' · '+health+' · 阶段 '+actor.encounter.phase+' · 点击发光部位集火'
-   return m.name+' · '+health+'　'+m.desc
+   const ice=b.festival?.frozenFor(actor)
+   const state=ice?'冰封 '+Math.ceil(ice)+' 秒 · 直击碎冰':b.festival?.isSoaked(actor)?'已打湿 · 下次浪涌额外推退一格':actor.hidden?'潜行中':''
+   return [m.name,health,state].filter(Boolean).join(' · ')+'　'+m.desc
   }
   if(b.at(col,row)!==actor)return ''
   if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能进化或回收。'
@@ -478,7 +481,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  <div className="battleTop">
  <button className="round homeButton" aria-label="返回家园" title="返回家园" onClick={leave}><House fill="#fff0bf" strokeWidth={2.2}/></button>
- <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.mode==='rush'?'十二王座':l.name}<Info size={21}/></div>
+ <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+b.hp+'/5'} onClick={()=>modal('level')}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&event?event.name.split(' · ').at(-1):l.mode==='rush'?bossRushTitle:l.name}<Info size={21}/></div>
  <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=b.hp?'spent':''}/>)}</div></button>
  <button className={'wave hud'+(warning?' danger':'')} onClick={()=>modal('level')}>
  <div className="waveText" aria-live="polite" aria-atomic="true">{warning?

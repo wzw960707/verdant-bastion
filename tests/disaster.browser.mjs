@@ -19,7 +19,7 @@ export async function exerciseDisasters(browser,url){
    await click(p.locator('.welcome button'))
    const info=p.locator('.storyPage .themeInfo')
    assert.match(await info.innerText(),/沼泽毒雾[\s\S]*契合元素[\s\S]*森[\s\S]*烬[\s\S]*50% 攻击力/)
-   await click(p.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+   await click(p.locator('.storyPage .levelStart'))
    await p.locator('.world').waitFor()
    const {cells}=await boardGeometry(p)
    const point=async(col,row)=>{

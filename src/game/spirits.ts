@@ -28,7 +28,7 @@ export function tickSpirits(b:Battle,dt:number){
  for(const [i,spirit] of all.entries()){
   spirit.flash=Math.max(0,spirit.flash-dt)
   if(b.breakTime>0)continue
-  spirit.timer-=dt*(1+.35*s.chorus)
+  spirit.timer-=dt*(1+.35*s.chorus+.25*s.spiritWind)
   if(spirit.timer>1e-9)continue
   const {id}=spirit,{delay,el}=spirits[id]
   const x=-.95,y=i+.5

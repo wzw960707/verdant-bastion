@@ -78,8 +78,6 @@ svg { stroke-width:2 }
   text-shadow:0 1px #fff6b6;
   box-shadow:inset 0 -2px #dc7c1e,inset 0 1px #ffffde,0 1px 0 1px #754620,0 3px 7px #0b211d44;
 }
-.gold.mobileQuickAction { width:100%; flex:none }
-.eventQuickAction { margin-top:9px }
 .centerBtn { margin-top:12px; min-width:50% }
 .panel {
   padding:12px 11px;

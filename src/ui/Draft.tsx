@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Check,Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
+import {Check,ChevronsUp,Crown,Diamond,Gem,GitBranch,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
 import {DRAFT_SECONDS,type Battle} from '../game/battle'
-import {boonIds,boons,rarities,type Boon,type BoonId} from '../game/boons'
+import {boonEvolution,boonIds,boons,rarities,type Boon,type BoonId} from '../game/boons'
 import {guards} from '../game/content'
 import {trioName} from '../game/powers'
 import {draftKeys} from './choiceKeys'
@@ -49,9 +49,24 @@ function description(b:Battle,id:BoonId){
 }
 
 function limit(c:Boon,stack:number){
- if(c.max>1)return '第 '+(stack+1)+' / '+c.max+' 层'
- if(c.group)return c.group==='core'?'本局限一个核心':'本局限一份契约'
+ if(c.max>1)return (stack+1)+'/'+c.max+' 层'
+ if(c.group)return c.group==='core'?'核心限一':'契约限一'
  return c.trait?'守卫词条':c.temporary?'单波生效':'限选一次'
+}
+
+function PathLabel({id}:{id:BoonId}){
+ const path=boonEvolution[id]
+ if(!path)return null
+ const evolved=path.parents.length>0
+ const Symbol=evolved?ChevronsUp:GitBranch
+ return <small className="boonPath" data-evolved={evolved}>
+  <Symbol aria-hidden="true"/>{path.school}{!evolved?'起点':path.next.length?'进化':'终阶'}
+ </small>
+}
+
+function nextBranches(id:BoonId){
+ const next=boonEvolution[id]?.next
+ return next?.length?'后续分支 · '+next.map(key=>boons[key].name).join('、'):undefined
 }
 
 export function Draft({battle:b,open,onChosen,pause,review}:Props){
@@ -72,7 +87,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
      const {id,card,guard}=choice
      const Emblem=emblems[card.tier]
      return <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
-      data-automatic={choice===automatic} aria-keyshortcuts={String(i+1)}
+      data-automatic={choice===automatic} aria-keyshortcuts={String(i+1)} aria-description={nextBranches(id)}
       onClick={()=>{if(b.chooseBoon(choice))onChosen()}}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
       <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd><Check/></span>
@@ -87,6 +102,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
       </span>
       <span className="boonFoot">
        {choice===automatic&&<small className="boonAuto"><Timer aria-hidden="true"/>自动</small>}
+       <PathLabel id={id}/>
        {limit(card,stacks[id])}
       </span>
      </button>
@@ -94,7 +110,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
    </div>
    <div className="draftFooter">
     <button className="btn" onClick={review}><Layers/>本局构筑 · {total}</button>
-    <span>点卡片或按 1–3 立即获得赐福</span>
+    <span>点选卡片或按 1–3 领取</span>
    </div>
   </div>
  </Pop>
@@ -104,13 +120,19 @@ export function BuildLog({battle:b,close}:{battle:Battle;close:()=>void}){
  const {stacks,total}=b.build
  return <Pop title="本局构筑" wide close={close}>
   <div className="buildLog">
-   <p>{total?'已获得 '+total+' 次赐福。':'尚未获得赐福。'}每波结束三选一，最后一波直接结算。重开后清空。核心与契约各限一种。词条对同名守卫整局生效，每种守卫限一条。</p>
+   <p>{total?'已获得 '+total+' 次赐福。':'尚未获得赐福。'}首波后首次三选一，之后每隔 2 波一次，末波直接结算。重开后清空。</p>
+   <p>选中流派起点后，后续有机会出现两种进化分支。任选其一即可解锁传说终阶。原有效果保留，重复选取可叠层。</p>
+   <p>核心与契约各限一种。词条对同名守卫整局生效，每种守卫限一条。</p>
    {b.build.chimes>0&&<p><strong>隐藏组合 · {trioName} ×{b.build.chimes}</strong>　日铃灵毗邻芽弓手和霜翼龙，产露时对本行前敌造成 36 点伤害并减速 2 秒。</p>}
    {b.build.spirits.length>0&&<p>召唤灵驻守树心旁，每波战斗时行动，不占部署格。至多三只，森芽灵额外加入。</p>}
    {boonIds.filter(id=>stacks[id]).map(id=>{
     const c=boons[id],guard=Array.from(b.build.traits).find(([,trait])=>trait===id)?.[0]
     return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60}/>
-     <div><b>{c.name}{stacks[id]>1?' ×'+stacks[id]:''}</b> <small className="boonKind">{rarities[c.tier]} · {c.category}</small><p>{guard!==undefined&&guards[guard].name+' · '}{description(b,id)}</p></div>
+     <div>
+      <b>{c.name}{c.max>1?' · '+stacks[id]+'/'+c.max+' 层':''}</b> <small className="boonKind">{rarities[c.tier]} · {c.category}</small>
+      <p>{guard!==undefined&&guards[guard].name+' · '}{c.max>1?'每层 · ':''}{description(b,id)}</p>
+      {boonEvolution[id]&&<div className="buildPath"><PathLabel id={id}/>{nextBranches(id)}</div>}
+     </div>
     </div>
    })}
   </div>

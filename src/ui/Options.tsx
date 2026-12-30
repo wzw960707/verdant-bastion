@@ -117,7 +117,8 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
  <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
- <p>波间赐福三选一。点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。各战斗倍速下都有 {DRAFT_SECONDS} 秒选卡时间，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。获得赐福后有 4 秒整备，也可以直接迎击。</p>
+ <p>首波后首次赐福三选一，此后每 2 波一次，末波直接结算。流派起点能解锁两种进化分支，选中任一分支后有机会出现传说终阶。进化保留原有效果，重复选择可叠层。</p>
+ <p>点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。各战斗倍速下都有 {DRAFT_SECONDS} 秒选卡时间，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。每次波间有 4 秒整备，也可以直接迎击。</p>
  <p>1–6 选守卫　Q 星雨　E 活动技能　U 进化　R 回收　F 倍速<br/>方向键选格，Enter 确认，Esc 取消。战场上按空格开始或暂停，聚焦按钮时按空格或 Enter 操作按钮。</p></>}
  </div>
  <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>

@@ -1,6 +1,7 @@
 import {pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
+import {boons,boonEvolution} from '../src/game/boons'
 import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
 import {buy,decode,fresh} from '../src/game/profile'
 import {BOARD_COLS,BOARD_ROWS,mobId,bossId,goods,guards} from '../src/game/content'
@@ -13,7 +14,7 @@ describe('wave boon countdown',()=>{
  function offer(){
   // The first card is a risk card for this hand. An oversized combat
   // frame must leave the entire selection window available.
-  const b=new Battle({...campaign[0],waves:[[],[],[]],seed:10},fresh())
+  const b=new Battle({...campaign[0],waves:[[],[],[],[]],seed:10},fresh())
   b.start()
   b.advance(60)
   expect(b.drafting).toBe(true)
@@ -62,6 +63,12 @@ describe('wave boon countdown',()=>{
   b.nextWave()
   b.advance(STEP)
   expect(b.chooseBoon(choice)).toBe(false)
+  expect([b.wave,b.phase,b.draftRemaining,b.breakTime]).toEqual([1,'playing',0,4])
+  expect(b.build.choices).toHaveLength(0)
+  expect(b.advanceDraft(3)).toBe(false)
+  b.advance(4)
+  expect(b.wave).toBe(2)
+  expect(b.drafting).toBe(true)
   expect(b.draftRemaining).toBe(3)
   for(let i=0;i<90;i++)b.advanceDraft(STEP)
   expect(b.build.total).toBe(2)
@@ -70,6 +77,78 @@ describe('wave boon countdown',()=>{
   expect(b.phase).toBe('won')
   expect(b.advanceDraft(3)).toBe(false)
   expect(b.draftRemaining).toBe(0)
+ })
+})
+describe('wave rewards and branch evolution',()=>{
+ test.each([[1,[]],[2,[1]],[5,[1,3]],[10,[1,3,5,7,9]],[15,[1,3,5,7,9,11,13]]] as const)(
+  '%i waves draft after the opener and every two clears, never at settlement',(count,expected)=>{
+   const b=new Battle({...campaign[0],waves:Array.from({length:count},()=>[])},fresh())
+   const offered:number[]=[]
+   b.start()
+   for(let wave=1;wave<=count;wave++){
+    b.advance(STEP)
+    expect(b.wave+1).toBe(wave)
+    if(b.drafting){
+     offered.push(wave)
+     expect(new Set(b.build.choices.map(c=>c.id)).size).toBe(3)
+     pickBoon(b)
+    }
+    expect(b.build.choices).toHaveLength(0)
+    expect(b.draftRemaining).toBe(0)
+    if(wave<count){
+     expect(b.breakTime).toBe(4)
+     b.nextWave()
+    }
+   }
+   expect(offered).toEqual(expected)
+   expect([b.phase,b.build.total,b.breakTime]).toEqual(['won',expected.length,0])
+  })
+ test('a real opening can evolve twice while preserving the base and the other branch',()=>{
+  const b=new Battle(campaign[0],fresh())
+  b.start()
+  expect(b.build.eligible(b,'dusk')).toBe(false)
+  expect(b.build.eligible(b,'zenith')).toBe(false)
+  for(const id of ['finish','dusk','relay','resonance','zenith'] as const){
+   b.advance(90)
+   expect(b.wave).toBe(2*b.build.total)
+   const choice=b.build.choices.find(c=>c.id===id)!
+   expect(choice,id).toBeDefined()
+   expect(b.chooseBoon(choice)).toBe(true)
+   expect(b.chooseBoon(choice)).toBe(false)
+   expect(b.build.eligible(b,'sunrise')).toBe(true)
+   expect(b.build.eligible(b,'zenith')).toBe(id!=='finish')
+  }
+  expect(b.build.stacks).toMatchObject({finish:1,dusk:1,zenith:1})
+  expect(b.build.eligible(b,'earth')).toBe(true)
+  b.advance(90)
+  expect(b.phase).toBe('won')
+  const restart=new Battle(b.level,b.profile)
+  expect(restart.build.eligible(restart,'dusk')).toBe(false)
+  expect(restart.build.eligible(restart,'zenith')).toBe(false)
+ })
+ test('evolution offers depend on the seed and recheck prerequisites and caps before purchase',()=>{
+  const sample=(seed:number)=>{
+   const b=new Battle({...campaign[0],seed,waves:[[],[]]},fresh())
+   b.build.stacks.sunlight=1
+   b.build.stacks.sunrise=boons.sunrise.max-1
+   b.start();b.advance(STEP)
+   const upgrades=b.build.choices.filter(c=>boonEvolution[c.id]?.parents.length)
+   expect(upgrades.length).toBeLessThanOrEqual(1)
+   const choice=upgrades[0]
+   if(!choice)return 'none'
+   if(choice.id==='sunrise'){
+    b.build.stacks.sunlight=0
+    expect(b.chooseBoon(choice)).toBe(false)
+    b.build.stacks.sunlight=1
+    expect(b.chooseBoon(choice)).toBe(true)
+    expect(b.build.stacks.sunrise).toBe(boons.sunrise.max)
+    expect(b.build.eligible(b,'sunrise')).toBe(false)
+   }
+   return choice.id
+  }
+  const offers=Array.from({length:50},(_,i)=>sample(i))
+  expect(new Set(offers)).toEqual(new Set(['none','sunrise','dusk','zenith']))
+  expect(offers).toEqual(Array.from({length:50},(_,i)=>sample(i)))
  })
 })
 describe('battle supplies',()=>{

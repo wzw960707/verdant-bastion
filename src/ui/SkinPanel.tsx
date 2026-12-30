@@ -22,7 +22,7 @@ export function SkinPanel({id,p,update,close}:Props){
  const dye='colors' in style?style.colors[1]:style.id?style.swatch:guards[id].theme
  const action=locked||(active?'已穿戴':price?price+' 晶石购买并穿戴':preview?'穿戴':'恢复原色')
  const scope=skin?.dye?'仅此皮肤':skin?'守卫专属':'全员共享'
- const hint=price&&!requirement&&missing?'售价 '+price+' 晶石 · 通关、任务或温室可获得晶石':
+ const hint=price&&!requirement&&missing?'售价 '+price+' 晶石 · 首次通关、节日活动、任务或温室可获得晶石':
   price&&!locked?scope+' · 永久解锁，购买后余 '+(p.gems-price)+' 晶石':
   !skin?'配色全员共享，专属皮肤可单独染色。':
   dyeMode?'本款染色 '+dyes.filter(d=>p.guardSkins.unlocked.includes(d.id)).length+'/'+dyes.length+' · 解锁后可免费切换。':

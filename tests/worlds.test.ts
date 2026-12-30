@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 import { MAX_ADVANCEMENT } from '../src/game/advancement'
 import { BASE_MAX_LEVEL } from '../src/game/base'
 import { Battle } from '../src/game/battle'
-import { bossForm, bossIds } from '../src/game/bosses'
-import { BOARD_COLS, BOARD_ROWS, bossNames, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
+import { bossForm, bossIds, type BossId } from '../src/game/bosses'
+import { BOARD_COLS, BOARD_ROWS, guards, isBoardCell, mods, monsters, weathers } from '../src/game/content'
 import { campaign, makeLevel, makeWorldLevel, waveScale } from '../src/game/levels'
 import { buy, decode, equip, fresh } from '../src/game/profile'
 import { react, recipes } from '../src/game/reactions'
@@ -358,17 +358,14 @@ describe('20 special challenges', () => {
 })
 
 describe('boss rush', () => {
-  test('the four opening portraits are distinct and no two consecutive encounters share a form', () => {
+  test('the preview lists each of the eight boss forms exactly once', () => {
     const level = makeWorldLevel('rush')
     const forms = bossRush.objective.bosses.map(bossForm)
     expect(level.boss).toBe(bossRush.objective.bosses[0])
-    expect(unique(forms.slice(0, 4))).toBe(true)
+    expect(forms).toHaveLength(8)
+    expect(unique(forms)).toBe(true)
     expect(new Set(forms)).toEqual(new Set(bossIds))
-    const battle = new Battle(level, fresh())
-    for (const [i, [leader]] of level.waves.entries()) {
-      expect(battle.spawn(leader.id, leader.row).encounter?.id).toBe(forms[i])
-      if (i) expect(forms[i], `wave ${i + 1}`).not.toBe(forms[i - 1])
-    }
+    expect(describeObjective(bossRush.objective)).toContain('全部 8 位首领')
   })
 
   test('each throne brings mixed ranks in dense five-lane squads with a growing elite escort', () => {
@@ -382,7 +379,7 @@ describe('boss rush', () => {
       expect(leader).toMatchObject({ id: bossRush.objective.bosses[i], at: 0 })
       expect(escorts).toHaveLength(12 + 2 * i)
       const elites = escorts.filter(s => monsters[s.id].rank === 2)
-      expect(elites.length).toBeGreaterThanOrEqual(Math.max(previousElites, i < 6 ? 5 : 14))
+      expect(elites.length).toBeGreaterThanOrEqual(Math.max(previousElites, i < 4 ? 5 : 12))
       previousElites = elites.length
       expect(elites[0].row).toBe(leader.row)
       expect(elites.every(s => monsters[s.id].el === monsters[leader.id].el)).toBe(true)
@@ -393,10 +390,10 @@ describe('boss rush', () => {
         const group = escorts.slice(start, start + BOARD_ROWS)
         expect(unique(group.map(s => s.row))).toBe(true)
         expect(group.at(-1)!.at - group[0].at).toBeLessThan(1)
-        expect(group.filter(s => monsters[s.id].rank === 2)).toHaveLength(i < 6 ? 2 : 3)
+        expect(group.filter(s => monsters[s.id].rank === 2)).toHaveLength(i < 4 ? 2 : 3)
       }
     }
-    expect(previousElites).toBe(20)
+    expect(previousElites).toBe(16)
   })
 
   test('rush growth reaches live enemies and bosses without leaking to other world modes', () => {
@@ -435,7 +432,7 @@ describe('boss rush', () => {
     }
   })
 
-  test('the same legal formation needs investment and can still finish all twelve waves', () => {
+  test('the upgraded formation faces all eight bosses in preview order and defeats each once', () => {
     // Use the starter roster and ordinary relics. Both runs play the same
     // deployment plan, with no extra dew, direct damage or forced drafts.
     const columns = [5, 1, 3, 5, 3, 2, 5, 3]
@@ -454,8 +451,11 @@ describe('boss rush', () => {
       p.baseLevels = { ...p.baseLevels, hall: BASE_MAX_LEVEL, training: BASE_MAX_LEVEL, lab: BASE_MAX_LEVEL,
         workshop: BASE_MAX_LEVEL, expedition: BASE_MAX_LEVEL, garden: BASE_MAX_LEVEL }
       const b = new Battle(makeWorldLevel('rush'), decode(JSON.stringify(p)))
+      const liveForms: BossId[] = []
       b.start()
       while (b.active && b.time < 900) {
+        const encounter = b.boss?.encounter
+        if (encounter) liveForms[b.wave] = encounter.id
         const spot = layout.find(({ id, col, row }) => !b.at(col, row) && typeof b.deploymentQuote(id, col, row) === 'number')
         if (spot) b.deploy(spot.id, spot.col, spot.row)
         if (b.starCD <= 0 && b.enemies.length) {
@@ -465,25 +465,24 @@ describe('boss rush', () => {
         b.advance(.75)
         pickBoon(b)
       }
-      return b
+      return { battle: b, liveForms }
     }
-    expect(play(0).phase).toBe('lost')
-    const victory = play(MAX_ADVANCEMENT)
+    expect(play(0).battle.phase).toBe('lost')
+    const { battle: victory, liveForms } = play(MAX_ADVANCEMENT)
     expect(victory.phase).toBe('won')
-    expect(victory.bossKills).toBe(12)
+    expect(liveForms).toEqual(bossRush.objective.bosses.map(bossForm))
+    expect(victory.bossKills).toBe(bossIds.length)
     expect(bossRush.objective.bosses.every(id => victory.world!.kills.get(id) === 1)).toBe(true)
   }, 15_000)
 
-  test('two strongholds per world, one real boss per wave, all twelve archetypes in succession', () => {
+  test('one stronghold boss per wave with all six worlds represented', () => {
     const { waves, objective: { bosses } } = bossRush
     expect(bossRush.kind).toBe('bossRush')
-    expect(waves).toHaveLength(12)
+    expect(waves).toHaveLength(bossIds.length)
     expect(bosses).toHaveLength(waves.length)
-    expect(new Set(bosses.map(id => monsters[id].family)).size).toBe(bossNames.length)
-    for (const world of worlds) {
-      const strongholds = world.levels.filter(l => l.kind === 'boss').map(l => l.boss)
-      expect(bosses.filter(id => strongholds.includes(id)), world.name).toEqual([strongholds[1], strongholds[3]])
-    }
+    const strongholds = mainLevels.filter(l => l.kind === 'boss' && bosses.includes(l.boss))
+    expect(strongholds).toHaveLength(bosses.length)
+    expect(new Set(strongholds.map(l => l.worldId))).toEqual(new Set(worlds.map(w => w.id)))
     waves.forEach((wave, i) => {
       expect(wave.filter(s => monsters[s.id].boss).map(s => s.id)).toEqual([bosses[i]])
       if (i) expect(wave.length).toBeGreaterThan(waves[i - 1].length)

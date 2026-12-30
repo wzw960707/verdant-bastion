@@ -42,7 +42,8 @@ try{
    sprite(event.boss,true,4,true)
    const b=new Battle(makeLevel('event',i),fresh())
    b.enemies=[]
-   if(b.deploy(0,1,2))throw Error('fixture deployment failed')
+   // The Halloween map has a rock at (1,2). Column zero is clear on all maps.
+   if(b.deploy(0,0,2))throw Error(event.id+' fixture deployment failed')
    b.spawn(event.enemyIds[1],2,6.5)
    b.start()
    const r=new Renderer(document.createElement('canvas'),b)
@@ -94,7 +95,7 @@ try{
     pixels=Math.min(...stages.slice(1).map((s,j)=>change(stages[j],s)))
    }else{
     const far=read(8,2)
-    act(f.kind==='ice'||f.kind==='disguise'?1:4,2)
+    act(f.kind==='ice'||f.kind==='disguise'?0:4,2)
     pixels=Math.min(change(probe,read(4,2)),change(far,read(8,2)))
    }
    results.push([event.mechanic,pixels,change(ref,read(5,1))])
@@ -140,9 +141,12 @@ try{
   await press('[aria-label="活动与挑战"]')
   await press('.featured')
   await press('.eventCard',index)
+  const rules=await p.locator('.eventRules').innerText()
+  assert.match(rules,/冷却 \d+ 秒/)
   assert.match(await p.locator('.festivalAdvice').innerText(),/主场攻击 \+20%.*非节日守卫攻击 -20%、产露 -50%/)
-  await press(touch?'.eventQuickAction':'.eventActions .gold')
+  await press('.eventCenter .levelStart')
   await p.locator('.festivalSkill').waitFor()
+  assert(rules.includes(await p.locator('.festivalSkill').getAttribute('aria-label')))
   assert.match(await p.locator('.fieldTip').innerText(),/推荐节日专属守卫.*攻击 -20%、产露 -50%/)
   assert.match(await p.locator('.hand .gcard').nth(1).getAttribute('aria-description'),/产露 -50%.*产露 12/)
   assert.equal(await p.locator('.battleOrientation').count(),0)

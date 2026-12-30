@@ -68,7 +68,6 @@
 .split>section{display:flex;flex-direction:column}
 .chapter,.details,.challenge,.rosterGrid,.bestiary,.heroInfo{justify-content:space-between}
 .chapter{padding:34px}
-.chapterControls{display:contents}
 .chapter .round,.bestiary .round{width:55px;height:55px}
 .chapter .round svg,.bestiary .round svg{width:29px;height:29px}
 .stages,.rosterGrid,.mobGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}

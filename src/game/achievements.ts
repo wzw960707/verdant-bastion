@@ -2,7 +2,7 @@ import {bossId,bossNames,elements,eventDefinitions} from './content'
 import {guildState,type GuildState} from './guild'
 import type {Profile} from './profile'
 import {masteryKey} from './content'
-import {mainLevels} from './worlds'
+import {bossRush,bossRushTitle,mainLevels} from './worlds'
 
 type AchievementDefinition={
  id:string
@@ -37,7 +37,7 @@ export const achievementDefinitions:readonly AchievementDefinition[]=[
   coins:300,gems:15,title:'翠境守望者'},
  {id:'worlds',name:'长夜尽头',description:'通关六大世界全部主线',need:mainLevels.length,value:p=>p.worldStars.filter(Boolean).length,
   coins:600,gems:30,title:'星舟领航者'},
- {id:'thrones',name:'十二王座',description:'完成十二首领连战',need:1,value:p=>Number(p.cleared.includes('boss-rush')),
+ {id:'thrones',name:bossRushTitle,description:`完成全部 ${bossRush.waves.length} 波首领连战`,need:1,value:p=>Number(p.cleared.includes(bossRush.id)),
   coins:300,gems:15,title:'王座终结者'},
  {id:'squad',name:'百炼成军',description:'将六名守卫升至 5 级',need:6,value:p=>p.levels.filter(n=>n>=5).length,
   coins:100,gems:5,title:'练兵官'},

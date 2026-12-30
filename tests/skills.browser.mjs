@@ -72,7 +72,7 @@ export async function exerciseSkillText(browser,url,touch){
    },{kills,touch})
    await page.reload({waitUntil:'networkidle'})
    await click(page.locator('.welcome button'))
-   await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+   await click(page.locator('.storyPage .levelStart'))
    await deploy()
    await check(id,false,name==='暖铃')
    await click(page.locator('.speed'))

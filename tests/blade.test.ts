@@ -73,12 +73,12 @@ test('idle and hidden enemies spend nothing, a fresh target can trigger a sweep 
  expect([contact.hp,entrance.hp,u.hp,u.casts]).toEqual([1930,1930,116,1])
 })
 
-test('a new player can take 青刃回春 on the third wave and see the same values on the field',()=>{
+test('a new player can take 青刃回春 on the fifth wave and see the same values on the field',()=>{
  const p=squadFor(11),b=new Battle(campaign[0],p)
  expect(b.deploy(11,8,2)).toBe('')
  const u=b.at(8,2)!
  b.start();chooseOpeningPath(b)
- expect([b.wave,p.kills,b.drafting]).toEqual([2,0,true])
+ expect([b.wave,p.kills,b.drafting]).toEqual([4,0,true])
  const choice=b.build.choices.find(c=>c.id==='siphon')!
  expect(choice.card.description).toContain('从 8 提高到 28')
  expect(b.skillText(11)).toContain(guards[11].desc)
@@ -194,7 +194,7 @@ for(const {id,period,cost,power,burst} of routes){
   expect(b.chooseBoon(b.build.choices.find(c=>c.id==='siphon')!)).toBe(true)
   expect(b.evolve(u,id)).toBe('')
   while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
-  expect([b.phase,b.build.total,b.evolved,b.escaped]).toEqual(['won',9,1,0])
+  expect([b.phase,b.build.total,b.evolved,b.escaped]).toEqual(['won',5,1,0])
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/period))
   expect(settle(p,b.result())).toBeTruthy()

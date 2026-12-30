@@ -308,12 +308,12 @@ export const bosses = {
 
 export type BossId = keyof typeof bosses
 export const bossIds = Object.keys(bosses) as BossId[]
-// Keep the bestiary ID (including its element) for sightings and objectives.
-// Twelve boss families share eight encounter forms.
-const forms: readonly BossId[] = ['tree', 'time', 'lava', 'frost', 'storm', 'void',
+// Twelve bestiary families share eight forms. A form determines both the
+// portrait and the skills, while sightings and objectives use the full ID.
+const formsByFamily: readonly BossId[] = ['tree', 'time', 'lava', 'frost', 'storm', 'void',
   'frost', 'tree', 'machine', 'lava', 'time', 'chaos']
 export function bossForm(monsterId: number): BossId {
-  return forms[Math.floor((monsterId - 240) / 5)] ?? 'chaos'
+  return formsByFamily[Math.floor((monsterId - 240) / 5)] ?? 'chaos'
 }
 export type BossPartId = (typeof bosses)[BossId]['phases'][number]['part']['id']
 

@@ -330,16 +330,21 @@ describe('wardrobe gem economy',()=>{
   }
  })
 
- test.each(['story','elite','abyss'] as const)('%s gems include kills, first-clear relic and victory bonuses exactly once per run',mode=>{
+ test.each(['story','elite','abyss','event'] as const)('%s grants kill, relic and difficulty gems only on the first clear',mode=>{
   const p=fresh(),level=makeLevel(mode,0)
   const state={...p.relicState,bag:{...p.relicState.bag,'prism-map':1}}
   setRelicState(p,equipRelic(state,0,'prism-map')!)
-  const bonus={story:0,elite:6,abyss:12}[mode]
+  const bonus={story:0,elite:6,abyss:12,event:0}[mode]
   const result=new Battle(level,p).result()
-  for(const [won,kills,expected] of [[false,119,0],[true,120,12+1+1+bonus],[true,0,2+bonus],[false,240,2]] as const){
-   const r={...result,run:mode+'-'+kills,won,kills}
+  for(const [run,won,kills,roll,expected] of [
+   ['loss',false,240,0,0],
+   ['first',true,120,.99,12+1+1+bonus],
+   ['replay',true,240,0,mode==='story'?0:2],
+   ['miss',true,240,.99,0],
+  ] as const){
+   const r={...result,run,won,kills}
    const before=p.gems
-   expect(settle(p,r)?.gems).toBe(expected)
+   expect(settle(p,r,()=>roll)?.gems).toBe(expected)
    expect(settle(p,r)).toBeNull()
    expect(p.gems).toBe(before+expected)
   }

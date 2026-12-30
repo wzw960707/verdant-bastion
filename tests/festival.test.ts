@@ -200,6 +200,250 @@ describe('player-directed festival mechanics',()=>{
  })
 })
 
+// Exercise the normal fixed-step engine without queued reinforcements or
+// random tile damage masking an effect. Keep at least one enemy alive.
+function skirmish(kind:EventMechanic){
+ const b=field(kind)
+ b.cursor=b.level.waves[0].length
+ b.level.tiles=[]
+ return b
+}
+
+describe('festival timing and counterplay',()=>{
+ test('a firecracker strips Nian armor, pushes once and interrupts a phase change only on hit',()=>{
+  const b=skirmish('lantern')
+  const boss=b.spawn(303,2,5.5),armored=b.spawn(302,2,4.5),outside=b.spawn(302,3,5.5)
+  boss.hp=boss.max*.75;boss.shield=200
+  const before=boss.hp
+  expect(b.eventAction(5,2)).toBe('')
+  expect(boss.shield).toBe(0)
+  expect(boss.x).toBe(6.5)
+  b.advance(.8)
+  expect(boss.stage).toBe(1)
+  expect(boss.hp).toBeCloseTo(before-125) // now standing on the third fuse
+  expect(boss.shield).toBe(0)
+  expect(b.festival?.zone).toEqual({col:5,row:2})
+  expect(armored.shield).toBe(0)
+  expect(armored.x).toBeGreaterThan(5.3)
+  expect(outside.shield).toBeGreaterThan(0)
+  expectFirstWave(b)
+  const missed=skirmish('lantern'),other=missed.spawn(303,2,5.5)
+  other.hp=other.max*.65
+  missed.eventAction(5,1);missed.advance(STEP)
+  expect(missed.festival?.zone).toBeNull()
+  expect(other.shield).toBe(140)
+ })
+ test('catching a tide locks both banks and grants three seconds of real haste to the boat lane',()=>{
+  const b=skirmish('river'),f=b.festival!
+  const near=b.spawn(305,0,7),anchor=b.spawn(305,1,7),moving=b.spawn(305,2,7)
+  for(const e of b.enemies)e.root=30
+  b.advance(2.1)
+  expect(b.eventAction(4,1)).toBe('')
+  b.advance(5.9)
+  expect([near.y,anchor.y,moving.y]).toEqual([0,1,3])
+  expect(f.drumming).toBe(true)
+  expect(f.duration).toBe(3)
+  expect(b.deploy(0,0,1)).toBe('')
+  expect(b.deploy(0,0,3)).toBe('')
+  const [fast,normal]=b.units
+  fast.timer=normal.timer=10
+  const shot=b.shoot(fast,moving,1)!
+  const {x,y}=shot
+  b.advance(.2)
+  expect(Math.hypot(shot.x-x,shot.y-y)).toBeCloseTo(shot.speed*2.4*.2)
+  expect(10-fast.timer).toBeCloseTo(1.6*(10-normal.timer))
+  b.advance(2.8)
+  expect(f.drumming).toBe(false)
+  expect(f.zone).toBeNull()
+  b.advance(5)
+  expect([near.y,anchor.y,moving.y]).toEqual([0,0,2])
+ })
+ test('moon cycles within a wave, freezes on pause and resets its clock on a boss transition',()=>{
+  const b=skirmish('moonphase'),f=b.festival!,boss=b.spawn(311,4,8)
+  boss.root=100
+  const base=b.rate
+  b.advance(6)
+  expect(f.cycleFraction).toBeCloseTo(.5)
+  b.pause();b.advance(36)
+  expect(f.phase).toBe(0)
+  expect(f.cycleFraction).toBeCloseTo(.5)
+  b.pause();b.advance(6)
+  expect(f.phase).toBe(1)
+  expect(b.deploy(0,0,0)).toBe('')
+  const u=b.units[0]
+  u.timer=100;b.advance(1)
+  expect(u.timer).toBeCloseTo(98.75)
+  b.advance(11)
+  expect(f.fullMoon).toBe(true)
+  expect(b.rate).toBeCloseTo(base+5*.65)
+  const before=b.energy
+  expect(b.eventAction(0,0)).toBe('')
+  expect(b.energy-before).toBeCloseTo(65)
+  expect(f.mastered).toBe(true)
+  b.advance(12)
+  expect(f.eclipse).toBe(true)
+  expect(b.rate).toBe(base)
+  b.advance(12)
+  expect(f.phase).toBe(0)
+  b.advance(4)
+  boss.hp=boss.max*.6;b.advance(STEP)
+  expect(f.eclipse).toBe(true)
+  expect(f.cycleFraction).toBe(1)
+  boss.hp=boss.max*.3;b.advance(STEP)
+  expect(f.fullMoon).toBe(true)
+  expect(b.wave).toBe(0)
+ })
+ test('pumpkin light enables targeting, covers new arrivals and only distant ghosts vanish when it fades',()=>{
+  const b=skirmish('disguise')
+  expect(b.deploy(0,0,1)).toBe('')
+  const u=b.units[0],far=b.spawn(312,1,8),dark=b.spawn(312,3,8)
+  far.root=dark.root=20
+  b.advance(.3)
+  expect(u.casts).toBe(0)
+  expect(b.eventAction(0,1)).toBe('')
+  expect(far.hidden).toBe(false)
+  expect(dark.hidden).toBe(true)
+  b.advance(STEP)
+  expect(u.casts).toBe(1)
+  u.timer=50
+  const late=b.spawn(312,1,8),near=b.spawn(312,1,5.2),decoy=b.spawn(313,1,8)
+  expect(late.hidden).toBe(false)
+  b.advance(8-STEP)
+  expect(b.festival?.zone).toBeNull()
+  expect([far.hidden,late.hidden,near.hidden,decoy.hidden]).toEqual([true,true,false,false])
+  expect(u.cloaked).toBe(true) // the sugar lasts until a hit or wave clear
+  b.festival!.onWaveClear(b)
+  expect(u.cloaked).toBe(false)
+ })
+ test('ice stops movement and attacks, then a strike bursts once without chaining or clearing roots',()=>{
+  const b=skirmish('ice'),f=b.festival!
+  expect(b.deploy(0,0,0)).toBe('')
+  const u=b.units[0]
+  u.frozen=u.jam=2;u.timer=50
+  const target=b.spawn(317,0,7),other=b.spawn(317,0,8),adjacent=b.spawn(317,1,7),distant=b.spawn(317,2,7)
+  expect(b.eventAction(0,0)).toBe('')
+  expect(u.frozen+u.jam).toBe(0)
+  expect(f.frozenFor(target)).toBe(3)
+  expect(f.frozenFor(adjacent)).toBe(0)
+  b.advance(1)
+  expect(target.x).toBe(7)
+  expect(target.timer).toBe(.5)
+  expect(f.frozenFor(target)).toBeCloseTo(2)
+  b.hurt(target,1,2)
+  expect(f.frozenFor(target)).toBeGreaterThan(0)
+  target.root=5
+  b.strike(u,target,1)
+  expect(f.frozenFor(target)).toBe(0)
+  expect(target.root).toBe(5)
+  expect(f.frozenFor(other)).toBeGreaterThan(0)
+  b.strike(u,target,1)
+  expect(other.max-other.hp).toBe(60)
+  expect(adjacent.max-adjacent.hp).toBe(60)
+  expect(distant.hp).toBe(distant.max)
+  b.advance(2)
+  expect(f.frozenFor(other)).toBe(0)
+  expect(other.hp).toBe(other.max-60)
+ })
+ test('only the slide shield freezes a melee attacker and earns mastery',()=>{
+  const b=skirmish('ice'),f=b.festival!
+  b.deploy(0,0,0);b.deploy(0,0,1)
+  const [sliding,ordinary]=b.units
+  ordinary.shielded=true
+  const a=b.spawn(317,0,2.1),z=b.spawn(317,1,1)
+  expect(b.eventAction(0,0)).toBe('')
+  expect(f.frozenFor(a)).toBe(0)
+  expect(b.damageUnit(ordinary,20,z)).toBe(false)
+  expect(f.frozenFor(z)).toBe(0)
+  expect(f.mastered).toBe(false)
+  expect(b.damageUnit(sliding,20,a)).toBe(false)
+  expect(f.frozenFor(a)).toBe(3)
+  expect(f.mastered).toBe(true)
+ })
+ test('pool surge spends each splash mark once, anchors the chosen lane and only moves a free lead guard',()=>{
+  const b=skirmish('waterpark'),f=b.festival!
+  const wet=[1,2,3].map(row=>b.spawn(321,row,5))
+  const dry=b.spawn(321,0,1),edge=b.spawn(321,4,9.6)
+  for(const e of b.enemies)e.root=30
+  b.advance(3)
+  for(const [col,row] of [[1,1],[1,2],[0,3],[1,3]]){
+   expect(b.deploy(0,col,row)).toBe('')
+   b.at(col,row)!.timer=100
+  }
+  expect(b.eventAction(5,1)).toBe('')
+  expect(wet.every(e=>f.isSoaked(e))).toBe(true)
+  expect(f.isSoaked(dry)).toBe(false)
+  const x=wet[0].x
+  b.advance(5)
+  expect(wet[0].x).toBeCloseTo(x+1.85)
+  expect(wet[1].x).toBeCloseTo(x+1.3)
+  expect(wet.every(e=>!f.isSoaked(e))).toBe(true)
+  expect(dry.x).toBeCloseTo(1.3)
+  expect(edge.x).toBe(9.7)
+  expect(b.units.map(u=>u.x)).toEqual([1.5,.5,.5,1.5])
+  b.advance(8)
+  expect(wet[0].x).toBeCloseTo(x+1.85+.3)
+  expect(b.units[0].x).toBe(.5)
+ })
+ test('lightning hits the connecting segments, never their extensions or a second time at a bend',()=>{
+  const b=skirmish('starpath')
+  const mid=b.spawn(324,1,3.5),bend=b.spawn(325,4,6.5),miss=b.spawn(325,3,8)
+  b.starCD=5
+  b.eventAction(2,0);b.eventAction(6,4)
+  expect(mid.hp).toBe(mid.max)
+  expect(b.eventAction(0,2)).toBe('')
+  expect(mid.max-mid.hp).toBe(105)
+  expect(mid.hidden).toBe(false)
+  expect(bend.max-bend.hp).toBe(105)
+  expect(miss.hp).toBe(miss.max)
+  expectFirstWave(b)
+ })
+ test('harvesting a threatened plot grants the displayed bonus and stops thieves on that lane only',()=>{
+  const b=skirmish('harvest'),f=b.festival!
+  const thief=b.spawn(328,0,5),other=b.spawn(328,2,7)
+  b.advance(STEP)
+  expect(f.plots.map(p=>p.threatened)).toEqual([true,false,false])
+  expect(f.harvestValue(f.plots[0])).toBe(32)
+  const before=b.energy
+  expect(b.eventAction(3,0)).toBe('')
+  expect(b.energy-before).toBeCloseTo(32)
+  expect(thief.root).toBe(2)
+  expect(other.root).toBeLessThanOrEqual(0)
+  expect(f.plots[0].threatened).toBe(false)
+  expect(f.mastered).toBe(false)
+  b.advance(3)
+  expect(b.eventAction(3,0)).toContain('麦穗')
+  expect(thief.shield).toBe(0)
+ })
+ test('scripted opening packs fit the skill every wave and are stable across dates',()=>{
+  for(const [i,event] of eventDefinitions.entries()){
+   const level=makeLevel('event',i,new Date(2026,0,1))
+   expect(makeLevel('event',i,new Date(2027,5,1)).waves).toEqual(level.waves)
+   for(const wave of level.waves){
+    const [a,b,c]=wave
+    const rows=[a.row,b.row,c.row]
+    switch(event.mechanic){
+     case 'lantern':
+      expect(new Set(rows).size).toBe(1)
+      expect(a.id).toBe(event.enemyIds[2])
+      break
+     case 'river':
+      expect([a.id,c.id]).toEqual([event.enemyIds[0],event.enemyIds[2]])
+      break
+     case 'moonphase':expect(a.row).not.toBe(b.row);break
+     case 'disguise':
+      expect(a.row).toBe(b.row)
+      expect([a.id,b.id]).toEqual(event.enemyIds.slice(0,2))
+      break
+     case 'ice':expect(a.row).toBe(b.row);break
+     case 'waterpark':expect(c.at-a.at).toBeLessThan(1);break
+     case 'starpath':expect(new Set(rows).size).toBe(3);break
+     case 'harvest':expect(rows).toEqual([0,2,4]);break
+    }
+   }
+  }
+ })
+})
+
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)

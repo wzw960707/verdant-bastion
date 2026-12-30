@@ -205,7 +205,7 @@ describe('formation and progression balance',()=>{
  test('repeating a mark loses power, counters soften the loss and piercing or switching bypasses it',()=>{
   const b=new Battle({...campaign[47],weather:0,mod:0,terrain:0,tiles:[]},fresh())
   b.enemies=[]
-  b.wave=b.total-1
+  b.wave=Math.floor(b.total/2)
   expect(b.deploy(0,0,0)).toBe('')
   expect(b.deploy(4,0,1)).toBe('')
   const [bow,ice]=b.units
@@ -344,7 +344,7 @@ describe('measured campaign and event balance',()=>{
    const stage=level.key
    expect(b.phase,stage).toBe('won')
    expect(b.result().wave,stage).toBe(level.index<5?10:15)
-   expect(b.build.total,stage).toBe(b.total-1)
+   expect(b.build.total,stage).toBe(Math.floor(b.total/2))
    expect(b.time,stage).toBeLessThanOrEqual(b.total*32)
    expect(b.time,stage).toBeGreaterThanOrEqual(60)
    expect(b.enemies,stage).toHaveLength(0)
@@ -362,7 +362,7 @@ describe('measured campaign and event balance',()=>{
    const level=makeLevel(mode,index)
    const b=simulate(level,routeProfile(47,0),{...timings[0],columns:[...byChapter[level.chapter],2],develop:true})
    expect(b.phase,level.key).toBe('won')
-   expect(b.build.total).toBe(19)
+   expect(b.build.total).toBe(10)
    expect(b.evolved).toBeGreaterThan(0)
    expect(b.seen.has(level.boss)).toBe(true)
   }

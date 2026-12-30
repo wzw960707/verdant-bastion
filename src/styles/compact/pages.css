@@ -5,6 +5,7 @@
   grid-template-rows:auto minmax(0,1fr);
 }
 .inside .top {
+  column-gap:5px;
   padding:calc(6px + var(--safe-top)) calc(var(--gutter) + var(--safe-right))
           6px calc(var(--gutter) + var(--safe-left));
   background:linear-gradient(180deg,#143e38,#0c302de8);
@@ -121,6 +122,23 @@
 .challengePayout strong { margin-left:0 }
 .challengePayout .icon { --art:17px }
 .festivalAdvice .portrait { --art:48px }
+/* Keep the same action just below the selected level on compact screens. */
+:is(.details,.atlasDetails)>h2 { order:-2 }
+:is(.details,.atlasDetails)>.levelStart { order:-1 }
+/* In a single column, reserve space below the list for the title (or event
+   poster) and the action. The page's content box already excludes safe areas. */
+@media (width < 600px), (height > 620px), (orientation:portrait) {
+  .page:has(.levelStart) { container:level-page / size }
+  @container level-page (width < 651px) {
+    .page>div>section.panel:first-child {
+      max-height:calc(100cqh - var(--action-height) - 56px);
+      overflow-y:auto;
+    }
+    .page>.eventCenter>.eventArchive:first-child {
+      max-height:calc(100cqh - var(--action-height) - 120px);
+    }
+  }
+}
 .details .gold,.challenge>.gold,.challenge>.btn { width:100% }
 .challenge { padding:14px 12px }
 .challenge>.icon { --art:64px }

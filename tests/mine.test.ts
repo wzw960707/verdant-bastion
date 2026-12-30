@@ -237,7 +237,7 @@ for(const {id,cost,power} of routes){
    b.advance(.2)
    if(b.drafting){pickBoon(b);picks++}
   }
-  expect([b.phase,picks,b.escaped,b.placed,b.evolved,b.ultimates,u.casts]).toEqual(['won',b.total-1,0,1,1,1,1])
+  expect([b.phase,picks,b.escaped,b.placed,b.evolved,b.ultimates,u.casts]).toEqual(['won',Math.floor(b.total/2),0,1,1,1,1])
   expect([...b.evolutionCounts]).toEqual([[7,1]])
   expect(settle(p,b.result())).toBeTruthy()
   const save=JSON.stringify(p)

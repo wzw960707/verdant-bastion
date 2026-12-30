@@ -1,3 +1,4 @@
+import { bossForm, bossIds } from './bosses'
 import { BOARD_COLS, BOARD_ROWS, bossId, isBoardCell, mobId, monsters, rng } from './content'
 import type { Spawn } from './levels'
 import { react, recipes, type Reaction } from './reactions'
@@ -525,13 +526,19 @@ export const specialChallenges: SpecialChallenge[] = [
   challenge('frontier', 'outpost', '孤星前哨', 'dynamic', { kind: 'guards', limit: 6 }),
 ]
 
-// One arena, one roster and one health pool. Take two distinct strongholds
-// from each world, covering all twelve base boss families exactly once.
+export const bossRushTitle = '八大王座'
+
 function buildBossRush(): BossRush {
   const id = 'boss-rush', seed = seedFor(id)
-  // Visit every world's second stronghold before returning for its fourth.
-  // This separates shared boss forms and keeps each escort with its world.
-  const lineup = [1, 3].flatMap(route => worldPlans.map(plan => ({ plan, boss: plan.routes[route].boss })))
+  // Keep the first stronghold for each form, including its element and escorts.
+  const remaining = new Set(bossIds)
+  const lineup = []
+  for (const route of [1, 3]) {
+    for (const plan of worldPlans) {
+      const { boss } = plan.routes[route]
+      if (remaining.delete(bossForm(boss))) lineup.push({ plan, boss })
+    }
+  }
   const bosses = lineup.map(({ boss }) => boss)
   const formation = [0, -1, 1, -2, 2]
   const waves = lineup.map(({ plan, boss }, i) => {
@@ -544,7 +551,7 @@ function buildBossRush(): BossRush {
       const squad = Math.floor(n / BOARD_ROWS), slot = n % BOARD_ROWS
       const row = (bossRow + squad * 2 + formation[slot] + BOARD_ROWS) % BOARD_ROWS
       const family = plan.families[(n + i * 2) % plan.families.length]
-      const elite = slot === 0 || slot === 2 || (i >= 6 && slot === 4)
+      const elite = slot === 0 || slot === 2 || (i >= lineup.length / 2 && slot === 4)
       const rank = elite ? 2 : slot === 1 ? 0 : 1
       const element = elite ? monsters[boss].el : (plan.element + squad + slot) % 5
       wave.push({ id: mobId(family, element, rank), row, at: .35 + squad * interval + slot * .21 })
@@ -552,7 +559,7 @@ function buildBossRush(): BossRush {
     return wave
   })
   return {
-    id, name: '十二王座 · Boss 连战', kind: 'bossRush', seed, waves, objective: { kind: 'rush', bosses },
+    id, name: bossRushTitle + ' · Boss 连战', kind: 'bossRush', seed, waves, objective: { kind: 'rush', bosses },
     map: makeMap('dynamic', seed, waves.length, 'energy', 'portal'), weather: 5, mod: 6, scale: 4.2,
   }
 }

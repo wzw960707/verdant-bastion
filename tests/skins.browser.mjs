@@ -211,7 +211,7 @@ async function exercise(width,height){
   await press('关闭')
   await press('返回')
   await click(page.locator('.welcome button'))
-  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   await page.locator('.hand .portrait').first().waitFor()
   const world=page.locator('canvas.world')
   async function drawn(form){

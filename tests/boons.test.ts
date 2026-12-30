@@ -1,4 +1,4 @@
-import {boonIds,boons,categories} from '../src/game/boons'
+import {boonEvolution,boonIds,boons,categories} from '../src/game/boons'
 import {addSpirit} from '../src/game/spirits'
 import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
@@ -54,6 +54,7 @@ describe('wave draft transitions',()=>{
   b.hurt(b.enemies[0],10000,0)
   b.advance(STEP)
   expect(b.festival!.phase).toBe(2)
+  expect([b.drafting,b.breakTime]).toEqual([false,4])
   expect(b.chooseBoon(hand[0])).toBe(false)
   pickBoon(b)
   b.nextWave();b.nextWave()
@@ -61,7 +62,7 @@ describe('wave draft transitions',()=>{
   b.hurt(b.enemies[0],10000,0)
   b.advance(STEP)
   expect(b.phase).toBe('won')
-  expect(b.build.total).toBe(2)
+  expect(b.build.total).toBe(1)
   expect(b.build.choices).toHaveLength(0)
   expect(settle(b.profile,b.result())).not.toBeNull()
   expect(settle(b.profile,b.result())).toBeNull()
@@ -100,7 +101,7 @@ describe('wave draft transitions',()=>{
 
 describe('weighted boon catalogue',()=>{
  test('every ordinary card can actually be offered and taken, including companions, contracts and guard traits',()=>{
-  const remaining=new Set(boonIds.filter(id=>!boons[id].temporary))
+  const remaining=new Set(boonIds.filter(id=>!boons[id].temporary&&!boonEvolution[id]?.parents.length))
   const total=remaining.size
   expect(total).toBeGreaterThan(100)
   expect(new Set(boonIds.map(id=>boons[id].name)).size).toBe(boonIds.length)
@@ -179,6 +180,13 @@ describe('weighted boon catalogue',()=>{
   pickBoon(b)
   for(const id of boonIds)if(!boons[id].temporary)b.build.stacks[id]=boons[id].max
   for(let i=0;i<50;i++){
+   b.nextWave()
+   b.cursor=1000
+   b.enemies=[]
+   b.advance(STEP)
+   // The reserve expires on the intervening clear, before the next draft.
+   expect(b.drafting).toBe(false)
+   expect(b.build.stacks.banner+b.build.stacks.sprint+b.build.stacks.vigil).toBe(0)
    b.nextWave()
    b.cursor=1000
    b.enemies=[]

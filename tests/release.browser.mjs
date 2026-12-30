@@ -54,13 +54,13 @@ try{
  }))
  async function playWaves(keyboard=false){
   assert.match(await p.locator('.waveText').innerText(),/\/\s*10 波/)
-  for(let wave=1;wave<10;wave++){
+  for(let wave=1;wave<10;wave+=2){
    await chooseBoon(p,keyboard)
    assert.equal(await p.locator('.waveText strong').textContent(),String(wave))
   }
   const result=p.getByRole('dialog',{name:'守护成功'})
   await result.waitFor({timeout:30000})
-  assert.match(await result.innerText(),/本局赐福\s+9 次/)
+  assert.match(await result.innerText(),/本局赐福\s+5 次/)
  }
  await playWaves()
  const info=await sampling

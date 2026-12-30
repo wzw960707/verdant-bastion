@@ -13,8 +13,14 @@
 .buildLog>div p{margin:3px 0}
 
 .pop.wide:has(.draft){
- width:1160px;
+ width:1090px;
  background:radial-gradient(ellipse at 50% 0,#38775e55,transparent 52%),linear-gradient(160deg,#1e5246,#092b30 65%,#123932)
+}
+@media(min-width:1100px) and (min-height:650px) and (orientation:landscape){
+ .pop.wide:has(.draft){padding-top:17px}
+ .pop:has(.draft) .popHeader{margin-bottom:0}
+ .pop:has(.draft) .popBody{padding:8px 35px 27px}
+ .draft .draftFooter .btn{min-height:54px;padding:8px 18px}
 }
 .draft .draftLead{display:grid;grid-template-columns:1fr auto 1fr;font-weight:650}
 .draft .draftLead>span:last-child{justify-self:end;gap:.25em}
@@ -37,15 +43,15 @@
  background:linear-gradient(90deg,#31c4ac,#90ffe1 55%,#ffef97);box-shadow:0 0 .45em #82ffcf88
 }
 .draftTimer[data-urgent=true] i{background:linear-gradient(90deg,#ff7951,#ffda82);box-shadow:0 0 .5em #ff9e6fab}
-.boonGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:22px 0 34px}
+.boonGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:15px 0 20px}
 .boon{
  --glint:color-mix(in srgb,var(--rarity) 48%,white);
  --halo:color-mix(in srgb,var(--metal) 45%,transparent);
  --frame:linear-gradient(125deg,var(--glint),var(--metal) 17%,var(--rarity) 29%,var(--metal) 45%,var(--glint) 73%,var(--metal) 88%,var(--rarity));
- --radius:24px;--art-size:112px;
+ --radius:20px;--art-size:82px;
  display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto 1fr auto;
  grid-template-areas:"tier art key" "title title title" "desc desc desc" "foot foot foot";
- justify-items:center;gap:12px 0;min-height:386px;padding:22px 19px 18px;
+ justify-items:center;gap:8px 0;padding:16px 15px 13px;
  white-space:normal;text-align:center;text-shadow:0 2px 3px #06151da6;
  border:3px solid transparent;border-radius:var(--radius);
  background:
@@ -61,7 +67,7 @@
  display:inline-flex;align-items:center;justify-content:center;gap:.25em;font-weight:750;line-height:1.2;white-space:nowrap
 }
 .boonTier{
- grid-area:tier;place-self:start;gap:.3em;margin-right:8px;padding:.22em .45em;border-radius:.55em .2em .55em .2em;
+ grid-area:tier;place-self:start;gap:.3em;padding:.2em .4em;border-radius:.55em .2em .55em .2em;
  color:var(--glint);background:linear-gradient(165deg,var(--enamel),#071e29);border:1px solid var(--metal);
  box-shadow:inset 0 1px #ffffff2b,0 2px 4px #02121f57
 }
@@ -88,19 +94,25 @@
 }
 .boonArt:after{left:auto;right:5%;top:9%;width:13%;height:18%}
 .boonTitle{grid-area:title;display:flex;align-items:center;gap:.5em}
-.boonTitle b{font-size:30px;line-height:1.3;color:#fff4cd;letter-spacing:.03em}
+.boonTitle b{font-size:28px;line-height:1.3;color:#fff4cd;letter-spacing:.03em}
 .boonCategory{
  color:var(--rarity);padding:.15em .45em;background:var(--enamel);border:1px solid var(--halo);border-radius:2em;font-size:18px
 }
 .boon[data-category="风险"] .boonCategory{background:#642e32;color:#ffdbac;border-color:#fb987b}
 .boonCategory svg{color:inherit;fill:none}
-.boonDescription{grid-area:desc;align-self:start;font-weight:500;font-size:22px;line-height:1.48;text-wrap:balance;color:#eaf3eb}
+.boonDescription{grid-area:desc;min-height:2lh;font-weight:500;font-size:22px;line-height:1.38;text-wrap:balance;color:#eaf3eb}
 .boonDescription strong{color:var(--glint);white-space:nowrap}
 .boon[data-category="风险"] .boonDescription{color:#ffd0b6}
 .boonFoot{
- grid-area:foot;display:flex;align-items:center;justify-content:center;gap:.6em;width:100%;
- font-size:19px;font-weight:650;line-height:1.4;color:var(--rarity)
+ grid-area:foot;display:flex;align-items:center;justify-content:center;gap:.45em;width:100%;
+ font-size:18px;font-weight:650;line-height:1.4;color:var(--rarity);white-space:nowrap
 }
+.boonPath,.buildPath{display:inline-flex;align-items:center;gap:.22em;font-size:inherit;line-height:1.35;color:var(--rarity)}
+.buildPath{display:flex;flex-wrap:wrap;gap:.6em;font-size:.9em}
+.boonPath{font-weight:700;white-space:nowrap}
+.boonPath svg{width:1em;height:1em;stroke-width:2.7}
+.boonPath[data-evolved=true]{background:var(--enamel);color:var(--rarity);border-radius:.4em;padding:.04em .3em}
+.boon:has(.boonPath[data-evolved=true]) .boonArt{outline:1px dashed var(--rarity);outline-offset:4px}
 .boonFoot:before,.boonFoot:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,var(--metal))}
 .boonFoot:after{transform:rotate(180deg)}
 .boon[data-automatic=true]:before{border-color:#7affaede;box-shadow:inset 0 0 20px #59ffca2b}
@@ -133,10 +145,10 @@
  .draftLead,.draftFooter,.boonKind,.boonFoot{font-size:12px}
  .draftLead .icon{--art:18px}
  .draft .draftLead,.draftStatus{font-size:13px}
- .boonGrid{gap:11px;margin:10px 0 14px}
+ .boonGrid{gap:10px;margin:9px 0 12px}
  .boon{
-  --radius:15px;--art-size:clamp(50px,14dvh,78px);min-height:clamp(186px,50dvh,265px);
-  gap:6px 0;padding:12px 9px 10px;border-width:2px;box-shadow:0 3px 0 #061b20,inset 0 0 22px var(--halo)
+  --radius:14px;--art-size:clamp(46px,12dvh,62px);
+  gap:5px 0;padding:10px 9px 8px;border-width:2px;box-shadow:0 3px 0 #061b20,inset 0 0 22px var(--halo)
  }
  .boon:before{inset:3px;border-radius:calc(var(--radius) - 4px)}
  .boonTier,.boonCategory{font-size:12px;padding:.12em .35em;gap:.18em}
@@ -144,7 +156,8 @@
  .boonArt{border-width:1px;box-shadow:0 0 0 2px #07161f80,0 0 0 3px var(--halo),0 0 14px var(--halo)}
  .boonArt .icon{filter:drop-shadow(0 2px 1px #030c1d85)}
  .boonTitle b{font-size:17px}
- .boonDescription{font-size:13px;line-height:1.4}
+ .boonDescription{font-size:clamp(13px,1.8vw,15px);line-height:1.38}
+ .boonFoot{gap:.32em}
  .boon:is(:active,:focus-visible){box-shadow:0 0 0 2px #ffda72,0 0 10px #ffda7255,inset 0 0 16px var(--halo)}
  .boon:focus-visible{outline-width:1px;outline-offset:4px}
  .boonCheck{width:21px;height:21px;top:5px;right:5px}
@@ -153,16 +166,20 @@
  @media(max-height:380px), (max-width:610px){
   .pop.wide:has(.draft) .popBody{padding-block:4px 9px}
   .boonGrid{margin:6px 0 10px}
-  .boon{min-height:clamp(148px,100dvh - 192px,185px);padding-block:9px 7px;gap:5px 0}
+  .boon{padding-block:9px 7px;gap:5px 0}
  }
  @media(max-height:360px), (max-width:610px){
   .pop.wide:has(.draft){--inset:12px}
   .boonGrid{gap:8px}
-  .boon{--art-size:41px;min-height:148px;padding:7px;gap:3px 0}
+  .boon{--art-size:40px;padding:7px;gap:3px 0}
   .boonDescription{line-height:1.3}
   .boonTitle b{font-size:16px}
   .boonTier{border:none;padding-inline:.2em}
   .draft .draftFooter>span{font-size:12px;text-align:right}
+ }
+ @media(max-width:680px) and (orientation:landscape){
+  .boonAuto svg,.boonFoot .boonPath svg,.boonFoot:has(.boonPath):before,.boonFoot:has(.boonPath):after{display:none}
+  .boonFoot{gap:.4em}
  }
  @container (max-width:490px){
   .boonTitle{gap:4px}
@@ -173,17 +190,17 @@
  @media(max-width:580px) and (min-height:480px){
   .draft .draftLead{grid-template-columns:1fr auto;gap:4px}
   .draftStatus{grid-area:2 / 1 / 3 / -1;width:100%}
-  .boonGrid{grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:clamp(8px,1.5dvh,14px);margin:12px 0 15px}
+  .boonGrid{grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0 13px}
   .boon{
-   --art-size:clamp(50px,8dvh,72px);
+   --art-size:clamp(48px,14vw,60px);
    grid-template-columns:var(--art-size) minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;
    grid-template-areas:"art title key" "art desc desc" "tier foot foot";
-   gap:5px 13px;min-height:clamp(108px,18dvh,154px);padding:11px 12px;text-align:left
+   gap:4px 12px;padding:10px 11px;text-align:left
   }
   .boonTier{place-self:center;margin:0;background:none;box-shadow:none}
   .boonTitle b{font-size:17px}
   .boonTitle,.boonDescription{justify-self:start}
-  .boonDescription{align-self:center;text-wrap:pretty;line-height:1.4}
+  .boonDescription{min-height:0;align-self:center;text-wrap:pretty;font-size:14px;line-height:1.4}
   .boonFoot{justify-content:flex-start}
   .boonFoot:before{display:none}
   .draft .draftFooter{gap:9px}
@@ -191,13 +208,13 @@
   @media(max-height:640px), (max-width:350px){
    .pop.wide:has(.draft){--inset:8px}
    .boonGrid{margin:7px 0 10px;gap:7px}
-   .boon{--art-size:46px;gap:3px 9px;padding:8px;min-height:98px}
-   .boonDescription{font-size:12px;line-height:1.3}
+   .boon{--art-size:46px;gap:3px 9px;padding:8px}
+   .boonDescription{font-size:13px;line-height:1.3}
    .boonTitle b{font-size:16px}
   }
   @media(max-height:510px){
    .scrim:has(.draft){padding-block:calc(6px + var(--safe-top)) calc(6px + var(--safe-bottom))}
-   .boon{min-height:92px;padding-block:6px}
+   .boon{padding-block:6px}
   }
  }
 }

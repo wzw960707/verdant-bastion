@@ -103,7 +103,7 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
           break
       }
   }
-  if (e.root > 0) return
+  if (e.root > 0 || (b.festival?.kind === 'ice' && b.festival.frozenFor(e))) return
   e.timer -= dt
   e.skill -= dt
   if (e.hidden && e.x <= 4.9) e.hidden = false

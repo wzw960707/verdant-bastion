@@ -3,7 +3,7 @@ import { campaignPattern, isCampaign, pursuitMultiplier, repeatResistance, waveF
 import { startWave } from '../powers'
 import { addUnit } from './deployment'
 import type { Battle } from './engine'
-import { DRAFT_SECONDS, STEP } from './model'
+import { BREAK_SECONDS, DRAFT_SECONDS, STEP } from './model'
 import type { BattleModifiers } from './modifiers'
 
 // The schedule belongs to one attempt. Preview spawns must leave the level's
@@ -95,6 +95,7 @@ export class WaveSchedule {
       b.reason ||=
         b.hp <= 0 ? '树心的光熄灭了' : g === 1 ? '树心剩余不足 3 颗' : g === 2 ? '古树倒下了' : '有敌军突破了战线'
     } else if (b.breakTime <= 0 && b.cursor >= this.schedule.length && !b.enemies.length) {
+      b.build.endWave()
       if (b.world) b.world.clearedWaves = b.wave + 1
       if (b.wave + 1 >= b.total) {
         if (b.world?.status(b, true) === 'failed') {
@@ -103,11 +104,18 @@ export class WaveSchedule {
         } else b.phase = 'won'
       } else {
         b.festival?.onWaveClear(b)
-        b.phase = 'draft'
-        b.draftRemaining = DRAFT_SECONDS
-        b.build.offer(b)
+        // Wave indices start at zero. Draft after the opener and every other clear.
+        if (b.wave % 2 === 0) {
+          b.phase = 'draft'
+          b.draftRemaining = DRAFT_SECONDS
+          b.build.offer(b)
+        } else {
+          b.breakTime = BREAK_SECONDS
+        }
       }
-    }
+    } else return
+    // Clear the previous wave's warnings even when no draft stops the simulation.
+    b.disaster.reset()
   }
 
   nextWave(b: Battle) {

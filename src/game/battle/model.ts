@@ -103,6 +103,7 @@ export type StrikeImpact = { ignite?: number; splashLimit?: number; wind?: WindF
 
 export const STEP = 1 / 30
 export const DRAFT_SECONDS = 3
+export const BREAK_SECONDS = 4
 export const MAX_EFFECTS = 250
 export const MAX_SHOTS = 256
 export const maxEnergy = 9999

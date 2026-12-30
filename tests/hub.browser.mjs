@@ -15,6 +15,22 @@ export async function openHubPage(page,name,method='click'){
  await button(page,name)[method]()
 }
 
+export async function checkLevelStart(page,label){
+ // Count the whole page, including hidden and scrolled-out duplicates.
+ const action=page.locator('.page button').filter({hasText:/^(进入(活动)?战场|开始.+)$/})
+ assert.equal(await action.count(),1,label+' should have exactly one start button')
+ const visible=await action.evaluate(async el=>{
+  await document.fonts.ready
+  await Promise.allSettled(el.closest('.page').getAnimations().map(a=>a.finished))
+  const r=el.getBoundingClientRect()
+  return el.tabIndex>=0&&!el.disabled&&!el.closest('[aria-hidden="true"]')&&
+   r.height>=40&&r.width>=40&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+   [[.5,.5],[.1,.5],[.9,.5],[.5,.1],[.5,.9]].every(([x,y])=>
+    el.contains(document.elementFromPoint(r.left+x*r.width,r.top+y*r.height)))
+ })
+ assert(visible,label+' start button must be accessible and unobstructed on the first screen')
+}
+
 // Unlike a long level description, every home action should be reachable without scrolling.
 async function checkSurface(surface,label){
  const errors=await surface.evaluate(async root=>{
@@ -46,7 +62,8 @@ async function checkSurface(surface,label){
 export async function checkHome(page,label){
  const home=page.locator('.homeView')
  await checkSurface(home,label)
- assert.equal(await home.locator('button').count(),10)
+ assert.equal(await home.locator('button:not(.homeTraining)').count(),10)
+ assert(await home.locator('button.homeTraining').count()<=1)
  assert.equal(await home.locator('.menu button').count(),5)
  assert.equal(await home.locator('.menu button span:visible').count(),5)
  const [left,right]=await Promise.all([classic,world].map(name=>button(page,name).boundingBox()))
@@ -91,10 +108,12 @@ export async function exerciseCampaigns(browser,url){
    assert.match(await page.locator('#destination').innerText(),/世界远征 · 1-2/)
    await press('继续冒险')
    await checkSurface(page.locator('.atlasList'),label+' 远征选关')
+   await checkLevelStart(page,label+' 远征选关')
    assert.equal(await page.locator('.top h2').innerText(),world)
    assert.equal(await page.locator('.routeNode[aria-pressed=true] .routeNumber').innerText(),'1-2')
    await press(classic)
    await checkSurface(page.locator('.chapter'),label+' 经典选关')
+   await checkLevelStart(page,label+' 经典选关')
    assert.equal(await page.locator('.top h2').innerText(),classic)
    assert.equal(await page.locator('.stage.active span').first().innerText(),'1-3')
    await press('返回')
@@ -102,6 +121,15 @@ export async function exerciseCampaigns(browser,url){
     await press(name)
     await page.locator(selector).waitFor()
     await press('返回')
+   }
+   for(const name of ['每日秘境','周常试炼','无尽深渊','节日活动中心']){
+    await openHubPage(page,name,method)
+    await checkLevelStart(page,label+' '+name)
+    const start=name==='节日活动中心'?'进入活动战场':'开始挑战'
+    await press(start)
+    await button(page,'开始战斗').waitFor()
+    assert.equal(await button(page,start).count(),0)
+    await press('返回家园')
    }
    assert.deepEqual(errors,[])
    console.log(label+' home, groups, independent progress, continuation and map switching passed')

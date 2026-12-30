@@ -6,11 +6,11 @@ import {Icon,Portrait} from './Picture'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,monsterFor,chapters,eventById} from '../game/content'
 import {festivalAdvice,masteryGoal} from '../game/festival'
 import {disasterInterval,firstWarning,offThemePercent,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
-import type {Profile} from '../game/profile'
+import {challengeBonus,repeatGemChance,victoryGems,type Profile} from '../game/profile'
 import {bossForm,bosses} from '../game/bosses'
 import {BossPortrait} from './BossPortrait'
 import {worlds} from '../game/worlds'
-import {mapNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type Level} from '../game/levels'
+import {mapNames,modeNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type ChallengeMode,type Level} from '../game/levels'
 export type Page='base'|'relics'|'guild'|'worlds'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export {Icon,Portrait}
@@ -51,6 +51,13 @@ export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{tit
  </section></div>
 }
 export function Currencies({p}:{p:Profile}){return <div className="currencies"><span><Icon name="coin"/>{p.coins}</span><span><Icon name="crystal"/>{p.gems}</span></div>}
+export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boolean}){
+ const bonus=challengeBonus[mode]
+ return <>
+  <strong>{cleared?'通关额外':'首通额外'}</strong><Icon name="coin"/>+{bonus.coins}
+  <Icon name="crystal"/>{cleared?`${repeatGemChance[mode]*100}% 概率 +${victoryGems.repeat}`:`+${bonus.gems}`}
+ </>
+}
 export function Top({title,back,p}:{title:string;back:()=>void;p:Profile}){return <div className="top"><button className="round" aria-label="返回" onClick={back}><ChevronLeft/></button><h2>{title}</h2><Currencies p={p}/></div>}
 export function Progress({value,max}:{value:number;max:number}){return <div className="progress"><i style={{width:Math.min(100,value/max*100)+'%'}}/></div>}
 export function Checked(){return <span className="checked"><Check size={20} strokeWidth={4}/></span>}
@@ -73,6 +80,13 @@ export function ThemeInfo({level}:{level:Level}){
   <p>其他元素的守卫仅保留 <b>{offThemePercent}% 攻击力</b>。固定伤害、治疗与产露不受元素惩罚。</p>
   <p>每波第 {firstWarning} 秒起，每 {disasterInterval} 秒锁定{theme.area}。预警 {warningSeconds} 秒后，格内守卫受到 {theme.damage} 点伤害，{theme.effect}。可提前回收避险。</p>
  </div>
+}
+
+export function LevelStart({level,play,lockReason,children}:Pick<Actions,'play'>&{level:Level;lockReason?:string;children?:string}){
+ const action=children??(level.mode==='story'?'进入战场':'开始'+modeNames[level.mode])
+ return <button className="gold levelStart" disabled={!!lockReason} onClick={()=>play(level)}>
+  {lockReason?<><Lock/>{lockReason}</>:<><Icon name="swords"/>{action}</>}
+ </button>
 }
 
 export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){

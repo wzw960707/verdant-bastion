@@ -23,14 +23,6 @@
   .split>section,.bestiary>section:first-child { gap:7px }
   .stages { gap:5px }
   .storyPage .chapter { gap:5px }
-  .chapterControls { display:flex; align-items:center; gap:7px }
-  .chapterControls .difficulties { flex:1; flex-wrap:nowrap }
-  .chapterControls .mobileQuickAction { width:auto; padding-inline:8px; gap:3px }
-  .chapterControls .mobileQuickAction .icon { --art:18px }
-  @container (max-width:300px) {
-    .chapterControls .mobileQuickAction :is(.icon,svg) { display:none }
-    .chapterControls .difficulties button { padding-inline:1px; font-size:12px }
-  }
   .stages .stage { padding:2px; gap:2px }
   .stages .stage>.icon,.stages .stage>.portrait { --art:clamp(28px,8dvh,45px) }
   .stage>div .icon { --art:13px }
@@ -48,11 +40,7 @@
   .previewMob .portrait { --art:min(18cqi,65px) }
   .eventArchive .eventCards { margin-top:7px; gap:4px 6px }
   .eventCard { min-height:42px; padding-block:2px }
-  /* Let the call to action follow the poster without covering the rules. */
-  .eventDetail { display:flex; flex-direction:column }
-  .eventDetail>* { flex:none }
-  .eventPoster { order:-2 }
-  .eventActions { order:-1; margin:9px 0 2px }
+  .eventActions { margin:9px 0 2px }
   .eventActions .gold { flex:1 1 136px; width:auto; padding-inline:6px }
   .eventProgress { flex:1 1 110px }
   .rosterGrid .gcard { max-height:90px }

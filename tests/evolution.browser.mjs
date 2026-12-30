@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert'
 import {chooseBoon} from './draft.browser.mjs'
 import {boardGeometry} from './board.browser.mjs'
 
-const openingDrafts=10-1
+const openingDrafts=5
 
 const bells=[
  ['蜜穗金铃',90,34,8,'琥珀蜜雨',4],
@@ -131,7 +131,7 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
  try{
   await page.goto(url,{waitUntil:'networkidle'})
   await click(page.locator('.welcome button'))
-  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   for(const size of touch?[viewport,{width:375,height:667}]:[viewport]){
    await page.setViewportSize(size)
    const portrait=size.height>size.width
@@ -229,7 +229,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   if(!touch)await click(page.locator('.switch').first())
   await click(button('关闭'))
   await click(page.locator('.welcome button'))
-  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   if(touch){await click(button('进化'));await point(2,2)}
   else{
    await keys('u','ArrowLeft','ArrowLeft','Enter')
@@ -586,7 +586,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(button('返回'))
   await click(page.locator('.welcome button'))
   await click(page.locator('.stages .stage').first())
-  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   async function deployFoam(){
    if(touch){await click(button('部署泡沫使'));await point(2,2)}
    else await keys('6','ArrowLeft','ArrowLeft','Enter')
@@ -655,7 +655,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   })
   await page.reload({waitUntil:'networkidle'})
   await click(page.locator('.welcome button'))
-  await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   await point(2,2)
   assert.match(await feedback.innerText(),/护送古树.*不能进化或回收/)
   const initial=await energy()
@@ -719,7 +719,7 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  assert.equal(paid.settings.effects,!touch)
  await click(button('返回'))
  await click(page.locator('.welcome button'))
- await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+ await click(page.locator('.storyPage .levelStart'))
  return paid
 }
 
@@ -782,7 +782,7 @@ const incomeRecruits={
  }
 }
 
-// Start from a new save for each recruit. In 1-1 a real third-wave boon
+// Start from a new save for each recruit. In 1-1 a real fifth-wave boon
 // and combat income are available without editing progression or the deck.
 async function exerciseIncomeRecruit(browser,url,touch,id){
  const {guard,price,col,boon,skill,footer,offer:description,portrait,routes}=incomeRecruits[id]
@@ -868,17 +868,17 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
    if(boosted){
     assert.equal((await save()).kills,0)
     await click(page.locator('.speed'));await click(page.locator('.speed'))
-    for(const name of ['冰凿','重甲契约']){
+    for(const name of [id===8||id===9?'裂地':'冰凿','佣兵契约']){
      const choice=page.locator('.boon').filter({hasText:name})
      await choice.waitFor({timeout:25000})
      await click(choice)
      await page.locator('.draft').waitFor({state:'detached'})
     }
-    // Keep 3× through wave three, including the slow armoured enemies.
+    // Keep 3× through wave five, including the slow armoured enemies.
     // Return to 1× during the following intermission for the purchase checks.
     const offer=page.locator('.boon').filter({hasText:boon})
     await offer.waitFor({timeout:25000})
-    assert.match(await page.locator('.draftLead').innerText(),/第 3 波已守住/)
+    assert.match(await page.locator('.draftLead').innerText(),/第 5 波已守住/)
     assert.match(await offer.innerText(),description)
     checkSkill(await hand.getAttribute('aria-description'),false)
     await click(offer)
@@ -1423,7 +1423,7 @@ async function checkEventHand(page){
  await page.getByRole('button',{name:'活动与挑战'}).tap()
  await page.locator('.featured').tap()
  await page.locator('.eventCard').nth(6).tap()
- await page.locator('.eventQuickAction').tap()
+ await page.locator('.eventCenter .levelStart').tap()
  await page.locator('.festivalSkill').waitFor()
  assert.equal(await page.locator('.tools button').count(),4)
  assert.equal(await page.locator('.hand .longLabel').count(),3)

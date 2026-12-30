@@ -67,7 +67,7 @@ test('a real 环鸣 offer updates attack reach only, never the support area, and
  expect(initial).toContain('前后 1.1 格，跨线 1 格')
  expect(initial).toBe(b.elementHint(10)+' · '+guards[10].desc)
  b.start();chooseOpeningPath(b)
- expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,2,2,true])
+ expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,4,2,true])
  const offer=b.build.choices.find(c=>c.id==='halo')!
  expect(offer.card.name).toBe('环鸣')
  expect(offer.card.description).toContain('支援范围不变')
@@ -234,7 +234,7 @@ for(const {id,cost,period,power} of routes){
   expect(p).toEqual(saved)
  })
 
- test(id+' completes the opening after a real third-wave halo purchase without persisting its form',()=>{
+ test(id+' completes the opening after a real fifth-wave halo purchase without persisting its form',()=>{
   const p=squadFor(10),b=new Battle(campaign[0],p)
   expect(b.deploy(10,6,2)).toBe('')
   const u=b.at(6,2)!
@@ -245,7 +245,7 @@ for(const {id,cost,period,power} of routes){
   expect(before).toBeGreaterThan(0)
   expect(b.evolve(u,id)).toBe('')
   while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
-  expect([b.phase,b.escaped,b.build.total,b.placed,b.evolved]).toEqual(['won',0,9,1,1])
+  expect([b.phase,b.escaped,b.build.total,b.placed,b.evolved]).toEqual(['won',0,5,1,1])
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor((u.casts-before)/period))
   expect(settle(p,b.result())).toBeTruthy()

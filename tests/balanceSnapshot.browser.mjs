@@ -49,7 +49,7 @@ try{
   await click(button('关闭'))
 
   await click(page.getByRole('button',{name:'经典战役 48 关'}).first())
-  await click(page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+  await click(page.locator('.storyPage .levelStart'))
   const ready=await open()
   assert.equal(ready.battle.phase,'ready')
   assert.equal(ready.battle.wave,1)

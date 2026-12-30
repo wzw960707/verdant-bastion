@@ -357,7 +357,7 @@ test('an opening clear records one paid foam evolution, freezes it at each draft
    pickBoon(b);picks++
   }
  }
- expect([b.phase,picks,b.escaped,b.placed,b.evolved]).toEqual(['won',b.total-1,0,1,1])
+ expect([b.phase,picks,b.escaped,b.placed,b.evolved]).toEqual(['won',Math.floor(b.total/2),0,1,1])
  expect(b.ultimates).toBeGreaterThan(0)
  expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/4))
  expect(settle(p,b.result())).toBeTruthy()

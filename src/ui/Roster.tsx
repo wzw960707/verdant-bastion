@@ -36,7 +36,7 @@ function useDetailPanel(autoReveal=false){
 type GuardPanelProps=Pick<Actions,'p'|'update'>&{id:number}
 function GemShortage({missing}:{missing:number}){
  if(missing<=0)return null
- return <small className="gemShortage">还差 {missing} 晶石。主线首通至少得 {victoryGems.first} 颗，重复通关至少得 {victoryGems.repeat} 颗。每日和每周任务、成就及温室幻晶蕨也可获得晶石。</small>
+ return <small className="gemShortage">还差 {missing} 晶石。普通关仅首通奖励晶石，至少 {victoryGems.first} 颗。重复挑战推荐节日活动。日常和周常任务、成就及温室幻晶蕨也可获得晶石。</small>
 }
 
 const talentOptions=[
@@ -127,7 +127,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
   </button>:<strong>出战守卫已全部满级、满阶</strong>}
   <div className="trainingSources">
    <span><b><Icon name="coin" size={24}/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
-   <span><b><Icon name="crystal" size={24}/>晶石</b>主线、日常、周常<br/>成就、温室幻晶蕨</span>
+   <span><b><Icon name="crystal" size={24}/>晶石</b>主线首通、节日活动<br/>任务、成就、幻晶蕨</span>
    <span><b><Gem/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
    <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
   </div>

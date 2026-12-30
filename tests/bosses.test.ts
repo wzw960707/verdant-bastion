@@ -1,11 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { describe, test } from '@vitest/runner'
 import {
-  BossEncounter, bossIds, bosses, bossPartAt, phaseThresholds,
+  BossEncounter, bossForm, bossIds, bosses, bossPartAt, phaseThresholds,
   EnemyBehavior, enemyTypeFor, enemyTypeIds, enemyTypes,
   type BossField, type BossId, type BossPhase, type BossSkill, type EnemyType,
 } from '../src/game/bosses'
 import { BOARD_COLS, BOARD_ROWS, isBoardCell } from '../src/game/grid'
+import { bossRush } from '../src/game/worlds'
 
 function guard(uid: number, col = 4, row = 2) {
   return { uid, x: col + .5, y: row, hp: 200, tree: false, timer: 1, frozen: 0, jam: 0, scorch: 0, poison: 0 }
@@ -168,6 +169,14 @@ function cast(boss: BossEncounter, field: Field) {
 const phases = [1, 2, 3] as const
 
 describe('boss rush encounters', () => {
+  test('no two waves share the same three-phase attack patterns and effects', () => {
+    const rotations = bossRush.waves.map(([leader]) => {
+      const { phases } = bosses[bossForm(leader.id)]
+      return phases.map(({ pattern, effect }) => `${pattern}:${effect.kind}`).join('/')
+    })
+    assert.equal(new Set(rotations).size, rotations.length)
+  })
+
   for (const id of bossIds) test(`${id} reinforces the body and accelerates all three phases only in rush`, () => {
     const normal = new BossEncounter(id, 5)
     const rush = new BossEncounter(id, 5, true)
@@ -184,6 +193,8 @@ describe('boss rush encounters', () => {
       assert.ok(event.type === 'warning')
       const { warning } = event
       assert.equal(warning.partId, skill.part.id)
+      assert.equal(warning.skill.pattern, skill.pattern)
+      assert.deepEqual(warning.skill.effect, skill.effect)
       assert.equal(warning.skill.windup, skill.windup)
       assert.equal(warning.endsAt, rush.time + skill.windup)
       assert.equal(warning.skill.damage, Math.round(skill.damage * 1.45))

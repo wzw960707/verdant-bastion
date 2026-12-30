@@ -108,6 +108,13 @@ const probes:Record<BoonId,Probe>={
  inferno:f=>{f.e.burn=1;return hit(f)},winter:role(4,f=>{f.e.slow=1;f.u.casts=1;hit(f);return f.e.root}),
  thunder:role(5,f=>{const z=f.b.spawn(0,2,6.5);hit(f);return z.hp}),
  grove:spirit,earth:counter,eclipse:f=>{f.e.mark=0;return hit(f)},overload:hit,
+ sunrise:hit,dusk:f=>{f.e.hp=600;return hit(f)},zenith:hit,
+ formation:f=>{f.b.deploy(2,0,1);return tempo(f)},skirmish:hit,march:tempo,
+ bark:f=>{f.u.hp=f.u.max;return incoming(f)},sap:f=>{f.u.hp=f.u.max*.4;return incoming(f)},sanctuary:wave,
+ resonance:f=>{f.e.mark=0;return hit(f)},prism:f=>{f.e.mark=2;return hit(f)},aurora:f=>{f.e.mark=0;return hit(f)},
+ rain:wave,spoils:reward,prosperity:hit,
+ spiritWind:f=>{addSpirit(f.b,'spark');tickSpirits(f.b,STEP);return f.b.build.spirits[0].timer},
+ spiritGift:f=>{addSpirit(f.b,'wisp');return wave(f)},constellation:f=>{addSpirit(f.b,'wisp');return hit(f)},
  banner:hit,vigil:incoming,sprint:tempo
 }
 

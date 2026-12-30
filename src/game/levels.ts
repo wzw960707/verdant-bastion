@@ -23,17 +23,17 @@ export function calendar(date=new Date()){
  const day=y+'-'+pad(m+1)+'-'+pad(d), week=serial-(date.getDay()+6)%7
  return {day,serial,week,month:m,season:day.slice(0,7),ordinal:serial-Date.UTC(y,0,1)/dayMs+1}
 }
-// Each entry describes one formation. A cycle rotates between waves, while
-// the spacing within a group stays readable from the incoming lane preview.
-const formations:Record<EventMechanic,{rows:number[];gap:number;group:number}>={
- lantern:{rows:[0,0,0,2,2,4,4],gap:.46,group:3},
- river:{rows:[0,1,2,3,4,3,2,1],gap:.93,group:4},
- moonphase:{rows:[0,4,1,3,2,2],gap:.61,group:2},
- disguise:{rows:[1,1,3,3,0,4,2],gap:.39,group:2},
- ice:{rows:[0,2,4,0,2,4,1,3],gap:1.04,group:4},
- waterpark:{rows:[1,2,3,2,4,3,0,1],gap:.43,group:4},
- starpath:{rows:[4,2,0,1,3,2],gap:.71,group:3},
- harvest:{rows:[0,2,4,2,1,3],gap:.81,group:3}
+// Script the first pack by enemy slot. Every wave offers a target for the
+// event skill even when the seeded reinforcements roll a different mix.
+const formations:Record<EventMechanic,{rows:number[];gap:number;opening:(0|1|2)[]}>={
+ lantern:{rows:[0,0,0,2,2,4,4],gap:.46,opening:[2,1,0]},       // Armored Nian leads a tight file.
+ river:{rows:[0,1,2,3,4,3,2,1],gap:.93,opening:[0,1,2,0]},    // Stealth on both flanks, poison inside.
+ moonphase:{rows:[0,4,1,3,2,2],gap:.61,opening:[0,2]},
+ disguise:{rows:[1,1,3,3,0,4,2],gap:.39,opening:[0,1]},      // A ghost and a visible decoy.
+ ice:{rows:[0,0,1,2,4,2,4,3],gap:.78,opening:[0,1,2,0]},     // Shards can reach the next lane.
+ waterpark:{rows:[1,2,3,2,4,3,0,1],gap:.43,opening:[2,1,0,1]},
+ starpath:{rows:[4,2,0,1,3,2],gap:.71,opening:[0,2,1]},
+ harvest:{rows:[0,2,4,2,1,3],gap:.81,opening:[0,2,1]}        // One thief per plot.
 }
 export const campaignPatterns=[
  {name:'逐行推进',rows:[0,1,2,3,4],group:5,pace:1},
@@ -98,13 +98,13 @@ export function waveFor(level:Level,n:number){
  const challenge=isChallenge(mode)?challengeRules[mode]:undefined
  if(mode==='event'&&event){
   const count=Math.min(22,7+n*3), wave:Spawn[]=[]
-  const {rows,gap,group}=formations[event.mechanic]
+  const {rows,gap,opening}=formations[event.mechanic],group=opening.length
   const rotate=event.mechanic==='harvest'?0:(n+index)%5
   const interval=1.24-n*.07
   for(let i=0;i<count;i++){
    const row=(rows[i%rows.length]+rotate)%5
    const at=Math.floor(i/group)*group*interval+(i%group)*gap
-   const slot=i%group===0?(n<2?0:2):int(3)
+   const slot=opening[i]??(i%group===0?(n<2?0:2):int(3))
    wave.push({id:event.enemyIds[slot],row,at})
   }
   if(n===4)wave.push({id:event.boss,row:rows[0],at:4+group*.5})

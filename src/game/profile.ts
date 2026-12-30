@@ -1,7 +1,7 @@
 import {advancementEffects,emptyParts,grantAdvancementDrops,MAX_ADVANCEMENT,readParts} from './advancement'
 import {createGuardSkins,guardColors,unlockGuardSkins,validGuardSkins} from './skins'
 import {allMonsters,clamp,goods,guards,relics,eventDefinitions,rng,type EventId,type EventDefinition} from './content'
-import {calendar,isChallenge,worldRecordKeys,type Level} from './levels'
+import {calendar,isChallenge,worldRecordKeys,type Level,type Mode} from './levels'
 import {mainLevels} from './worlds'
 import {createBaseLevels,readBaseLevels} from './base'
 import {applyGuardBonuses,applyResourceBonuses,buyRelic,combineBonuses,createRelicState,equipRelic,growthTime,readRelicState,relicById,relics as designs,type Bonuses,type RelicId} from './relics'
@@ -237,13 +237,24 @@ function earnTokens(p:Profile,id:EventId,amount:number){
  p.eventEarned[id]=Math.max(p.eventEarned[id],p.eventTokens[id])+amount
  p.eventTokens[id]+=amount
 }
-// First clears are per map and mode, before kill and difficulty bonuses.
 export const victoryGems={first:12,repeat:2} as const
+export const repeatGemChance={
+ story:0,elite:.10,abyss:.15,event:.60,
+ daily:.10,weekly:.10,season:.10,special:.10,rush:.10,endless:0,
+} as const satisfies Record<Mode,number>
 export const challengeBonus={
  elite:{coins:120,gems:6},
  abyss:{coins:240,gems:12}
 } as const
-export function settle(p:Profile,r:Result){
+function battleGems({level:{mode},won,kills}:Result,first:boolean,random:()=>number){
+ // Endless has no final wave. All other kill and difficulty gems require a first clear.
+ if(mode==='endless')return Math.floor(kills/120)
+ if(!won)return 0
+ if(first)return victoryGems.first+Math.floor(kills/120)+(isChallenge(mode)?challengeBonus[mode].gems:0)
+ const chance=repeatGemChance[mode]
+ return chance>0&&random()<chance?victoryGems.repeat:0
+}
+export function settle(p:Profile,r:Result,random=Math.random){
  if(p.runs.includes(r.run))return null
  p.lastRun=r.run;p.runs.push(r.run)
  const {level:l,won,kills,wave}=r
@@ -258,7 +269,7 @@ export function settle(p:Profile,r:Result){
  const mastery=!!(eventReward&&won&&r.mastered&&!p.claims.includes(masteryKey(eventReward.id)))
  const {coins,gems,xp,tokens}=applyResourceBonuses({
   coins:(won?65:0)+(first?110:0)+Math.floor(kills*.9)+(bonus?.coins??0),
-  gems:(first?victoryGems.first:won?victoryGems.repeat:0)+Math.floor(kills/120)+(bonus?.gems??0),
+  gems:battleGems(r,first,random),
   xp:(won?65:0)+kills,won,first,
   tokens:eventReward&&won?(first?80:12)+Math.floor(kills/10)+(mastery?masteryBonus:0):0,
  },bonuses)
@@ -360,7 +371,7 @@ export function upgrade(p:Profile,g:number){
  p.coins-=cost;p.levels[g]++;unlockGuardSkins(p,g);return true
 }
 
-// A first story clear covers the unlock and rank one. A replay covers a switch.
+// A first story clear covers the unlock and rank one.
 export const talentCosts={unlock:8,switch:2} as const
 export function previewTalent(p:Profile,id:number,talent:number){
  if(!validInt(id,guards.length-1)||!validInt(talent,2,1))return null

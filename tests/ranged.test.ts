@@ -283,7 +283,7 @@ for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles onc
   b.advance(.1)
   if(b.drafting){pickBoon(b);picks++}
  }
- expect(picks).toBe(b.total-1)
+ expect(picks).toBe(Math.floor(b.total/2))
  expect(b.phase).toBe('won')
  expect(b.escaped).toBe(0)
  expect(next).toBe(6)

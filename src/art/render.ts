@@ -15,7 +15,7 @@ import {environmentGround,environmentMarkers} from './environment'
 import {disasterMarkers} from './disaster'
 import {type Battle,type Effect} from '../game/battle'
 import {clamp,colors,guards,monsterFor,rng} from '../game/content'
-import {harvestYield,lanternCenter,type Cell} from '../game/festival'
+import {lanternCenter,type Cell} from '../game/festival'
 import {festivalIcons} from './festival'
 import {iconCanvas,elementIcons} from './items'
 import {painter,tau,type Ink} from './paint'
@@ -58,7 +58,7 @@ function festivalGround(c:Ink,b:Battle,aiming:boolean,hover:Aim|null,t:number){
     const cx=worldX(i+.38+(t*.55)%.42)
     for(const cy of [y+13,y+CH-13]){
      const d=`M${cx-8} ${cy-6}l12 6-12 6m16-12 12 6-12 6`
-     line(d,dark,7);line(d,light,4)
+     line(d,dark,7);line(d,f.drumming?'#ffeb75':light,4)
     }
    }
   }
@@ -121,13 +121,18 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number,view:BoardView){
   c.arc(x,y,26,-tau/4,tau*(f.zoneFraction-.25))
   c.strokeStyle='#fffef1';c.lineWidth=5;c.stroke()
  }
- if(f.kind==='moonphase'){
-  // Keep the moon off the deployment grid.
+ if(f.kind==='moonphase'||f.kind==='river'||f.kind==='waterpark'){
+  // Keep the cycle clock visible even while a disaster replaces the text hint.
   const x=view.portrait?42:L-116,y=view.portrait?view.bottom+71:T+40
-  dot(x,y,32,dark,light,3)
-  dot(x,y,24,f.phase===0?base:light)
-  if(f.phase===1||f.eclipse)dot(x+(f.eclipse?0:9),y,20,dark)
-  if(f.fullMoon)star(x-16,y-15,12,'#fff')
+  dot(x,y,32,dark,base,5)
+  if(f.kind==='moonphase'){
+   dot(x,y,24,f.phase===0?base:light)
+   if(f.phase===1||f.eclipse)dot(x+(f.eclipse?0:9),y,20,dark)
+   if(f.fullMoon)star(x-16,y-15,12,'#fff')
+  }else c.drawImage(iconCanvas(festivalIcons[event.id].action),x-23,y-23,46,46)
+  c.beginPath()
+  c.arc(x,y,32,-tau/4,tau*(f.cycleFraction-.25))
+  c.strokeStyle=f.cycleFraction<=.25?'#ffbc42':light;c.lineWidth=6;c.stroke()
  }
  for(const [i,n] of f.visibleNodes.entries()){
   const {x,y}=view.point(n.col+.5,n.row)
@@ -147,16 +152,16 @@ function festivalMarkers(c:Ink,b:Battle,aiming:boolean,t:number,view:BoardView){
   const occupied=b.at(p.col,p.row)||b.enemies.some(e=>e.y===p.row&&Math.abs(e.x-p.col-.5)<.65)
   const cx=occupied?x-38:x,cy=occupied?y+4:y-10,r=occupied?23:32
   if(ripe)glow(x,y,61,'#ffdf7099')
-  if(aiming||ripe)box(x-view.cw/2+5,y-CH/2+5,view.cw-10,CH-10,15,'#f6bb342b',light,4)
+  if(aiming||ripe||p.threatened)box(x-view.cw/2+5,y-CH/2+5,view.cw-10,CH-10,15,'#f6bb342b',p.threatened?'#ff784f':light,4)
   dot(cx,cy,r,dark+'ea',ripe?'#fffce1':light,3)
   c.drawImage(iconCanvas(festivalIcons[event.id].items[0]),cx-r,cy-r,2*r,2*r)
   if(ripe)star(cx+r-3,cy-r+3,11+2*Math.sin(t*4))
   box(x-44,y+23,88,26,12,dark,light,2)
   for(let i=0;i<3;i++)box(x-35+i*25,y+30,20,12,5,i<p.age?'#ffdf62':'#201827',i<p.age?'#fff5cc':'#99714a',1.5)
-  if(aiming){
-   box(x+5,y-48,55,29,10,dark,light,2)
+  if(aiming||p.threatened){
+   box(x+5,y-48,55,29,10,p.threatened?'#a52911':dark,light,2)
    c.fillStyle='#fff4ae';c.font='bold 22px sans-serif';c.textAlign='center'
-   c.fillText('+'+harvestYield[p.age],x+32,y-26,52)
+   c.fillText('+'+f.harvestValue(p),x+32,y-26,52)
   }
  }
  c.restore()
@@ -392,6 +397,18 @@ export class Renderer{
  },1+(action?.036:0),1+sway*.019-(rise>.68?.09:0))
  c.restore()
  if(enemy){
+ if(b.festival?.kind==='ice'&&b.festival.frozenFor(a)){
+  move(x,y-size*.4,0,()=>{
+   brush.path('M-47 20L-42 -23L-12 -47L25 -40L46 -12L38 32L7 45L-29 39Z','#78deff66','#d4fcff',4)
+   line('M-42 -23L-23 0L-29 39M-23 0L-12 -47M25 -40L20 13L38 32M20 13L7 45','#b6f6ff',3)
+   star(24,-34,13,'#fff')
+  },size/120)
+ }
+ if(b.festival?.kind==='waterpark'&&b.festival.isSoaked(a)){
+  const dx=x-size*.3,dy=y-size*.57
+  brush.dot(dx,dy,17,'#103e61','#7af8ee',3)
+  c.drawImage(iconCanvas('dew'),dx-13,dy-13,26,26)
+ }
  if(a.shield>0)oval(x,y-size*.39,size*.44,size*.44,'#c0aaff22','#d9c5ffcc',2.5)
  if(a.root>0||a.slow>0||a.burn>0){const col=a.burn>0?'#ff7e20':a.root>0?'#e0ffc2':'#7de4ff';oval(x,y-6,size*.32,10,col+'63',col,2)}
  if(a.mark>=0){

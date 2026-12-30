@@ -98,8 +98,8 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
 
 function eclipseOffer(){
  const p=squadFor(8)
- // The prior kill count seeds the same third-run hand as in the browser.
- p.kills=74
+ // Two real clears advance the draft seed to a first-hand lance.
+ p.kills=586
  for(let i=0;i<2;i++){
   const run=new Battle(campaign[0],p)
   expect(run.deploy(8,2,2)).toBe('')
@@ -108,7 +108,7 @@ function eclipseOffer(){
   expect(run.phase).toBe('won')
   expect(settle(p,run.result())).toBeTruthy()
  }
- expect(p.kills).toBe(274)
+ expect(p.kills).toBe(786)
  const b=new Battle(campaign[0],p)
  expect(b.deploy(8,2,2)).toBe('')
  b.start();b.advance(90)
@@ -302,7 +302,7 @@ for(const {id,cost,period,power,finisher} of routes){
    if(b.drafting){picks++;pickBoon(b)}
    if(!b.evolved&&b.energy>=cost)expect(b.evolve(u,id)).toBe('')
   }
-  expect([b.phase,b.escaped,b.placed,b.evolved,picks]).toEqual(['won',0,1,1,b.total-1])
+  expect([b.phase,b.escaped,b.placed,b.evolved,picks]).toEqual(['won',0,1,1,Math.floor(b.total/2)])
   expect([...b.evolutionCounts]).toEqual([[8,1]])
   expect(b.ultimates).toBeGreaterThan(0)
   expect(b.ultimates).toBe(Math.floor(u.evolution!.rounds/period))
@@ -474,7 +474,7 @@ test('a new recruit earns 日蚀 in the first ten-wave battle and finishes with 
  const u=b.at(2,2)!
  b.start()
  chooseOpeningPath(b)
- expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,2,2,true])
+ expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,4,2,true])
  const choice=b.build.choices.find(c=>c.id==='lance')!
  expect(choice.card.name).toBe('日蚀')
  expect(b.chooseBoon(choice)).toBe(true)
@@ -482,7 +482,7 @@ test('a new recruit earns 日蚀 in the first ten-wave battle and finishes with 
  const form=u.evolution!
  expect(evolutionText(form,b.build.stacks)).toContain('日蚀削盾 60 点')
  while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
- expect([b.phase,b.escaped,b.build.total,b.evolved]).toEqual(['won',0,9,1])
+ expect([b.phase,b.escaped,b.build.total,b.evolved]).toEqual(['won',0,5,1])
  expect(b.ultimates).toBeGreaterThan(0)
  expect(b.ultimates).toBe(Math.floor(form.rounds/3))
  expect(settle(p,b.result())).toBeTruthy()

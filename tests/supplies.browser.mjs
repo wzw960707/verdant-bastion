@@ -66,7 +66,7 @@ async function exercise(width,height){
  await button('查看背包').click()
  await checkCards(page,'.supplies .ware',8)
  await page.locator('.supplies .ware').filter({hasText:'灵露涌泉'}).getByRole('button').click()
- await page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold').click()
+ await page.locator('.storyPage .levelStart').click()
  const open=()=>button('战斗背包').click()
  await open()
  await checkCards(page,'.battleSupplies .listItem',7)

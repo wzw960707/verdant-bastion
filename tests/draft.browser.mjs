@@ -24,7 +24,7 @@ export async function exerciseDraft(page,touch=false){
   el.getBoundingClientRect().width/el.parentElement.getBoundingClientRect().width)
  const energy=()=>page.locator('.energy strong').textContent()
  await click(page.locator('.welcome button'))
- await click(page.locator(touch?'.chapter .mobileQuickAction':'.storyPage .details .gold'))
+ await click(page.locator('.storyPage .levelStart'))
  // Inspect the cards and exercise rotation at normal combat speed.
  await click(page.locator('.start'))
  await page.waitForFunction(()=>document.querySelector('.draftTimer'),null,{timeout:60000})

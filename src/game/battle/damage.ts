@@ -59,6 +59,7 @@ export function hurt(
       (b.level.weather === 5 ? 9 : 5) +
       3 * s.bounty -
       4 * s.loan +
+      5 * s.spoils +
       (m.rank === 2 ? 42 * s.guild : 0)
     b.fx('down', e.x, e.y, m.el)
     if (!e.child && (m.family === 6 || (m.rank === 2 && b.level.mod === 10)))
@@ -86,7 +87,7 @@ export function damageUnit(
   }
   if (attacker && (u.cloaked || u.shielded)) {
     if (s.parry) b.hurt(attacker, 80, 0)
-    b.festival?.onBlock(b, u, u.cloaked)
+    b.festival?.onBlock(b, u, u.cloaked, attacker)
     if (u.cloaked) {
       u.cloaked = false
       attacker.root = Math.max(attacker.root, 2)

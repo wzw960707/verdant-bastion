@@ -1,10 +1,10 @@
-import {describe,expect,test} from 'vitest'
+import {describe,expect,test,vi} from 'vitest'
 import {careTools,cropCare,previewTalent,setTalent,talentCosts} from '../src/game/profile'
 import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
 import {claimAchievement} from '../src/game/achievements'
 import {trainingGoal} from '../src/game/training'
 import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade,crops,cropSeconds,cropProgress,tendPlots,harvestXp} from '../src/game/profile'
-import {campaign,makeLevel} from '../src/game/levels'
+import {campaign,makeLevel,makeWorldLevel,worldCampaign} from '../src/game/levels'
 import {goods,guards} from '../src/game/content'
 import {buyGuardSkin,equipGuardSkin,guardColors,skinsFor} from '../src/game/skins'
 const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
@@ -115,6 +115,57 @@ describe('progression and persistence',()=>{
 })
 
 
+describe('battle gem drops',()=>{
+ test('classic and world story stages each pay once, even after reloading and improving the score',()=>{
+  let p=fresh()
+  const before=p.gems
+  const roll=vi.fn(()=>0)
+  for(const level of [campaign[0],worldCampaign[0]]){
+   const win={...result,level,run:level.key,kills:240}
+   expect(settle(p,win,roll)).toMatchObject({first:true,gems:14})
+   p=decode(JSON.stringify(p))
+   expect(settle(p,win,roll)).toBeNull()
+   const replay=settle(p,{...win,run:level.key+'-replay',kills:600},roll)!
+   expect(replay).toMatchObject({first:false,gems:0,coins:605})
+   expect(p.records[level.key]).toBe(replay.score)
+  }
+  expect(p.gems).toBe(before+28)
+  expect(roll).not.toHaveBeenCalled()
+ })
+
+ test.each([
+  {level:makeLevel('elite'),chance:.10,firstGems:18},
+  {level:makeWorldLevel('elite'),chance:.10,firstGems:18},
+  {level:makeLevel('abyss'),chance:.15,firstGems:24},
+  {level:makeWorldLevel('abyss'),chance:.15,firstGems:24},
+  {level:makeLevel('event'),chance:.60,firstGems:12},
+  ...(['daily','weekly','season','special','rush'] as const).map(mode=>({level:makeLevel(mode),chance:.10,firstGems:12})),
+ ])('$level.key rolls once per repeat win and excludes the threshold',({level,chance,firstGems})=>{
+  const p=fresh(),before=p.gems
+  const win={...result,level}
+  const roll=vi.fn<()=>number>().mockReturnValueOnce(chance-.0001).mockReturnValueOnce(chance)
+  expect(settle(p,{...win,won:false,kills:360,run:'loss'},roll)?.gems).toBe(0)
+  expect(settle(p,win,roll)).toMatchObject({first:true,gems:firstGems})
+  expect(roll).not.toHaveBeenCalled()
+  const hit={...win,kills:360,run:'hit'}
+  const dropped=settle(p,hit,roll)!
+  expect(dropped).toMatchObject({first:false,gems:2})
+  expect(settle(p,hit,roll)).toBeNull()
+  const miss={...hit,run:'miss'}
+  const missed=settle(p,miss,roll)!
+  expect(missed).toMatchObject({first:false,gems:0,coins:dropped.coins,tokens:dropped.tokens})
+  if(level.mode==='event')expect(missed.tokens).toBe(48)
+  expect(settle(p,miss,roll)).toBeNull()
+  expect(roll).toHaveBeenCalledTimes(2)
+  expect(p.gems).toBe(before+firstGems+2)
+ })
+
+ test('endless runs still pay for every 120 kills without a victory',()=>{
+  const p=fresh()
+  expect(settle(p,{...result,level:makeLevel('endless'),won:false,kills:240})?.gems).toBe(2)
+ })
+})
+
 describe('talent and advancement gem economy',()=>{
  test('unlock once per guard and charge only for actual changes, including after a reload',()=>{
   const p=fresh()
@@ -172,7 +223,7 @@ describe('talent and advancement gem economy',()=>{
    expect(p).toEqual(snapshot)
   }
  })
- test('a first clear funds the talent and first rank from zero, then a replay funds a switch',()=>{
+ test('a first clear funds the talent and first rank, then a daily task funds a switch',()=>{
   const p=rollover(fresh())
   p.gems=0
   expect(upgrade(p,0)).toBe(true)
@@ -184,18 +235,23 @@ describe('talent and advancement gem economy',()=>{
   expect(p.gems).toBe(0)
   expect(trainingGoal(p)?.detail).toContain('8 晶石')
   expect(previewTalent(p,0,1)?.reason).toBe('晶石不足')
-  expect(settle(p,{...result,run:'replay'})?.gems).toBe(2)
+  expect(settle(p,{...result,run:'replay',kills:240})?.gems).toBe(0)
+  expect(setTalent(p,0,1)).toBe(false)
+  expect(claim(p,0,tasks(p,0)[1].id)).toBe(true)
   expect(setTalent(p,0,1)).toBe(true)
-  expect(p.gems).toBe(0)
+  expect(p.gems).toBe(1)
  })
  test('ordinary story wins, daily and weekly tasks, achievements and untended crops fund all five ranks',()=>{
   const p=fresh()
   p.gems=0
-  // Five clears of the same stage per day, no pass, challenges or fertilizer.
+  // One new stage and four replays per day, no pass, challenges or fertilizer.
   for(let day=0;day<3;day++){
    const date=new Date(2027,0,4+day)
    rollover(p,date)
-   for(let i=0;i<5;i++)settle(p,{...result,run:`free-${day}-${i}`,bossKills:1})
+   for(let i=0;i<5;i++){
+    const reward=settle(p,{...result,level:campaign[day],run:`free-${day}-${i}`,bossKills:1})
+    expect(reward?.gems).toBe(i===0?12:0)
+   }
    const before=p.gems
    for(const t of tasks(p,0))expect(claim(p,0,t.id)).toBe(true)
    expect(p.gems-before).toBe(9)
@@ -212,7 +268,7 @@ describe('talent and advancement gem economy',()=>{
   expect(upgrade(p,0)).toBe(true)
   expect(setTalent(p,0,1)).toBe(true)
   for(let rank=0;rank<MAX_ADVANCEMENT;rank++)expect(advanceGuard(p,0,rank)).toBe(true)
-  expect(p.gems).toBe(11)
+  expect(p.gems).toBe(7)
   expect(decode(JSON.stringify(p))).toEqual(p)
  })
 })

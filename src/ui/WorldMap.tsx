@@ -1,11 +1,10 @@
 import {useMemo,useRef,useState,type CSSProperties} from 'react'
 import {ChevronLeft,ChevronRight,Lock,Check} from 'lucide-react'
-import {campaignModes,isCampaign,isChallenge,label,makeWorldLevel,modeNames,worldKey,type WorldMode} from '../game/levels'
+import {campaignModes,isCampaign,isChallenge,label,makeWorldLevel,worldKey,type WorldMode} from '../game/levels'
 import {worlds,bossRush,specialChallenges,mainLevels,type WorldLevel} from '../game/worlds'
-import {challengeBonus} from '../game/profile'
 import {bossForm,bosses} from '../game/bosses'
 import type {IconName} from '../art/items'
-import {Icon,LevelInfo,type Actions} from './common'
+import {ChallengePayout,Icon,LevelInfo,LevelStart,type Actions} from './common'
 import {BossPortrait} from './BossPortrait'
 
 const regions:[IconName,string][]=[
@@ -36,7 +35,6 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
  const level=useMemo(()=>makeWorldLevel(mode,selectIndex),[mode,selectIndex])
  const locked=isCampaign(mode)&&index>next
  const cleared=p.cleared.includes(level.key)
- const bonus=isChallenge(mode)?challengeBonus[mode]:undefined
  const details=useRef<HTMLElement>(null)
  const [icon,tint]=regions[chapter]
  function chooseWorld(i:number){
@@ -53,11 +51,6 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
    if(section.getBoundingClientRect().top>window.innerHeight*.48)
     section.scrollIntoView({block:'start',behavior:'smooth'})
   })
- }
- function start(quick=false){
-  return <button className={'gold'+(quick?' mapQuick':'')} disabled={locked} onClick={()=>play(level)}>
-   {locked?<><Lock/>先通关前一关</>:<><Icon name="swords"/>{mode==='story'?'进入战场':'开始'+modeNames[mode]}</>}
-  </button>
  }
  return <div className="split worldAtlas" style={{'--region':tint} as CSSProperties}>
   <section className="panel atlasList">
@@ -104,15 +97,14 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
    </div>:<div className="thrones">
     {bossRush.objective.bosses.map((id,i)=><div key={id}><BossPortrait id={id} size={92}/><small>{i+1} · {bosses[bossForm(id)].name}</small></div>)}
    </div>}
-   {start(true)}
   </section>
   <section ref={details} className="panel atlasDetails">
    <h2>{mode!=='rush'&&label(level)+'　'}{level.name}</h2>
    <div className="atlasFacts"><Icon name="flag"/>{level.waves.length} 波 · {level.waves.flat().length} 名敌军
     {cleared&&<strong>最高 {p.records[level.key]} 分</strong>}</div>
    <LevelInfo key={level.key} level={level}/>
-   {bonus&&<div className="atlasFacts">通关额外 <Icon name="coin"/>+{bonus.coins} <Icon name="crystal"/>+{bonus.gems}</div>}
-   {start()}
+   {isChallenge(mode)&&<div className="atlasFacts"><ChallengePayout mode={mode} cleared={cleared}/></div>}
+   <LevelStart level={level} play={play} lockReason={locked?'先通关前一关':undefined}/>
   </section>
  </div>
 }

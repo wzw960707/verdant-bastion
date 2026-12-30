@@ -31,10 +31,11 @@ export function pickBoon(b:Battle){
  if(choices.length!==3||!b.chooseBoon(choice))throw new Error(b.level.key+' invalid draft on wave '+(b.wave+1))
 }
 
-// From an untouched roster, the same two real choices offer the recruit's
-// own unit card on wave three. No save edits or assumed 100-kill clears.
+// From an untouched roster, the first two selections unlock the recruit's
+// own unit card on wave five. No save edits or assumed 100-kill clears.
 export function chooseOpeningPath(b:Battle){
- for(const id of ['chill','heavy']){
+ const opener=b.profile.team.some(id=>id===8||id===9)?'fracture':'chill'
+ for(const id of [opener,'tax']){
   b.advance(90)
   const choice=b.build.choices.find(c=>c.id===id)
   if(!choice||!b.chooseBoon(choice))throw Error('Missing opening choice '+id)

@@ -1,4 +1,4 @@
-import {checkHome,exerciseCampaigns,openHubPage} from './hub.browser.mjs'
+import {checkHome,checkLevelStart,exerciseCampaigns,openHubPage} from './hub.browser.mjs'
 import {exerciseArtEdges} from './art.browser.mjs'
 import {exerciseDisasters} from './disaster.browser.mjs'
 import {boardGeometry,checkPortraitOpening,exercisePlacement} from './board.browser.mjs'
@@ -238,13 +238,13 @@ async function assertFirstView(page, label, screen) {
       inView('.stages .stage')
       inView('.chapter > .row:last-child')
       inView('.details h2')
-      action('.chapter .mobileQuickAction')
+      action('.storyPage .levelStart')
       range('.stages .stage', 'height', 74, 118)
     } else if (screen === '节日活动中心') {
       grid('.eventCard', 2, 8)
       inView('.eventCard')
       inView('.eventPoster h2')
-      action('.eventQuickAction')
+      action('.eventCenter .levelStart')
       range('.eventCard', 'height', touch.action, 58)
     } else if (screen === '守卫殿堂') {
       grid('.rosterGrid .gcard', 4, 22)
@@ -294,22 +294,6 @@ async function assertControlFullyScrollable(page,control,label,click=false){
   `${label} control clipped after scroll ${JSON.stringify(rect)}`)
  assert(rect.height>=touchSize.control,`${label} control touch height too small ${JSON.stringify(rect)}`)
  if(click)await control.click()
-}
-
-async function assertMobileQuickAction(page,label){
- const action=page.locator('.mobileQuickAction').first()
- assert.equal(await action.count(),1,`${label} mobile quick action missing`)
- assert(await action.isVisible(),`${label} mobile quick action hidden`)
- assert.equal(await action.getAttribute('aria-hidden'),null,`${label} mobile quick action must remain accessible`)
- const tabIndex=await action.getAttribute('tabindex')
- assert(tabIndex===null||Number(tabIndex)>=0,`${label} mobile quick action removed from keyboard order`)
- const rect=await action.boundingBox(),{width,height}=page.viewportSize()
- assert(rect&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,
-  `${label} mobile quick action not in first viewport ${JSON.stringify(rect)}`)
- assert(rect.height>=touchSize.action,`${label} mobile quick action too small ${JSON.stringify(rect)}`)
- const hit=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.classList.contains('mobileQuickAction'),
-  {x:rect.x+rect.width/2,y:rect.y+rect.height/2})
- assert(hit,`${label} mobile quick action is not the hit target`)
 }
 
 async function assertPinnedAction(page,label,selector){
@@ -550,13 +534,9 @@ async function exerciseHub(page, label) {
     await openHubPage(page,name,'tap')
     await page.locator('.page').waitFor()
     if (['经典战役 48 关','节日活动中心','每日秘境','周常试炼','无尽深渊'].includes(name))
-      await assertMobileQuickAction(page,`${label} ${name}`)
+      await checkLevelStart(page,`${label} ${name}`)
     if (name === '主题赛季')
       await assertPinnedAction(page,`${label} 主题赛季远征`,'.season .challenge>.gold')
-    if (['经典战役 48 关','每日秘境','周常试炼','无尽深渊'].includes(name) && page.viewportSize().width>=640)
-      await assertPinnedAction(page,`${label} ${name} 详情入口`,'.details>.gold')
-    if (name === '节日活动中心' && page.viewportSize().width>=640)
-      await assertPinnedAction(page,`${label} 节日活动详情入口`,'.eventDetail .eventActions .gold')
     await auditLayout(page, label + ' ' + name, '.hub')
     if (['经典战役 48 关','节日活动中心','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
     const last = page.locator('.page button').last()
@@ -675,8 +655,7 @@ async function exerciseBattle(page,label,touch=true){
 
 async function enterBattle(page){
  await button(page,'经典战役 48 关').first().click()
- const {width,height}=page.viewportSize()
- await page.locator(height>width?'.chapter .mobileQuickAction':'.storyPage .details .gold').click()
+ await page.locator('.storyPage .levelStart').click()
  await page.locator('canvas.world').waitFor()
 }
 

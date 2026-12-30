@@ -1,5 +1,5 @@
 import type {Battle,Enemy,Unit} from './battle'
-import {clamp,guards,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
+import {BOARD_ROWS,clamp,guards,isBoardCell,monsterFor,type EventDefinition,type EventMechanic} from './content'
 
 const attackPenalty=20,dewPenalty=50,homeBonus=20
 export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
@@ -9,19 +9,20 @@ export function festivalAdvice(event:EventDefinition){
 }
 
 export type Cell={col:number;row:number}
-type Plot=Cell & {age:number;available:boolean}
+type Plot=Cell & {age:number;available:boolean;threatened:boolean}
 export const eventActions:Record<EventMechanic,{name:string;aim:string;cooldown:number}>={
- lantern:{name:'点爆竹',aim:'点一格引爆同排三列，暖光治疗友军',cooldown:10},
- river:{name:'放龙舟',aim:'点一行净化、推敌、加速飞弹并阻止换线',cooldown:11},
+ lantern:{name:'点爆竹',aim:'点一格引爆同排三列，破盾驱退年兽，暖光治疗友军',cooldown:10},
+ river:{name:'放龙舟',aim:'点一行净化、加速飞弹，迎潮锁线并击鼓加速',cooldown:11},
  moonphase:{name:'引月',aim:'点一行增伤并破除月蚀，满月额外产露',cooldown:12},
- disguise:{name:'披糖衣',aim:'点守卫照亮整行，挡下本波首次攻击并反击',cooldown:8},
- ice:{name:'滑行',aim:'点守卫前滑一格并套盾，受阻时原地套盾',cooldown:9},
- waterpark:{name:'射水',aim:'点有敌人的泳道，水枪最多折射两次',cooldown:9},
- starpath:{name:'连星',aim:'依次点亮三条不同战线，落雷并刷新星雨',cooldown:14},
- harvest:{name:'收割',aim:'点麦穗收割并减速该行，守满三波收益最高',cooldown:3}
+ disguise:{name:'披糖衣',aim:'点守卫亮灯 8 秒，照出幽灵，挡下本波一次攻击并反击',cooldown:8},
+ ice:{name:'滑行',aim:'点守卫滑行套盾，冻结同线远敌，追击碎冰',cooldown:9},
+ waterpark:{name:'射水',aim:'点有敌人的泳道定锚，折射打湿敌人，浪涌额外推退',cooldown:9},
+ starpath:{name:'连星',aim:'点亮三条不同战线，沿节点和连线落雷，刷新星雨',cooldown:14},
+ harvest:{name:'收割',aim:'点麦穗收割，敌人逼近时抢收可定身并额外产露',cooldown:3}
 }
 export const lanternCenter=(col:number)=>clamp(col,1,7)
 export const harvestYield=[12,26,48,100] as const
+const rushBonus=20
 const challenges:Record<EventMechanic,{goal:string;waves:number}>={
  lantern:{goal:'一串爆竹击中两名不同敌人',waves:2},
  river:{goal:'放龙舟净化中毒或揭露潜行',waves:2},
@@ -37,8 +38,18 @@ export function masteryGoal(kind:EventMechanic){
  return waves===1?goal:'同一局内有 '+waves+' 波达成「'+goal+'」'
 }
 const phases=['朔月','上弦','满月','月蚀']
+const moonSeconds=12,tideSeconds=8,freezeSeconds=3
+const remaining=(time:number,dt:number)=>time-dt>1e-9?time-dt:0
 const inRow=(e:Enemy,row:number)=>e.hp>0&&e.y===row
 const range=(e:Enemy,x:number,y:number)=>Math.hypot(e.x-x,e.y-y)
+
+// Project the enemy onto the finite segment, in board cells (not screen pixels).
+function crosses(e:Enemy,a:Cell,z:Cell){
+ const dx=z.col-a.col,dy=z.row-a.row
+ const x=e.x-a.col-.5,y=e.y-a.row
+ const t=clamp((x*dx+y*dy)/(dx*dx+dy*dy),0,1)
+ return Math.hypot(x-t*dx,y-t*dy)<=.45
+}
 
 /** One instance per event run. All timers use battle seconds, including at 3×. */
 export class Festival {
@@ -56,7 +67,11 @@ export class Festival {
  private zoneLength=0
  get zoneFraction(){return this.zone&&this.zoneLength?this.duration/this.zoneLength:0}
  private fuse=0
- private tide=8
+ private tide=tideSeconds
+ private sprint=0
+ private moonTime=moonSeconds
+ private readonly frozen=new Map<Enemy,number>()
+ private readonly soaked=new WeakSet<Enemy>()
  private detonated=0
  private readonly ignited=new Set<number>()
  private readonly protectedUnits=new WeakSet<Unit>()
@@ -75,10 +90,11 @@ export class Festival {
   if(this.mastered||!b.active||(b.breakTime>0&&challenges[this.kind].waves>1))return
   this.masteryWaves.add(b.wave)
  }
- onBlock(b:Battle,u:Unit,cloak:boolean){
+ onBlock(b:Battle,u:Unit,cloak:boolean,attacker:Enemy){
   if(this.protectedUnits.has(u)&&this.kind===(cloak?'disguise':'ice')){
    this.credit(b)
    this.protectedUnits.delete(u)
+   if(!cloak)this.freeze(b,attacker)
   }
  }
  // Apply the modifiers to guard stats and production only. Festival skills,
@@ -95,25 +111,36 @@ export class Festival {
   this.kind=event.mechanic
   this.action=eventActions[this.kind]
   if(this.kind==='harvest'){
-   for(const row of [0,2,4])this.plots.push({row,col:row===2?4:3,age:0,available:true})
+   for(const row of [0,2,4])this.plots.push({row,col:row===2?4:3,age:0,available:true,threatened:false})
   }
  }
  get fullMoon(){return this.kind==='moonphase'&&this.phase===2}
  get eclipse(){return this.kind==='moonphase'&&this.phase===3}
+ get cycleFraction(){return this.kind==='moonphase'?this.moonTime/moonSeconds:this.tide/tideSeconds}
+ get drumming(){return this.sprint>0}
+ frozenFor(e:Enemy){return this.frozen.get(e)??0}
+ isSoaked(e:Enemy){return this.soaked.has(e)}
+ guardSpeed(row:number){
+  if(this.kind==='moonphase'&&this.phase===1)return 1.25
+  if(!this.lane(row))return 1
+  if(this.drumming)return 1.6
+  return this.kind==='waterpark'||this.kind==='ice'?1.35:1
+ }
  get ripe(){return this.plots.some(p=>p.available&&p.age===3)}
  get status(){
   switch(this.kind){
    case 'lantern':return this.zone?'暖光治疗 '+Math.ceil(this.duration)+' 秒':'爆竹 · 三列连爆'
-   case 'river':return '逆潮 '+Math.ceil(this.tide)+' 秒'
-   case 'moonphase':return '月相 · '+phases[this.phase]+(this.fullMoon?' · 产露加速':this.eclipse?' · 视野受限':'')
-   case 'disguise':return '南瓜灯 · 糖衣反击'
-   case 'ice':return '暖炉 · 滑行护盾'
-   case 'waterpark':return '浪潮 '+Math.ceil(this.tide)+' 秒'
+   case 'river':return this.drumming?'击鼓加速 '+Math.ceil(this.sprint)+' 秒':'逆潮换线 '+Math.ceil(this.tide)+' 秒'
+   case 'moonphase':return '月相 · '+phases[this.phase]+' '+Math.ceil(this.moonTime)+' 秒'+['',' · 行动加快',' · 产露加速',' · 视野受限'][this.phase]
+   case 'disguise':return this.zone?'南瓜灯 '+Math.ceil(this.duration)+' 秒':'幽灵潜行 · 糖衣点灯'
+   case 'ice':return this.frozen.size?'冰封 '+this.frozen.size+' · 追击碎冰':'暖炉 · 滑行护盾'
+   case 'waterpark':return '浪涌推退 '+Math.ceil(this.tide)+' 秒'
    case 'starpath':return '星轨 '+this.nodes.length+'/3'
-   case 'harvest':return '余穗 '+this.plots.filter(p=>p.available).length+'/3'
+   case 'harvest':return this.plots.some(p=>p.threatened)?'麦田告急 · 抢收 +'+rushBonus:'余穗 '+this.plots.filter(p=>p.available).length+'/3'
   }
  }
  lane(row:number){return this.zone?.row===row}
+ harvestValue(p:Plot){return harvestYield[p.age]+(p.threatened?rushBonus:0)}
  targetError(b:Battle,col:number,row:number){
   switch(this.kind){
    case 'disguise':case 'ice':{
@@ -160,7 +187,7 @@ export class Festival {
     this.reveal(b,row)
     for(const u of b.units)if(u.y===row)u.poison=u.jam=0
     for(const e of b.enemies)if(inRow(e,row)){
-     e.x=Math.min(9.5,e.x+.55);e.slow=Math.max(e.slow,2)
+     b.push(e,.55);e.slow=Math.max(e.slow,2)
     }
     gain=12
     break
@@ -178,12 +205,16 @@ export class Festival {
     break
    case 'ice':{
     const u=b.at(col,row)!
-    this.slide(b,u,1)
+    b.slide(u,1)
     this.protectedUnits.add(u)
     u.shielded=true
     this.openZone(Math.floor(u.x),row)
-    for(const a of b.units)if(a.y===row)a.jam=0
-    for(const e of b.enemies)if(inRow(e,row))e.slow=Math.max(e.slow,3)
+    this.warm(b)
+    for(const e of b.enemies)if(inRow(e,row)){
+     // Keep melee attackers moving so they can trigger the shield's freeze.
+     if(e.x-u.x>1)this.freeze(b,e)
+     else e.slow=Math.max(e.slow,3)
+    }
     break
    }
    case 'waterpark':{
@@ -194,7 +225,8 @@ export class Festival {
       .sort((a,z)=>range(a,x,y)-range(z,x,y))[0]
      if(!next)break
      b.fx('ray',i?x:0,y,1,undefined,next)
-     hits.push(next);next.hidden=false;next.x=Math.min(9.6,next.x+.42)
+     hits.push(next);next.hidden=false;b.push(next,.42)
+     this.soaked.add(next)
      x=next.x;y=next.y
      b.hurt(next,118-i*18,1)
     }
@@ -212,15 +244,18 @@ export class Festival {
      return ''
     }
     const arc=b.units.some(u=>u.hp>0&&u.id===18)
-    for(const node of this.nodes){
-     b.fx('rain',node.col+.5,node.row,4)
-     for(const e of b.enemies)if(inRow(e,node.row)){
-      if(Math.abs(e.x-node.col-.5)<=1.65){
-       if(b.starCD>0)this.credit(b)
-       b.hurt(e,105,4)
-      }
-      if(arc&&e.hp>0){b.fx('ray',node.col+.5,node.row,4,undefined,e);b.hurt(e,45,4)}
+    const [a,m,z]=this.nodes
+    for(const node of this.nodes)b.fx('rain',node.col+.5,node.row,4)
+    // One bolt per enemy, even at a bend or where the two segments overlap.
+    for(const e of b.enemies){
+     if(e.hp<=0)continue
+     const node=this.nodes.find(n=>n.row===e.y)
+     if((node&&Math.abs(e.x-node.col-.5)<=1.65)||crosses(e,a,m)||crosses(e,m,z)){
+      if(b.starCD>0)this.credit(b)
+      e.hidden=false
+      b.hurt(e,105,4)
      }
+     if(arc&&node&&e.hp>0){b.fx('ray',node.col+.5,node.row,4,undefined,e);b.hurt(e,45,4)}
     }
     this.completed=this.nodes.splice(0);b.starCD=0
     gain=20
@@ -229,12 +264,13 @@ export class Festival {
    case 'harvest':{
     const p=this.plots.find(a=>a.row===row)!
     if(p.age===3)this.credit(b)
-    gain=harvestYield[p.age]
+    gain=this.harvestValue(p)
     for(const e of b.enemies)if(inRow(e,row)){
      e.slow=Math.max(e.slow,2+p.age)
+     if(p.threatened)e.root=Math.max(e.root,2)
      if(p.age===3)b.hurt(e,90,0)
     }
-    p.available=false;p.age=0
+    p.available=p.threatened=false;p.age=0
     break
    }
   }
@@ -248,42 +284,96 @@ export class Festival {
   if(!this.zone)return
   const {row,col}=this.zone,x=col+.5+[0,-1,1][this.detonated++]
   b.fx('boom',x,row,2)
-  for(const e of b.enemies)if(inRow(e,row)&&Math.abs(e.x-x)<=.62){
+  for(const e of b.enemies)if(inRow(e,row)&&Math.abs(e.x-x)<=.62&&!this.ignited.has(e.uid)){
    this.ignited.add(e.uid)
    if(this.ignited.size===2)this.credit(b)
-   e.root=Math.max(e.root,1.15);b.hurt(e,125,2)
+   const nian=e.id===this.event.enemyIds[2]||e.id===this.event.boss
+   if(nian){
+    e.shield=0
+    b.fx('gain',e.x,e.y,2,'惊退年兽')
+    b.push(e,1)
+   }
+   e.root=Math.max(e.root,nian?2:1.15);b.hurt(e,125,2)
   }
   this.fuse=.32
  }
- private slide(b:Battle,u:Unit,direction:number){
-  const col=Math.floor(u.x)+direction
-  if(u.tree||u.id===16||!isBoardCell(col,u.y)||b.deploymentObstacle(col,u.y)||b.at(col,u.y))return
-  if(b.enemies.some(e=>inRow(e,u.y)&&Math.abs(e.x-col-.5)<.6))return
-  b.fx('spawn',u.x,u.y,3);u.x+=direction
+ private warm(b:Battle){
+  for(const u of b.units)if(this.lane(u.y))u.jam=u.frozen=0
+ }
+ private freeze(b:Battle,e:Enemy){
+  if(e.hp<=0)return
+  this.frozen.set(e,freezeSeconds)
+  b.fx('gain',e.x,e.y,3,'冰封')
+ }
+ // Only a direct guard strike consumes the ice. Neither a damage tick nor
+ // the shards themselves can trigger another burst or remove unrelated roots.
+ shatter(b:Battle,e:Enemy){
+  if(!this.frozen.delete(e))return
+  b.fx('boom',e.x,e.y,3)
+  b.fx('gain',e.x,e.y,3,'碎冰')
+  for(const other of b.enemies)if(other.hp>0&&range(other,e.x,e.y)<=1.5)b.hurt(other,60,3)
+ }
+ private changeMoon(phase=(this.phase+1)%phases.length){
+  this.phase=phase
+  this.moonTime=moonSeconds
+ }
+ private reverseCurrent(b:Battle){
+  this.phase=1-this.phase
+  for(const e of b.enemies){
+   if(e.hp<=0||this.lane(e.y)||monsterFor(e.id).boss)continue
+   const next=e.y+(this.phase?1:-1)
+   if(next>=0&&next<BOARD_ROWS&&!this.lane(next))e.y=next
+  }
+  if(this.zone){
+   this.sprint=3
+   this.duration=Math.max(this.duration,this.sprint)
+   b.fx('gain',4.5,this.zone.row,1,'击鼓 · 加速 60%')
+  }
+  b.notify(this.zone?'龙舟锁线 · 击鼓加速 3 秒':'逆潮换线')
+ }
+ private surge(b:Battle){
+  for(const e of b.enemies)if(e.hp>0){
+   const soaked=this.soaked.delete(e)
+   if(soaked)b.fx('gain',e.x,e.y,1,'浪涌 +1 格')
+   b.push(e,(this.lane(e.y)?.85:.3)+(soaked?1:0))
+  }
+  // Only the leading guard in each exposed lane drifts back.
+  for(let row=0;row<BOARD_ROWS;row++)if(!this.lane(row)){
+   let lead:Unit|undefined
+   for(const u of b.units)if(u.hp>0&&u.y===row&&(!lead||u.x>lead.x))lead=u
+   if(lead)b.slide(lead,-1)
+  }
+  b.notify('浪涌推退 · 浮圈行定锚')
  }
  private steal(b:Battle,e:Enemy,p:Plot){
   e.shield+=25+40*p.age
-  p.age=0;p.available=false
+  p.age=0;p.available=p.threatened=false
   b.fx('gain',e.x,e.y,0,'吞食 · 护盾')
  }
  onWaveClear(b:Battle){
   this.ignited.clear()
+  this.frozen.clear()
   for(const p of this.plots){
+   p.threatened=false
    if(p.available)p.age=Math.min(3,p.age+1)
    else p.available=true
   }
   if(this.kind==='disguise')for(const u of b.units)if(u.id!==15)u.cloaked=false
-  if(this.kind==='moonphase')this.phase=(this.phase+1)%4
+  if(this.kind==='moonphase')this.changeMoon()
  }
  onStage(b:Battle,boss:Enemy){
   switch(this.kind){
    case 'lantern':
+    if(this.zone&&this.ignited.has(boss.uid)){
+     b.fx('gain',boss.x,boss.y,2,'惊退 · 吞火中断')
+     break
+    }
     if(this.zone&&this.detonated<3)boss.shield+=70*(3-this.detonated)
-    this.zone=null;boss.speed*=1.25
+    this.zone=null;this.duration=0;boss.speed*=1.25
     break
-   case 'river':this.tide=.8;break
+   case 'river':this.tide=Math.min(this.tide,.8);break
    case 'moonphase':
-    this.phase=boss.stage===1?3:2
+    this.changeMoon(boss.stage===1?3:2)
     for(const u of b.units)if(u.y!==this.zone?.row)u.jam=2.5
     break
    case 'disguise':
@@ -293,7 +383,7 @@ export class Festival {
     boss.shield+=boss.max*.14
     for(const u of b.units)if(!this.lane(u.y))u.jam=3
     break
-   case 'waterpark':this.tide=.8;boss.speed*=1.18;break
+   case 'waterpark':this.tide=Math.min(this.tide,.8);boss.speed*=1.18;break
    case 'starpath':
     if(this.nodes.length)this.nodes.pop()
     else boss.shield+=65
@@ -306,8 +396,16 @@ export class Festival {
   }
  }
  tick(b:Battle,dt:number){
-  this.cooldown=Math.max(0,this.cooldown-dt)
-  if(this.zone&&(this.duration-=dt)<=0)this.zone=null
+  this.cooldown=remaining(this.cooldown,dt)
+  this.duration=remaining(this.duration,dt)
+  if(this.zone&&!this.duration){
+   // Only distant ghosts in the fading light vanish. Other lanes may have
+   // been revealed independently by a spirit or an elemental reaction.
+   if(this.kind==='disguise')for(const e of b.enemies){
+    if(inRow(e,this.zone.row)&&e.id===this.event.enemyIds[0]&&e.x>5)e.hidden=true
+   }
+   this.zone=null
+  }
   switch(this.kind){
    case 'lantern':
     if(this.zone){
@@ -315,40 +413,47 @@ export class Festival {
      for(const u of b.units)if(this.lane(u.y)&&Math.abs(u.x-this.zone.col-.5)<=1)b.heal(u,dt*14)
     }
     break
-   case 'river':case 'waterpark':
-    this.tide-=dt
-    if(this.tide<=0){
-     this.tide+=8;this.phase=(this.phase+1)%2
-     if(this.kind==='river'){
-      for(const e of b.enemies)if(!this.lane(e.y)&&!monsterFor(e.id).boss){
-       const next=e.y+(this.phase?1:-1)
-       if(next>=0&&next<=4&&!this.lane(next))e.y=next
-      }
-      b.notify('逆潮换线 · 龙舟行不受影响')
-     }else{
-      for(const e of b.enemies)e.x=Math.min(9.7,e.x+(this.lane(e.y)?.85:.3))
-      // Only the leading guard in each exposed lane drifts back.
-      for(let row=0;row<5;row++)if(!this.lane(row)){
-       const lead=b.units.filter(u=>u.y===row).sort((a,z)=>z.x-a.x)[0]
-       if(lead)this.slide(b,lead,-1)
-      }
-      b.notify('浪潮推移 · 浮圈行定锚')
-     }
+   case 'river':
+    this.sprint=remaining(this.sprint,dt)
+    if((this.tide-=dt)<=1e-9){
+     this.tide=tideSeconds
+     this.reverseCurrent(b)
     }
-    if(this.kind==='river'&&this.zone){
+    if(this.zone){
      this.reveal(b,this.zone.row)
      for(const u of b.units)if(this.lane(u.y))u.poison=0
     }
     break
-   case 'disguise':if(this.zone)this.reveal(b,this.zone.row);break
-   case 'ice':if(this.zone)for(const u of b.units)if(this.lane(u.y))u.jam=0
+   case 'moonphase':
+    if((this.moonTime-=dt)<=1e-9)this.changeMoon()
+    break
+   case 'disguise':
+    if(this.zone)this.reveal(b,this.zone.row)
+    break
+   case 'ice':
+    if(this.zone)this.warm(b)
+    for(const [e,time] of this.frozen){
+     const left=remaining(time,dt)
+     if(!left||e.hp<=0)this.frozen.delete(e)
+     else this.frozen.set(e,left)
+    }
+    break
+   case 'waterpark':
+    if((this.tide-=dt)<=1e-9){
+     this.tide=tideSeconds
+     this.surge(b)
+    }
     break
    case 'starpath':for(const n of this.nodes)this.reveal(b,n.row)
     break
    case 'harvest':
     for(const p of this.plots)if(p.available){
-     const thief=b.enemies.find(e=>inRow(e,p.row)&&Math.abs(e.x-p.col-.5)<.47)
-     if(thief)this.steal(b,thief,p)
+     p.threatened=false
+     for(const e of b.enemies)if(inRow(e,p.row)){
+      const gap=e.x-p.col-.5
+      if(Math.abs(gap)<.47){this.steal(b,e,p);break}
+      if(gap>=.47&&gap<=2)p.threatened=true
+     }
     }
     break
   }

@@ -169,6 +169,25 @@ export const boons={
  earth:core('rock','大地反击','每次遭受直接攻击，友军反弹攻击力的 90%，包括格挡。'),
  eclipse:core('ruins','虚空侵蚀','守卫命中已有属性印记的敌人时，追加 35% 穿透伤害。'),
  overload:core('crystal','能量过载','每次守卫命中有 2 灵露就消耗 2 点，攻击增伤 65%。'),
+ // Evolutions add to their prerequisites. Legendary evolutions are not cores.
+ sunrise:card('单位',2,'sun','迎曦斩','守卫对生命至少一半的敌人增伤 20%。',{max:2}),
+ dusk:card('单位',2,'moon','逐暮刃','守卫对生命不足一半的敌人增伤 30%。',{max:2}),
+ zenith:card('单位',3,'swords','极昼','守卫攻击增伤 14%，行动加快 8%。',{max:3,weight:8}),
+ formation:card('单位',2,'flag','叠阵','相邻八格有友军时，守卫行动加快 18%。',{max:2}),
+ skirmish:card('单位',2,'wind','游击','相邻八格没有友军时，守卫攻击增伤 28%。',{max:2}),
+ march:card('单位',3,'bolt','风驰','每波前 10 秒，守卫行动加快 30%。',{max:3,weight:8}),
+ bark:card('单位',2,'shield','年轮','生命至少一半的友军受到的伤害降低 16%。',{max:2}),
+ sap:card('单位',2,'leaf','返青','生命不足一半的友军受到的伤害降低 26%。',{max:2}),
+ sanctuary:card('单位',3,'heart','长青','每波开场全体友军恢复 15% 生命，额外为最前方 1 名守卫套盾。',{max:3,weight:8}),
+ resonance:card('元素',2,'star','叠印','守卫命中同属性印记的敌人时增伤 26%。',{max:2}),
+ prism:card('元素',2,'crystal','棱光','守卫命中异属性印记的敌人时增伤 26%。',{max:2,available:b=>elementsOf(b).size>1}),
+ aurora:card('元素',3,'bolt','极光','守卫命中已有印记的敌人时，追加 30 点穿透伤害。',{max:3,weight:8}),
+ rain:card('经济',2,'dew','甘霖','每波开场额外获得 95 灵露。',{max:2}),
+ spoils:card('经济',2,'chest','满载','每击退一名敌人多得 5 灵露。',{max:2}),
+ prosperity:card('经济',3,'grain','富饶','每持有 100 灵露，守卫攻击增伤 4%，每层至多 20%。',{max:3,weight:8}),
+ spiritWind:card('召唤',2,'wind','灵风','所有召唤灵行动加快 25%。',{max:2}),
+ spiritGift:card('召唤',2,'dew','灵泉','每波开场，每只召唤灵带来 40 灵露。',{max:2}),
+ constellation:card('召唤',3,'star','群星','每有 1 只召唤灵，守卫攻击增伤 6%。',{max:3,weight:8}),
  // Non-stacking reserves avoid exhausting the hand in very long endless games.
  banner:reserve('swords','战旗','仅下一波，守卫攻击增伤 18%。'),
  vigil:reserve('shield','铁幕','仅下一波，友军受到的伤害降低 25%。'),
@@ -176,6 +195,20 @@ export const boons={
 }
 export type BoonId=keyof typeof boons
 export const boonIds=Object.keys(boons) as BoonId[]
+type Evolution={school:string;parents:readonly BoonId[];next:readonly BoonId[]}
+export const boonEvolution:Partial<Record<BoonId,Evolution>>={}
+function path(school:string,roots:BoonId[],branches:[BoonId,BoonId],legend:BoonId){
+ for(const id of roots)boonEvolution[id]={school,parents:[],next:branches}
+ for(const id of branches)boonEvolution[id]={school,parents:roots,next:[legend]}
+ boonEvolution[legend]={school,parents:branches,next:[]}
+}
+path('攻势',['sunlight','opener','finish','siege','veteran','breach','hunt','wild','volley','lance'],['sunrise','dusk'],'zenith')
+path('战阵',['drill','rally','lonely','vanguard','wings','spine','rescue','nimble','wind','halo'],['formation','skirmish'],'march')
+path('守护',['vitality','hide','watch','nurse','fort','cover','parry','wall','renew','remedy'],['bark','sap'],'sanctuary')
+path('元素',['cycle','adapt','relay','memory','chill','burn','fracture','shatter','echo','jump'],['resonance','prism'],'aurora')
+path('经济',['dew','fountain','bounty','rebate','coupon','bag','interest','pollen','reserve','thrift','spring'],['rain','spoils'],'prosperity')
+path('召唤',['cinder','glint','spark','petal','wisp','shade','scout','grove'],['spiritWind','spiritGift'],'constellation')
+
 const foundations:BoonId[]=['sunlight','drill','opener','finish','siege','rally','wild','cycle','adapt','veteran']
 function recipients(b:Battle,id:BoonId):number[]{
  return b.profile.team.filter(g=>!b.build.traits.has(g)&&(id!=='keen'||guards[g].atk>0))
@@ -189,31 +222,46 @@ export class Build {
  readonly stacks=Object.fromEntries(boonIds.map(id=>[id,0])) as Record<BoonId,number>
  private readonly groups=new Set<string>()
  private readonly roll:()=>number
+ private readonly rollEvolution:()=>number
  private hand:Choice[]=[]
  get choices():readonly Choice[]{return this.hand}
  chimes=0
  total=0
 
- constructor(seed:number){this.roll=rng(seed^0x3497bc)}
+ constructor(seed:number){
+  this.roll=rng(seed^0x3497bc)
+  this.rollEvolution=rng(seed^0x7a12)
+ }
  eligible(b:Battle,id:BoonId){
   const c=boons[id]
+  const parents=boonEvolution[id]?.parents
+  if(parents?.length&&!parents.some(parent=>this.stacks[parent]>0))return false
   return (!c.trait||recipients(b,id).length>0)&&this.stacks[id]<c.max&&(!c.group||!this.groups.has(c.group))&&(!c.available||c.available(b))
+ }
+ endWave(){
+  if(this.temporary){this.stacks[this.temporary]=0;this.temporary=undefined}
  }
  offer(b:Battle){
   if(this.hand.length||!b.drafting)return
-  if(this.temporary){this.stacks[this.temporary]=0;this.temporary=undefined}
-  const pool=boonIds.filter(id=>!boons[id].temporary&&this.eligible(b,id))
-  if(pool.length<3||pool.every(id=>boons[id].category==='风险'))pool.push('banner','vigil','sprint')
-  // Reserve one broad upgrade. Other slots favour different play styles.
+  const pool:BoonId[]=[],evolutions:BoonId[]=[]
+  for(const id of boonIds){
+   if(boons[id].temporary||!this.eligible(b,id))continue
+   if(boonEvolution[id]?.parents.length)evolutions.push(id)
+   else pool.push(id)
+  }
+  // One chance per hand, independent of the size of the general catalogue.
+  // In endless play spend the remaining upgrades before resorting to reserves.
+  const evolve=evolutions.length>0&&(pool.length<3||this.rollEvolution()<.65)
+  if(pool.length+(evolve?1:0)<3||pool.every(id=>boons[id].category==='风险'))pool.push('banner','vigil','sprint')
   for(let i=0;i<3;i++){
    const unique=pool.filter(id=>!this.hand.some(h=>h.card.category===boons[id].category))
    const reliable=pool.filter(id=>foundations.includes(id))
    const safe=pool.filter(id=>boons[id].category!=='风险')
-   const preferred=i===0?(reliable.length?reliable:safe):i===1?pool:unique
+   const preferred=i===0?(reliable.length?reliable:safe):i===1?(evolve?evolutions:pool):unique
    const candidates=preferred.length?preferred:pool
    let r=this.roll()*candidates.reduce((sum,id)=>sum+boons[id].weight,0)
    const id=candidates.find(id=>(r-=boons[id].weight)<0)!
-   pool.splice(pool.indexOf(id),1)
+   if(candidates!==evolutions)pool.splice(pool.indexOf(id),1)
    const card=boons[id]
    const targets=card.trait?recipients(b,id):[]
    const guard=card.trait?targets[Math.floor(this.roll()*targets.length)]:undefined

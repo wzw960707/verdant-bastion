@@ -117,7 +117,7 @@ export function resolveStrike(
       if (distance(a, e) <= 1) b.hurt(a, 26, 2)
     b.fx('boom', e.x, e.y, 2)
   }
-  if (s.eclipse && e.mark >= 0) b.hurt(e, damage * 0.35, 4, true)
+  if ((s.eclipse || s.aurora) && e.mark >= 0) b.hurt(e, damage * 0.35 * s.eclipse + 30 * s.aurora, 4, true)
   if (s.lance && g.role === 'pierce') e.shield = Math.max(0, e.shield - lanceShred(s))
   if (victims) mineBlast(b, u, e, victims, damage, combo === 'shock')
   else if (g.role === 'wind') windBlast(b, u, e, damage, combo === 'shock', impactCount, impact?.wind)
@@ -141,6 +141,7 @@ export function resolveStrike(
   e.mark = el
   e.markTime = b.markDuration
   b.hurt(e, damage, el, piercing, e.focus)
+  if (f?.kind === 'ice') f.shatter(b, e)
   if (combo && combo !== 'shock' && combo !== 'relay') resonate(b, u, e, combo, damage, splashLimit)
   b.terrain.strike(b, u, e)
 }
@@ -171,7 +172,7 @@ export function castMeteor(b: Battle, col: number, row: number) {
 export function advanceShots(b: Battle) {
   for (let i = b.shots.length - 1; i >= 0; i--) {
     const s = b.shots[i]
-    const travel = s.speed * STEP * (b.festival?.kind === 'river' && b.festival.lane(s.y) ? 2.4 : 1)
+    const travel = s.speed * STEP * (b.festival?.kind === 'river' && b.festival.lane(s.from.y) ? 2.4 : 1)
     if (s.crescent) {
       if (advanceCrescent(b, s, s.crescent, travel)) b.shots.splice(i, 1)
       continue

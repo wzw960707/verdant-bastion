@@ -23,6 +23,7 @@ import {
   type Effect,
   type StrikeImpact,
   STEP,
+  BREAK_SECONDS,
   MAX_EFFECTS,
   MAX_SHOTS,
   maxEnergy,
@@ -127,6 +128,14 @@ export class Battle {
   push(e: Enemy, distance: number) {
     if (this.world) this.world.move(e, -distance)
     else e.x = Math.min(9.7, e.x + distance)
+  }
+  slide(u: Unit, direction: -1 | 1) {
+    const col = Math.floor(u.x) + direction
+    if (u.tree || u.id === 16 || !isBoardCell(col, u.y) || this.deploymentObstacle(col, u.y) || this.at(col, u.y)) return
+    if (this.enemies.some(e => alive(e) && e.y === u.y && Math.abs(e.x - col - 0.5) < 0.6)) return
+    this.fx('spawn', u.x, u.y, 3)
+    u.x += direction
+    this.modifiers.invalidateNetwork()
   }
   rangeBonus(u: Unit) {
     return this.world?.tile(u.x, u.y)?.height ?? 0
@@ -249,7 +258,7 @@ export class Battle {
     if (!this.drafting || !this.build.take(this, choice)) return false
     this.phase = 'playing'
     this.draftRemaining = 0
-    this.breakTime = 4
+    this.breakTime = BREAK_SECONDS
     this.notify('已获得赐福 · ' + choice.card.name)
     this.fx('wave', 4, 2)
     return true
@@ -383,7 +392,6 @@ export class Battle {
     this.enemies = this.enemies.filter(alive)
     this.units = this.units.filter(alive)
     this.waves.checkOutcome(this)
-    if (!this.active) this.disaster.reset()
   }
 
   nextWave() {

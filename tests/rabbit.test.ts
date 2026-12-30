@@ -69,13 +69,13 @@ for(const gust of [0,1])test('wind pushes through a shield without piercing it, 
  expect(u.casts).toBe(2)
 })
 
-test('a three-wave path from zero kills updates 逆流 only on confirming 飓风 and resets on restart',()=>{
+test('a five-wave path from zero kills updates 逆流 only on confirming 飓风 and resets on restart',()=>{
  const p=squadFor(9),b=new Battle(campaign[0],p)
  expect(b.deploy(9,2,2)).toBe('')
  b.start()
  chooseOpeningPath(b)
  const choice=b.build.choices.find(c=>c.id==='gust')!
- expect([p.kills,b.wave,choice.card.name]).toEqual([0,2,'飓风'])
+ expect([p.kills,b.wave,choice.card.name]).toEqual([0,4,'飓风'])
  expect(choice.card.description).toContain('45%')
  expect(b.skillText(9)).toContain('击退 0.88 格，首领 0.15 格')
  expect(b.skillText(9)).not.toContain('飓风')
@@ -253,7 +253,7 @@ for(const {id,cost,period,power,push} of routes){
     expect(b.evolve(u,id)).toBe('')
    }
   }
-  expect([b.phase,b.escaped,b.build.total,b.placed,b.evolved]).toEqual(['won',0,9,1,1])
+  expect([b.phase,b.escaped,b.build.total,b.placed,b.evolved]).toEqual(['won',0,5,1,1])
   expect(b.ultimates).toBeGreaterThan(0)
   expect(u.evolution!.rounds).toBe(u.casts-prior)
   expect(b.ultimates).toBe(Math.floor((u.casts-prior)/period))

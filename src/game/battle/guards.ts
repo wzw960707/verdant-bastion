@@ -64,7 +64,7 @@ function act(b: Battle, modifiers: BattleModifiers, auraSources: Unit[], u: Unit
     b.energy += 8
     b.fx('gain', u.x, u.y, 2, '+8')
   }
-  if (f?.lane(u.y) && (f.kind === 'waterpark' || f.kind === 'ice')) aura *= 1.35
+  if (f) aura *= f.guardSpeed(u.y)
   if (b.fields.active.length && b.fields.covers('bio', u)) aura *= 1.2 + 0.25 * s.bio + (b.bonuses.bio ?? 0) / 100
   if (b.build.total) aura *= actionFactor(b, u)
   if (!u.tree && modifiers.supplies.active('rage')) aura *= 1 + supplyBoosts.rage.haste / 100
