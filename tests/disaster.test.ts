@@ -3,15 +3,15 @@ import {Battle,STEP} from '../src/game/battle'
 import {eventDefinitions,guards,isBoardCell,mobId} from '../src/game/content'
 import {themeFor} from '../src/game/disaster'
 import {campaign,makeLevel,type Level} from '../src/game/levels'
-import {fresh,stats} from '../src/game/profile'
-import {pickBoon} from './battleActions'
+import {stats} from '../src/game/profile'
+import {fullSquad,pickBoon} from './battleActions'
 
 // A pending reinforcement keeps the wave live without incidental contact,
 // terrain, climate or buffs changing the measurements.
 function arena(chapter=0,extra:Partial<Level>={}){
  const wave=[{id:0,row:4,at:0},{id:0,row:4,at:500}]
  const level={...campaign[chapter*8+1],weather:0,mod:0,goal:0,tiles:[],terrain:0,waves:[wave,wave],...extra}
- const b=new Battle(level,fresh())
+ const b=new Battle(level,fullSquad())
  b.enemies=[]
  return b
 }
@@ -135,15 +135,15 @@ describe('element fit',()=>{
   }
   expect(names.size).toBe(8)
  })
- test('same archer deals 50% off theme, including an evolved shot after recycling',()=>{
-  for(const [chapter,factor] of [[0,1],[3,.5]]){
+ test('same archer deals 35% off theme, including an evolved shot after recycling',()=>{
+  for(const [chapter,factor] of [[0,1],[3,.35]]){
    const b=arena(chapter),p=structuredClone(b.profile)
    expect(b.deploy(0,0,2)).toBe('')
    const u=b.at(0,2)!,base=stats(b.profile,0)
    expect(u.atk).toBeCloseTo(base.atk*factor)
    expect(u.max).toBe(base.hp)
    expect(u.cd).toBe(base.cd)
-   expect(b.skillText(0)).toContain(factor===1?'森契合 · 攻击 100%':'森不契合 · 攻击仅 50%')
+   expect(b.skillText(0)).toContain(factor===1?'森契合 · 攻击 100%':'森不契合 · 攻击仅 35%')
    expect(b.evolve(u,'wind')).toBe('')
    const e=b.spawn(mobId(0,0),2,6)
    b.start();b.advance(.2)
@@ -154,15 +154,15 @@ describe('element fit',()=>{
   }
  })
  test('festival and affinity multiply once, support and non-guard sources stay independent',()=>{
-  const p=fresh()
+  const p=fullSquad()
   p.levels[12]=p.levels[18]=1;p.team.splice(4,2,12,18)
   const b=new Battle(makeLevel('event',0),p)
-  for(const [id,percent] of [[0,40],[3,80],[12,120],[18,50]]){
+  for(const [id,percent] of [[0,12.5],[3,25],[12,120],[18,50]]){
    expect(b.deploy(id,0,b.units.length)).toBe('')
    expect(b.units.at(-1)!.atk).toBeCloseTo(stats(p,id).atk*percent/100)
    expect(b.attackPercent(id)).toBe(percent)
   }
-  expect(b.dewFactor(1)).toBe(.5)
+  expect(b.dewFactor(1)).toBe(.25)
   const e=b.spawn(303,4,7.5)
   b.start();expect(b.meteor(7,4)).toBe('')
   expect(e.max-e.hp).toBe(300)

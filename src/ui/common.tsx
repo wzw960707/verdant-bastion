@@ -5,7 +5,7 @@ import {type IconName,elementIcons} from '../art/items'
 import {Icon,Portrait} from './Picture'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,monsterFor,chapters,eventById} from '../game/content'
 import {festivalAdvice,festivalEndlessRules,masteryGoal} from '../game/festival'
-import {disasterInterval,firstWarning,offThemePercent,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
+import {disasterInterval,firstWarning,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
 import {challengeBonus,repeatGemChance,victoryGems,type Profile} from '../game/profile'
 import {bossForm,bosses} from '../game/bosses'
 import {BossPortrait} from './BossPortrait'
@@ -82,7 +82,7 @@ export function ThemeInfo({level}:{level:Level}){
   <div><Icon name={hazardIcons[theme.kind]}/><strong>主题灾害 · {theme.name}</strong>
    <span>契合元素 {theme.elements.map(el=><El key={el} el={el}/>)}</span>
   </div>
-  <p>其他元素的守卫仅保留 <b>{offThemePercent}% 攻击力</b>。固定伤害、治疗与产露不受元素惩罚。</p>
+  <p>其他元素的守卫仅保留 <b>{theme.offThemePercent}% 攻击力</b>。固定伤害、治疗与产露不受元素惩罚。</p>
   <p>每波第 {firstWarning} 秒起，每 {disasterInterval} 秒锁定{theme.area}。预警 {warningSeconds} 秒后，格内守卫受到 {theme.damage} 点伤害，{theme.effect}。可提前回收避险。</p>
  </div>
 }

@@ -1,12 +1,12 @@
-import {pickBoon} from './battleActions'
+import {castMeteor,fullSquad,pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {boons,boonEvolution} from '../src/game/boons'
-import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
-import {buy,decode,fresh,settle} from '../src/game/profile'
+import {campaign,makeLevel,pursuitMultiplier,worldCampaign} from '../src/game/levels'
+import {buy,buyTeamSlot,decode,fresh,replaceTeamGuard,settle} from '../src/game/profile'
 import {BOARD_COLS,BOARD_ROWS,mobId,bossId,goods,guards} from '../src/game/content'
 function empty(i=0){
- const b=new Battle(campaign[i],fresh())
+ const b=new Battle(campaign[i],fullSquad())
  b.enemies=[];b.units=[];b.energy=1500
  return b
 }
@@ -14,7 +14,7 @@ describe('wave boon countdown',()=>{
  function offer(){
   // The first card is a risk card for this hand. An oversized combat
   // frame must leave the entire selection window available.
-  const b=new Battle({...campaign[0],waves:[[],[],[],[]],seed:10},fresh())
+  const b=new Battle({...campaign[0],waves:[[],[],[],[]],seed:10},fullSquad())
   b.start()
   b.advance(60)
   expect(b.drafting).toBe(true)
@@ -104,7 +104,7 @@ describe('wave rewards and branch evolution',()=>{
    expect([b.phase,b.build.total,b.breakTime]).toEqual(['won',expected.length,0])
   })
  test('a real opening can evolve twice while preserving the base and the other branch',()=>{
-  const b=new Battle(campaign[0],fresh())
+  const b=new Battle(campaign[0],fullSquad())
   b.start()
   expect(b.build.eligible(b,'dusk')).toBe(false)
   expect(b.build.eligible(b,'zenith')).toBe(false)
@@ -128,7 +128,7 @@ describe('wave rewards and branch evolution',()=>{
  })
  test('evolution offers depend on the seed and recheck prerequisites and caps before purchase',()=>{
   const sample=(seed:number)=>{
-   const b=new Battle({...campaign[0],seed,waves:[[],[]]},fresh())
+   const b=new Battle({...campaign[0],seed,waves:[[],[]]},fullSquad())
    b.build.stacks.sunlight=1
    b.build.stacks.sunrise=boons.sunrise.max-1
    b.start();b.advance(STEP)
@@ -401,7 +401,7 @@ describe('battle defeat',()=>{
 })
 describe('fixed-step engine',()=>{
  test('late waves punish repeated elements across guards, even through armour piercing',()=>{
-  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fullSquad())
   b.wave=b.total-1
   b.enemies=[]
   for(const [col,id] of [0,2,5].entries())expect(b.deploy(id,col,0)).toBe('')
@@ -413,13 +413,15 @@ describe('fixed-step engine',()=>{
    return before-e.hp
   }
   expect(hit()).toBeCloseTo(100)
-  expect(hit(wall)).toBeCloseTo(10) // the wall and bow both leave a forest mark
+  expect(hit(wall)).toBeCloseTo(6) // the wall and bow share a forest streak
   e.shield=50
-  expect(hit(bow,true)).toBeCloseTo(10)
+  expect(hit(bow,true)).toBeCloseTo(3)
+  expect(hit(wall,true)).toBeCloseTo(3) // sustained hits stay above zero
   expect(e.shield).toBe(50)
-  expect(hit(bolt)).toBeCloseTo(50) // full strength against the remaining shield
+  expect(hit(bolt)).toBeCloseTo(97) // reaction damage, less the remaining shield
   expect(b.fields.counts.get('bio')).toBe(1)
-  expect(hit()).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(147)
+  expect(hit()).toBeCloseTo(6)
  })
  test('innate resistance, inverse matchups and adaptation stay distinct from the mark',()=>{
   const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
@@ -436,24 +438,70 @@ describe('fixed-step engine',()=>{
   }
   const [strong,repeated]=pair(1)
   expect(strong).toBeCloseTo(180)
-  expect(repeated).toBeCloseTo(34.2)
-  expect(pair(4)[0]).toBeCloseTo(55)
+  expect(repeated).toBeCloseTo(10.8)
+  const [weak,weakRepeat]=pair(4)
+  expect(weak).toBeCloseTo(30)
+  expect(weakRepeat).toBeCloseTo(1.8)
   b.build.stacks.adapt=1
   const [adapted,again]=pair(4)
   expect(adapted).toBeCloseTo(120)
-  expect(again).toBeCloseTo(12)
+  expect(again).toBeCloseTo(7.2)
   const [same,stacked]=pair(0)
-  expect(same).toBeCloseTo(77.5)
-  expect(stacked).toBeCloseTo(7.75)
+  expect(same).toBeCloseTo(76.5)
+  expect(stacked).toBeCloseTo(4.59)
+ })
+ test('theme and enemy penalties stack once on actual attacks without weakening support',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fullSquad())
+  for(const [col,id] of [0,1,5].entries())expect(b.deploy(id,col,0)).toBe('')
+  const [bow,bell,bolt]=b.units
+  expect(b.attackPercent(bow.id)).toBe(35)
+  expect(b.elementHint(bow.id)).toContain('攻击仅 35%')
+  expect(b.attackPercent(bolt.id)).toBe(100)
+  expect(b.dewFactor(bell.id)).toBe(1)
+  const target=b.spawn(mobId(0,4),0,6)
+  b.strike(bow,target)
+  expect(target.max-target.hp).toBeCloseTo(guards[0].atk*.35*.3)
+  const before=target.hp
+  expect(b.bellMark(bell,target)).toBe(true)
+  expect(before-target.hp).toBeCloseTo(24)
+  expect(target.root).toBeCloseTo(1.6)
+  expect(b.fields.counts.get('life')).toBe(1)
+ })
+ test('repeat streaks are per target and clear on mark consumption and expiry',()=>{
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fullSquad())
+  b.wave=b.total-1
+  b.enemies=[]
+  expect(b.deploy(0,0,0)).toBe('')
+  expect(b.deploy(1,1,0)).toBe('')
+  const [bow,bell]=b.units
+  bow.timer=bell.timer=60
+  const target=b.spawn(mobId(0,2),0,6),other=b.spawn(mobId(0,2),0,7)
+  const hit=(e=target)=>{
+   const before=e.hp
+   b.strike(bow,e,100)
+   return before-e.hp
+  }
+  expect(hit()).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(6)
+  expect(hit(other)).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(3)
+  expect(b.bellMark(bell,target)).toBe(true)
+  expect(hit()).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(6)
+  b.start()
+  b.advance(b.markDuration+STEP)
+  expect(target.mark).toBe(-1)
+  expect(hit()).toBeCloseTo(100)
+  expect(hit()).toBeCloseTo(6)
  })
  test('an exposed starter archer falls to an elite that the wall can hold off',()=>{
-  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fresh())
+  const b=new Battle({...campaign[47],weather:0,mod:0,tiles:[]},fullSquad())
   b.wave=b.total-1
   b.enemies=[]
   expect(b.deploy(0,1,0)).toBe('')
   expect(b.deploy(2,3,0)).toBe('')
   const [bow,wall]=b.units
-  expect([guards[0].atk,bow.max,guards[2].atk,wall.max]).toEqual([20,150,18,930])
+  expect([guards[0].atk,bow.max,guards[2].atk,wall.max]).toEqual([15,150,14,930])
   const enemy=b.spawn(mobId(4,0,2),0,3.6)
   enemy.timer=0
   b.start()
@@ -468,7 +516,7 @@ describe('fixed-step engine',()=>{
  })
  test('pursuit requires live mixed neighbours at impact and resets each wave',()=>{
   const wave=[{row:4,id:0,at:0},{row:4,id:0,at:1}]
-  const b=new Battle({...campaign[16],waves:[wave,wave],weather:0,mod:0},fresh())
+  const b=new Battle({...campaign[16],waves:[wave,wave],weather:0,mod:0},fullSquad())
   b.deploy(0,0,0);b.deploy(2,0,1);b.deploy(1,1,1)
   const [bow,,sun]=b.units
   const damage=()=>{
@@ -558,19 +606,65 @@ describe('fixed-step engine',()=>{
   expect(b.recycle(0,0)).toBe('')
   expect(b.canDeployAgain(0)).toBe(true)
  })
- test('real opening can be won without upgrades, items or debug actions',()=>{
- const b=new Battle(campaign[0],fresh())
- expect(b.deploy(0,3,0)).toBe('')
- b.start()
- while(b.active&&b.time<200){
-  if(b.wave&&b.energy>=b.cost(3))for(const row of [3,2,1,0,4])if(!b.deploy(3,3,row))break
-  b.advance(STEP);pickBoon(b)
- }
- console.log('opening',b.phase,b.kills,b.time,b.hp)
- expect(b.phase).toBe('won');expect(b.result().wave).toBe(10)
- expect(b.kills).toBeGreaterThanOrEqual(b.level.waves.flat().length)
- expect(b.time).toBeLessThan(180)
+ test('all regular, festival and late recruits lose a quarter of base attack, rounded to whole points',()=>{
+  const original=[20,0,18,44,22,43,18,195,44,22,13,70,18,20,47,42,18,25,21,17,22,27]
+  expect(guards.map(g=>g.atk)).toEqual(original.map(atk=>Math.round(atk*.75)))
  })
+ test('the opening, deployment quotes and guard traits respect replacements and paid slots',()=>{
+  const p=fresh()
+  expect(replaceTeamGuard(p,1,3)).toBe(true)
+  const b=new Battle(campaign[0],p)
+  expect([...new Set(b.units.map(u=>u.id))]).toEqual([0,3])
+  const before=[b.placed,b.energy,b.units.length]
+  for(const id of [1,2,4,5]){
+   expect(b.deploymentQuote(id,3,0)).toContain('出战')
+   expect(b.canDeployAgain(id)).toBe(false)
+   expect(b.deploy(id,3,0)).toContain('出战')
+  }
+  expect([b.placed,b.energy,b.units.length]).toEqual(before)
+  expect(b.build.eligible(b,'bell')).toBe(false)
+  p.gems=40
+  expect(buyTeamSlot(p,2,1)).toBe(true)
+  const next=new Battle(campaign[0],decode(JSON.stringify(p)))
+  expect(next.deploy(1,3,0)).toBe('')
+  expect(next.build.eligible(next,'bell')).toBe(true)
+  expect(next.deploy(2,4,0)).toContain('出战')
+ })
+ test.each([campaign[0],worldCampaign[0]])('$key no longer wins on preplaced guards alone',level=>{
+  const b=new Battle(level,fresh())
+  b.start()
+  while(b.active&&b.time<600){b.advance(1);pickBoon(b)}
+  expect(b.phase).toBe('lost')
+ })
+ test.each([{name:'classic',levels:campaign},{name:'world',levels:worldCampaign}])(
+  'the first five $name stages are winnable with just the two starting guards and no upgrades or items',({levels})=>{
+   const p=fresh()
+   for(const level of levels.slice(0,5)){
+    const b=new Battle(level,p)
+    expect(b.units.every(u=>u.tree||p.team.includes(u.id))).toBe(true)
+    b.start()
+    while(b.active&&b.time<600){
+     // One action per second. Cover each lane, add bells, then reinforce.
+     place:for(const [col,id] of [0,1,0,0].entries()){
+      for(const row of [2,1,3,0,4])if(!b.deploy(id,col,row))break place
+     }
+     if(!b.starCD&&level.goal!==3&&b.enemies.length)castMeteor(b,b.enemies.reduce((a,z)=>a.x<=z.x?a:z))
+     b.advance(1)
+     pickBoon(b)
+    }
+    expect(b.phase,level.key).toBe('won')
+    expect(b.result().wave).toBe(b.total)
+    expect(b.escaped).toBe(0)
+    expect(b.units.every(u=>u.tree||p.team.includes(u.id))).toBe(true)
+    expect(settle(p,b.result())?.first).toBe(true)
+    if(level===campaign[0]){
+     expect(b.time).toBeLessThan(180)
+     expect(b.kills).toBeGreaterThanOrEqual(level.waves.flat().length)
+    }
+   }
+   expect(p.team).toEqual([0,1])
+   expect(p.levels.slice(0,2)).toEqual([1,1])
+  })
  test('consecutive placements spend exactly once per free cell and stop at the last affordable guard',()=>{
   for(const active of [false,true]){
    const b=empty()
@@ -604,7 +698,7 @@ describe('fixed-step engine',()=>{
   expect(b.canDeployAgain(0)).toBe(true)
  })
  test('deployment rules and recovery do not mint free resources',()=>{
- const b=new Battle(campaign[0],fresh())
+ const b=new Battle(campaign[0],fullSquad())
  expect(b.recycle(1,0)).toBe('');expect(b.energy).toBe(200)
  expect(b.deploy(2,7,0)).toBe('')
  expect(b.energy).toBe(100)

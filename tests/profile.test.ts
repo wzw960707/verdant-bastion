@@ -1,4 +1,6 @@
 import {describe,expect,test,vi} from 'vitest'
+import {fullSquad} from './battleActions'
+import {buyTeamSlot,previewTeamSlot,replaceTeamGuard,teamSlotCosts,maxTeamSlots} from '../src/game/profile'
 import {buyPlotExpansion,careTools,cropCare,cropDrops,cropResources,cropStock,itemLimit,maxPlots,previewPlotExpansion,previewSowing,previewTalent,setTalent,talentCosts} from '../src/game/profile'
 import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
 import {claimAchievement} from '../src/game/achievements'
@@ -12,6 +14,102 @@ function memory(){
  const data=new Map<string,string>()
  return {getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}} as unknown as Storage
 }
+describe('出战编队',()=>{
+ test('新档拥有六名守卫，初始只带两名，可免费替换，培养指引跟随当前队伍',()=>{
+  const p=fresh()
+  expect(p.team).toEqual([0,1])
+  expect(p.teamSlots).toBe(2)
+  expect(p.levels.filter(Boolean)).toHaveLength(6)
+  expect(trainingGoal(p)?.id).toBe(0)
+  const before=structuredClone(p)
+  for(const index of [-1,.5,2,5,NaN])expect(replaceTeamGuard(p,index,3)).toBe(false)
+  for(const id of [-1,0,1,6,12,guards.length,NaN])expect(replaceTeamGuard(p,1,id)).toBe(false)
+  expect(p).toEqual(before)
+  expect(replaceTeamGuard(p,0,3)).toBe(true)
+  expect(decode(JSON.stringify(p))).toEqual({...before,team:[3,1]})
+  expect(trainingGoal(p)?.id).toBe(3)
+  expect(replaceTeamGuard(p,0,1)).toBe(false)
+  expect(replaceTeamGuard(p,0,2)).toBe(true)
+  expect(trainingGoal(p)?.id).toBe(2)
+ })
+ test('首通后可购买第 3 位，逐次扣款、指定上阵并持久化，不能跳级或重复购买',()=>{
+  const storage=memory()
+  let p=rollover(fresh())
+  expect(previewTeamSlot(p)).toEqual({index:2,cost:40,missing:5})
+  expect(buyTeamSlot(p,2,3)).toBe(false)
+  settle(p,result)
+  expect(previewTeamSlot(p)?.missing).toBe(0)
+  expect(teamSlotCosts.slice(2)).toEqual([40,60,90,120])
+  for(const id of [3,5,2,4]){
+   const index=p.team.length,cost=teamSlotCosts[index]
+   if(index>2)p.gems=cost
+   const before=structuredClone(p)
+   expect(previewTeamSlot(p)).toEqual({index,cost,missing:0})
+   expect(buyTeamSlot(p,index,id)).toBe(true)
+   expect(p).toEqual({...before,gems:before.gems-cost,teamSlots:index+1,team:[...before.team,id]})
+   save(p,storage)
+   const loaded=load(storage)
+   expect(loaded.warning).toBe('')
+   expect(loaded.profile).toEqual(p)
+   p=loaded.profile
+  }
+  expect(p.team).toHaveLength(maxTeamSlots)
+  expect(p.gems).toBe(0)
+  p.gems=1000
+  expect(upgrade(p,6)).toBe(true)
+  const full=structuredClone(p)
+  expect(previewTeamSlot(p)).toBeNull()
+  expect(buyTeamSlot(p,6,6)).toBe(false)
+  expect(p).toEqual(full)
+ })
+ test('晶石、槽位或候选守卫无效时不扣费，旧报价不能购买更贵的下一位',()=>{
+  const p=fresh()
+  for(const gems of [39,-1,NaN,Infinity,40.5,itemLimit+1]){
+   p.gems=gems
+   const before=structuredClone(p)
+   expect(buyTeamSlot(p,2,4)).toBe(false)
+   expect(p).toEqual(before)
+  }
+  p.gems=300
+  const before=structuredClone(p)
+  for(const index of [-1,1,2.5,3,4,5,6,NaN])expect(buyTeamSlot(p,index,3)).toBe(false)
+  for(const id of [-1,0,1,2.5,6,12,guards.length,NaN])expect(buyTeamSlot(p,2,id)).toBe(false)
+  expect(p).toEqual(before)
+  expect(buyTeamSlot(p,2,3)).toBe(true)
+  const paid=structuredClone(p)
+  expect(buyTeamSlot(p,2,4)).toBe(false)
+  expect(p).toEqual(paid)
+ })
+ test.each([1,2,3,4,5,6,7,8])('v%i 保留既有六人编队、顺序及晶石',v=>{
+  const p=fullSquad()
+  expect(upgrade(p,6)).toBe(true)
+  p.team=[6,1,5,0,2,4]
+  const migrated=decode(JSON.stringify({...p,v,teamSlots:undefined}))
+  expect(migrated.v).toBe(SAVE_VERSION)
+  expect(migrated.teamSlots).toBe(6)
+  expect(migrated.team).toEqual(p.team)
+  expect(migrated.gems).toBe(p.gems)
+  expect(previewTeamSlot(migrated)).toBeNull()
+  expect(decode(JSON.stringify(migrated))).toEqual(migrated)
+ })
+ test('缺失、截断、重复、越界及未招募的编队回退到已购槽位备份',()=>{
+  const p=rollover(fresh()),storage=memory()
+  p.gems=40
+  expect(buyTeamSlot(p,2,5)).toBe(true)
+  storage.setItem(BACKUP,save(p,storage))
+  for(const data of [
+   {teamSlots:undefined},{teamSlots:2},{teamSlots:3.5},{teamSlots:1,team:[0]},
+   {teamSlots:7,team:[0,1,2,3,4,5,6]},{team:undefined},{team:[0,1]},{team:[0,1,2,3]},
+   {v:8,teamSlots:undefined},{team:[0,1,1]},{team:[0,1,6]},{team:[0,-1,2]},{team:[0,2.5,1]}
+  ]){
+   const raw=JSON.stringify({...p,...data})
+   expect(()=>decode(raw)).toThrow()
+   storage.setItem(KEY,raw)
+   expect(load(storage).profile).toEqual(p)
+  }
+ })
+})
+
 describe('progression and persistence',()=>{
  test('first win, repeated win, and repeated settlement have different effects',()=>{
  const p=rollover(fresh())
@@ -196,7 +294,7 @@ describe('talent and advancement gem economy',()=>{
   expect(restored).toEqual(before)
  })
  test('a legacy talent needs only the switch fee and keeps its rank, even one gem short',()=>{
-  const p=fresh()
+  const p=fullSquad()
   upgrade(p,0)
   p.talents[0]=2;p.advancementRanks[0]=2;p.gems=talentCosts.switch-1
   const restored=decode(JSON.stringify({...p,v:6}))
@@ -276,7 +374,7 @@ describe('talent and advancement gem economy',()=>{
 describe('guard appearance migration',()=>{
  const [,maple,moon,dusk]=guardColors
  test('a v5 wardrobe preserves paid designs, bench and event colours, and the original backup',()=>{
-  const p=rollover(fresh()),storage=memory()
+  const p=rollover(fullSquad()),storage=memory()
   const paid=skinsFor(0)[2].id,other=skinsFor(1)[2].id
   p.gems=100
   expect(buyGuardSkin(p,0,paid)).toBe(true)
@@ -304,7 +402,7 @@ describe('guard appearance migration',()=>{
   expect(decode(storage.getItem(BACKUP)!).guardSkins.equipped[6]).toBe(dusk.id)
  })
  test('a 12-slot v2 wardrobe keeps its paid skin and unused colour without dressing new recruits',()=>{
-  const p=fresh(),paid=skinsFor(0)[2].id
+  const p=fullSquad(),paid=skinsFor(0)[2].id
   buyGuardSkin(p,0,paid)
   equipGuardSkin(p,0,paid)
   const legacy={...p,v:2,levels:p.levels.slice(0,12),talents:p.talents.slice(0,12),
@@ -317,7 +415,7 @@ describe('guard appearance migration',()=>{
   expect(decode(JSON.stringify(q))).toEqual(q)
  })
  test('rejects malformed legacy colours and missing current wardrobes',()=>{
-  const p=fresh()
+  const p=fullSquad()
   for(const data of [{skin:2},{skin:-1},{skin:'1'},{skin:1.5},{skin:4},{skins:null},{skins:[0]},
    {skins:[4]},{skins:['1']},{skins:[1.5]},{skins:[1],skin:2}]){
    expect(()=>decode(JSON.stringify({...p,v:5,skins:[1],skin:0,...data}))).toThrow()
@@ -435,7 +533,7 @@ describe('greenhouse',()=>{
  })
 
  test.each([1,2,3,4,5,6,7])('v%i gardens retain the original three beds, care and balance without buying a row',v=>{
-  const p=fresh()
+  const p=fullSquad()
   p.plots[1]={crop:1,time:12345,care:{water:true,feed:false,spray:true}}
   const migrated=decode(JSON.stringify({...p,v,gardenLevel:undefined}))
   expect(migrated).toEqual(p)
@@ -444,7 +542,7 @@ describe('greenhouse',()=>{
  })
 
  test('expansions charge only gems, keep the original plants and cannot replay a stale offer',()=>{
-  const storage=memory(),p=rollover(fresh())
+  const storage=memory(),p=rollover(fullSquad())
   p.gems=180
   tendPlots(p,{type:'sow',crop:1},1000)
   tendPlots(p,{type:'feed',slot:2},1000+cropSeconds(p,1)*600)
@@ -514,7 +612,7 @@ describe('greenhouse',()=>{
  })
 
  test('missing tiers, mismatched lengths and corrupt added beds fall back to an intact paid garden',()=>{
-  const p=rollover(fresh()),storage=memory()
+  const p=rollover(fullSquad()),storage=memory()
   p.gems=180
   buyPlotExpansion(p,3)
   buyPlotExpansion(p,6)
@@ -683,13 +781,13 @@ describe('greenhouse',()=>{
 
 describe('supply inventory',()=>{
  test.each([1,2,3,4])('upgrades the three-slot v%i bag without replacing its original stock',v=>{
-  const profile=decode(JSON.stringify({...fresh(),v,bag:[0,5,17]}))
+  const profile=decode(JSON.stringify({...fullSquad(),v,bag:[0,5,17]}))
   expect(profile.v).toBe(SAVE_VERSION)
   expect(profile.bag).toEqual([0,5,17,0,0,0,0,0])
   expect(decode(JSON.stringify(profile))).toEqual(profile)
  })
  test('rejects truncated, oversized and corrupt inventories',()=>{
-  const p=fresh()
+  const p=fullSquad()
   for(const bag of [[1,2,3],p.bag.slice(0,-1),[...p.bag,0],...[-1,1.5,'1',100000001].map(n=>[...p.bag.slice(0,-1),n])]){
    expect(()=>decode(JSON.stringify({...p,bag}))).toThrow()
   }
@@ -725,7 +823,7 @@ describe('season badge collection',()=>{
  const lastDay=new Date(2026,11,31,23,59)
  const nextMonth=new Date(2027,0,1)
  test.each([1,2])('a v%i save keeps its pass, rewards, claims and runs without retroactive badges',v=>{
-  const p=rollover(fresh(),lastDay)
+  const p=rollover(fullSquad(),lastDay)
   settle(p,result)
   p.xp=2000;p.pass=true
   claimPass(p,20);claimBonus(p,19)

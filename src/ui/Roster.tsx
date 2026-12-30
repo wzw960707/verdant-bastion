@@ -7,7 +7,7 @@ import {trainingGoal} from '../game/training'
 import './training.css'
 import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Gem,Cog,Leaf,Hexagon,ChevronsUp} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
-import {equip,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
+import {buyTeamSlot,equip,maxTeamSlots,previewTeamSlot,replaceTeamGuard,teamSlotCosts,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
@@ -103,6 +103,49 @@ function Advancement({p,id,update}:GuardPanelProps){
 // Keep coin recruits together in the catalogue without changing their save IDs.
 const rosterOrder=guards.map((_,id)=>id).sort((a,b)=>Number(!!guards[a].event)-Number(!!guards[b].event))
 
+function TeamSlots({p,update,id,select}:GuardPanelProps&{select:(id:number)=>void}){
+ const offer=previewTeamSlot(p)
+ const bench=rosterOrder.filter(i=>p.levels[i]&&!p.team.includes(i))
+ const [candidate,pick]=useState<number>()
+ function unlock(){
+  if(!offer||candidate===undefined)return
+  if(update(d=>buyTeamSlot(d,offer.index,candidate),`第 ${offer.index+1} 出战位已解锁 · ${guards[candidate].name}出战`)){
+   pick(undefined)
+   audio.play('claim')
+  }
+ }
+ return <div className="teamSlots" role="group" aria-label="出战编队">
+  <div className="row between">
+   <strong>出战位 {p.team.length} / {maxTeamSlots}</strong>
+   <small>{offer?offer.missing?`解锁第 ${offer.index+1} 位还差 ${offer.missing} 晶石`:'点击金色锁位解锁':'出战位已全部解锁'}</small>
+  </div>
+  <div className="teamLine">
+   {teamSlotCosts.map((cost,index)=>{
+    const member=p.team[index],next=offer?.index===index
+    if(member!==undefined)return <button key={index} aria-label={`第 ${index+1} 出战位 · ${guards[member].name}`}
+     onClick={()=>select(member)}><Portrait id={member} profile={p} size={66}/><span>{index+1}</span></button>
+    return <button key={index} className={next?'nextSlot':''} disabled={!next||!bench.length}
+     aria-label={`解锁第 ${index+1} 出战位，${cost} 晶石`} aria-haspopup="dialog"
+     onClick={()=>pick(bench.includes(id)?id:bench[0])}>
+     <Lock/><b><Icon name="crystal" size={21}/>{cost}</b>
+    </button>
+   })}
+  </div>
+  {offer&&candidate!==undefined&&<Pop title={`解锁第 ${offer.index+1} 出战位`} close={()=>pick(undefined)} wide>
+   <p>选择一名已招募的守卫。解锁后永久增加一个出战位，之后可以免费替换守卫。</p>
+   <div className="slotCandidates">{bench.map(i=>
+    <button key={i} aria-pressed={candidate===i} onClick={()=>pick(i)}>
+     <Portrait id={i} profile={p} size={58}/>{guards[i].name}
+    </button>)}</div>
+   <div className="row between slotPurchase">
+    <strong>持有 {p.gems} 晶石</strong>
+    <button className="gold" disabled={!!offer.missing} onClick={unlock}>解锁并出战 <Icon name="crystal"/>{offer.cost}</button>
+   </div>
+   <GemShortage missing={offer.missing}/>
+  </Pop>}
+ </div>
+}
+
 export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  const goal=trainingGoal(p),info=useDetailPanel(training)
  const [skins,showSkins]=useState(false)
@@ -115,9 +158,11 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  function enhance(){
  if(update(d=>upgrade(d,id),g.name+(lv?'升级成功':'已加入守卫殿堂')))audio.play('claim')
  }
+ function select(i:number){set(i);guide(false);choose(tab);info.reveal()}
  return <div className="split roster">
  <section className="panel">
  <div className="row between"><h2>守卫名册</h2><strong>{p.levels.filter(Boolean).length} / {guards.length}</strong></div>
+ <TeamSlots p={p} id={id} update={update} select={select}/>
  <aside className="training" aria-label="培养指引">
   {goal?<button className="trainingFocus" aria-live="polite" onClick={()=>{
    set(goal.id);choose(goal.tab);guide(true);info.reveal()
@@ -132,7 +177,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
    <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
   </div>
  </aside>
- <div className="rosterGrid">{rosterOrder.map(i=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>{set(i);guide(false);choose(tab);info.reveal()}}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
+ <div className="rosterGrid">{rosterOrder.map(i=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>select(i)}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
  <p>勾选表示正在出战。常规守卫可用 {upgradeCost(0)} 金币招募，活动守卫需首通对应主题。</p>
  </section>
  <section ref={info.ref} className="panel heroInfo">
@@ -151,7 +196,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
  </section>
  {skins&&<SkinPanel key={id} id={id} p={p} update={update} close={()=>showSkins(false)}/>}
- {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard profile={p} key={k} id={k} onClick={()=>{update(d=>{d.team[i]=id},'阵容更新成功');show(false)}}/>)}</div></Pop>}
+ {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard profile={p} key={k} id={k} onClick={()=>{if(update(d=>replaceTeamGuard(d,i,id),'阵容更新成功'))show(false)}}/>)}</div></Pop>}
  </div>
 }
 

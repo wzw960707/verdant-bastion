@@ -5,11 +5,11 @@ import type { Flight } from '../ranged'
 import { near } from '../powers'
 import { tickSpirits } from '../spirits'
 import { markSeconds, refundPercent } from '../skills'
-import { evolutions, type EvolutionId } from '../evolution'
+import { evolutions, evolutionText, type EvolutionId } from '../evolution'
 import { Build, type Choice } from '../boons'
 import { ReactionFields, type Reaction } from '../reactions'
 import { Terrain } from '../terrain'
-import { Disaster, offThemePercent } from '../disaster'
+import { Disaster } from '../disaster'
 import { Festival } from '../festival'
 import { BOARD_COLS, elements, guards, isBoardCell, monsterFor, rng, eventById } from '../content'
 import { challengeRules, isChallenge, repeatResistance, type Level } from '../levels'
@@ -154,7 +154,7 @@ export class Battle {
   // Snapshot the attack stat once for all attacks, evolutions and projectiles.
   // Independent sources such as reactions, fixed damage and healing keep their values.
   guardAttackFactor(id: number) {
-    return (this.disaster.matches(id) ? 1 : offThemePercent / 100) * (this.festival?.attackFactor(id) ?? 1)
+    return (this.disaster.matches(id) ? 1 : this.disaster.theme.offThemePercent / 100) * (this.festival?.attackFactor(id) ?? 1)
   }
   attackPercent(id: number) {
     return Math.round(this.guardAttackFactor(id) * 1000) / 10
@@ -162,13 +162,16 @@ export class Battle {
   elementHint(id: number) {
     const match = this.disaster.matches(id)
     const affinity = elements[guards[id].el] + (match ? '契合' : '不契合')
-    if (!guards[id].atk) return affinity + ' · 无基础攻击，辅助技能照常生效'
+    if (!guards[id].atk) return affinity + (this.festival ? ' · 无基础攻击，治疗不变' : ' · 无基础攻击，辅助技能照常生效')
     return (
       affinity + ' · ' + (this.festival ? '合计' : '') + '攻击' + (match ? ' ' : '仅 ') + this.attackPercent(id) + '%'
     )
   }
-  skillText(id: number) {
-    const text = guards[id].describe(this.modifiers.guardStats[id].cd, this.build.stacks, this.dewFactor(id))
+  skillText(id: number, evolution?: Unit['evolution']) {
+    const dew = this.dewFactor(id)
+    const text = evolution
+      ? evolutionText(evolution, this.build.stacks, dew)
+      : guards[id].describe(this.modifiers.guardStats[id].cd, this.build.stacks, dew)
     return this.elementHint(id) + ' · ' + (this.festival ? this.festival.guardHint(id) + ' · ' : '') + text
   }
   get rate() {

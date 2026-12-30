@@ -124,7 +124,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
       <path d="M200 20l6 22 16 10-16 6-6 22-6-22-16-6 16-10Z" fill="currentColor"/>
       <path d="M108 51l4 11 10 4-10 4-4 11-4-11-10-4 10-4Zm184 0 4 11 10 4-10 4-4 11-4-11-10-4 10-4Z" fill="currentColor"/>
      </svg>
-     {[p.team[4],p.team[0],p.team[3]].map((id,j)=><Portrait profile={p} key={j} id={id} size={j===1?280:198}/>)}
+     {[p.team[4]??p.team[1],p.team[0],p.team[3]??p.team[2]].map((id,j)=>id!==undefined&&<Portrait profile={p} key={id} id={id} size={j===1?280:198}/>)}
     </div>
     <div className="welcome">
      <button className="gold" aria-describedby="destination" onClick={()=>go(resume.page)}><Icon name="swords" size={72}/><span>继续冒险</span><ChevronRight/></button>

@@ -26,13 +26,16 @@ export class WaveSchedule {
         [0, 1, 0],
         [1, 0, 1],
         [3, 2, 1],
-        [5, 1, 2],
+        [b.profile.team.includes(5) ? 5 : 0, 1, 2],
         [2, 4, 2],
         [4, 2, 3],
         [1, 0, 3],
         [0, 1, 4],
       ]
-      for (const [id, col, row] of starters) addUnit(b, modifiers, id, col, row, 0)
+      // The opening demonstration must use the same lineup as the hand.
+      for (const [id, col, row] of starters) {
+        if (b.profile.team.includes(id)) addUnit(b, modifiers, id, col, row, 0)
+      }
     } else {
       if (level.goal === 2) addUnit(b, modifiers, 2, 2, 2, 0, true)
       // An advance party previews all lanes in preparation.

@@ -10,10 +10,14 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=8
+export const SAVE_VERSION=9
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
 export const itemLimit=100_000_000
 const startingItems=[2,1,2]
+const startingTeam=[0,1]
+// The first extra slot is within reach after one story clear (35 + 12).
+export const teamSlotCosts=[0,0,40,60,90,120] as const
+export const maxTeamSlots=teamSlotCosts.length
 // Use the same inventory slots, labels and icons as the store. Moon fertilizer
 // is deliberately excluded so instant harvests cannot produce more fertilizer.
 function supply(slot:0|1|3|4|5|6|7){
@@ -101,7 +105,7 @@ export function fresh(){
  return {guardSkins:createGuardSkins(levels),v:SAVE_VERSION,baseLevels:createBaseLevels(),relicState:createRelicState(),
  worldStars:Array<number>(mainLevels.length).fill(0),unlockedAchievements:[] as string[],
  prismStones:0,parts:emptyParts(),advancementRanks:guards.map(()=>0),
- coins:420,gems:35,team:[0,1,2,3,4,5],
+ coins:420,gems:35,teamSlots:startingTeam.length,team:[...startingTeam],
  levels,talents:guards.map(()=>0),equipment:guards.map(()=>-1),
  bag:goods.map((_,i)=>startingItems[i]??0),relics:[1,0,0,0],stars:Array<number>(48).fill(0),
  gardenLevel:0,plots:emptyPlots(gardenTiers[0].plots),
@@ -145,11 +149,23 @@ export function rollover(p:Profile,date=new Date()){
  return p
 }
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
+function validTeam(p:Profile){
+ return validInt(p.teamSlots,maxTeamSlots,startingTeam.length)&&p.team.length===p.teamSlots&&
+  new Set(p.team).size===p.teamSlots&&p.team.every(id=>validInt(id,guards.length-1)&&validInt(p.levels[id],10,1))
+}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,3,4,5,6,7,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||!validInt(x.v,SAVE_VERSION,1)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
+ // Older saves always had six slots. Only v1 could omit the lineup.
+ // Keep a separate capacity so a truncated team cannot erase paid slots.
+ if(x.v<9){
+  x.teamSlots=6
+  if(x.v===1&&x.team===undefined)x.team=[0,1,2,3,4,5]
+ }
+ if(!validInt(x.teamSlots,maxTeamSlots,startingTeam.length))invalid()
+ p.team=Array(x.teamSlots)
  // Before v8 only the starter row existed. Check the paid tier separately
  // so a truncated garden cannot pass as a smaller, valid purchase.
  if(x.v<8&&x.gardenLevel===undefined)x.gardenLevel=0
@@ -189,7 +205,7 @@ export function decode(raw:string){
  const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
  if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
  if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
- const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
+ const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
  p.parts=readParts(p.parts)
  if(p.advancementRanks.some((rank,id)=>rank>0&&!p.levels[id]))invalid()
@@ -201,7 +217,7 @@ export function decode(raw:string){
  p.unlockedAchievements=[...new Set(p.unlockedAchievements)]
  if(p.seen.some(id=>allMonsters[id]?.id!==id))invalid()
  p.seen=[...new Set(p.seen)]
- if(new Set(p.team).size!==6||p.team.some(i=>!p.levels[i]))invalid()
+ if(!validTeam(p))invalid()
  for(const plant of p.plots){
   if(plant===null)continue
   if(!validInt(plant.crop,crops.length-1)||!validInt(plant.time,1e14))invalid()
@@ -431,6 +447,32 @@ export function upgrade(p:Profile,g:number){
  const lv=p.levels[g],cost=upgradeCost(lv)
  if(!validInt(lv,9)||!lv&&guards[g].event||p.coins<cost)return false
  p.coins-=cost;p.levels[g]++;unlockGuardSkins(p,g);return true
+}
+
+function canJoinTeam(p:Profile,id:number){
+ return validInt(id,guards.length-1)&&validInt(p.levels[id],10,1)&&!p.team.includes(id)
+}
+
+export function replaceTeamGuard(p:Profile,index:number,id:number){
+ if(!validTeam(p)||!validInt(index,p.teamSlots-1)||!canJoinTeam(p,id))return false
+ p.team[index]=id
+ return true
+}
+
+export function previewTeamSlot(p:Profile){
+ if(!validTeam(p)||p.teamSlots===maxTeamSlots||!validInt(p.gems))return null
+ const index=p.teamSlots,cost=teamSlotCosts[index]
+ return {index,cost,missing:Math.max(0,cost-p.gems)}
+}
+
+// Bind the price and the new guard to the displayed slot in one transaction.
+export function buyTeamSlot(p:Profile,index:number,id:number){
+ const offer=previewTeamSlot(p)
+ if(!offer||offer.index!==index||offer.missing||!canJoinTeam(p,id))return false
+ p.gems-=offer.cost
+ p.team.push(id)
+ p.teamSlots++
+ return true
 }
 
 // A first story clear covers the unlock and rank one.

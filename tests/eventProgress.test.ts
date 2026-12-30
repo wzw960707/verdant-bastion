@@ -1,4 +1,4 @@
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle} from '../src/game/battle'
 import {eventDefinitions,featuredEventIndex,guards} from '../src/game/content'
@@ -41,7 +41,7 @@ describe('festival save compatibility',()=>{
  })
  test('legacy 12-guard shapes migrate once and unrelated corruption remains invalid',()=>{
   for(const v of [1,2]){
-   const p={...fresh(),v};p.levels[2]=8;p.equipment[2]=3;p.talents[2]=2
+   const p={...fullSquad(),v};p.levels[2]=8;p.equipment[2]=3;p.talents[2]=2
    for(const key of ['levels','equipment','talents'] as const)p[key].length=12
    const a=decode(JSON.stringify(p))
    expect(a.levels).toHaveLength(guards.length)

@@ -6,6 +6,8 @@ import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} fro
 import {decode,fresh,settle} from '../src/game/profile'
 import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
 
+const attack=guards[11].atk
+
 function field(col=4){
  const b=new Battle({...campaign[1],mod:0,weather:0,terrain:0,tiles:[],
   waves:[[{row:0,id:0,at:0},{row:0,id:0,at:500}],[{row:0,id:0,at:0},{row:0,id:0,at:500}]]},squadFor(11))
@@ -42,9 +44,9 @@ for(const siphon of [0,1])test('the base sweep hits both corners, armour and shi
  const others=[enemy(3.399),enemy(5.601),enemy(4,0),enemy(4,4),enemy(4)]
  others[4].hidden=true;others[4].root=2
  u.hp=100;act()
- expect([u.casts,u.timer,u.atk,b.shots.length]).toEqual([1,u.cd,70,0])
- expect([right.hp,shield.hp,shield.shield]).toEqual([1930,2000,10])
- expect(shell.hp).toBeCloseTo(2000-70*.72)
+ expect([u.casts,u.timer,u.atk,b.shots.length]).toEqual([1,u.cd,attack,0])
+ expect([right.hp,shield.hp,shield.shield]).toEqual([2000-attack,2000,80-attack])
+ expect(shell.hp).toBeCloseTo(2000-attack*.72)
  expect([right.mark,shell.mark,shield.mark]).toEqual([0,0,0])
  for(const e of others)expect([e.hp,e.mark]).toEqual([2000,-1])
  expect(u.hp).toBe(100+3*(siphon?28:8))
@@ -59,7 +61,7 @@ test('one sweep cannot hit a newborn with a later inferno splash or drain from i
  u.hp=100;act()
  expect([b.kills,u.casts,u.hp]).toEqual([1,1,116])
  expect(b.enemies.filter(e=>e.child).map(e=>e.max-e.hp)).toEqual([0,0])
- expect(burning.hp).toBeCloseTo(2000-70-26-10*STEP)
+ expect(burning.hp).toBeCloseTo(2000-attack-26-10*STEP)
 })
 
 test('idle and hidden enemies spend nothing, a fresh target can trigger a sweep in the same cell',()=>{
@@ -70,7 +72,7 @@ test('idle and hidden enemies spend nothing, a fresh target can trigger a sweep 
  expect([u.hp,u.casts]).toEqual([100,0])
  const contact=enemy(8.5),entrance=enemy(9.549)
  b.advance(STEP)
- expect([contact.hp,entrance.hp,u.hp,u.casts]).toEqual([1930,1930,116,1])
+ expect([contact.hp,entrance.hp,u.hp,u.casts]).toEqual([2000-attack,2000-attack,116,1])
 })
 
 test('a new player can take 青刃回春 on the fifth wave and see the same values on the field',()=>{
@@ -139,11 +141,11 @@ for(const {id,period,cost,power,burst} of routes){
   expect(b.evolve(u,id)).toBe('')
   const form=u.evolution!
   b.advance(.3)
-  expect([u.casts,form.rounds,a.hp]).toEqual([1,0,1930])
+  expect([u.casts,form.rounds,a.hp]).toEqual([1,0,2000-attack])
   for(let i=1;i<period;i++){
    const hp=a.hp
    act()
-   expect(hp-a.hp).toBeCloseTo(70*power)
+   expect(hp-a.hp).toBeCloseTo(attack*power)
    expect([form.rounds,u.casts,b.ultimates]).toEqual([i,i+1,0])
   }
   expect(ultimateReady(form)).toBe(true)
@@ -181,7 +183,7 @@ for(const {id,period,cost,power,burst} of routes){
   split.hp=1
   act()
   expect([u.hp,u.casts,b.ultimates,b.kills,b.effects.length]).toEqual([156+(id==='grove'?60:0),1,1,1,MAX_EFFECTS])
-  expect(second.hp).toBeCloseTo(2000-70*burst)
+  expect(second.hp).toBeCloseTo(2000-attack*burst)
   const children=b.enemies.filter(e=>e.child)
   expect(children).toHaveLength(2)
   for(const e of children)expect([e.mark,e.hp]).toEqual([-1,e.max])
@@ -213,11 +215,11 @@ test('cleave breaks equal health ties toward home, strikes through shells and ho
  const right=enemy(6.6),left=enemy(2.4,2,2),outside=enemy(2.399),side=enemy(4,1)
  left.shield=90
  act()
- expect([left.hp,left.shield,right.hp,side.mark]).toEqual([1874,90,2000,-1])
+ expect([left.hp,left.shield,right.hp,side.mark]).toEqual([2000-attack*1.8,90,2000,-1])
  act()
- expect(right.hp).toBe(1874)
+ expect(right.hp).toBe(2000-attack*1.8)
  act()
- expect([right.hp,left.hp,left.shield,outside.hp,side.hp]).toEqual([1720,1720,90,2000,2000])
+ expect([right.hp,left.hp,left.shield,outside.hp,side.hp]).toEqual([2000-attack*4,2000-attack*4,90,2000,2000])
 })
 
 test('blossom selects the closest foe per lane, requires contact for the five-lane attack and retains longer roots',()=>{
@@ -228,7 +230,7 @@ test('blossom selects the closest foe per lane, requires contact for the five-la
  side.slow=3
  act()
  for(const e of [home,side,other]){
-  expect(e.hp).toBeCloseTo(1919.5)
+  expect(e.hp).toBeCloseTo(2000-attack*1.15)
   expect(e.slow+STEP).toBeCloseTo(e===side?3:1.2)
  }
  for(const e of [far,next,north,south])expect(e.mark).toBe(-1)

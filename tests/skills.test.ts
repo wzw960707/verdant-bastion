@@ -1,3 +1,4 @@
+import {fullSquad} from './battleActions'
 import {expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {guards} from '../src/game/content'
@@ -5,7 +6,7 @@ import {campaign} from '../src/game/levels'
 import {fresh,stats} from '../src/game/profile'
 
 function opening(kills:number){
- const p=fresh()
+ const p=fullSquad()
  p.kills=kills
  const b=new Battle(campaign[0],p)
  expect(b.deploy(0,3,0)).toBe('')

@@ -7,6 +7,8 @@ import {decode,fresh,settle} from '../src/game/profile'
 import {playFestival} from './festivalScenario'
 import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
 
+const attack=guards[9].atk
+
 function field(moon=false){
  const b=new Battle({...(moon?makeLevel('event',2):campaign[25]),mod:0,weather:0,terrain:0,tiles:[],
   waves:[[{row:0,id:0,at:0},{row:0,id:0,at:500}],[{row:0,id:0,at:500}]]},squadFor(9))
@@ -41,10 +43,10 @@ for(const reverse of [false,true])test('wind centres splash on impact before pus
  expect([u.casts,b.shots.length,b.shots[0].to]).toEqual([1,1,main])
  expect(main.hp).toBe(1000)
  b.advance(.4)
- expect([main.hp,main.mark,main.x]).toEqual([978,3,5.88])
+ expect([main.hp,main.mark,main.x]).toEqual([1000-attack,3,5.88])
  for(const [e,x] of [[behind,4],[inside,6.48]] as const){
   expect(e.x).toBeCloseTo(x+.88)
-  expect(e.hp).toBeCloseTo(1000-22*.62)
+  expect(e.hp).toBeCloseTo(1000-attack*.62)
   expect(e.mark).toBe(-1)
  }
  expect([outside.hp,outside.x,outside.mark]).toEqual([1000,6.5,-1])
@@ -58,7 +60,7 @@ for(const gust of [0,1])test('wind pushes through a shield without piercing it, 
  shell.shield=100
  u.timer=0;b.advance(.5)
  expect(shell.hp).toBe(1000)
- expect(shell.shield).toBeCloseTo(100-22*.72)
+ expect(shell.shield).toBeCloseTo(100-attack*.72)
  expect(shell.x).toBeCloseTo(5+.88*(gust?1.45:1))
  expect(boss.x).toBeCloseTo(5+.15*(gust?1.45:1))
  const edge=enemy(9.54)
@@ -152,8 +154,8 @@ for(const {id,cost,period,power,push} of routes){
   const form=u.evolution!
   expect([u.timer,u.casts,form.rounds]).toEqual([due,1,0])
   b.advance(.6)
-  expect([main.x,main.hp,side.x]).toEqual([6.88,978,6.88])
-  expect(side.hp).toBeCloseTo(1000-22*.62)
+  expect([main.x,main.hp,side.x]).toEqual([6.88,1000-attack,6.88])
+  expect(side.hp).toBeCloseTo(1000-attack*.62)
   expect(main.root).toBeLessThanOrEqual(0)
   form.rounds=period-1
   u.timer=0;b.advance(STEP)
@@ -164,8 +166,8 @@ for(const {id,cost,period,power,push} of routes){
   b.at(2,2)!.timer=20
   b.advance(.8)
   expect(main.x).toBeCloseTo(6.88+push)
-  expect(main.hp).toBeCloseTo(978-22*power)
-  expect(side.hp).toBeCloseTo(1000-22*.62-22*power*(id==='gale'?0:id==='kite'?.85:.62))
+  expect(main.hp).toBeCloseTo(1000-attack-attack*power)
+  expect(side.hp).toBeCloseTo(1000-attack*.62-attack*power*(id==='gale'?0:id==='kite'?.85:.62))
   if(id==='rime')expect(side.root).toBeGreaterThan(1.6)
   expect(b.ultimates).toBe(1)
  })
@@ -211,7 +213,7 @@ for(const {id,cost,period,power,push} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect(b.shots[0].to).toBe(limit)
-  expect(b.shots[0].atk).toBeCloseTo(22*.8*power)
+  expect(b.shots[0].atk).toBeCloseTo(guards[u.id].atk*.25*power)
   expect([far.mark,hidden.mark,b.ultimates]).toEqual([-1,-1,1])
  })
 
@@ -272,15 +274,15 @@ test('gale trades its circle for a single shove, then sweeps only its lane beyon
  const ahead=enemy(5),side=enemy(5,1),far=enemy(8),outside=enemy(9.55)
  expect(b.evolve(u,'gale')).toBe('')
  b.advance(.7)
- expect([ahead.x,ahead.hp,side.hp,far.hp]).toEqual([6.32,967,1000,1000])
+ expect([ahead.x,ahead.hp,side.hp,far.hp]).toEqual([6.32,1000-attack*1.5,1000,1000])
  u.evolution!.rounds=2;u.timer=0;b.advance(STEP)
  const passed=enemy(5.9),overlap=enemy(6.4)
  b.advance(.7)
  for(const e of [passed,side,outside])expect(e.hp).toBe(1000)
  for(const e of [overlap,far]){
-  expect([e.hp,e.mark]).toEqual([967,-1])
+  expect([e.hp,e.mark]).toEqual([1000-attack*1.5,-1])
  }
- expect([ahead.hp,b.ultimates]).toEqual([934,1])
+ expect([ahead.hp,b.ultimates]).toEqual([1000-attack*3,1])
 })
 
 test('kite helps adjacent lanes, then acquires a remote front with an enlarged blast',()=>{
@@ -290,12 +292,12 @@ test('kite helps adjacent lanes, then acquires a remote front with an enlarged b
  b.advance(.2)
  expect(b.shots[0].to).toBe(adjacent)
  b.advance(.5)
- expect(adjacent.hp).toBeCloseTo(1000-22*.8)
+ expect(adjacent.hp).toBeCloseTo(1000-attack*.8)
  expect([local.hp,remote.hp]).toEqual([1000,1000])
  u.evolution!.rounds=3;u.timer=0;b.advance(STEP)
  expect(b.shots[0].to).toBe(remote)
  b.advance(.5)
- expect(edge.hp).toBeCloseTo(1000-22*.8*.85)
+ expect(edge.hp).toBeCloseTo(1000-attack*.8*.85)
  expect([edge.mark,outside.hp]).toEqual([-1,1000])
 })
 
@@ -319,7 +321,7 @@ test('the pool-party guard keeps her own chain and doubled lane push without inh
  const p=fresh()
  playFestival(5,p)
  expect(p.eventGuards).toContain(17)
- p.team[5]=17
+ p.team[0]=17
  const b=new Battle({...makeLevel('event',5),tiles:[],weather:0,mod:0,
   waves:[[{row:0,id:0,at:500}]]},decode(JSON.stringify(p)))
  expect(b.deploy(17,2,2)).toBe('')
@@ -346,8 +348,8 @@ test('a gale finisher resolves the shock circle and line overlap once and leaves
  for(const e of b.enemies)e.shield=200
  u.evolution!.rounds=2
  b.advance(.6)
- expect([main.shield,overlap.shield,line.shield,outside.shield]).toEqual([67,67,167,200])
- expect(side.shield).toBeCloseTo(100-33*.95)
+ expect([main.shield,overlap.shield,line.shield,outside.shield]).toEqual([100-attack*1.5,100-attack*1.5,200-attack*1.5,200])
+ expect(side.shield).toBeCloseTo(100-attack*1.5*.95)
  expect([overlap.mark,side.mark,main.mark,main.x]).toEqual([-1,-1,3,6.32])
  expect(overlap.x).toBeCloseTo(5.3+.88)
  expect(b.effects.filter(f=>f.text==='震爆')).toHaveLength(1)
@@ -384,7 +386,7 @@ test('a target moving in flight carries the blast to its new position, leaving t
  main.x=3.5
  b.advance(.2)
  expect([u.casts,original.hp,original.x]).toEqual([1,1000,6])
- expect(moved.hp).toBeCloseTo(1000-22*.62)
+ expect(moved.hp).toBeCloseTo(1000-attack*.62)
  expect(moved.x).toBeCloseTo(3.5+.88)
  expect(b.effects.find(f=>f.kind==='boom')).toMatchObject({x:3.5,y:2})
 })

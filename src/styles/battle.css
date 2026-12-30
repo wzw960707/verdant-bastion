@@ -96,6 +96,11 @@
 .energy small{color:#acf3ac;font-size:19px;line-height:1.65}
 .energy span{position:absolute;top:81px;right:1px;color:#f9dda3}
 .hand{display:flex;gap:12px;align-items:center;margin-left:0;margin-top:-14px}
+.hand .lockedSlot{
+ width:124px;height:166px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;
+ border:2px dashed #cddfbd66;border-radius:21px;background:#09272580;color:#c0d4b9;font-size:19px;
+}
+.hand .lockedSlot svg{width:1.45em;height:1.45em}
 .gcard{position:relative;isolation:isolate;width:124px;height:166px;border:3px solid #f4cb79;box-shadow:inset 0 0 0 3px #fcf7bf50,0 0 0 3px #193332,0 6px 0 2px #0a261ecf,0 9px 10px #031a17aa;border-radius:21px;background:radial-gradient(circle at 52% 53%,#fff8c9bf 3%,transparent 54%),linear-gradient(155deg,color-mix(in srgb,var(--theme),#fffbd0 24%),var(--theme) 52%,color-mix(in srgb,var(--theme),#112737 65%));display:flex;justify-content:center;overflow:visible;touch-action:none;transition:transform .2s,box-shadow .2s}
 .gcard:before{content:"";position:absolute;inset:4px;border-radius:17px;z-index:-1;background:repeating-conic-gradient(from 12deg,#fff39817 0deg 12deg,transparent 12deg 30deg)}
 .gcard b{position:absolute;left:-1px;right:-1px;bottom:-1px;height:39px;display:flex;justify-content:center;align-items:center;letter-spacing:1.5px;font-size:21px;border-radius:5px 5px 17px 17px;background:linear-gradient(#184636ed,#0f302a);border-top:2px solid #f1ce7b;z-index:2;color:#fff5d4;text-shadow:0 2px 2px #12271c}

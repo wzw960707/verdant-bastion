@@ -30,11 +30,16 @@ export function EventCenter({p,play,update}:Actions){
   </section>
   <section ref={detailRef} className="panel eventDetail">
    <div className="eventPoster"><div className="eventOrb"><Icon name={festivalIcons[event.id].action} size={102}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
-   <div className="row eventActions">
+   <div className="row eventActions" role="group" aria-label="选择活动模式" aria-describedby="festivalAdvice">
     <LevelStart level={level} play={play}>进入活动战场</LevelStart>
     <button className="btn" aria-describedby="festivalEndlessRules" onClick={()=>play(endless)}><InfinityIcon/>{label(endless)}</button>
     <span className="eventProgress">标准 {level.waves.length} 波 · 星章 {progress} / 3　无尽最高分 {p.records[endless.key]??0}</span>
    </div>
+   <div className="eventMechanic festivalAdvice"><Portrait profile={p} id={event.guard} size={76}/><div>
+    <b>{guards[event.guard].name} · {p.team.includes(event.guard)?'已出战':p.levels[event.guard]?'可在守卫殿堂编队':'首通解锁'}</b>
+    <p id="festivalAdvice"><strong>想稳过标准战场、在节日无尽中守得更久，必须依靠节日专属守卫与节日机制。</strong>{festivalAdvice(event)}</p>
+    {!p.eventGuards.length&&<p>首次挑战时，用契合元素的守卫配合「{action.name}」，通关后即可招募{guards[event.guard].name}。</p>}
+   </div></div>
    <p id="festivalEndlessRules"><strong>节日无尽</strong>　{festivalEndlessRules}</p>
    <p>{event.story}</p>
    <div className="eventMechanic eventRules" aria-live="polite">
@@ -48,10 +53,6 @@ export function EventCenter({p,play,update}:Actions){
     </div>
    </div>
    <ThemeInfo level={level}/>
-   <div className="eventMechanic festivalAdvice"><Portrait profile={p} id={event.guard} size={76}/><div>
-    <b>{guards[event.guard].name} · {p.team.includes(event.guard)?'已出战':p.levels[event.guard]?'可在守卫殿堂编队':'首通解锁'}</b>
-    <p>{festivalAdvice(event)}</p>
-   </div></div>
    <div className="eventFacts"><span><b>专属守卫</b>{p.eventGuards.includes(event.guard)?'已解锁':'首通解锁'}</span><span><b>特色敌人</b>{event.enemyIds.length} 种 + Boss</span><span><b>收藏状态</b>{completed?'已获得徽章':'未完成首通'}</span></div>
    <div className="eventEnemies"><b>活动敌潮</b>{[...event.enemyIds,event.boss].map((id,i)=><Portrait key={id} id={id} enemy size={i===3?104:82}/>)}</div>
    <p><strong>{boss.name}</strong>　{boss.desc}</p>

@@ -4,11 +4,14 @@ import {endlessBossInterval} from './levels'
 
 export const festivalArmorPerWave=2
 export const festivalEndlessRules=`每 ${endlessBossInterval} 波迎战活动首领。敌人生命和攻击逐波提升，每波增加 ${festivalArmorPerWave} 点护甲，穿透伤害无视护甲。暂停可撤离，按击退数结算。`
-const attackPenalty=20,dewPenalty=50,homeBonus=20
+const attackPenalty=75,dewPenalty=75,homeBonus=20
 export const festivalPenalty=`非节日守卫攻击 -${attackPenalty}%、产露 -${dewPenalty}%`
 export const festivalHome=`主场攻击 +${homeBonus}%`
+export function festivalTip(event:EventDefinition){
+ return `推荐节日专属守卫${guards[event.guard].name}（${festivalHome}），务必配合节日机制「${eventActions[event.mechanic].name}」。${festivalPenalty}`
+}
 export function festivalAdvice(event:EventDefinition){
- return `推荐节日专属守卫 · ${guards[event.guard].name}${festivalHome}。其他节日守卫免节日惩罚，${festivalPenalty}。攻击倍率与元素契合度相乘。`
+ return `${festivalTip(event)}。其他节日守卫免节日惩罚。攻击倍率与元素契合度相乘。`
 }
 
 export type Cell={col:number;row:number}

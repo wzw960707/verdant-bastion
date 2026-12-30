@@ -6,6 +6,8 @@ import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
 import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
 
+const attack=guards[8].atk
+
 // Keep the next spawn pending. All targets share the lion's element and
 // cannot walk, so any loss of HP or shield comes from the actual action.
 function field(moon=false){
@@ -45,11 +47,11 @@ for(const lance of [0,1])test('the base lance crosses the visible lane once, ign
  for(const e of b.enemies)e.shield=105
  near.shield=30
  b.advance(.2)
- expect([u.casts,u.atk,b.shots.length,b.ultimates]).toEqual([1,44,0,0])
+ expect([u.casts,u.atk,b.shots.length,b.ultimates]).toEqual([1,attack,0,0])
  expect(b.effects.filter(f=>f.kind==='ray').map(f=>f.toX)).toEqual([2.1,6,9.54])
  expect(b.effects.filter(f=>f.lion)).toMatchObject([{lion:'dawn',toX:9.54,toY:2}])
  for(const e of [near,shell,back]){
-  expect([e.hp,e.mark]).toEqual([956,2])
+  expect([e.hp,e.mark]).toEqual([1000-attack,2])
   expect(e.shield).toBe(Math.max(0,(e===near?30:105)-60*lance))
  }
  for(const e of others)expect([e.hp,e.shield,e.mark]).toEqual([1000,105,-1])
@@ -60,13 +62,13 @@ test('the base lance locks the line before a split and does not re-hit children 
  const back=enemy(7),split=enemy(5,2,6)
  split.hp=1
  b.advance(.2)
- expect([u.casts,b.kills,back.hp]).toEqual([1,1,956])
+ expect([u.casts,b.kills,back.hp]).toEqual([1,1,1000-attack])
  const children=b.enemies.filter(e=>e.child)
  expect(children).toHaveLength(2)
  for(const e of children)expect([e.hp,e.mark]).toEqual([e.max,-1])
  b.advance(u.cd)
  expect(u.casts).toBe(2)
- for(const e of children)expect(e.hp).toBeCloseTo(e.max-44)
+ for(const e of children)expect(e.hp).toBeCloseTo(e.max-attack)
 })
 
 test('an empty lane spends no cooldown, then fires immediately and waits across draft and intermission',()=>{
@@ -80,7 +82,7 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
  expect(b.effects.some(f=>f.kind==='cast')).toBe(false)
  const target=enemy(4)
  b.advance(STEP)
- expect([u.timer,u.casts,target.hp]).toEqual([u.cd,1,956])
+ expect([u.timer,u.casts,target.hp]).toEqual([u.cd,1,1000-attack])
  b.cursor=b.level.waves[0].length;b.enemies=[]
  b.advance(STEP)
  expect(b.drafting).toBe(true)
@@ -93,7 +95,7 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
  expect([b.wave,u.casts,b.at(2,2)]).toEqual([1,1,u])
  const next=enemy(6)
  b.advance(STEP)
- expect([u.casts,next.hp]).toEqual([2,956])
+ expect([u.casts,next.hp]).toEqual([2,1000-attack])
 })
 
 function eclipseOffer(){
@@ -131,7 +133,7 @@ test('choosing 日蚀 strips 60 per hit without reducing the damage dealt throug
  e.shield=110;e.hp=e.max=1000
  const nextCast=u.casts+1
  while(u.casts<nextCast&&b.breakTime>0)b.advance(STEP)
- expect([u.casts,e.hp,e.shield]).toEqual([nextCast,956,50])
+ expect([u.casts,e.hp,e.shield]).toEqual([nextCast,1000-attack,50])
  expect(b.skillText(8)).toContain('日蚀削盾 60')
  expect(initial).toBe(b.elementHint(8)+' · '+guards[8].desc)
  expect(new Battle(campaign[0],p).skillText(8)).toBe(initial)
@@ -160,17 +162,17 @@ for(const {id,cost,period,power,finisher} of routes){
   const before=enemy(5)
   b.advance(.2)
   const due=u.timer
-  expect([before.hp,u.casts]).toEqual([956,1])
+  expect([before.hp,u.casts]).toEqual([1000-attack,1])
   expect(b.evolve(u,id)).toBe('')
   const form=u.evolution!
   expect([u.timer,u.casts,form.rounds]).toEqual([due,1,0])
   b.advance(.5)
-  expect(before.hp).toBe(956)
+  expect(before.hp).toBe(1000-attack)
   const other=enemy(7)
   for(let i=1;i<period;i++){
    b.advance(Math.ceil(u.timer/STEP+1e-6)*STEP)
    expect([u.casts,form.rounds,b.ultimates]).toEqual([1+i,i,0])
-   expect(other.hp).toBeCloseTo(1000-44*power*i)
+   expect(other.hp).toBeCloseTo(1000-attack*power*i)
   }
   expect(ultimateReady(form)).toBe(true)
   b.enemies=[];b.cursor=b.level.waves[0].length;b.advance(STEP)
@@ -204,7 +206,7 @@ for(const {id,cost,period,power,finisher} of routes){
   const limit=enemy(6)
   b.advance(STEP)
   expect([u.casts,b.ultimates,form.rounds]).toEqual([1,1,period])
-  expect(u.atk).toBeCloseTo(44*.8*.5)
+  expect(u.atk).toBeCloseTo(guards[u.id].atk*.25*.5)
   expect(limit.hp).toBeCloseTo(1000-u.atk*finisher-(id==='sunwheel'?10*STEP:0))
   for(const e of [far,hidden,outside])expect(e.hp).toBe(1000)
   // 引月 reveals the hidden target as well as restoring vision. Remove
@@ -233,7 +235,7 @@ for(const {id,cost,period,power,finisher} of routes){
   expect([u.casts,b.ultimates,b.kills]).toEqual([1,1,1])
   // Direct damage bypasses armour. The wheel's first burn tick does not.
   expect(shell.shield).toBeCloseTo(40-(id==='sunwheel'?10*STEP*.72:0))
-  expect(shell.hp).toBeCloseTo(1000-44*finisher*(id==='royal'?1.4:1))
+  expect(shell.hp).toBeCloseTo(1000-attack*finisher*(id==='royal'?1.4:1))
   const children=b.enemies.filter(e=>e.child)
   expect(children).toHaveLength(2)
   expect(children.every(e=>e.hp===e.max&&e.mark<0&&e.root<=0&&e.slow<=0&&e.burn<=0)).toBe(true)
@@ -250,8 +252,8 @@ for(const {id,cost,period,power,finisher} of routes){
   while(b.effects.length<MAX_EFFECTS)b.fx('hit',0,0)
   u.timer=0;b.advance(STEP)
   // Firestorm ignites the first target immediately, once even on sunwheel.
-  expect(first.hp).toBeCloseTo(1000-44*power*1.28-10*STEP)
-  expect(other.hp).toBeCloseTo(1000-44*power)
+  expect(first.hp).toBeCloseTo(1000-attack*power*1.28-10*STEP)
+  expect(other.hp).toBeCloseTo(1000-attack*power)
   expect([first.mark,other.mark,b.fields.counts.get('firestorm')]).toEqual([2,2,1])
   expect(stone.readyAt).toBeGreaterThan(b.time)
   expect([b.effects.length,u.casts,u.evolution!.rounds]).toEqual([MAX_EFFECTS,1,1])
@@ -326,15 +328,15 @@ test('royal locks two front targets before a split, with one bonus for a shield 
  b.build.stacks.lance=1
  u.timer=0;b.advance(STEP)
  expect([b.kills,shell.shield,third.hp]).toEqual([1,0,1000])
- expect(shell.hp).toBeCloseTo(1000-44*1.4*1.4)
+ expect(shell.hp).toBeCloseTo(1000-attack*1.4*1.4)
  expect(b.enemies.filter(e=>e.child&&e.mark===-1)).toHaveLength(2)
  const shield=enemy(7)
  shield.shield=20
  u.evolution!.rounds=2
  u.timer=0;b.advance(STEP)
- expect(shell.hp).toBeCloseTo(1000-44*(1.4+2)*1.4)
- expect(shield.hp).toBeCloseTo(1000-44*2*1.4)
- expect(third.hp).toBe(912)
+ expect(shell.hp).toBeCloseTo(1000-attack*(1.4+2)*1.4)
+ expect(shield.hp).toBeCloseTo(1000-attack*2*1.4)
+ expect(third.hp).toBe(1000-attack*2)
  expect(b.ultimates).toBe(1)
 })
 
@@ -346,7 +348,7 @@ test('a reaction killing the second royal target does not retarget its successor
  side.shield=200;b.build.stacks.lance=1
  u.timer=0;b.advance(STEP)
  expect([b.kills,third.hp,side.mark,side.hp]).toEqual([1,1000,-1,1000])
- expect(side.shield).toBeCloseTo(100-44*1.4*.95)
+ expect(side.shield).toBeCloseTo(100-attack*1.4*.95)
  expect(b.effects.filter(e=>e.lion)).toMatchObject([{toX:4}])
 })
 
@@ -360,7 +362,7 @@ test('pinion can cast from a neighbouring lane but two remote lanes cannot spend
  u.timer=0;b.advance(STEP)
  expect([u.casts,u.evolution!.rounds,b.ultimates]).toEqual([1,1,0])
  for(const e of [side,sideBack,lower]){
-  expect(e.hp).toBeCloseTo(1000-44*.65)
+  expect(e.hp).toBeCloseTo(1000-attack*.65)
   expect(e.shield).toBe(30)
   expect(e.slow+STEP).toBeCloseTo(e===lower?4:1.2)
   e.hp=0
@@ -371,10 +373,10 @@ test('pinion can cast from a neighbouring lane but two remote lanes cannot spend
  expect([u.casts,b.ultimates,north.hp,south.hp]).toEqual([1,0,1000,1000])
  const local=enemy(7)
  b.advance(STEP)
- expect([u.casts,b.ultimates,local.hp]).toEqual([2,1,956])
+ expect([u.casts,b.ultimates,local.hp]).toEqual([2,1,1000-attack])
  expect(local.slow).toBeLessThanOrEqual(0)
  for(const e of [north,south]){
-  expect([e.hp,e.shield]).toEqual([956,30])
+  expect([e.hp,e.shield]).toEqual([1000-attack,30])
   expect(e.slow+STEP).toBeCloseTo(1.2)
  }
 })
@@ -386,7 +388,7 @@ test('sunwheel protects the rear, ignites only the closest and does not replace 
  b.build.stacks.burn=1
  u.timer=0;b.advance(STEP)
  for(const e of [ahead,behind,rear]){
-  expect(e.hp).toBeCloseTo(1000-44*.9-(e===behind?22*STEP:0))
+  expect(e.hp).toBeCloseTo(1000-attack*.9-(e===behind?22*STEP:0))
   if(e!==behind)expect(e.burn).toBeLessThanOrEqual(0)
  }
  expect(behind.burn+STEP).toBeCloseTo(3)
@@ -440,7 +442,7 @@ for(const reaction of ['shock','inferno'])test('the whole lance shares one victi
  expect(children).toHaveLength(2)
  // The old neighbour remains inside the splash but is not a direct hit.
  expect(side.mark).toBe(-1)
- expect(side.shield).toBeCloseTo(reaction==='shock'?100-44*.95:174)
+ expect(side.shield).toBeCloseTo(reaction==='shock'?100-attack*.95:174)
  expect(children.map(e=>e.max-e.hp)).toEqual([0,0])
  expect(b.kills).toBe(1)
  // A second lion takes its own snapshot on the next step.
@@ -457,7 +459,7 @@ test('a core killing a frost-marked splitter cannot add its children to the same
  split.hp=1;split.mark=3;split.markTime=3
  b.build.stacks.eclipse=1
  u.timer=0;b.advance(STEP)
- expect(side.hp).toBeCloseTo(1000-44*1.4*.95)
+ expect(side.hp).toBeCloseTo(1000-attack*1.4*.95)
  const children=b.enemies.filter(e=>e.child)
  expect(children).toHaveLength(2)
  expect(children.map(e=>e.max-e.hp)).toEqual([0,0])

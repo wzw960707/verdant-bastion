@@ -6,6 +6,8 @@ import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} fro
 import {decode,fresh,settle} from '../src/game/profile'
 import {pickBoon,squadFor} from './battleActions'
 
+const attack=guards[7].atk
+
 const routes=[
  {id:'magma',cost:85,power:1.8},
  {id:'silk',cost:80,power:.75},
@@ -56,10 +58,10 @@ for(const stacks of [0,1])test('a base mine detonates once on contact and leaves
  b.advance(STEP)
  expect([u.casts,u.hp,b.ultimates,b.at(2,2)]).toEqual([1,0,0,undefined])
  expect(b.units).not.toContain(u)
- expect(front.max-front.hp).toBe(195)
+ expect(front.max-front.hp).toBe(attack)
  expect(front.mark).toBe(2)
  for(const e of [side,lower,other,hidden]){
-  expect(e.max-e.hp).toBeCloseTo(120.9)
+  expect(e.max-e.hp).toBeCloseTo(attack*.62)
   expect(e.mark).toBe(-1)
  }
  for(const e of [front,side,lower,other])expect(e.root+STEP).toBeCloseTo(stacks?4:2)
@@ -70,7 +72,7 @@ for(const stacks of [0,1])test('a base mine detonates once on contact and leaves
  }
  expect(b.recycle(2,2)).not.toBe('')
  b.advance(2)
- expect([u.casts,b.shots.length,front.hp]).toEqual([1,0,805])
+ expect([u.casts,b.shots.length,front.hp]).toEqual([1,0,1000-attack])
  for(const kind of ['cast','boom'])expect(b.effects.filter(e=>e.kind===kind)).toHaveLength(1)
 })
 
@@ -148,8 +150,8 @@ for(const {id,cost,power} of routes){
   b.pause();b.advance(STEP)
   expect([u.hp,u.casts,form.rounds,b.ultimates]).toEqual([0,1,1,1])
   expect(b.at(2,2)).toBeUndefined()
-  expect(e.hp).toBeCloseTo(1000-195*power-ignition)
-  expect(side.hp).toBeCloseTo(1000-120.9*power)
+  expect(e.hp).toBeCloseTo(1000-attack*power-ignition)
+  expect(side.hp).toBeCloseTo(1000-attack*.62*power)
   for(const target of [e,side])expect(target.root+STEP).toBeCloseTo(4)
   expect(b.effects.filter(f=>f.text===evolutions[id].ultimate)).toHaveLength(1)
   expect(b.effects.filter(f=>f.kind==='cast')).toMatchObject([{mine:id,x:2.5,y:2,toX:e.x,toY:e.y}])
@@ -256,9 +258,9 @@ test('magma picks a shielded contact first, bypasses its shell and shield but ke
  front.shield=0;primary.shield=back.shield=100
  expect(b.evolve(u,'magma')).toBe('')
  u.timer=0;b.advance(STEP)
- expect([primary.hp,primary.shield,primary.mark]).toEqual([649,100,2])
- expect(front.hp).toBeCloseTo(1000-351*.62*.72)
- expect(back.hp).toBeCloseTo(1100-351*.62)
+ expect([primary.hp,primary.shield,primary.mark]).toEqual([1000-attack*1.8,100,2])
+ expect(front.hp).toBeCloseTo(1000-attack*1.8*.62*.72)
+ expect(back.hp).toBeCloseTo(1100-attack*1.8*.62)
  expect([outside.hp,back.mark]).toEqual([1000,-1])
 })
 
@@ -268,9 +270,9 @@ test('silk catches the adjacent front, reaches two lanes from the blast and pres
  across.root=6
  expect(b.evolve(u,'silk')).toBe('')
  u.timer=0;b.advance(STEP)
- expect(adjacent.hp).toBeCloseTo(1000-195*.75)
+ expect(adjacent.hp).toBeCloseTo(1000-attack*.75)
  expect(adjacent.mark).toBe(2)
- for(const target of [local,across])expect(target.hp).toBeCloseTo(1000-120.9*.75)
+ for(const target of [local,across])expect(target.hp).toBeCloseTo(1000-attack*.62*.75)
  expect([outside.hp,local.mark]).toEqual([1000,-1])
  expect(across.root+STEP).toBeCloseTo(6)
  for(const target of [local,adjacent,across])expect(target.slow-target.root).toBeCloseTo(3)
@@ -286,14 +288,14 @@ test('comet includes the exact reach, burns only the farthest and hits the line 
  expect(b.evolve(u,'comet')).toBe('')
  u.timer=0;b.advance(STEP)
  expect(primary.mark).toBe(2)
- expect(primary.hp).toBeCloseTo(805-10*STEP)
+ expect(primary.hp).toBeCloseTo(1000-attack-10*STEP)
  expect(primary.burn+STEP).toBeCloseTo(3)
  for(const e of [early,overlap]){
-  expect([e.hp,e.mark]).toEqual([805,-1])
+  expect([e.hp,e.mark]).toEqual([1000-attack,-1])
   expect(e.root+STEP).toBeCloseTo(2)
   expect(e.burn).toBeLessThanOrEqual(0)
  }
- for(const e of [beyond,side])expect(e.hp).toBeCloseTo(1000-120.9)
+ for(const e of [beyond,side])expect(e.hp).toBeCloseTo(1000-attack*.62)
  expect(behind.hp).toBe(1000)
 })
 
@@ -307,7 +309,7 @@ for(const core of ['inferno','eclipse'] as const)test(core+' splitting the main 
  const children=b.enemies.filter(e=>e.child)
  expect([b.kills,children.length]).toEqual([1,2])
  expect(children.every(e=>e.hp===e.max&&e.root<=0)).toBe(true)
- expect(other.hp).toBeCloseTo(1000-351*.62-(core==='inferno'?26:0))
+ expect(other.hp).toBeCloseTo(1000-attack*1.8*.62-(core==='inferno'?26:0))
 })
 
 test('a frost mark still widens shock, halves shields once and leaves only the direct fire mark',()=>{
@@ -317,7 +319,7 @@ test('a frost mark still widens shock, halves shields once and leaves only the d
  splash.shield=100
  expect(b.evolve(u,'magma')).toBe('')
  u.timer=0;b.advance(STEP)
- expect(splash.hp).toBeCloseTo(1050-351*.95)
+ expect(splash.hp).toBeCloseTo(1050-attack*1.8*.95)
  expect(splash.root+STEP).toBeCloseTo(2)
  expect([splash.shield,splash.mark,primary.mark,outside.hp]).toEqual([0,-1,2,1000])
  expect(b.effects.filter(f=>f.text==='震爆')).toHaveLength(1)
@@ -351,7 +353,7 @@ test('two recruits wait for their own triggers and preserve separate cast and re
  expect(b.at(1,0)).toBe(next)
  const second=enemy(0,2.2)
  b.advance(STEP)
- expect(second.hp).toBe(649)
+ expect(second.hp).toBe(1000-attack*1.8)
  expect([b.ultimates,b.placed,b.units.length]).toEqual([2,2,0])
  expect([...b.evolutionCounts]).toEqual([[7,2]])
 })

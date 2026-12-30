@@ -1,9 +1,8 @@
 import {expect,test} from 'vitest'
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 import {Battle,STEP} from '../src/game/battle'
 import {canEvolve,canEvolveUnit,evolutionIds,evolutionText,pathsFor,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
-import {fresh} from '../src/game/profile'
 
 const paths=['bastion','bramble','root'] as const
 type Path=typeof paths[number]
@@ -12,7 +11,7 @@ const prices={bastion:100,bramble:105,root:95}
 function arena(path?:Path,escort=false,event?:number){
  const b=new Battle({...event===undefined?campaign[1]:makeLevel('event',event),
   goal:escort?2:0,mod:0,weather:0,terrain:0,tiles:[],
-  waves:[[{id:0,row:0,at:0},{id:0,row:0,at:800}]]},fresh())
+  waves:[[{id:0,row:0,at:0},{id:0,row:0,at:800}]]},fullSquad())
  b.enemies=[]
  const deploy=(id:number,col:number,row:number)=>{
   expect(b.deploy(id,col,row)).toBe('')
@@ -74,7 +73,7 @@ for(const path of paths){
  })
  test(path+' rejects stale owners and preserves health, cooldown and payment on a mid-fight upgrade',()=>{
   for(const rebate of [0,1]){
-   const p=fresh(),before=structuredClone(p),b=new Battle(campaign[0],p)
+   const p=fullSquad(),before=structuredClone(p),b=new Battle(campaign[0],p)
    const free=b.at(4,2)!,cost=prices[path]
    expect(b.evolve(free,path)).toBe('')
    expect(b.refund(free)).toBe(cost)
@@ -234,7 +233,7 @@ test('ordinary root melee waits for a visible enemy, reaches the adjacent lane a
 
 test('each route survives a real draft and carries its charge through the four-second intermission',()=>{
  for(const path of paths){
-  const b=new Battle(campaign[0],fresh())
+  const b=new Battle(campaign[0],fullSquad())
   const u=b.at(4,2)!
   expect(b.evolve(u,path)).toBe('')
   expect(b.deploy(0,3,0)).toBe('')

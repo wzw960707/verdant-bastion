@@ -1,10 +1,12 @@
 import type {Battle,Unit} from './battle'
-import {BOARD_COLS,guards,isBoardCell,rng,type EventId} from './content'
+import {BOARD_COLS,guards,isBoardCell,matchup,rng,type EventId} from './content'
 import type {Cell} from './festival'
-import type {Level} from './levels'
+import {hasElementPressure,type Level} from './levels'
 
 export const warningSeconds=3,firstWarning=3,disasterInterval=12
-export const offThemePercent=50
+// The first five stages and standalone modes keep their existing balance.
+export const standardAffinity={offThemePercent:50,weak:.55} as const
+export const campaignAffinity={offThemePercent:35,weak:matchup.weak} as const
 const drain=18,poisonSeconds=3,slowSeconds=3,freezeSeconds=2,scorchSeconds=3
 export const poisonDps=10,scorchDps=9
 
@@ -44,7 +46,8 @@ export function themeFor(level:Level){
   level.mode==='daily'||level.mode==='weekly'?weather[level.weather]:
   level.mode==='endless'?'rift':chapters[level.chapter])
  const rule=hazards[kind]
- return {...rule,kind,name:event?.name??rule.name,elements:event?.elements??related[kind]}
+ const affinity=hasElementPressure(level)?campaignAffinity:standardAffinity
+ return {...rule,...affinity,kind,name:event?.name??rule.name,elements:event?.elements??related[kind]}
 }
 export type Theme=ReturnType<typeof themeFor>
 

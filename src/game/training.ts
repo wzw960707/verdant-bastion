@@ -8,7 +8,10 @@ export const trainingSteps = 2 + PASSIVE_RANK
 // never send a new player to upgrade a guard they have already replaced.
 export function trainingGoal(p: Profile) {
   const { team, levels, talents, advancementRanks: ranks } = p
-  const attackers = team.filter(id => guards[id].atk && !['wall', 'mine'].includes(guards[id].role))
+  const damageDealers = team.filter(id => guards[id].atk > 0)
+  const sustained = damageDealers.filter(id => !['wall', 'mine'].includes(guards[id].role))
+  // A two-slot team can pair a bell with just a wall or mine.
+  const attackers = sustained.length ? sustained : damageDealers
   const score = (id: number) => levels[id] + ranks[id] * 2 + Number(!!talents[id])
   const lead = attackers.reduce((a, b) => score(b) > score(a) ? b : a, attackers[0] ?? team[0])
   const trained = (id: number) => levels[id] >= 2 && talents[id] && ranks[id] >= PASSIVE_RANK

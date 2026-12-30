@@ -34,7 +34,7 @@ export function attackFactor(b:Battle,u:Unit,e:Enemy,tile:number,counter:number)
  }
  if(traits.get(u.id)==='keen')bonus+=.38
  let factor=1+bonus
- if(s.adapt&&counter===matchup.weak)factor*=matchup.adapted/counter
+ if(s.adapt&&counter<1)factor*=matchup.adapted/counter
  if(s.cycle&&counter>1)factor*=1.25
  if(s.overload&&b.energy>=2){b.spend(2);factor*=1.65}
  return factor

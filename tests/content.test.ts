@@ -95,7 +95,8 @@ describe('procedural world',()=>{
  test('elements, combos and canvas coordinates are internally consistent',()=>{
  for(let i=0;i<5;i++){
  expect(counters(i,(i+1)%5)).toBe(1.8)
- expect(counters((i+1)%5,i)).toBe(.55)
+ expect(counters((i+1)%5,i)).toBe(.3)
+ expect(counters((i+1)%5,i,.55)).toBe(.55)
  for(const offset of [0,2,3])expect(counters(i,(i+offset)%5)).toBe(1)
  for(let j=0;j<5;j++)expect(react(i,j)).toBe(react(j,i))
  for(let j=0;j<9;j++)expect(cellAt(worldX(j+.5),worldY(i))).toEqual({row:i,col:j})

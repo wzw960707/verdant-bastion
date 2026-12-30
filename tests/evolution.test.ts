@@ -6,7 +6,7 @@ import {bossId} from '../src/game/content'
 import {buyRelic,equipRelic} from '../src/game/relics'
 import {specialChallenges} from '../src/game/worlds'
 import {fresh,stats} from '../src/game/profile'
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 
 function range(id?:EvolutionId,level=campaign[1]){
  const b=new Battle({...level,weather:0,mod:0,goal:0,terrain:0,tiles:[],
@@ -185,7 +185,7 @@ for(const id of archerIds){
   expect(u.evolution!.rounds).toBe(1)
  })
  test(id+' carries its own charge across real drafts and finishes the opening with a fresh profile',()=>{
-  const b=new Battle(campaign[0],fresh()),u=b.at(1,0)!
+  const b=new Battle(campaign[0],fullSquad()),u=b.at(1,0)!
   expect(b.evolve(u,id)).toBe('')
   expect(b.deploy(0,3,0)).toBe('')
   b.start()
@@ -319,7 +319,7 @@ test('wind side arrows advance from finite launch points and actually hit their 
 
 function wallRange(id?:EvolutionId){
  const b=new Battle({...campaign[1],weather:0,mod:0,goal:0,terrain:0,tiles:[],
-  waves:[[{at:999,row:2,id:0}]]},fresh())
+  waves:[[{at:999,row:2,id:0}]]},fullSquad())
  b.enemies=[];b.units=[];b.energy=2000
  expect(b.deploy(2,2,2)).toBe('')
  const u=b.at(2,2)!

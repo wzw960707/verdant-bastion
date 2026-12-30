@@ -35,7 +35,7 @@ describe('festival event center content',()=>{
   }
  })
  test('activity migration preserves v2 progress and awards are idempotent',()=>{
-  const old=fresh();old.coins=987;old.wins=4;old.team=[0,1,2,3,4,5]
+  const old={...fresh(),v:2,coins:987,wins:4,team:[0,1,2,3,4,5],teamSlots:undefined}
   const legacy=JSON.parse(JSON.stringify(old)) as Record<string,unknown>
   delete legacy.eventTokens;delete legacy.eventItems;delete legacy.eventBadges;delete legacy.eventGuards;delete legacy.eventProgress;delete legacy.activeEvent
   const migrated=decode(JSON.stringify(legacy))

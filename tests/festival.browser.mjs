@@ -7,7 +7,7 @@ import {createServer} from 'vite'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const errors=[]
-const server=await createServer({root,server:{host:'127.0.0.1',port:5193,open:false}})
+const server=await createServer({root,server:{host:'127.0.0.1',port:5193,open:false,hmr:false}})
 let browser
 try{
  await server.listen()
@@ -144,13 +144,15 @@ try{
   await press('.eventCard',index)
   const rules=await p.locator('.eventRules').innerText()
   assert.match(rules,/冷却 \d+ 秒/)
-  assert.match(await p.locator('.festivalAdvice').innerText(),/主场攻击 \+20%.*非节日守卫攻击 -20%、产露 -50%/)
+  const advice=await p.locator('.festivalAdvice').innerText()
+  assert.match(advice,/标准战场.*节日无尽.*必须依靠节日专属守卫与节日机制/)
+  assert.match(advice,/主场攻击 \+20%.*非节日守卫攻击 -75%、产露 -75%/)
+  assert.match(advice,/首次挑战.*契合元素的守卫/)
   await press('.eventCenter .levelStart')
   await p.locator('.festivalSkill').waitFor()
   assert.match(await p.locator('.waveText').innerText(),/1\s*\/\s*20 波/)
   assert(rules.includes(await p.locator('.festivalSkill').getAttribute('aria-label')))
-  assert.match(await p.locator('.fieldTip').innerText(),/推荐节日专属守卫.*攻击 -20%、产露 -50%/)
-  assert.match(await p.locator('.hand .gcard').nth(1).getAttribute('aria-description'),/产露 -50%.*产露 12/)
+  await checkFestivalTip(p,index)
   assert.equal(await p.locator('.battleOrientation').count(),0)
   const {cells,top,bottom}=await boardGeometry(p)
   const geometry=await p.evaluate(async({cells,top,bottom})=>{
@@ -241,6 +243,21 @@ function monitor(page){
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
 }
 
+async function checkFestivalTip(page,index){
+ const tip=await page.locator('.fieldTip').innerText()
+ const skill=await page.locator('.festivalSkill').getAttribute('aria-label')
+ assert.match(tip,/推荐节日专属守卫.*主场攻击 \+20%.*务必配合节日机制.*非节日守卫攻击 -75%、产露 -75%/)
+ assert(tip.includes('「'+skill+'」'),tip)
+ assert(await page.locator('.fieldTip').evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1),
+  'Festival advice clipped at '+page.viewportSize().width+'px')
+ const archer=page.getByRole('button',{name:'部署芽弓手'})
+ const match=index===1||index===7
+ assert.equal(await archer.locator('.elementTag').textContent(),match?'森 25%':'森 12.5%')
+ assert.match(await archer.getAttribute('aria-description'),match?/合计攻击 25%/:/合计攻击仅 12\.5%/)
+ const bell=page.getByRole('button',{name:'部署日铃灵'})
+ assert.match(await bell.getAttribute('aria-description'),/产露 -75%.*每次产露 6、邻格基础治疗 16/)
+}
+
 async function checkFestivalEndless(page){
  const events=await page.evaluate(async()=>(await import('/src/game/content.ts')).eventDefinitions.map(e=>e.name))
  const sizes=[[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1280,720],[1600,940]]
@@ -264,9 +281,11 @@ async function checkFestivalEndless(page){
   assert.match(await page.locator('.waveText').innerText(),/1\s*\/\s*∞ 波/)
   assert((await page.locator('.stageTag').getAttribute('aria-label')).includes('节日无尽 '+name))
   assert(rules.includes(await page.locator('.festivalSkill').getAttribute('aria-label')))
+  await checkFestivalTip(page,i)
   await page.locator('.stageTag').click()
   const detail=await page.locator('.lvlInfo').innerText()
   assert.match(detail,/每 5 波.*护甲/)
+  assert.match(detail,/推荐节日专属守卫.*节日机制.*非节日守卫攻击 -75%、产露 -75%/)
   assert.doesNotMatch(detail,/技艺挑战/)
   await button('关闭').click()
   await button('开始战斗').click()

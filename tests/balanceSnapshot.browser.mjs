@@ -39,7 +39,7 @@ try{
   await page.goto(server.resolvedUrls.local[0])
   const home=await open()
   assert.equal(home.battle,null)
-  assert.equal(home.team.length,6)
+  assert.equal(home.team.length,2)
   await click(copy)
   await page.getByText('已复制完整 JSON 快照').waitFor()
   assert(await field.evaluate(async el=>await navigator.clipboard.readText()===el.value))

@@ -91,7 +91,7 @@ export const boons={
  siphon:card('单位',1,'leaf','青刃回春',`青刃客及其进化每击基础吸血从 ${drainHeal()} 提高到 ${drainHeal({siphon:1})} 点。`,{available:role('blade')}),
  // Elemental pairings, fields and active casts.
  cycle:card('元素',1,'star','捕风','顺向克制时额外增伤 25%。'),
- adapt:card('元素',1,'moon','逆流而上',`逆向克制的 ${Math.round(matchup.weak*100)}% 伤害变为 ${matchup.adapted*100}%。`),
+ adapt:card('元素',1,'moon','逆流而上',`被敌军克制时，伤害倍率改为 ${matchup.adapted*100}%。`),
  relay:card('元素',0,'bolt','接力棒','普通接力倍率由 1.28 提升至 1.7。',{available:b=>elementsOf(b).size>1}),
  memory:card('元素',0,'book','长明印','守卫留下的属性印记延长 2 秒。',{available:b=>elementsOf(b).size>1}),
  shatter:card('元素',1,'fire','碎冰','烬霜震爆清空范围内所有护盾。',{available:pair(2,3)}),

@@ -51,6 +51,7 @@ export type Enemy = Actor & {
   burn: number
   mark: number
   markTime: number
+  repeats: number
   shifted: boolean
   summoner?: number
   stage: number

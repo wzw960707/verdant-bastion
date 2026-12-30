@@ -3,17 +3,17 @@ import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
-import {Ban,House,Play,Settings,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
+import {Ban,House,Play,Settings,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {recipes,reactionIds} from '../game/reactions'
 import {EvolutionPanel} from './EvolutionPanel'
-import {canEvolve,canEvolveUnit,escortHint,evolutionHint,wallStatus,evolutions,evolutionText,type EvolutionId} from '../game/evolution'
+import {canEvolve,canEvolveUnit,escortHint,evolutionHint,wallStatus,evolutions,type EvolutionId} from '../game/evolution'
 import {type Battle,type Enemy,type Unit} from '../game/battle'
-import {offThemePercent,warningSeconds} from '../game/disaster'
-import {type Reward,settle,masteryKey,masteryBonus} from '../game/profile'
+import {warningSeconds} from '../game/disaster'
+import {type Reward,settle,masteryKey,masteryBonus,maxTeamSlots} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
-import {festivalHome,festivalPenalty} from '../game/festival'
+import {festivalTip} from '../game/festival'
 import {festivalIcons} from '../art/festival'
 import {BoardView,landscapeView} from '../art/board'
 import {endlessBossInterval,isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
@@ -48,7 +48,7 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
   if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能进化或回收。'
   const trait=b.build.traits.get(actor.id)
   const name=guards[actor.id].name+(trait?' · '+boons[trait].name:'')+wallStatus(actor)
-  const detail=actor.evolution?b.elementHint(actor.id)+' · '+evolutionText(actor.evolution,b.build.stacks,b.dewFactor(actor.id)):b.skillText(actor.id)
+  const detail=b.skillText(actor.id,actor.evolution)
   const effects=[['冰封',actor.frozen],['灼烧',actor.scorch],['中毒',actor.poison],['减速',actor.jam]] as const
   const status=effects.filter(([,t])=>t>1e-9).map(([name,t])=>name+' '+Math.ceil(t-1e-9)+' 秒')
   if(b.disaster.targets(col,row))status.unshift(b.disaster.theme.name+'预警')
@@ -89,7 +89,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const lastTap=useRef<{target:Element;cell:Aim|null;x:number;y:number;time:number}|null>(null)
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
- const hasEvolution=p.team.some(canEvolve)||b.units.some(canEvolveUnit)
+ const team=b.profile.team
+ const hasEvolution=team.some(canEvolve)||b.units.some(canEvolveUnit)
  const l=b.level,ready=b.phase==='ready', endless=l.mode==='endless'
  function aimAt(cell:Aim|null){
   inform(undefined)
@@ -373,7 +374,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   if(e.code==='Space'){e.preventDefault();if(ready)begin();else pause()}
   if(e.key==='Enter'&&sel!==null){e.preventDefault();place(cursor??hover.current)}
  }
- if(/^[1-6]$/.test(e.key))choose(p.team[+e.key-1],true)
+ if(/^[1-9]$/.test(e.key)&&+e.key<=team.length)choose(team[+e.key-1],true)
  if(e.code==='KeyE')choose('event',true)
  if(e.code==='KeyQ')choose('rain',true)
  if(e.code==='KeyU')choose('evolve',true)
@@ -383,7 +384,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  function blur(){if(document.hidden&&(b.active||b.drafting))modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
- },[b,covered,dialog,view,sel,cursor,ready,speed,p.team,hasEvolution,feedback])
+ },[b,covered,dialog,view,sel,cursor,ready,speed,team,hasEvolution,feedback])
  const trackLength=endless?endlessBossInterval:b.total,trackWave=endless?b.wave%trackLength:b.wave
  const climax=!!b.boss||trackWave===trackLength-1
  const musicScene=sceneForLevel(l,b.phase==='pause'||b.phase==='draft'?'playing':b.phase,climax)
@@ -403,11 +404,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const {theme,warning,impact}=b.disaster
  const remaining=warning?Math.ceil(warning.at-b.waveTime-1e-9):0
- const affinity='契合 '+theme.elements.map(el=>elements[el]).join('、')+' · 其他元素攻击仅 '+offThemePercent+'%'
+ const affinity='契合 '+theme.elements.map(el=>elements[el]).join('、')+' · 其他元素攻击仅 '+theme.offThemePercent+'%'
  const disasterHint=warning?`${theme.name} · ${remaining} 秒后攻击标记格 · ${theme.damage} 点伤害，${theme.effect}`:
   impact?theme.name+' · '+(impact.hits?'命中 '+impact.hits+' 名守卫':'已避开'):''
  const eventHint=festival&&event?(ready?
-  '推荐节日专属守卫 · '+guards[event.guard].name+festivalHome+'　'+festivalPenalty:
+  festivalTip(event):
   b.eventText+'　'+festival.action.name+(festival.cooldown>0?' '+Math.ceil(festival.cooldown)+' 秒':'可用')):''
  const challenge=!endless&&event&&festival&&!p.claims.includes(masteryKey(event.id))?festival.masteryHint(b.wave):''
  const status=b.messageTime>0?b.message:eventHint
@@ -447,7 +448,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  ready&&b.challenge?modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制':
  ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备秘宝，善用局内进化与赐福':
  ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+levelObjective(l,portrait)+' · 点天气查看地形'):''
- const showTheme=ready&&!encounter&&sel===null&&info===-1&&!success
+ // The portrait strip fits the festival briefing on its own. The stage panel keeps the full affinity rules.
+ const showTheme=ready&&!encounter&&!(portrait&&festival)&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
@@ -521,7 +523,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
  <small>+{+b.rate.toFixed(1)} / 秒</small><span><Backpack size={20}/></span></button>
  <div className="hand">
- {p.team.map((id,i)=>{
+ {team.map((id,i)=>{
  const g=guards[id],cost=b.cost(id),match=b.disaster.matches(id)
  const tag=<span aria-hidden="true" className={'elementTag'+(!g.atk?' support':match?'':' weak')}>{elements[g.el]} {g.atk?b.attackPercent(id)+'%':'辅'}</span>
  return <button key={id} className={'gcard '+(event?.guard===id?'homeGuard ':'')+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
@@ -530,6 +532,10 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <Portrait id={id} profile={b.profile} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
  {g.name.length<4?<b>{tag}{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}>{tag}<span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>
  })}
+ {Array.from({length:maxTeamSlots-team.length},(_,i)=>
+  <span className="lockedSlot" key={'locked'+i} title="在守卫殿堂用晶石解锁">
+   <Lock aria-hidden="true"/>{team.length+i+1} 号位
+  </span>)}
  </div>
  <div className="tools">
  {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}

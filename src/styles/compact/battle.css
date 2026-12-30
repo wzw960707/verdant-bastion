@@ -116,6 +116,7 @@
 .energy span { top:3px; right:0 }
 .energy svg { width:14px; height:14px }
 .hand,.tools { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(4px,.7cqw,9px) }
+.hand .lockedSlot { width:100%; height:100%; border-width:1px; border-radius:10px; font-size:11px; gap:3px }
 .hand .gcard {
   width:100%;
   height:100%;

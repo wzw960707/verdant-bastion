@@ -1,3 +1,4 @@
+import {fullSquad} from './battleActions'
 import { strict as assert } from 'node:assert'
 import { describe, test } from '@vitest/runner'
 import { guards, relics as legacyRelics } from '../src/game/content'
@@ -95,7 +96,7 @@ describe('秘宝阁与库存', () => {
   })
 
   test('商店和秘宝阁共用存档余额，购买后可凑套、读档，重复购买失败不改动存档', () => {
-    const p = fresh()
+    const p = fullSquad()
     p.baseLevels = { ...p.baseLevels, workshop: 1 }
     p.coins = 2_000
     p.gems = 18

@@ -54,6 +54,7 @@ export function bellMark(b: Battle, u: Unit, e: Enemy) {
     resonate(b, u, e, combo, 24)
     e.mark = -1
     e.markTime = 0
+    e.repeats = 0
   } else if (fresh) {
     e.mark = el
     e.markTime = b.markDuration
@@ -79,7 +80,7 @@ export function resolveStrike(
   const ignite = impact?.ignite ?? 0,
     splashLimit = impact?.splashLimit
   const impactCount = b.enemies.length
-  const mul = counters(el, m.el),
+  const mul = counters(el, m.el, b.disaster.theme.weak),
     s = b.build.stacks
   if (!u.tree && mul > 1 && modifiers.supplies.active('element')) damage *= 1 + supplyBoosts.element.damage / 100
   const piercing =
@@ -88,8 +89,10 @@ export function resolveStrike(
   // even on first contact. Repeating the previous mark is a separate penalty.
   // Apply both once, before deriving splash or chains from the initiating hit.
   const resistance = b.repeatResistance
+  const combo = react(e.mark, el)
+  e.repeats = e.mark === el ? e.repeats + 1 : 0
   if (el === m.el) damage *= 1 - resistance * 0.25
-  damage *= markedHitFactor(e.mark, el, mul, resistance)
+  damage *= combo ? 1 + resistance * 0.5 : markedHitFactor(e.repeats, resistance)
   if (!u.tree && modifiers.guardStats[u.id].passive.unlocked)
     damage *= passiveMultiplier(modifiers.guardStats[u.id].passive, e, m.rank, distance(u, e))
   damage *=
@@ -108,7 +111,6 @@ export function resolveStrike(
   if (b.canPursue(u)) damage *= pursuitMultiplier(b.level)
   if (u.id === 17) arc(b, e, damage * 0.65, el, 1)
   if (b.units.some(a => a.id === 19 && a !== u && alive(a) && near(a, u))) damage *= f?.ripe ? 1.2 : 1.1
-  const combo = react(e.mark, el)
   if (combo === 'relay') damage *= relayMultiplier(s)
   if (s.thunder && el === 4) arc(b, e, damage * 0.45, el, 2, splashLimit)
   if (s.winter && el === 3 && e.slow > 0) e.root = Math.max(e.root, 1.5)

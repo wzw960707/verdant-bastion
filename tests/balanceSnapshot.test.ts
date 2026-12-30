@@ -1,3 +1,4 @@
+import {fullSquad} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {balanceSnapshot} from '../src/game/balanceSnapshot'
 import {Battle} from '../src/game/battle'
@@ -9,7 +10,7 @@ import {buyRelic,equipRelic} from '../src/game/relics'
 
 describe('平衡快照',()=>{
  test('家园按出战顺序记录等级、进阶、套装和基地加成，排除非出战装备与存档历史',()=>{
-  const p=fresh()
+  const p=fullSquad()
   p.team.reverse()
   p.levels[5]=7
   p.advancementRanks[5]=2
@@ -55,7 +56,7 @@ describe('平衡快照',()=>{
   expect(data.battle).toMatchObject({phase:'pause',wave:1,totalWaves:b.total,elapsedSeconds:.5,evolutions:1})
   expect(data.battle!.energy).toBeCloseTo(b.energy,3)
   expect(data.battle!.dewPerSecond).toBeCloseTo(b.rate,3)
-  expect(data.team[0]).toMatchObject({evolutions:['wind'],deployed:2,deployCost:b.cost(0)})
+  expect(data.team[0]).toMatchObject({evolutions:['wind'],deployed:3,deployCost:b.cost(0)})
   expect(data.resources.bag[goods[0].name]).toBe(current.bag[0])
   expect(Object.keys(data.resources.bag)).toHaveLength(goods.length)
   expect(b.result()).toEqual(before)

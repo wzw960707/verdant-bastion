@@ -4,8 +4,10 @@ import {bossId,guards,mobId} from '../src/game/content'
 import {evolutionAttack,evolutionText,evolutions,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
-import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
+import {fullSquad,chooseOpeningPath,pickBoon,squadFor} from './battleActions'
 import {playFestival} from './festivalScenario'
+
+const attack=guards[10].atk
 
 // A lightning-compatible stage with no stones or moving targets. Keep the
 // next spawn pending so that killing a splitter never ends a test early.
@@ -35,7 +37,7 @@ test('the recruited magnet pays the actual opening cost and keeps its aura at fu
  expect([p.team,p.coins,b.energy]).toEqual([[0,1,2,3,4,10],120,200])
  expect(b.deploy(10,2,2)).toBe('')
  const u=b.at(2,2)!,neighbour=b.at(1,2)!
- expect([b.energy,u.paid,u.atk,b.attackPercent(10)]).toEqual([75,125,6.5,50])
+ expect([b.energy,u.paid,u.atk,b.attackPercent(10)]).toEqual([75,125,attack*.5,50])
  b.start();u.timer=neighbour.timer=1;b.advance(STEP)
  expect(u.timer).toBeCloseTo(1-STEP)
  expect(neighbour.timer).toBeCloseTo(1-1.3*STEP)
@@ -51,8 +53,8 @@ for(const halo of [0,1])test('base pulse checks both edges and diagonals, not a 
   if(!halo)outside.push(enemy(0,0))
   outside[2].hidden=true;outside[2].root=3
   act()
-  expect([u.atk,u.casts,b.ultimates,b.shots.length]).toEqual([13,1,0,0])
-  for(const e of inside)expect([e.max-e.hp,e.mark]).toEqual([13,4])
+  expect([u.atk,u.casts,b.ultimates,b.shots.length]).toEqual([attack,1,0,0])
+  for(const e of inside)expect([e.max-e.hp,e.mark]).toEqual([attack,4])
   for(const e of outside)expect([e.hp,e.mark]).toEqual([1000,-1])
   expect(b.effects.filter(f=>f.kind==='ray').map(f=>f.toX)).toEqual(inside.map(e=>e.x))
  }
@@ -137,12 +139,12 @@ for(const {id,cost,period,power} of routes){
   const {b,u,enemy,act}=field()
   const first=enemy(.5)
   act()
-  expect([first.hp,u.casts,u.timer]).toEqual([987,1,u.cd])
+  expect([first.hp,u.casts,u.timer]).toEqual([1000-attack,1,u.cd])
   expect(b.evolve(u,id)).toBe('')
   const form=u.evolution!
   expect([form.rounds,u.casts,u.timer]).toEqual([0,1,u.cd])
   b.advance(.5)
-  expect(first.hp).toBe(987)
+  expect(first.hp).toBe(1000-attack)
   enemy(-.2,1);enemy(.1,3)
   for(let i=1;i<period;i++){
    act()
@@ -267,15 +269,15 @@ test('lodestar chooses the strongest shield, breaks ties towards home, and keeps
  shell.shield=rear.shield=45;front.shield=10
  act()
  expect(shell.shield).toBe(0)
- expect(shell.hp).toBeCloseTo(1010-13*2.2*.72)
+ expect(shell.hp).toBeCloseTo(1010-attack*2.2*.72)
  expect([rear.mark,front.mark]).toEqual([-1,-1])
  act()
- expect(rear.hp).toBeCloseTo(1010-13*2.2)
+ expect(rear.hp).toBeCloseTo(1010-attack*2.2)
  expect(front.shield).toBe(10)
  act()
- expect(front.hp).toBeCloseTo(1000-13*2.2)
- expect(shell.hp).toBeCloseTo(1010-13*2.2*.72*2)
- expect(rear.hp).toBeCloseTo(1010-13*2.2*2)
+ expect(front.hp).toBeCloseTo(1000-attack*2.2)
+ expect(shell.hp).toBeCloseTo(1010-attack*2.2*.72*2)
+ expect(rear.hp).toBeCloseTo(1010-attack*2.2*2)
  expect(b.ultimates).toBe(1)
 })
 
@@ -361,7 +363,7 @@ test('vortex respects existing control, pushes bosses less and stores pre-push c
 })
 
 for(const festival of [0,6,7])test('the real event aura keeps its native attack and cannot buy magnet paths, event '+festival,()=>{
- const p=fresh()
+ const p=fullSquad()
  playFestival(festival,p)
  const id=12+festival
  expect(p.eventGuards).toContain(id)

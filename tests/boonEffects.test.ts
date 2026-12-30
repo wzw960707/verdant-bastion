@@ -1,9 +1,9 @@
+import {fullSquad} from './battleActions'
 import {expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {boonIds,boons,type BoonId} from '../src/game/boons'
 import {bossId,mobId} from '../src/game/content'
 import {makeLevel} from '../src/game/levels'
-import {fresh} from '../src/game/profile'
 import {startWave} from '../src/game/powers'
 import {addSpirit,tickSpirits} from '../src/game/spirits'
 import type {Change,Stone} from '../src/game/terrain'
@@ -12,7 +12,7 @@ import type {Change,Stone} from '../src/game/terrain'
 // effect. Acquisition through an actual three-card hand is tested separately.
 function range(){
  const b=new Battle({...makeLevel('story',1),weather:0,terrain:0,tiles:[],goal:0,mod:0,
-  waves:[[{at:0,id:0,row:4},{at:999,id:0,row:4}]]},fresh())
+  waves:[[{at:0,id:0,row:4},{at:999,id:0,row:4}]]},fullSquad())
  b.enemies=[]
  b.start()
  expect(b.deploy(0,0,2)).toBe('')

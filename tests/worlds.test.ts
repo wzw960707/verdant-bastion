@@ -8,7 +8,7 @@ import { BOARD_COLS, BOARD_ROWS, guards, isBoardCell, mobId, mods, monsters, wea
 import { campaign, makeLevel, makeWorldLevel, repeatResistance, waveScale } from '../src/game/levels'
 import { buy, decode, equip, fresh, settle } from '../src/game/profile'
 import { react, recipes } from '../src/game/reactions'
-import { pickBoon, targetColumn } from './battleActions'
+import { fullSquad, pickBoon, targetColumn } from './battleActions'
 import {
   bossRush, crossPortal, describeObjective, mainLevels, objectiveStatus, pathsForWave,
   specialChallenges, tileEffects, tileElements, worlds, worldTileAt,
@@ -23,17 +23,72 @@ const unique = <T>(items: T[]) => new Set(items).size === items.length
 describe('six-world campaign', () => {
   test('mark resistance ramps up earlier in both campaigns and stays below immunity', () => {
     for (const make of [makeLevel, makeWorldLevel]) {
-      for (const [mode, peak] of [['story', .9], ['elite', .94], ['abyss', .98]] as const) {
+      for (const [mode, peak] of [['story', .94], ['elite', .96], ['abyss', .98]] as const) {
         const last = make(mode, make === makeLevel ? 47 : mainLevels.length - 1)
         const final = last.waves.length - 1
         expect(repeatResistance(make(mode, 4), final)).toBe(0)
         expect(repeatResistance(last, 0)).toBe(0)
-        expect(repeatResistance(last, final / 2)).toBeCloseTo(peak * .75)
+        expect(repeatResistance(last, final / 2)).toBeCloseTo(peak * .875)
         expect(repeatResistance(last, final)).toBeCloseTo(peak)
         expect(repeatResistance(last, final + 1)).toBeCloseTo(peak)
       }
     }
   })
+
+  test('element pressure starts at stage six in both campaigns and leaves standalone modes unchanged', () => {
+    for (const make of [makeLevel, makeWorldLevel]) {
+      for (const mode of ['story', 'elite', 'abyss'] as const) {
+        const intro = new Battle(make(mode, 4), fresh())
+        const siege = new Battle(make(mode, 5), fresh())
+        expect(intro.disaster.theme).toMatchObject({ weak: .55, offThemePercent: 50 })
+        expect(siege.disaster.theme).toMatchObject({ weak: .3, offThemePercent: 35 })
+        const curve = siege.level.waves.map((_, wave) => repeatResistance(siege.level, wave))
+        expect(curve[0]).toBe(0)
+        expect(curve.slice(1).every((r, i) => r > curve[i] && r < 1)).toBe(true)
+      }
+    }
+    for (const mode of ['daily', 'weekly', 'season', 'event', 'endless', 'special', 'rush'] as const) {
+      const b = new Battle(makeLevel(mode), fresh())
+      expect(b.disaster.theme).toMatchObject({ weak: .55, offThemePercent: 50 })
+      expect(repeatResistance(b.level, 20)).toBe(0)
+    }
+  })
+
+  test('equal-cost frost, lightning and a wall clear a siege that two bells and two lightning columns lose', () => {
+    const level = makeWorldLevel('story', 110)
+    function defend(columns: number[]) {
+      const p = fullSquad()
+      for (const id of p.team) {
+        p.levels[id] = 10
+        p.talents[id] = 1
+        p.equipment[id] = id === 1 ? 1 : id === 2 ? 2 : 0
+      }
+      const b = new Battle(level, p)
+      const layout = columns.flatMap((id, col) => [1, 3, 2, 0, 4].map(row => ({ id, col, row })))
+      b.start()
+      while (b.active && b.time < 900) {
+        const spot = layout.find(({ id, col, row }) => typeof b.deploymentQuote(id, col, row) === 'number')
+        if (spot) b.deploy(spot.id, spot.col, spot.row)
+        if (!b.starCD && b.enemies.length) {
+          const lead = b.enemies.reduce((a, z) => a.x <= z.x ? a : z)
+          b.meteor(targetColumn(lead.x), lead.y)
+        }
+        b.advance(.4)
+        pickBoon(b)
+      }
+      return b
+    }
+    const stacked = [5, 1, 1, 5], mixed = [5, 1, 4, 2]
+    const cost = (ids: number[]) => ids.reduce((sum, id) => sum + guards[id].cost, 0)
+    expect(cost(mixed)).toBe(cost(stacked))
+    const loss = defend(stacked)
+    expect(loss.phase).toBe('lost')
+    expect(loss.placed).toBeGreaterThanOrEqual(4 * BOARD_ROWS)
+    const win = defend(mixed)
+    expect(win.phase).toBe('won')
+    expect(win.fields.counts.get('frozen')).toBeGreaterThan(0)
+    expect(win.escaped).toBe(0)
+  }, 15_000)
 
   test('only elites and bosses gain the extra attack as a campaign siege progresses', () => {
     const level = makeWorldLevel('story', mainLevels.length - 1)
@@ -466,12 +521,13 @@ describe('boss rush', () => {
   })
 
   test('the upgraded formation defeats all 50 bosses in preview order and earns the rush achievement', () => {
-    // Use the starter roster and ordinary relics. Both runs play the same
-    // deployment plan, with no extra dew, direct damage or forced drafts.
-    const columns = [5, 1, 3, 5, 3, 2, 5, 3]
+    // Both runs use the original six guards and ordinary relics, with no
+    // extra dew, direct damage or forced drafts. Frost behind the wall
+    // combines with lightning to freeze the late waves of elite escorts.
+    const columns = [5, 1, 3, 5, 4, 2, 5, 3]
     const layout = columns.flatMap((id, col) => [1, 3, 2, 0, 4].map(row => ({ id, col, row })))
     function play(rank: number) {
-      const p = fresh()
+      const p = fullSquad()
       p.coins = 10000
       for (const id of p.team) {
         p.levels[id] = 10
@@ -487,7 +543,7 @@ describe('boss rush', () => {
       const b = new Battle(makeWorldLevel('rush'), profile)
       const liveForms: BossId[] = []
       b.start()
-      while (b.active && b.time < 900) {
+      while (b.active && b.time < 1400) {
         const encounter = b.boss?.encounter
         if (encounter) liveForms[b.wave] = encounter.id
         const spot = layout.find(({ id, col, row }) => !b.at(col, row) && typeof b.deploymentQuote(id, col, row) === 'number')

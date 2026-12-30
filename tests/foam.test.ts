@@ -65,7 +65,7 @@ test('a real river clear unlocks a second healer whose projectile alone pushes i
  playFestival(1,p)
  expect(p.eventGuards).toContain(13)
  expect(upgrade(p,6)).toBe(true)
- p.team.splice(4,2,6,13)
+ p.team.splice(0,2,6,13)
  const b=new Battle({...makeLevel('event',1),tiles:[],weather:0,mod:0,
   waves:[[{id:0,row:0,at:500}]]},decode(JSON.stringify(p)))
  expect(guards[6].role).toBe(guards[13].role)

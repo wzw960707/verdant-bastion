@@ -216,19 +216,20 @@ describe('formation and progression balance',()=>{
    b.strike(u,target,100,piercing)
    return before-target.hp
   }
-  // At the midpoint of the final story map the resistance is 67.5%.
-  const forest=100*(1-.675*.25)
+  const resistance=.94*.875
+  const forest=100*(1-resistance*.25)
+  const relay=1.28*(1+resistance*.5)
   expect(hit()).toBeCloseTo(forest)
-  expect(hit()).toBeCloseTo(forest*(1-.675))
-  expect(hit(bow,true)).toBeCloseTo(forest*(1-.675))
-  expect(hit(ice)).toBeCloseTo(128) // different element triggers relay
-  expect(hit()).toBeCloseTo(forest*1.28)
+  expect(hit()).toBeCloseTo(forest*(1-resistance))
+  expect(hit(bow,true)).toBeCloseTo(forest*(1-resistance)*.5)
+  expect(hit(ice)).toBeCloseTo(100*relay)
+  expect(hit()).toBeCloseTo(forest*relay)
   const counter=b.spawn(mobId(0,1),0,6)
   b.strike(bow,counter,100)
   expect(counter.max-counter.hp).toBeCloseTo(180)
   const before=counter.hp
   b.strike(bow,counter,100)
-  expect(before-counter.hp).toBeCloseTo(180*(1-.675*.9))
+  expect(before-counter.hp).toBeCloseTo(180*(1-resistance))
  })
 
  test.each([4,5])('ranged family %i hits the front even if the rear guard was deployed first',family=>{

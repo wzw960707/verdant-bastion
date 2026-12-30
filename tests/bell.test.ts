@@ -4,7 +4,7 @@ import {canEvolve,evolutionAttack,evolutionIds,evolutions,evolutionText,pathsFor
 import {guards} from '../src/game/content'
 import {campaign} from '../src/game/levels'
 import {fresh,stats} from '../src/game/profile'
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 
 const routes=[
  {id:'nectar',price:90,dew:34,heal:8,period:4},
@@ -13,7 +13,7 @@ const routes=[
 ] as const
 function setup(id?:EvolutionId){
  const b=new Battle({...campaign[1],mod:0,goal:0,weather:0,terrain:0,tiles:[],
-  waves:[[{id:0,row:0,at:0},{id:0,row:0,at:800}]]},fresh())
+  waves:[[{id:0,row:0,at:0},{id:0,row:0,at:800}]]},fullSquad())
  b.enemies=[]
  function deploy(id:number,x:number,y:number){
   expect(b.deploy(id,x,y)).toBe('')
@@ -184,7 +184,7 @@ for(const {id,price,dew,heal,period} of routes){
   expect(b.build.chimes).toBe(1)
  })
  test(id+' keeps its own charge through real wave drafts and clears it on restart',()=>{
-  const p=fresh(),b=new Battle(campaign[0],p)
+  const p=fullSquad(),b=new Battle(campaign[0],p)
   const u=b.at(0,1)!
   expect(b.evolve(u,id)).toBe('')
   expect(b.deploy(0,3,0)).toBe('')

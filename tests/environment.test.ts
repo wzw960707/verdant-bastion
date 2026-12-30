@@ -1,4 +1,4 @@
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle,MAX_EFFECTS,STEP} from '../src/game/battle'
 import {BOARD_COLS,bossId,mobId,react} from '../src/game/content'
@@ -10,7 +10,7 @@ import {activationTime,changes,stones,tunnelIn,tunnelOut} from '../src/game/terr
 // A long gap keeps the current wave open even if the test kills the target.
 function field(chapter=0,weather=0){
  const b=new Battle({...campaign[chapter*8],chapter,mod:0,weather,goal:0,terrain:0,tiles:[],
-  waves:[[{row:4,id:0,at:0},{row:4,id:0,at:999}],[{row:1,id:0,at:0}]]},fresh())
+  waves:[[{row:4,id:0,at:0},{row:4,id:0,at:999}],[{row:1,id:0,at:0}]]},fullSquad())
  b.units=[];b.enemies=[];b.energy=5000
  b.start()
  return b
@@ -181,7 +181,7 @@ describe('eight environmental reactions',()=>{
   expect(target.max-target.hp).toBeGreaterThanOrEqual(48)
  })
 
- test('unmodified starting team triggers all eight reactions by normal deployment and automatic combat',()=>{
+ test('a full team of the six initial recruits triggers all eight reactions by normal deployment and automatic combat',()=>{
   const found=new Set<Reaction>()
   for(const [first,second] of [[0,1],[0,5],[4,5],[1,5],[3,3],[4,4]]){
    const b=field()
@@ -203,7 +203,7 @@ describe('changing ground, paths and weather',()=>{
   const levels=[...campaign,...modes.flatMap(mode=>Array.from({length:16},(_,i)=>makeLevel(mode,i,new Date(2028,i,2))))]
   const types=new Set()
   for(const l of levels){
-   const b=new Battle(l,fresh()),again=new Battle(l,fresh())
+   const b=new Battle(l,fullSquad()),again=new Battle(l,fullSquad())
    const {terrain:t}=b
    expect(t.stones.map(s=>s.kind)).toEqual(['wind','rock','ruins'])
    expect(t.stones).toEqual(again.terrain.stones)

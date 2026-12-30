@@ -1,9 +1,9 @@
 import {expect,test} from 'vitest'
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 import {Battle,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionAttack,evolutions,pathsFor,ultimateReady,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
-import {decode,fresh,settle} from '../src/game/profile'
+import {decode,settle} from '../src/game/profile'
 import {mobId} from '../src/game/content'
 
 const families=[
@@ -15,7 +15,7 @@ const families=[
 function field(id:EvolutionId,base=false){
  const guard=evolutions[id].guard
  const b=new Battle({...makeLevel('event',2),mod:0,weather:0,terrain:0,tiles:[],
-  waves:[[{row:0,id:0,at:0},{row:0,id:0,at:500}]]},fresh())
+  waves:[[{row:0,id:0,at:0},{row:0,id:0,at:500}]]},fullSquad())
  b.enemies=[]
  expect(b.deploy(guard,0,2)).toBe('')
  const u=b.at(0,2)!
@@ -37,7 +37,7 @@ function field(id:EvolutionId,base=false){
 for(const {guard,ids} of families){
  test('guard '+guard+' owns three exactly priced routes and no other route',()=>{
   expect(pathsFor(guard)).toEqual(ids)
-  const p=fresh(),save=JSON.stringify(p)
+  const p=fullSquad(),save=JSON.stringify(p)
   for(const id of ids){
    const b=new Battle(campaign[0],p)
    const u=b.units.find(a=>a.id===guard)!
@@ -261,7 +261,7 @@ test('orbit hits distinct fronts across the board, respects lane limit and holds
 })
 
 for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles once and saves no temporary forms',()=>{
- const freshProfile=fresh()
+ const freshProfile=fullSquad()
  const {stars,levels,talents,equipment}=freshProfile
  const minimal={v,stars,levels:levels.slice(0,12)}
  const legacy=v===1?minimal:{...freshProfile,...minimal,talents:talents.slice(0,12),
@@ -317,7 +317,7 @@ test('a frozen enemy in a burning lane still triggers shock once and the seconda
 })
 
 test('aurora never shields the escort in place of an injured ally',()=>{
- const b=new Battle({...campaign[10],weather:0,terrain:0,tiles:[],mod:0},fresh())
+ const b=new Battle({...campaign[10],weather:0,terrain:0,tiles:[],mod:0},fullSquad())
  b.enemies=[]
  expect(b.deploy(4,0,2)).toBe('')
  const tree=b.at(2,2)!,dragon=b.at(0,2)!

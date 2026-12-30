@@ -1,12 +1,12 @@
 import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
-export const matchup = {strong:1.8,weak:.55,adapted:1.2} as const
-export const counters = (a:number,b:number)=> (a+1)%5===b?matchup.strong:(b+1)%5===a?matchup.weak:1
-// All guards share the target's mark. A favourable hit still faces 90%
-// of the repeat penalty, even if it also pierces physical armour.
-export function markedHitFactor(mark:number,element:number,counter:number,resistance:number){
- return mark===element?1-resistance*(counter>1?.9:1):1
+export const matchup = {strong:1.8,weak:.3,adapted:1.2} as const
+export const counters = (a:number,b:number,weak:number=matchup.weak)=> (a+1)%5===b?matchup.strong:(b+1)%5===a?weak:1
+// All attackers share the same target's streak, even on favourable or piercing hits.
+export function markedHitFactor(repeats:number,resistance:number){
+ if(!repeats||!resistance)return 1
+ return (1-resistance)*(repeats===1?1:.5)
 }
 export type Role = 'bow'|'sun'|'wall'|'fire'|'ice'|'bolt'|'heal'|'mine'|'pierce'|'wind'|'aura'|'blade'|'lotus'|'iris'
 export type Guard={name:string;el:number;role:Role;cost:number;hp:number;atk:number;cd:number;skill:string;desc:string;describe:SkillText;story:string;theme:string;event?:string}
@@ -15,35 +15,35 @@ const guard=(name:string,el:number,role:Role,cost:number,hp:number,atk:number,cd
  return {name,el,role,cost,hp,atk,cd,skill,desc:describe(cd),describe,story,theme,event}
 }
 export const guards=[
-guard('芽弓手',0,'bow',75,150,20,1.12,'连珠叶矢',bowText,'听见了芽尖顶开泥土的声音，便循着它来到了岸边。','#66ba50'),
+guard('芽弓手',0,'bow',75,150,15,1.12,'连珠叶矢',bowText,'听见了芽尖顶开泥土的声音，便循着它来到了岸边。','#66ba50'),
 guard('日铃灵',1,'sun',50,135,0,6,'采光铃',bellText,'日出前先摇一摇铃，让睡过头的露水醒来。','#edac39'),
-guard('岩木卫',0,'wall',100,930,18,1.4,'荆棘重甲',wallText,'背上的那一小片森林，曾是一座岛。','#9a7545'),
-guard('焰尾狐',2,'fire',125,140,44,1.85,'焰心爆',fireText,'收拢九十九颗坠落的火种，换来尾巴上的一束焰。','#df6439'),
-guard('霜翼龙',3,'ice',100,150,22,1.38,'霜息',iceText,'北海最后一缕冬风藏在翅膀下面。','#399bcd'),
-guard('星咒鸮',4,'bolt',150,145,43,1.7,'跃迁电弧',boltText,'她把夜空的裂纹抄在了帽檐内侧。','#9556c7'),
-guard('泡沫使',1,'heal',100,240,18,1.5,'回潮之歌',healText,'她在海螺里养了一场只下在伤口的雨。','#35bdad'),
-guard('赤伞菇',2,'mine',50,110,195,1,'喷发孢子',mineText,'伞下的星火总在最需要时绽开。','#d84a40'),
-guard('曦鬃狮',2,'pierce',175,280,44,1.8,'穿云日矛',lionText,'上一位守种人留给他的长矛仍然温热。','#e78832'),
-guard('雪耳兔',3,'wind',125,165,22,2,'逆流',rabbitText,'从前逆风送信，现在为大家送来逆风。','#629ed9'),
-guard('磁甲兽',4,'aura',125,480,13,1.2,'雷鸣阵',magnetText,'吸住了星舟上最后一枚指南针。','#7260b8'),
-guard('青刃客',0,'blade',100,430,70,.83,'回旋斩',bladeText,'曾在群岛间独行三百日，寻找一片不会枯黄的叶子。','#37a67b')
+guard('岩木卫',0,'wall',100,930,14,1.4,'荆棘重甲',wallText,'背上的那一小片森林，曾是一座岛。','#9a7545'),
+guard('焰尾狐',2,'fire',125,140,33,1.85,'焰心爆',fireText,'收拢九十九颗坠落的火种，换来尾巴上的一束焰。','#df6439'),
+guard('霜翼龙',3,'ice',100,150,17,1.38,'霜息',iceText,'北海最后一缕冬风藏在翅膀下面。','#399bcd'),
+guard('星咒鸮',4,'bolt',150,145,32,1.7,'跃迁电弧',boltText,'她把夜空的裂纹抄在了帽檐内侧。','#9556c7'),
+guard('泡沫使',1,'heal',100,240,14,1.5,'回潮之歌',healText,'她在海螺里养了一场只下在伤口的雨。','#35bdad'),
+guard('赤伞菇',2,'mine',50,110,146,1,'喷发孢子',mineText,'伞下的星火总在最需要时绽开。','#d84a40'),
+guard('曦鬃狮',2,'pierce',175,280,33,1.8,'穿云日矛',lionText,'上一位守种人留给他的长矛仍然温热。','#e78832'),
+guard('雪耳兔',3,'wind',125,165,17,2,'逆流',rabbitText,'从前逆风送信，现在为大家送来逆风。','#629ed9'),
+guard('磁甲兽',4,'aura',125,480,10,1.2,'雷鸣阵',magnetText,'吸住了星舟上最后一枚指南针。','#7260b8'),
+guard('青刃客',0,'blade',100,430,53,.83,'回旋斩',bladeText,'曾在群岛间独行三百日，寻找一片不会枯黄的叶子。','#37a67b')
 ]
 export const eventGuards:Guard[]=[
- guard('灯火灵',2,'aura',65,175,18,1.42,'暖灯结界','点亮相邻格，范围内守卫每秒回复 4 生命，活动中每 8 秒额外生成 8 灵露。','她把第一盏年灯挂在了迷路的星舟上。','#ed5941','spring-festival'),
- guard('舟歌巫女',1,'heal',105,260,20,1.42,'逆潮和声','治疗附近最虚弱的守卫，水弹在龙舟水路将敌人推回半格。','她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
- guard('桂月弦师',4,'bolt',145,190,47,1.58,'月弦回响','弦音可跨行弹射，满月时额外增伤 35%。','她在桂树影子里调弦，等月亮重新圆满。','#d6b1ff','moon-tide'),
- guard('糖果术士',2,'fire',120,185,42,1.75,'伪装糖衣','免疫首次袭击，反击并定身攻击者。','她把最甜的陷阱藏进最苦的南瓜里。','#c46be8','halloween'),
- guard('暖炉邮差',3,'wall',125,1040,18,1.5,'霜信护盾','开战或战中入场时为邻格套盾，自己不滑行。','每一封寄往春天的信都在他的炉火边解冻。','#e7a85c','ice-festival'),
- guard('浪花领航员',1,'wind',115,220,25,1.7,'折射水枪','水枪可折射一次，浮圈泳道内击退距离翻倍。','她记得每一条不会撞上礁石的泳道。','#38d5ec','pool-party'),
- guard('萤火观星师',4,'aura',135,230,21,1.35,'星轨连线','邻格攻速提高 20%，三点连线时额外释放电弧。','她把萤火一颗颗放回星图，直到夜空重新有路。','#a77cff','firefly-festival'),
- guard('麦穗守望者',0,'aura',110,510,17,1.25,'丰收脉冲','相邻守卫增伤 10%，丰收格成熟时加成翻倍。','她把今年最饱满的一束麦穗留给了树心。','#e4b94e','harvest-night')
+ guard('灯火灵',2,'aura',65,175,14,1.42,'暖灯结界','点亮相邻格，范围内守卫每秒回复 4 生命，活动中每 8 秒额外生成 8 灵露。','她把第一盏年灯挂在了迷路的星舟上。','#ed5941','spring-festival'),
+ guard('舟歌巫女',1,'heal',105,260,15,1.42,'逆潮和声','治疗附近最虚弱的守卫，水弹在龙舟水路将敌人推回半格。','她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
+ guard('桂月弦师',4,'bolt',145,190,35,1.58,'月弦回响','弦音可跨行弹射，满月时额外增伤 35%。','她在桂树影子里调弦，等月亮重新圆满。','#d6b1ff','moon-tide'),
+ guard('糖果术士',2,'fire',120,185,32,1.75,'伪装糖衣','免疫首次袭击，反击并定身攻击者。','她把最甜的陷阱藏进最苦的南瓜里。','#c46be8','halloween'),
+ guard('暖炉邮差',3,'wall',125,1040,14,1.5,'霜信护盾','开战或战中入场时为邻格套盾，自己不滑行。','每一封寄往春天的信都在他的炉火边解冻。','#e7a85c','ice-festival'),
+ guard('浪花领航员',1,'wind',115,220,19,1.7,'折射水枪','水枪可折射一次，浮圈泳道内击退距离翻倍。','她记得每一条不会撞上礁石的泳道。','#38d5ec','pool-party'),
+ guard('萤火观星师',4,'aura',135,230,16,1.35,'星轨连线','邻格攻速提高 20%，三点连线时额外释放电弧。','她把萤火一颗颗放回星图，直到夜空重新有路。','#a77cff','firefly-festival'),
+ guard('麦穗守望者',0,'aura',110,510,13,1.25,'丰收脉冲','相邻守卫增伤 10%，丰收格成熟时加成翻倍。','她把今年最饱满的一束麦穗留给了树心。','#e4b94e','harvest-night')
 ]
 guards.push(...eventGuards)
 // Append recruits after the festival slots. IDs are also equipment and wardrobe indices.
 export const lotusId=guards.length,irisId=lotusId+1
 guards.push(
- guard('绯莲灵',1,'lotus',125,230,22,2.15,'并蒂牵心',lotusText,'她把莲池两岸的根须系在一起。一头拦住急流，另一头把甘露送到伤员手中。','#eb7797'),
- guard('弦月兰',4,'iris',150,185,27,2.1,'返月飞镰',irisText,'第一枚弯月落进兰谷时，她伸出叶片接住了它。从此月光认得回家的路。','#8572ef')
+ guard('绯莲灵',1,'lotus',125,230,17,2.15,'并蒂牵心',lotusText,'她把莲池两岸的根须系在一起。一头拦住急流，另一头把甘露送到伤员手中。','#eb7797'),
+ guard('弦月兰',4,'iris',150,185,20,2.1,'返月飞镰',irisText,'第一枚弯月落进兰谷时，她伸出叶片接住了它。从此月光认得回家的路。','#8572ef')
 )
 export const relics=[
  {name:'烈阳印',desc:'伤害提高 22%',icon:'sun',price:220},

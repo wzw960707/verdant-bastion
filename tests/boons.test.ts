@@ -4,7 +4,7 @@ import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {makeLevel} from '../src/game/levels'
 import {fresh,settle} from '../src/game/profile'
-import {pickBoon} from './battleActions'
+import {fullSquad,pickBoon} from './battleActions'
 
 function between(seed=23,mode:'story'|'event'|'endless'='story'){
  const level=makeLevel(mode,mode==='story'?4:2)
@@ -110,7 +110,7 @@ describe('weighted boon catalogue',()=>{
   const targets=new Set<number>()
   for(let seed=0;seed<6000&&remaining.size;seed++){
    const level=makeLevel('story',1)
-   const p=fresh()
+   const p=fullSquad()
    if(seed%5===0)p.team=[6,7,8,9,10,11]
    if(seed%5===1)p.team=[12,13,14,15,16,17]
    p.levels.fill(1)
@@ -148,7 +148,7 @@ describe('weighted boon catalogue',()=>{
   console.log('Reached and accepted',total,'distinct non-reserve boons')
  })
  test('availability checks current resources, battle rules, roster, living team, future enemies and stacking',()=>{
-  const p=fresh()
+  const p=fullSquad()
   p.levels.fill(1);p.team=[0,2,4,9,10,11]
   const level=makeLevel('story',4)
   const b=new Battle({...level,goal:3,weather:0,waves:[[{id:10,at:0,row:1}],[{id:0,at:0,row:1}]]},p)

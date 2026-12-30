@@ -62,14 +62,14 @@ function campaignDepth(level:Level){
 function waveProgress(level:Level,wave:number){
  return clamp(wave/Math.max(1,level.waves.length-1),0,1)
 }
-// Front-load the penalty so a single element can't build an overwhelming
-// lead before the final wave. Keep the opener and first five lessons clear.
+export const hasElementPressure=(level:Level)=>isCampaign(level.mode)&&level.index>=5
+// Keep the opener free for setup. Reach 7/8 of the peak by mid-wave
+// progression, without granting immunity even on the last abyss stage.
 export function repeatResistance(level:Level,wave:number){
- if(!isCampaign(level.mode)||level.index<5)return 0
- const depth=campaignDepth(level)
+ if(!hasElementPressure(level))return 0
  const progress=waveProgress(level,wave)
- const difficulty=level.mode==='abyss'?.08:level.mode==='elite'?.04:0
- return progress*(2-progress)*(.76+.14*depth+difficulty)
+ const difficulty=level.mode==='abyss'?.04:level.mode==='elite'?.02:0
+ return (1-(1-progress)**3)*(.84+.1*campaignDepth(level)+difficulty)
 }
 // Elites and bosses hit harder as the siege progresses. Keep this separate
 // from health growth so a front line buys time without extending every fight.

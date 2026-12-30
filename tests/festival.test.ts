@@ -21,49 +21,58 @@ function field(kind:EventMechanic){
 }
 
 describe('player-directed festival mechanics',()=>{
- test.each(eventDefinitions.map((event,i)=>[event.id,i] as const))('%s scales only guard attack and production, including the home advantage',(_,i)=>{
+ test.each(eventDefinitions.flatMap(({id},i)=>[makeLevel('event',i),makeLevel('endless',id)]))('$key scales only guard attack and production, including the home advantage',level=>{
+  const i=level.index
   const p=fresh(),home=eventDefinitions[i].guard,guest=eventDefinitions[(i+1)%eventDefinitions.length].guard
   p.levels[home]=p.levels[guest]=p.levels[0]=4
   p.talents[0]=1;p.equipment[0]=0
-  p.team.splice(4,2,home,guest)
-  const before=structuredClone(p),b=new Battle(makeLevel('event',i),p)
-  for(const [row,id,factor] of [[0,0,.8],[1,home,1.2],[2,guest,1],[3,1,.8]]){
-   expect(b.deploy(id,0,row)).toBe('')
-   const u=b.at(0,row)!,base=stats(p,id)
-   const element=b.disaster.matches(id)?1:.5
+  const before=structuredClone(p),b=new Battle(level,p)
+  const special=structuredClone(p)
+  special.team.splice(0,2,home,guest)
+  const featured=new Battle(level,special)
+  for(const [battle,row,id,factor] of [[b,0,0,.25],[b,1,1,.25],[featured,0,home,1.2],[featured,1,guest,1]] as const){
+   expect(battle.deploy(id,0,row)).toBe('')
+   const u=battle.at(0,row)!,base=stats(battle.profile,id)
+   const element=battle.disaster.matches(id)?1:.5
    expect(u.atk).toBeCloseTo(base.atk*factor*element)
-   expect(b.attackPercent(id)).toBe(factor*element*100)
+   expect(battle.attackPercent(id)).toBe(factor*element*100)
+   expect(battle.dewFactor(id)).toBe(battle===featured?1:.25)
    expect(u.max).toBe(base.hp)
    expect(u.cd).toBe(base.cd)
   }
-  expect(b.skillText(0)).toContain('攻击 -20%')
-  expect(b.skillText(0)).toContain(b.disaster.matches(0)?'合计攻击 80%':'合计攻击仅 40%')
-  expect(b.skillText(home)).toContain('主场攻击 +20%')
-  expect(b.skillText(guest)).toContain('免节日惩罚')
-  expect(b.skillText(1)).toContain('产露 12')
+  expect(b.skillText(0)).toContain('非节日守卫攻击 -75%、产露 -75%')
+  expect(b.skillText(0)).toContain(b.disaster.matches(0)?'合计攻击 25%':'合计攻击仅 12.5%')
+  expect(featured.skillText(home)).toContain('主场攻击 +20%')
+  expect(featured.skillText(guest)).toContain('免节日惩罚')
+  expect(b.skillText(1)).toContain('每次产露 6、邻格基础治疗 16')
   const energy=b.energy
-  b.at(0,3)!.timer=0;b.start();b.advance(STEP)
-  expect(b.energy-energy-b.rate*STEP).toBeCloseTo(12)
-  expect(b.effects.some(f=>f.kind==='gain'&&f.text==='+12')).toBe(true)
+  b.at(0,1)!.timer=0;b.start();b.advance(STEP)
+  expect(b.energy-energy-b.rate*STEP).toBeCloseTo(6)
+  expect(b.effects.some(f=>f.kind==='gain'&&f.text==='+6')).toBe(true)
   expect(p).toEqual(before)
-  const ordinary=new Battle(makeLevel('story',1),p)
+ })
+ test.each([makeLevel('story',1),makeLevel('endless')])('$key keeps normal attack and production outside festivals',level=>{
+  const p=fresh(),ordinary=new Battle(level,p)
   expect(ordinary.deploy(0,0,0)).toBe('')
-  expect(ordinary.at(0,0)!.atk).toBe(stats(p,0).atk)
+  expect(ordinary.at(0,0)!.atk).toBe(stats(p,0).atk*(ordinary.disaster.matches(0)?1:.5))
+  expect(ordinary.skillText(0)).not.toContain('非节日守卫')
   expect(ordinary.skillText(1)).toContain('产露 24')
  })
- test('nectar production halves pollen, mark bonus and ultimate together, leaving healing intact',()=>{
+ test('nectar production quarters pollen, mark bonus and ultimate together, leaving healing intact',()=>{
   const b=field('lantern')
   expect(b.deploy(1,0,0)).toBe('')
   const u=b.at(0,0)!
   expect(b.evolve(u,'nectar')).toBe('')
   b.build.stacks.pollen=1
+  expect(b.skillText(1,u.evolution)).toContain('产露 -75%')
+  expect(b.skillText(1,u.evolution)).toContain('产露 11.5、治疗 8')
   u.evolution!.rounds=3;u.timer=0;u.hp=70
   const e=b.spawn(302,0,6)
   e.mark=4;e.markTime=1
   const before=b.energy
   b.advance(STEP)
-  expect(b.energy-before-b.rate*STEP).toBeCloseTo((34+12+8+30)/2)
-  expect(b.effects.some(f=>f.text==='琥珀蜜雨 +42')).toBe(true)
+  expect(b.energy-before-b.rate*STEP).toBeCloseTo((34+12+8+30)/4)
+  expect(b.effects.some(f=>f.text==='琥珀蜜雨 +21')).toBe(true)
   expect(u.hp).toBeCloseTo(70+8+3*STEP)
  })
  test('edge firecrackers use three valid columns, stagger hits and heal only inside the light',()=>{
@@ -547,9 +556,9 @@ describe('festival endless battles',()=>{
 describe('archive progression and rule stability',()=>{
  test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s rewards a real starter-team challenge in the required waves',(_,i)=>{
   const run=playFestival(i)
-  // With this starter formation, sugar and water gun score in waves 1 and 3.
-  // Harvest also needs three waves for the wheat to ripen.
-  const expectedWave=['disguise','waterpark','harvest'].includes(run.kind)?3:2
+  // Slower kills allow a full moon and a melee shield block in the opening wave.
+  // Wheat needs three clears to ripen. Other challenges require two distinct waves.
+  const expectedWave=run.kind==='harvest'?3:['moonphase','ice'].includes(run.kind)?1:2
   expect(run.masteryWave).toBe(expectedWave)
   expect(run.tokens).toBe(80+Math.floor(run.kills/10)+masteryBonus)
   expect(run.hp).toBe(5)
@@ -609,18 +618,23 @@ describe('archive progression and rule stability',()=>{
   expect(settle(p,win)?.mastery).toBe(true)
   expect(settle(decode(JSON.stringify(p)),{...win,run:'replay'})?.mastery).toBe(false)
  })
- test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with theme-matched starters and no festival skills',(_,i)=>{
-  const profile=fresh(),b=new Battle(makeLevel('event',i),profile)
+ test.each(eventDefinitions.map((e,i)=>[e.id,i] as const))('%s can be cleared and reloaded with an unlocked festival attacker and no festival skills',(_,i)=>{
+  const profile=fresh(),moon=eventDefinitions.findIndex(e=>e.mechanic==='moonphase')
+  playFestival(moon,profile)
+  const moonGuard=eventDefinitions[moon].guard
+  expect(profile.eventGuards).toContain(moonGuard)
+  profile.team[0]=moonGuard
+  const b=new Battle(makeLevel('event',i),profile)
   b.start()
   while(b.active&&b.time<b.total*40){
-   deployFestivalGuard(b)
+   deployFestivalGuard(b,moonGuard)
    if(!b.starCD&&b.enemies.length)castMeteor(b,b.enemies.reduce((a,z)=>a.x<z.x?a:z))
    b.advance(.5);pickBoon(b);b.effects.length=0
   }
   expect(b.phase).toBe('won')
   expect(b.seen.has(b.level.boss)).toBe(true)
   const reward=settle(profile,b.result())!
-  expect(reward.tokens).toBe(80+Math.floor(b.kills/10))
+  expect(reward.tokens).toBe((i===moon?12:80)+Math.floor(b.kills/10))
   expect(decode(JSON.stringify(profile))).toEqual(profile)
  })
  test('a skill bonus needs a win and survives replay, reload and another clear',()=>{

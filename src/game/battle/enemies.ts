@@ -35,6 +35,7 @@ export function spawnEnemy(b: Battle, id: number, y: number, x: number, child: b
     burn: 0,
     mark: -1,
     markTime: 0,
+    repeats: 0,
     shifted: false,
     stage: 0,
     skill: 3,
@@ -90,7 +91,10 @@ export function advanceEnemy(b: Battle, modifiers: BattleModifiers, random: () =
   e.burn -= dt
   e.markTime -= dt
   e.root -= dt
-  if (e.markTime < 0) e.mark = -1
+  if (e.mark >= 0 && e.markTime < 0) {
+    e.mark = -1
+    e.repeats = 0
+  }
   b.terrain.cross(b, e, dt)
   if (b.finished) return
   if (e.burn > 0) b.hurt(e, (10 + 12 * b.build.stacks.burn) * dt, 2)

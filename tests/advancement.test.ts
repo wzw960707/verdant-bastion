@@ -1,3 +1,4 @@
+import {fullSquad} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {
  advanceGuard,advancementCost,advancementDrops,advancementEffects,emptyParts,
@@ -11,7 +12,7 @@ import {
 } from '../src/game/profile'
 
 function funded(){
- const p=fresh()
+ const p=fullSquad()
  p.coins=10000
  p.gems=100
  p.prismStones=1000
@@ -123,7 +124,7 @@ describe('guard advancement',()=>{
 
 describe('advancement migration and integrity',()=>{
  test.each([1,2,3])('v%i migrates with zero balances, without resetting the squad or world',v=>{
-  const p=rollover(fresh())
+  const p=rollover(fullSquad())
   equip(p,0,0)
   p.worldStars[0]=3
   const migrated=decode(JSON.stringify({...p,v,prismStones:undefined,parts:undefined,advancementRanks:undefined}))

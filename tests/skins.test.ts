@@ -1,3 +1,4 @@
+import {fullSquad} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {claimAchievement} from '../src/game/achievements'
 import {balanceSnapshot} from '../src/game/balanceSnapshot'
@@ -119,7 +120,7 @@ describe('guard wardrobe',()=>{
  })
  test('a new profile has recruitment rewards, no equipped skins and independent arrays',()=>{
   const p=fresh()
-  expect(p.guardSkins.unlocked).toEqual(p.team.map(i=>skinsFor(i)[0].id))
+  expect(p.guardSkins.unlocked).toEqual(p.levels.flatMap((level,i)=>level?[skinsFor(i)[0].id]:[]))
   expect(p.guardSkins.equipped).toEqual(guards.map(()=>null))
   expect(equipGuardSkin(p,0,first.id)).toBe(true)
   expect(fresh().guardSkins.equipped[0]).toBeNull()
@@ -254,7 +255,7 @@ describe('guard wardrobe',()=>{
   expect(reload(q).guardSkins).toEqual(q.guardSkins)
  })
  test.each([1,2,3,4,5])('a v%i save without the wardrobe retains purchased colours and earned rewards',v=>{
-  const p=fresh()
+  const p=fullSquad()
   p.levels[0]=3
   const raw=JSON.stringify({...p,v,skins:[2,3],skin:2,guardSkins:undefined})
   const q=decode(raw)
