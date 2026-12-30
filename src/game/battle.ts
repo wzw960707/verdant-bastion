@@ -259,8 +259,9 @@ export class Battle {
  this.spend(cost);this.addUnit(id,col,row,cost)
  this.placed++;return ''
  }
- evolve(u:Unit,id:EvolutionId){
-  if(!this.playable)return '当前无法进化'
+ // The evolution dialog pauses combat. Quotes remain available while paused,
+ // but only a playable battle may spend dew or continue targeting.
+ evolutionQuote(u:Unit,id:EvolutionId){
   if(u?.tree)return escortHint
   if(!this.units.includes(u)||!alive(u))return evolutionHint
   if(u.evolution)return '这位守卫已经进化'
@@ -269,6 +270,16 @@ export class Battle {
   const cost=this.evolutionCost(id),goal=this.world?.stage.objective
   if(goal?.kind==='resources'&&this.world!.spent+cost>goal.limit)return '超过本关累计灵露上限'
   if(this.energy<cost)return '灵露不足，还需 '+Math.ceil(cost-this.energy)
+  return cost
+ }
+ canEvolveAgain(){
+  return this.playable&&this.units.some(u=>!u.evolution&&
+   pathsForUnit(u).some(id=>typeof this.evolutionQuote(u,id)==='number'))
+ }
+ evolve(u:Unit,id:EvolutionId){
+  if(!this.playable)return '当前无法进化'
+  const cost=this.evolutionQuote(u,id)
+  if(typeof cost==='string')return cost
   this.spend(cost)
   u.evolution={id,rounds:0}
   this.evolutionCounts.set(u.id,(this.evolutionCounts.get(u.id)??0)+1)

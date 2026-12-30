@@ -19,7 +19,8 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
  const status=current&&(u.id===7?'引爆即施放终技':
   '蓄力 '+current.rounds%evolutions[current.id].period+' / '+evolutions[current.id].period+wallStatus(u))
  const cost=selected?b.evolutionCost(selected):0
- const canBuy=selected&&!current&&cost<=b.energy
+ const quote=selected&&!current?b.evolutionQuote(u,selected):undefined
+ const canBuy=typeof quote==='number'
  function purchase(){
   if(canBuy&&selected)confirm(selected)
  }
@@ -62,7 +63,8 @@ export function EvolutionPanel({battle:b,view,unit:u,selection,select,close,conf
      `每第三轮对主目标加射 ${volleySize(s)-1} 箭。`}进化费计入回收。</div>
     {current?<button className="gold" onClick={close}>返回战场</button>:
      <button className="gold confirmEvolution" disabled={!canBuy} onClick={purchase}>
-      {cost>b.energy?'还差 '+Math.ceil(cost-b.energy)+' 灵露':selected?'进化 · '+cost+' 灵露':'选择路线'}
+      {!selected?'选择路线':cost>b.energy?'还差 '+Math.ceil(cost-b.energy)+' 灵露':
+       typeof quote==='string'?quote:'进化 · '+cost+' 灵露'}
      </button>}
   </div></div>
  </Pop>

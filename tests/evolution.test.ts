@@ -1,7 +1,10 @@
 import {expect,test} from 'vitest'
 import {Battle,MAX_SHOTS,STEP} from '../src/game/battle'
 import {canEvolveUnit,evolutions,pathsFor,pathsForUnit,ultimateReady,type EvolutionId} from '../src/game/evolution'
-import {campaign,makeLevel} from '../src/game/levels'
+import {campaign,makeLevel,makeWorldLevel} from '../src/game/levels'
+import {bossId} from '../src/game/content'
+import {buyRelic,equipRelic} from '../src/game/relics'
+import {specialChallenges} from '../src/game/worlds'
 import {fresh,stats} from '../src/game/profile'
 import {pickBoon} from './battleActions'
 
@@ -23,6 +26,99 @@ function range(id?:EvolutionId,level=campaign[1]){
 }
 
 const archerIds=pathsFor(0)
+test('a second guard can take the last affordable branch without sharing the first choice',()=>{
+ const b=new Battle(campaign[0],fresh())
+ const first=b.at(1,0)!,second=b.at(1,4)!
+ b.energy=190
+ expect(b.evolve(first,'thorn')).toBe('')
+ expect(b.energy).toBe(80)
+ const before=structuredClone([b.units,b.effects,b.energy,b.evolved])
+ expect(b.canEvolveAgain()).toBe(true)
+ expect(b.evolutionQuote(second,'wind')).toContain('还需 10')
+ expect(b.evolutionQuote(second,'moon')).toBe(80)
+ expect(b.evolve(first,'moon')).toContain('已经')
+ expect([b.units,b.effects,b.energy,b.evolved]).toEqual(before)
+ expect(b.evolve(second,'moon')).toBe('')
+ expect(first.evolution?.id).toBe('thorn')
+ expect(second.evolution?.id).toBe('moon')
+ expect(b.evolutionCounts.get(0)).toBe(2)
+ expect(b.energy).toBe(0)
+ expect(b.canEvolveAgain()).toBe(false)
+})
+
+test('discounted quotes work during a paused preview, purchases only after resume',()=>{
+ const p=fresh()
+ p.relicState=equipRelic(buyRelic(p.relicState,'molt',10000)!.state,0,'molt')!
+ const b=new Battle(campaign[0],p),bow=b.at(1,0)!
+ const cost=b.evolutionCost('moon')
+ expect(cost).toBeLessThan(evolutions.moon.cost)
+ b.start()
+ b.energy=cost-.01
+ expect(b.canEvolveAgain()).toBe(false)
+ b.energy=cost
+ b.pause()
+ expect(b.evolutionQuote(bow,'moon')).toBe(cost)
+ expect(b.canEvolveAgain()).toBe(false)
+ expect(b.evolve(bow,'moon')).toContain('无法进化')
+ b.pause()
+ expect(b.canEvolveAgain()).toBe(true)
+ expect(b.evolve(bow,'moon')).toBe('')
+ expect(b.energy).toBe(0)
+ expect(b.canEvolveAgain()).toBe(false)
+})
+
+test('a large balance cannot extend a chain past the cumulative challenge budget',()=>{
+ const i=specialChallenges.findIndex(s=>s.objective.kind==='resources')
+ const b=new Battle(makeWorldLevel('special',i),fresh())
+ const goal=b.world!.stage.objective
+ if(goal.kind!=='resources')throw new Error('Expected a resource challenge')
+ expect(b.deploy(0,0,0)).toBe('')
+ expect(b.deploy(0,0,1)).toBe('')
+ expect(b.deploy(0,0,2)).toBe('')
+ b.energy=500
+ b.world!.spent=goal.limit-170
+ expect(b.evolve(b.at(0,0)!,'wind')).toBe('')
+ expect(b.canEvolveAgain()).toBe(true)
+ expect(b.evolutionQuote(b.at(0,1)!,'wind')).toContain('上限')
+ expect(b.evolve(b.at(0,1)!,'moon')).toBe('')
+ expect(b.world!.spent).toBe(goal.limit)
+ expect(b.recycle(0,0)).toBe('')
+ expect(b.evolve(b.at(0,2)!,'moon')).toContain('上限')
+ expect(b.canEvolveAgain()).toBe(false)
+ expect(b.energy).toBeGreaterThan(100)
+})
+
+test('only living unevolved guards with routes count, even outside the current team',()=>{
+ const b=new Battle({...campaign[1],goal:2,terrain:0,tiles:[]},fresh())
+ expect(b.at(2,2)?.tree).toBe(true)
+ expect(b.canEvolveAgain()).toBe(false)
+ expect(b.deploy(0,0,0)).toBe('')
+ const u=b.at(0,0)!
+ b.units.push({...u,id:12,uid:++b.nextId,x:1.5})
+ u.hp=0
+ expect(b.canEvolveAgain()).toBe(false)
+ u.hp=u.max
+ b.profile.team=b.profile.team.filter(id=>id!==u.id)
+ expect(b.canEvolveAgain()).toBe(true)
+ expect(b.evolve(u,'wind')).toBe('')
+ expect(b.energy).toBeGreaterThan(100)
+ expect(b.canEvolveAgain()).toBe(false)
+})
+
+test('a swallowed last guard is unavailable until released',()=>{
+ const b=new Battle(makeWorldLevel('story',1),fresh())
+ expect(b.deploy(0,0,0)).toBe('')
+ const u=b.at(0,0)!,boss=b.spawn(bossId(5,0),2)
+ b.start()
+ expect(b.canEvolveAgain()).toBe(true)
+ b.advance(4)
+ expect(b.swallowed(u)).toBe(true)
+ expect(b.canEvolveAgain()).toBe(false)
+ expect(b.evolutionQuote(u,'moon')).toContain('吞噬')
+ b.hurt(boss,10000,0,true,'maw')
+ expect(b.canEvolveAgain()).toBe(true)
+})
+
 for(const id of archerIds){
  const path=evolutions[id]
  test(id+' is local to one unit, keeps stats, costs exactly once and resets on restart',()=>{

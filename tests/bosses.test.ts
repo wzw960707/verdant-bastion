@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { describe, test } from '@vitest/runner'
 import {
   BossEncounter, bossIds, bosses, bossPartAt, phaseThresholds,
+  EnemyBehavior, enemyTypeFor, enemyTypeIds, enemyTypes,
   type BossField, type BossId, type BossPhase, type BossSkill, type EnemyType,
 } from '../src/game/bosses'
 import { BOARD_COLS, BOARD_ROWS, isBoardCell } from '../src/game/grid'
@@ -30,6 +31,110 @@ class Field implements BossField {
     this.livingSummons++
   }
 }
+
+describe('ordinary enemy archetypes', () => {
+  const position = { x: 7, y: 3 }
+
+  test('all sixteen ordinary families have exactly one type and a counter', () => {
+    assert.deepEqual(enemyTypeIds.map(id => enemyTypes[id].name),
+      ['突袭者', '重装者', '飞行者', '工程者', '召唤者', '吸能者', '潜行者', '变异者'])
+    const families: number[] = []
+    for (const id of enemyTypeIds) {
+      const type = enemyTypes[id]
+      assert.ok(type.tactic && type.counter && type.hp > 0 && type.speed > 0 && type.atk > 0)
+      for (const family of type.families) {
+        assert.equal(enemyTypeFor(family), id)
+        families.push(family)
+      }
+    }
+    assert.deepEqual(families.sort((a, b) => a - b), Array.from({ length: 16 }, (_, i) => i))
+    assert.equal(enemyTypeFor(16), undefined)
+  })
+
+  test('raider charges for the first second of each four-second cycle', () => {
+    const enemy = new EnemyBehavior('raider'), field = new Field()
+    assert.equal(enemy.speed, enemy.stats.speed * 1.65)
+    for (let i = 0; i < 30; i++) enemy.tick(1 / 30, field, position)
+    assert.equal(enemy.speed, enemy.stats.speed)
+    enemy.tick(3, field, position)
+    assert.equal(enemy.speed, enemy.stats.speed * 1.65)
+  })
+
+  test('piercing shots bypass both heavy armour and shields', () => {
+    const enemy = new EnemyBehavior('heavy')
+    enemy.shield = 10
+    assert.equal(enemy.damage(100, { pierce: true }), 100)
+    assert.equal(enemy.shield, 10)
+    assert.equal(enemy.damage(50), 26)
+    assert.equal(enemy.shield, 0)
+  })
+
+  test('flyers bypass blockers and ground attacks but take air damage', () => {
+    const enemy = new EnemyBehavior('flyer')
+    assert.ok(enemy.flying && enemy.bypassesBlockers)
+    assert.equal(enemy.damage(50, { area: true, groundOnly: true }), 0)
+    assert.equal(enemy.damage(50), 50)
+  })
+
+  test('engineer repairs rather than stacking its shield', () => {
+    const enemy = new EnemyBehavior('engineer'), field = new Field()
+    enemy.tick(2.99, field, position)
+    assert.equal(enemy.shield, 0)
+    enemy.tick(.01, field, position)
+    assert.equal(enemy.damage(30), 0)
+    assert.equal(enemy.shield, 15)
+    enemy.tick(6, field, position)
+    assert.equal(enemy.shield, 45)
+  })
+
+  test('summoner respects both live limits even across multiple cycles', () => {
+    const enemy = new EnemyBehavior('summoner'), field = new Field()
+    enemy.tick(20, field, position)
+    assert.deepEqual(field.spawns, Array(3).fill(['raider', 3]))
+    field.livingSummons = 1
+    field.population = 69
+    enemy.tick(10, field, position)
+    assert.equal(field.population, 70)
+    assert.equal(field.spawns.length, 4)
+  })
+
+  test('siphoner heals only from dew actually stolen', () => {
+    const enemy = new EnemyBehavior('siphoner'), field = new Field()
+    field.energy = 14
+    enemy.damage(32)
+    assert.equal(enemy.onStrike(field), 12)
+    assert.equal(enemy.onStrike(field), 2)
+    assert.equal(enemy.onStrike(field), 0)
+    assert.equal(enemy.hp, enemy.max - 4)
+    assert.equal(field.energy, 0)
+  })
+
+  test('stalker can be revealed temporarily or permanently after crossing the midpoint', () => {
+    const enemy = new EnemyBehavior('stalker'), field = new Field()
+    assert.ok(enemy.hidden && enemy.bypassesBlockers)
+    assert.equal(enemy.damage(10), 0)
+    assert.equal(enemy.damage(10, { area: true }), 10)
+    enemy.reveal(1)
+    assert.equal(enemy.damage(10), 10)
+    enemy.tick(1, field, position)
+    assert.ok(enemy.hidden)
+    enemy.tick(.1, field, { ...position, x: 4.99 })
+    enemy.tick(1, field, position)
+    assert.equal(enemy.bypassesBlockers, false)
+  })
+
+  test('mutants transform once at half health and cannot transform on lethal damage', () => {
+    const enemy = new EnemyBehavior('mutant')
+    enemy.damage(enemy.max / 2)
+    assert.equal(enemy.speed, enemy.stats.speed * 1.3)
+    assert.equal(enemy.attack, enemy.stats.atk * 1.3)
+    assert.equal(enemy.damage(25), 1)
+    assert.equal(enemy.shield, 0)
+    const other = new EnemyBehavior('mutant')
+    other.damage(other.max)
+    assert.equal(other.mutated, false)
+  })
+})
 
 function enter(id: BossId, phase: BossPhase) {
   const boss = new BossEncounter(id)

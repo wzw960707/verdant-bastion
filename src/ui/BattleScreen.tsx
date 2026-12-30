@@ -68,6 +68,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const selected=useRef<Selection>(null), hover=useRef<Aim|null>(null)
  const [speed,setSpeed]=useState(1),fast=useRef(1)
  const [upgrade,setUpgrade]=useState<{unit:Unit;selection?:EvolutionId}>()
+ const continuingEvolution=useRef(false)
  const [dialog,setDialog]=useState<Dialog>(null)
  const [,redraw]=useState(0)
  const [reward,setReward]=useState<Reward|null>(null)
@@ -92,6 +93,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   if(cell)canvas.current?.focus({preventScroll:true})
  }
  function select(id:Selection,keyboard=false){
+  continuingEvolution.current=false
   selected.current=id;setSelection(id);hover.current=null
   aimAt(keyboard&&id!==null?centre:null)
   if(id!==null)audio.play('select')
@@ -106,17 +108,25 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(!d&&wasActive.current&&b.paused){b.pause();wasActive.current=false}
  setDialog(d)
  }
- function closeEvolution(){
+ function dismissEvolution(){
   setUpgrade(undefined)
   modal(null)
+ }
+ function cancelEvolution(){
+  dismissEvolution()
+  select(null)
  }
  function evolve(id:EvolutionId){
   if(!upgrade)return
   // Resuming and spending happen in the same event, before the next frame.
-  closeEvolution()
+  dismissEvolution()
   const error=b.evolve(upgrade.unit,id)
-  if(error)warn(error)
-  else{inform({upgraded:upgrade.unit});audio.play('claim')}
+  if(error){select(null);warn(error);return}
+  if(b.canEvolveAgain()){
+   continuingEvolution.current=true
+   returnFocus.current=canvas.current
+  }else select(null)
+  inform({upgraded:upgrade.unit});audio.play('claim')
  }
  const chooseBoon=useCallback((choice:Choice)=>{
   if(!b.chooseBoon(choice))return
@@ -176,7 +186,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(id==='evolve'){
   const u=b.at(col,row)
   if(!canEvolveUnit(u)){warn(u?.tree?escortHint:evolutionHint);return}
-  select(null)
+  if(b.swallowed(u)){warn('被吞噬的守卫暂时无法进化');return}
+  hover.current=null
   setUpgrade({unit:u})
   modal('evolve')
   return
@@ -210,14 +221,15 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   const prev=lastTap.current
   lastTap.current=null
   if(e.detail===0||e.button!==0||!(e.target instanceof Element))return
-  const target=e.target.closest('.hand .gcard,canvas.world')
-  if(target&&target!==canvas.current&&skipCardClick.current)return
+  const target=e.target.closest('.hand .gcard,canvas.world,.confirmEvolution')
+  if(target?.matches('.gcard')&&skipCardClick.current)return
   const cell=target===canvas.current?locate(e.clientX,e.clientY):null
   if(prev){
    const quick=e.timeStamp-prev.time<320
    const same=target===prev.target&&cell?.col===prev.cell?.col&&cell?.row===prev.cell?.row
-   // The first click may have put the evolution panel under the pointer.
-   const through=dialog==='evolve'&&prev.target===canvas.current&&
+   // A double tap can cross the dialog boundary in either direction.
+   const through=((dialog==='evolve'&&prev.target===canvas.current)||
+    (prev.target.matches('.confirmEvolution')&&target===canvas.current))&&
     Math.hypot(prev.x-e.clientX,prev.y-e.clientY)<16
    if((same&&(quick||e.detail>1))||(quick&&through)){
     e.preventDefault();e.stopPropagation()
@@ -317,7 +329,12 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(!frozen||!lastHud||b.effects.length){
  const events=renderer.draw(dt,selected.current,docRef.current.cursor??hover.current,docRef.current.effects)
  for(const e of events)audio.play(e.kind,e.reaction)
- if(now-lastHud>75||b.finished||b.drafting){redraw(n=>n+1);lastHud=now}
+ if(now-lastHud>75||b.finished||b.drafting){
+  // Death, swallowing or a drain can remove the last affordable target.
+  // Manual entry still allows inspecting routes at any balance.
+  if(!frozen&&b.active&&continuingEvolution.current&&!b.canEvolveAgain())select(null)
+  redraw(n=>n+1);lastHud=now
+ }
  }
  finish.current()
  raf=requestAnimationFrame(frame)
@@ -332,7 +349,8 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  if(b.drafting)return
  lastTap.current=null
  if(e.key==='Escape'&&!e.repeat){
-  if(dialog)modal(null)
+  if(dialog==='evolve')cancelEvolution()
+  else if(dialog)modal(null)
   else if(dragging.current)dragging.current()
   else if(sel!==null||feedback&&'error' in feedback)select(null)
   else pause()
@@ -395,12 +413,14 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  ].filter(Boolean).join(' · '):''
  const target=aim&&b.at(aim.col,aim.row)
  const refund=sel==='recycle'&&target&&!target.tree?'返还 '+b.refund(target)+' 灵露（'+(ready?'备战全额':b.combatRefund+'%')+'）':''
- const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+(target.id===7?' · 引爆即施放终技':' · 查看终技与蓄力'):'选择高亮守卫 · 预览三条路线'):''
+ const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+(target.id===7?' · 引爆即施放终技':' · 查看终技与蓄力'):
+  continuingEvolution.current?'选择下一位守卫 · 再点进化取消':'选择高亮守卫 · 预览三条路线'):''
  const targetHint=target?.tree&&(sel==='evolve'||sel==='recycle')?escortHint:evolveHint||refund
  const error=feedback&&'error' in feedback?feedback.error:''
  const detail=feedback&&'cell' in feedback?inspect(b,feedback):typeof error==='function'?error():error
  const upgraded=feedback&&'upgraded' in feedback&&feedback.upgraded
- const success=upgraded&&upgraded.hp>0&&upgraded.evolution?'进化成功 · '+evolutions[upgraded.evolution.id].name:''
+ const success=upgraded&&upgraded.hp>0&&upgraded.evolution?'进化成功 · '+evolutions[upgraded.evolution.id].name+
+  (sel==='evolve'?' · 继续选择守卫':''):''
  const last=b.fields.last
  const reaction=last&&last.until>b.time?recipes[last.id]:null
  const screenCell=cursor&&view.grid(cursor.col,cursor.row)
@@ -421,7 +441,9 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const hint=detail&&(portrait||sel===null)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
- return <div className="field" onClickCapture={filterRepeat}>
+ return <div className="field" onClickCapture={filterRepeat} onContextMenu={e=>{
+  if(dialog==='evolve'){e.preventDefault();lastTap.current=null;cancelEvolution()}
+ }}>
  <div className={'arena'+(portrait?' portraitBattle':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
  onDoubleClick={e=>{e.preventDefault();e.stopPropagation()}}
  onContextMenu={e=>{e.preventDefault();lastTap.current=null;dragging.current?.();select(null)}}
@@ -530,7 +552,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {dialog==='exit'&&<Pop title="离开战场" close={()=>modal(null)}><p>离开将放弃本场进度与收益，已使用的道具不会返还。</p><div className="row center"><button className="btn" onClick={home}>放弃对局</button><button className="gold" onClick={()=>modal(null)}>继续守护</button></div></Pop>}
  {dialog==='level'&&<Pop title={label(l)+'　'+l.name} close={()=>modal(null)} wide><LevelInfo level={l} portrait={portrait}/><button className="gold centerBtn" onClick={()=>modal(null)}><Shield/>返回战线</button></Pop>}
  {dialog==='evolve'&&upgrade&&<EvolutionPanel battle={b} view={view} {...upgrade}
-  select={selection=>setUpgrade({...upgrade,selection})} close={closeEvolution} confirm={evolve}/>}
+  select={selection=>setUpgrade({...upgrade,selection})} close={cancelEvolution} confirm={evolve}/>}
  {dialog==='weather'&&<Environment battle={b} view={view} close={()=>modal(null)} rules={()=>modal('level')}/>}
  {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)}>
  <p>灵露每秒自动增长，点击背包道具补给。</p>

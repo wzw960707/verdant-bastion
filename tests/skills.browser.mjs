@@ -47,6 +47,7 @@ export async function exerciseSkillText(browser,url,touch){
    }
    await click(panel.locator('.branch').first())
    await click(panel.locator('.confirmEvolution'))
+   if(await page.locator('.evolutionSkill[aria-pressed=true]').count())await click(button('进化'))
    await point(0,1)
    assert.match(await page.locator('.toast').innerText(),warm?/蜜穗金铃.*产露 34、治疗 28/:/蜜穗金铃.*产露 46、治疗 8/)
   }
