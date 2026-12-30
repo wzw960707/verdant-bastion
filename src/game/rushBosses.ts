@@ -1,4 +1,5 @@
-import type { BossSkill } from './bosses'
+import { skill } from './rushSkill'
+import { rushExpansion } from './rushExpansion'
 import { bossId } from './content'
 
 // Five expeditions through the six worlds. These are unused bestiary variants,
@@ -14,17 +15,9 @@ export const rushSpecies = {
   eel: bossId(7, 4), train: bossId(8, 3), oracle: bossId(10, 3),
   snail: bossId(0, 3), lantern: bossId(7, 2), pirate: bossId(9, 1),
   harp: bossId(1, 2), pyramid: bossId(3, 2), eclipse: bossId(11, 1),
+  // Waves 51–100 have dedicated bestiary IDs after the festival roster.
+  ...Object.fromEntries(Object.entries(rushExpansion).map(([form, boss]) => [form, boss.id])),
 } as const
-
-// Keep literal part IDs for the renderer and targeting. Locations use the
-// same 160px canvas as world bosses. Timings are seconds before rush scaling.
-function skill<Id extends string>(
-  id: Id, partName: string, x: number, y: number, radius: number, hp: number,
-  name: string, hint: string, pattern: BossSkill<string>['pattern'],
-  windup: number, recovery: number, damage: number, effect: BossSkill<string>['effect'],
-): BossSkill<Id> {
-  return { part: { id, name: partName, x, y, radius, hp }, name, hint, pattern, windup, recovery, damage, effect }
-}
 
 export const rushBosses = {
   hive: {
@@ -357,4 +350,5 @@ export const rushBosses = {
         2.4, 3.2, 52, { kind: 'leech', amount: 9 }),
     ],
   },
+  ...rushExpansion,
 } as const

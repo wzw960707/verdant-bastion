@@ -75,10 +75,9 @@ export class WorldRun{
   const r=this.routes.get(e)
   if(!r){e.x-=amount;return}
   const {path}=r
-  if(e.x>8.5){
-   amount-=e.x-8.5
-   if(amount<=0){e.x=8.5-amount;return}
-  }
+  // Retreating again before re-entry must still obey the route's 9.7 limit.
+  // Otherwise repeated Sphinx casts can carry it permanently out of range.
+  if(e.x>8.5)amount-=e.x-8.5
   r.offset+=amount
   while(r.offset<0&&r.step>0){
    r.step--

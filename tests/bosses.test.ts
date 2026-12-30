@@ -137,15 +137,14 @@ describe('ordinary enemy archetypes', () => {
   })
 })
 
-function enter(id: BossId, phase: BossPhase) {
-  const boss = new BossEncounter(id)
+function enter(id: BossId, phase: BossPhase, rush = false) {
+  const boss = new BossEncounter(id, 1, rush)
   if (phase !== 1) boss.damage(boss.max * (phase === 2 ? .33 : .67))
   assert.equal(boss.phase, phase)
   return boss
 }
 
-function prepare(boss: BossEncounter, field: Field) {
-  const delay = boss.phase === 1 ? 2 : 1
+function prepare(boss: BossEncounter, field: Field, delay = boss.phase === 1 ? 2 : 1) {
   assert.deepEqual(boss.tick(delay - .01, field), [])
   const events = boss.tick(.01, field)
   const warning = boss.warning
@@ -191,18 +190,15 @@ describe('boss rush encounters', () => {
         assert.deepEqual(events.filter(e => e.type === 'phase'), [{ type: 'phase', phase }])
       }
       const skill = bosses[id].phases[phase - 1]
-      const delay = phase === 1 ? 1.25 : .5
+      const [pattern, kind, damage] = attacks[id][phase - 1]
       assert.equal(rush.phase, phase)
-      assert.deepEqual(rush.tick(delay - .01, field), [])
-      const [event] = rush.tick(.01, field)
-      assert.ok(event.type === 'warning')
-      const { warning } = event
+      const warning = prepare(rush, field, phase === 1 ? 1.25 : .5)
       assert.equal(warning.partId, skill.part.id)
-      assert.equal(warning.skill.pattern, skill.pattern)
+      assert.equal(warning.skill.pattern, pattern)
+      assert.equal(warning.skill.effect.kind, kind)
       assert.deepEqual(warning.skill.effect, skill.effect)
       assert.equal(warning.skill.windup, skill.windup)
-      assert.equal(warning.endsAt, rush.time + skill.windup)
-      assert.equal(warning.skill.damage, Math.round(skill.damage * 1.45))
+      assert.equal(warning.skill.damage, Math.round(damage * 1.45))
       assert.equal(warning.skill.recovery, skill.recovery * [.65, .52, .4][phase - 1])
       assert.deepEqual(rush.tick(skill.windup - .01, field), [])
       const [cast] = rush.tick(.01, field)
@@ -250,7 +246,7 @@ describe('boss rush encounters', () => {
 })
 
 describe('boss roster', () => {
-  test('50 distinct bosses have 150 independent weak points and signature skills', () => {
+  test('100 distinct bosses have 300 independent weak points and signature skills', () => {
     assert.deepEqual(Object.fromEntries(bossIds.map(id => [id, bosses[id].name])), {
       lava: '熔岩巨兽', storm: '风暴领主', frost: '冰霜女王', void: '虚空吞噬者',
       machine: '机械母体', tree: '远古树灵', time: '时空旅者', chaos: '混沌之核',
@@ -265,16 +261,29 @@ describe('boss roster', () => {
       narwhal: '霜矛独角鲸', eel: '双生雷鳗', train: '幽轨列车', oracle: '星轨先知',
       snail: '晶蔓蜗皇', lantern: '鬼火提灯', pirate: '断帆海盗', harp: '弦音妖琴',
       pyramid: '流沙金字塔', eclipse: '终焉星冕',
+      inkCrane: '泼墨仙鹤', kiln: '青瓷窑鬼', panda: '铁竹熊侯', moonHare: '捣霜玉兔',
+      thunderKoi: '跃门雷鲤', shadowPuppet: '走马影偶', teaSpirit: '雾岭茶仙', paperLion: '醒狮纸将',
+      chimes: '雪岭编钟', riverJudge: '渡川判官', angler: '渊灯鮟鱇', urchin: '针潮海胆',
+      coral: '血珊瑚公爵', nautilus: '回潮鹦鹉螺', kelp: '藻海缚王', walrus: '破冰海象',
+      diver: '锈海寻宝客', ray: '裂空电鳐', oyster: '翡翠珠母', kraken: '沉城巨章',
+      airship: '焰帆飞艇', loom: '雾丝织机', dynamo: '雷涌发电机', sawmill: '棘轮伐木机',
+      clocktower: '封冬钟楼', locust: '蒸汽飞蝗', printer: '油墨印王', cannon: '赤膛要塞',
+      glider: '冰翼信使', foundry: '万械总督', pangolin: '赤砂穿山甲', vulture: '噬风秃鹫',
+      baobab: '千岁瓶树', scarabKing: '寒玉蜣王', mirageFox: '蜃楼沙狐', rhino: '苔甲巨犀',
+      relicOwl: '星砂夜枭', ibis: '丹霞朱鹮', hyena: '沼毒鬣王', sphinx: '天罚狮身像',
+      comet: '逐日彗犬', nebula: '星云天蚕', pulsar: '脉冲星蛙', greenhouse: '星舟花房',
+      glacier: '冻星方舟', quasar: '耀变星瞳', redDwarf: '红矮熔星', archive: '万象藏书塔',
+      starGate: '无涯潮汐门', worldSeed: '创世星种',
     })
-    assert.equal(new Set(bossIds.map(id => bosses[id].name)).size, 50)
-    assert.equal(new Set(bossIds.map(id => bosses[id].color)).size, 50)
+    assert.equal(new Set(bossIds.map(id => bosses[id].name)).size, 100)
+    assert.equal(new Set(bossIds.map(id => bosses[id].color)).size, 100)
     const layouts = bossIds.map(id => bosses[id].phases.map(({ part }) => [part.x, part.y].join(',')).sort().join('/'))
-    assert.equal(new Set(layouts).size, 50)
+    assert.equal(new Set(layouts).size, 100)
     assert.deepEqual(phaseThresholds, [.68, .34])
     const skills = bossIds.flatMap(id => bosses[id].phases as readonly BossSkill[])
-    assert.equal(new Set(skills.map(s => s.name)).size, 150)
-    assert.equal(new Set(skills.map(s => s.part.id)).size, 150)
-    assert.equal(new Set(skills.map(s => s.part.name)).size, 150)
+    assert.equal(new Set(skills.map(s => s.name)).size, 300)
+    assert.equal(new Set(skills.map(s => s.part.id)).size, 300)
+    assert.equal(new Set(skills.map(s => s.part.name)).size, 300)
   })
 
   test('invalid scaling and non-positive or non-finite inputs cannot corrupt encounter state', () => {
@@ -390,6 +399,11 @@ const footprints: Record<BossSkill['pattern'], number[]> = {
   rails: [2, 4, 11, 13, 20, 22, 29, 31, 38, 40],
   ranks: board.slice(9, 36),
   diamond: [4, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 40],
+  ring: [2, 3, 4, 5, 6, 11, 15, 20, 22, 24, 29, 33, 38, 39, 40, 41, 42],
+  hourglass: [2, 3, 4, 5, 6, 12, 13, 14, 22, 30, 31, 32, 38, 39, 40, 41, 42],
+  trident: [0, 1, 2, 3, 4, 13, 18, 19, 20, 21, 22, 31, 36, 37, 38, 39, 40],
+  stripes: [...board.slice(0, 9), ...lane, ...board.slice(36)],
+  zigzag: [18, 20, 22, 24, 26, 28, 30, 32, 34],
 }
 type Attack = [BossSkill['pattern'], BossSkill['effect']['kind'], number]
 const attacks: Record<BossId, [Attack, Attack, Attack]> = {
@@ -443,9 +457,67 @@ const attacks: Record<BossId, [Attack, Attack, Attack]> = {
   harp: [['sweep', 'delay', 32], ['saltire', 'frozen', 38], ['ranks', 'delay', 46]],
   pyramid: [['rails', 'rupture', 33], ['ranks', 'poison', 32], ['rails', 'heal', 55]],
   eclipse: [['checker', 'strike', 39], ['ranks', 'shield', 42], ['board', 'leech', 52]],
+  inkCrane: [['diagonal', 'jam', 33], ['trident', 'rupture', 36], ['zigzag', 'delay', 55]],
+  kiln: [['burst', 'scorch', 35], ['column', 'frozen', 41], ['ring', 'strike', 57]],
+  panda: [['rails', 'rupture', 36], ['hourglass', 'heal', 34], ['sweep', 'delay', 64]],
+  moonHare: [['pair', 'delay', 35], ['knight', 'frozen', 39], ['stripes', 'jam', 46]],
+  thunderKoi: [['zigzag', 'strike', 35], ['fan', 'shield', 38], ['axes', 'drain', 51]],
+  shadowPuppet: [['point', 'swallow', 0], ['stripes', 'scorch', 36], ['hourglass', 'leech', 51]],
+  teaSpirit: [['diamond', 'poison', 32], ['lane', 'jam', 38], ['checker', 'poison', 45]],
+  paperLion: [['cross', 'drain', 37], ['lane', 'delay', 42], ['burst', 'rupture', 56]],
+  chimes: [['saltire', 'frozen', 33], ['zigzag', 'jam', 40], ['board', 'delay', 39]],
+  riverJudge: [['pair', 'leech', 41], ['point', 'summon', 0], ['trident', 'rupture', 54]],
+  angler: [['point', 'swallow', 0], ['ring', 'rupture', 39], ['fan', 'poison', 54]],
+  urchin: [['ring', 'strike', 30], ['rails', 'poison', 39], ['knight', 'delay', 54]],
+  coral: [['point', 'summon', 0], ['cross', 'scorch', 41], ['stripes', 'leech', 48]],
+  nautilus: [['hourglass', 'shield', 35], ['sweep', 'drain', 40], ['axes', 'frozen', 48]],
+  kelp: [['trident', 'jam', 32], ['saltire', 'poison', 41], ['column', 'rupture', 58]],
+  walrus: [['lane', 'rupture', 40], ['zigzag', 'frozen', 38], ['ranks', 'delay', 49]],
+  diver: [['column', 'heal', 36], ['diamond', 'scorch', 39], ['pair', 'drain', 60]],
+  ray: [['stripes', 'delay', 30], ['diagonal', 'strike', 41], ['ring', 'jam', 49]],
+  oyster: [['burst', 'shield', 32], ['point', 'swallow', 0], ['hourglass', 'poison', 53]],
+  kraken: [['rails', 'leech', 37], ['board', 'jam', 32], ['trident', 'strike', 55]],
+  airship: [['knight', 'scorch', 35], ['point', 'summon', 0], ['zigzag', 'rupture', 54]],
+  loom: [['column', 'jam', 36], ['lane', 'poison', 38], ['checker', 'frozen', 47]],
+  dynamo: [['cross', 'strike', 38], ['rails', 'rupture', 39], ['board', 'drain', 41]],
+  sawmill: [['sweep', 'strike', 42], ['fan', 'jam', 39], ['ring', 'rupture', 54]],
+  clocktower: [['axes', 'delay', 34], ['hourglass', 'frozen', 37], ['diamond', 'heal', 55]],
+  locust: [['knight', 'jam', 36], ['point', 'summon', 0], ['ranks', 'leech', 47]],
+  printer: [['checker', 'poison', 32], ['burst', 'delay', 40], ['stripes', 'strike', 51]],
+  cannon: [['pair', 'scorch', 41], ['trident', 'delay', 40], ['diamond', 'strike', 61]],
+  glider: [['point', 'frozen', 46], ['zigzag', 'leech', 39], ['board', 'jam', 41]],
+  foundry: [['point', 'summon', 0], ['stripes', 'shield', 39], ['hourglass', 'rupture', 55]],
+  pangolin: [['lane', 'shield', 38], ['hourglass', 'scorch', 40], ['diagonal', 'rupture', 56]],
+  vulture: [['pair', 'poison', 40], ['ring', 'delay', 37], ['fan', 'leech', 54]],
+  baobab: [['column', 'drain', 36], ['point', 'summon', 0], ['trident', 'poison', 54]],
+  scarabKing: [['sweep', 'frozen', 34], ['checker', 'shield', 35], ['stripes', 'rupture', 49]],
+  mirageFox: [['point', 'summon', 0], ['diagonal', 'drain', 39], ['burst', 'jam', 55]],
+  rhino: [['trident', 'strike', 40], ['diamond', 'shield', 38], ['axes', 'delay', 54]],
+  relicOwl: [['hourglass', 'delay', 33], ['cross', 'frozen', 39], ['point', 'summon', 0]],
+  ibis: [['diagonal', 'scorch', 34], ['pair', 'heal', 44], ['stripes', 'scorch', 48]],
+  hyena: [['point', 'summon', 0], ['sweep', 'poison', 43], ['diamond', 'jam', 53]],
+  sphinx: [['knight', 'drain', 38], ['ring', 'delay', 41], ['board', 'strike', 44]],
+  comet: [['fan', 'scorch', 38], ['zigzag', 'strike', 42], ['lane', 'rupture', 58]],
+  nebula: [['ring', 'leech', 35], ['rails', 'delay', 41], ['hourglass', 'frozen', 52]],
+  pulsar: [['ranks', 'jam', 34], ['knight', 'drain', 41], ['column', 'delay', 58]],
+  greenhouse: [['point', 'summon', 0], ['checker', 'heal', 35], ['board', 'poison', 42]],
+  glacier: [['point', 'swallow', 0], ['trident', 'frozen', 39], ['ring', 'drain', 53]],
+  quasar: [['hourglass', 'strike', 38], ['pair', 'jam', 44], ['stripes', 'delay', 52]],
+  redDwarf: [['diamond', 'scorch', 37], ['saltire', 'shield', 41], ['trident', 'scorch', 55]],
+  archive: [['zigzag', 'frozen', 35], ['burst', 'drain', 42], ['checker', 'rupture', 50]],
+  starGate: [['rails', 'delay', 39], ['stripes', 'leech', 41], ['board', 'frozen', 45]],
+  worldSeed: [['ring', 'poison', 41], ['trident', 'shield', 47], ['board', 'leech', 53]],
 }
 
 describe('signature skills', () => {
+  test('the attack table covers every rush form, all three phases and every footprint', () => {
+    assert.equal(Object.keys(attacks).length, 100)
+    assert.deepEqual(new Set(Object.keys(attacks)), new Set(bossRush.objective.bosses.map(bossForm)))
+    const entries = Object.values(attacks).flat()
+    assert.equal(entries.length, 300)
+    assert.deepEqual(new Set(entries.map(([pattern]) => pattern)), new Set(Object.keys(footprints)))
+  })
+
   for (const id of bossIds) for (const phase of phases) {
     const skill = bosses[id].phases[phase - 1]
     test(`${id} / ${phase} / ${skill.name} locks cells, resolves once and recovers`, () => {
@@ -491,14 +563,53 @@ describe('signature skills', () => {
 })
 
 describe('combat edge cases', () => {
+  // Read each stencil relative to the locked cell. Trident prongs reach the
+  // tree even with an anchor on the far right. The zigzag turns up at row 4.
+  for (const rush of [false, true]) for (const [id, phase, pattern] of [
+    ['kiln', 3, 'ring'], ['panda', 2, 'hourglass'], ['inkCrane', 2, 'trident'],
+    ['moonHare', 3, 'stripes'], ['inkCrane', 3, 'zigzag'],
+  ] as const) test(`${pattern} locks and hits the correct cells at all 45 anchors in ${rush ? 'rush' : 'normal'} mode`, () => {
+    for (const anchor of board) {
+      const x = anchor % BOARD_COLS, y = Math.floor(anchor / BOARD_COLS)
+      const field = new Field([guard(1, x, y)])
+      const boss = enter(id, phase, rush)
+      const warning = prepare(boss, field, rush ? .5 : 1)
+      assert.equal(warning.skill.pattern, pattern)
+      assert.deepEqual(warning.cells[0], { col: x, row: y })
+      const expected = board.filter(i => {
+        const col = i % BOARD_COLS, row = Math.floor(i / BOARD_COLS)
+        const dx = col - x, dy = row - y
+        switch (pattern) {
+          case 'ring': return ['#####', '#...#', '#.#.#', '#...#', '#####'][dy + 2]?.[dx + 2] === '#'
+          case 'hourglass': return ['#####', '.###.', '..#..', '.###.', '#####'][dy + 2]?.[dx + 2] === '#'
+          case 'trident': return (dx === 0 && Math.abs(dy) <= 2) || (dx < 0 && [-2, 0, 2].includes(dy))
+          case 'stripes': return row % 2 === y % 2
+          case 'zigzag': return row === (col % 2 === x % 2 ? y : y === 4 ? 3 : y + 1)
+        }
+      })
+      assert.ok(warning.cells.every(c => isBoardCell(c.col, c.row)))
+      const locked = warning.cells.map(c => c.row * BOARD_COLS + c.col).sort((a, b) => a - b)
+      assert.deepEqual(locked, expected, `warning at (${x}, ${y})`)
+      field.units = board.map(i => guard(i, i % BOARD_COLS, Math.floor(i / BOARD_COLS)))
+      assert.deepEqual(boss.tick(warning.skill.windup, field), [{ type: 'cast', warning, hits: expected.length }])
+      const remainingHp = board.map(i => expected.includes(i) ? 200 - warning.skill.damage : 200)
+      assert.deepEqual(field.units.map(u => u.hp), remainingHp, `impact at (${x}, ${y})`)
+    }
+  })
+
   test('fans face the tree and local areas clip at the corner without wrapping or double hits', () => {
-    const corner = (id: BossId, phase: BossPhase) => {
-      const { warning } = cast(enter(id, phase), new Field([guard(1, 8, 0)]))
+    const edge = (id: BossId, phase: BossPhase, row = 0) => {
+      const { warning } = cast(enter(id, phase), new Field([guard(1, 8, row)]))
       return warning.cells.map(c => c.row * BOARD_COLS + c.col).sort((a, b) => a - b)
     }
-    assert.deepEqual(corner('dragon', 3), [6, 7, 8, 15, 16, 24])
-    assert.deepEqual(corner('crab', 3), [7, 8, 16, 17])
-    assert.deepEqual(corner('whale', 2), [6, 7, 8, 16, 17, 26])
+    assert.deepEqual(edge('dragon', 3), [6, 7, 8, 15, 16, 24])
+    assert.deepEqual(edge('crab', 3), [7, 8, 16, 17])
+    assert.deepEqual(edge('whale', 2), [6, 7, 8, 16, 17, 26])
+    assert.deepEqual(edge('kiln', 3), [6, 8, 15, 24, 25, 26])
+    assert.deepEqual(edge('panda', 2), [8, 16, 17, 24, 25, 26])
+    assert.deepEqual(edge('inkCrane', 2), [...board.slice(0, 9), 17, ...lane])
+    assert.deepEqual(edge('moonHare', 3, 1), [...board.slice(9, 18), ...board.slice(27, 36)])
+    assert.deepEqual(edge('inkCrane', 3, 4), [28, 30, 32, 34, 36, 38, 40, 42, 44])
   })
 
   test('targeting ignores dead, tree and off-board guards, resolves ties by uid and clips at the corner', () => {

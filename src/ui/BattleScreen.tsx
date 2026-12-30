@@ -403,7 +403,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  const bossWarning=encounter?.warning
  const worldHint=b.world?.progress(b)
  const chiefHint=encounter?(bossWarning?bossWarning.skill.name+' · '+Math.max(0,bossWarning.endsAt-encounter.time).toFixed(1)+' 秒 · '+bossWarning.skill.hint:
-  encounter.definition.name+' · 阶段 '+encounter.phase+' · '+(encounter.parts.find(part=>part.id===leader?.focus)?.name??'点选部位集火')):''
+  encounter.definition.name+' · 阶段 '+encounter.phase+' · '+(encounter.parts.find(part=>part.id===leader?.focus)?.name??encounter.tactic?.tip??'点选部位集火')):''
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const {theme,warning,impact}=b.disaster
  const remaining=warning?Math.ceil(warning.at-b.waveTime-1e-9):0
@@ -512,6 +512,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
   <div id="fieldTip" className="fieldMessages" aria-live={cursor||detail?'polite':'off'}>
   {encounter&&!detail&&sel===null&&<div className="partTargets" role="group" aria-label="首领部位">
   {encounter.parts.map(part=><button key={part.id} aria-pressed={leader?.focus===part.id} disabled={!part.hp}
+   title={part===encounter.parts[0]&&encounter.tactic?'击破可解除 · '+encounter.tactic.tip:undefined}
    className={bossWarning?.partId===part.id?'charging':''}
    onClick={()=>{b.focusPart(part.id);redraw(n=>n+1)}}>
    {part.name}<span>{part.hp?Math.ceil(part.hp/part.max*100)+'%':'已破'}</span></button>)}

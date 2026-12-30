@@ -187,6 +187,7 @@ export async function exerciseBossArt(page){
  })
  console.log('Boss art',JSON.stringify(result))
  assert.deepEqual(result.issues,[])
- assert.equal(result.silhouettes,50)
- assert.equal(result.forecasts,50*3*2)
+ assert.equal(result.silhouettes,100)
+ assert.equal(result.frames,100*3*8)
+ assert.equal(result.forecasts,100*3*2)
 }

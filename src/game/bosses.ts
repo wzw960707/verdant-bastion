@@ -153,6 +153,7 @@ const rushRecovery = [.65, .52, .4] as const
 export type BossCell = { readonly col: number; readonly row: number }
 type Pattern = 'point' | 'pair' | 'sweep' | 'cross' | 'diagonal' | 'lane' | 'column' | 'axes' | 'board'
   | 'fan' | 'burst' | 'diamond' | 'saltire' | 'knight' | 'checker' | 'rails' | 'ranks'
+  | 'ring' | 'hourglass' | 'trident' | 'stripes' | 'zigzag'
 type Status = 'frozen' | 'jam' | 'scorch' | 'poison'
 type Effect =
   | { kind: Status | 'rupture' | 'swallow' | 'delay'; seconds: number }
@@ -608,6 +609,12 @@ function footprint(skill: BossSkill, targets: BossGuard[], tactic?: RushTactic, 
           || (skill.pattern === 'checker' && (dx + dy) % 2 === (alternate ? 1 : 0))
           || (skill.pattern === 'rails' && (x === col || x === (col >= 2 ? col - 2 : col + 2)))
           || (skill.pattern === 'ranks' && dy <= 1)
+          // All five shapes include their anchor and clip at the board edges.
+          || (skill.pattern === 'ring' && Math.max(dx, dy) === 2)
+          || (skill.pattern === 'hourglass' && dx <= dy && dy <= 2)
+          || (skill.pattern === 'trident' && x <= col && (dx === 0 ? dy <= 2 : dy === 0 || dy === 2))
+          || (skill.pattern === 'stripes' && dy % 2 === 0)
+          || (skill.pattern === 'zigzag' && y === row + (dx % 2) * (row === BOARD_ROWS - 1 ? -1 : 1))
           || (skill.pattern === 'fan' && x <= col && dx <= 2 && dy <= dx)) add(x, y)
       }
   }
@@ -642,6 +649,8 @@ export class BossEncounter {
   hazard?: Hazard
   powerUntil = 0
   previousElement?: number
+  casts = 0
+  previousCast?: BossWarning
   lastRetreat?: BossPhase
   private previousColor?: number
   private revived = false
@@ -827,7 +836,7 @@ export class BossEncounter {
         hit.push(u)
         break
       }
-      const damage = tactic?.impact?.(u, targets, skill.damage) ?? skill.damage
+      const damage = tactic?.impact?.(u, targets, skill.damage, this, warning) ?? skill.damage
       const landed = field.damageUnit(u, damage)
       // Reflected damage can defeat the caster inside the host's block pipeline.
       if (!this.hp) return hit.length + Number(landed)
@@ -878,6 +887,10 @@ export class BossEncounter {
         this.warning = undefined
         this.nextAt = this.time + warning.skill.recovery
         const hits = this.resolve(field, warning)
+        // Only completed casts feed combos. Interrupts and new spawns reset
+        // the windup without adding a phantom step to a sequence.
+        this.casts++
+        this.previousCast = warning
         events.push({ type: 'cast', warning, hits })
       }
     }

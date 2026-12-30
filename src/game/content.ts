@@ -1,3 +1,4 @@
+import {rushExpansion} from './rushExpansion'
 import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
@@ -70,7 +71,7 @@ function species(id:number){
  atk:boss?44:Math.round((family===5?22:family===1?12:16)*(1+.35*rank)),
  desc:boss?'生命降至 68% 和 34% 时换阶段，召唤援军，并发动'+['护甲重构','全场震击','狂怒突进','凝时咒'][family%4]+'。':habits[family]}
 }
-export interface Monster{ id:number;boss:boolean;family:number;el:number;rank:number;name:string;hp:number;speed:number;atk:number;desc:string;event?:EventId;eventRole?:string }
+export interface Monster{ id:number;boss:boolean;family:number;el:number;rank:number;name:string;hp:number;speed:number;atk:number;desc:string;rush?:boolean;event?:EventId;eventRole?:string }
 export const monsters:Monster[]=Array.from({length:300},(_,i)=>species(i))
 export const chapters=[
  ['雾芽森林','记忆潮第一次叩响了树门。守住林中的渡口，接回运送晨露的斥候。','晨露林地','风铃草坡','日光溪','古木长桥','回声石滩','蝶栖谷','雷雨边林','断枝王座'],
@@ -128,9 +129,14 @@ export const eventMonsters:Monster[]=eventDefinitions.flatMap((event,index)=>eve
   slot===2&&event.mechanic==='river'?'带盾入场，攻击附带毒素。用龙舟及时净化。':
   slot===2?'自带护盾，穿透攻击或烬霜震爆可以破防。':event.mechanicDesc,event:event.id,eventRole:event.mechanic
 })))
-const eventMonsterMap=new Map(eventMonsters.map(m=>[m.id,m]))
-export const allMonsters=[...monsters,...eventMonsters]
-export function monsterFor(id:number):Monster{return monsters[id]??eventMonsterMap.get(id)??monsters[0]}
+// Keep the 300 campaign configurations and 32 festival IDs stable. Each
+// additional throne is its own species, never a recycled festival actor.
+export const rushMonsters:Monster[]=Object.values(rushExpansion).map(({id,el,name,hp,speed,atk,phases})=>({
+ id,el,name,hp,speed,atk,boss:true,rush:true,rank:3,family:28+id-332,
+ desc:'首领连战专属。生命降至 68% 和 34% 时换阶段。'+phases.map(s=>s.name).join(' · '),
+}))
+export const allMonsters=[...monsters,...eventMonsters,...rushMonsters]
+export function monsterFor(id:number):Monster{return allMonsters[id]??monsters[0]}
 export const supplyBoosts={
  spring:{label:'涌泉',seconds:15,dew:16},
  rage:{label:'狂暴',seconds:12,haste:40},

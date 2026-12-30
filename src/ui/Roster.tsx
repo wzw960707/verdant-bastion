@@ -1,4 +1,5 @@
 import {advanceGuard,MAX_ADVANCEMENT,partNames,PASSIVE_RANK,previewAdvancement,specialties} from '../game/advancement'
+import {BossPortrait} from './BossPortrait'
 import {SkinPanel} from './SkinPanel'
 import {relicById} from '../game/relics'
 import {evolutions,pathsFor} from '../game/evolution'
@@ -218,7 +219,7 @@ export function Bestiary({p}:Actions){
   const rank=a.boss||a.event?'':ranks[a.rank]
   const name=a.name.slice(rank.length)
   return <button key={a.id} className={'stage '+(a.id===m?.id?'active':'')} aria-label={a.name} aria-pressed={a.id===m?.id} onClick={()=>{select(a.id);info.reveal()}}>
-   {p.seen.includes(a.id)&&<Checked/>}<Portrait enemy id={a.id} size={117}/>
+   {p.seen.includes(a.id)&&<Checked/>}{a.rush?<BossPortrait id={a.id} size={117}/>:<Portrait enemy id={a.id} size={117}/>}
    <b className={name.length>5?'longName':undefined}>{rank?<><span className="fullSpecies">{a.name}</span>
     <span className="compactSpecies" hidden><span className="mobRank">{rank}</span>{name}</span></>:name}</b>
   </button>
@@ -228,7 +229,7 @@ export function Bestiary({p}:Actions){
  <div className="row between"><strong>已遇见 {p.seen.length} / {allMonsters.length}</strong><div className="row"><button aria-label="上一页" className="round" disabled={!page} onClick={()=>jump(page-1)}><ChevronLeft/></button>{page+1} / {pages}<button aria-label="下一页" className="round" disabled={page===pages-1} onClick={()=>jump(page+1)}> <ChevronRight/></button></div></div>
  </section>
  <section ref={info.ref} className="panel challenge" aria-live="polite" aria-atomic="true">
- {m?<><Portrait id={m.id} size={266} enemy/><h2>{m.name} <El el={m.el}/></h2>
+ {m?<>{m.rush?<BossPortrait id={m.id} size={266}/>:<Portrait id={m.id} size={266} enemy/>}<h2>{m.name} <El el={m.el}/></h2>
  <strong>No. {String(m.id+1).padStart(3,'0')}　{m.boss?'三阶段首领':m.event?eventById(m.event)?.mechanicName:behaviors[m.family]}　{p.seen.includes(m.id)?'已遇见':'未遇见'}</strong>
  <p>{m.desc}</p><div className="attributes"><span><Heart/>{m.hp}</span><span><Swords/>{m.atk}</span><span>{m.speed.toFixed(2)} 格/秒</span></div>
  <div className="row">建议克制 <El el={(m.el+4)%5}/></div></>:<Icon name="book" size={192}/>}

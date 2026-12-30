@@ -7,6 +7,9 @@ import { organs as two } from './rush/expedition2'
 import { organs as three } from './rush/expedition3'
 import { organs as four } from './rush/expedition4'
 import { organs as five } from './rush/expedition5'
+import { placeholders } from './rush/placeholders'
+import { organs as six } from './rush/expedition6'
+import { organs as eight } from './rush/expedition8'
 
 // Details below are in a local frame of radius 14. No part is baked into
 // its parent sprite, so its intact, charging and ruined states are separable.
@@ -417,6 +420,9 @@ const organs: Record<BossPartId, Illustration> = {
   ...three,
   ...four,
   ...five,
+  ...placeholders.organs,
+  ...six,
+  ...eight,
 }
 
 // The circle is drawn in the part's own coordinate system. Its centre never

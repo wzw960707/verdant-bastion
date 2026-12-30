@@ -1,7 +1,7 @@
 import {fullSquad,pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle} from '../src/game/battle'
-import {eventDefinitions,featuredEventIndex,guards} from '../src/game/content'
+import {allMonsters,eventDefinitions,featuredEventIndex,guards} from '../src/game/content'
 import {makeLevel} from '../src/game/levels'
 import {BACKUP,KEY,buyEvent,claimEventTask,decode,eventTasks,fresh,load,rollover,save,settle,upgrade} from '../src/game/profile'
 
@@ -53,7 +53,7 @@ describe('festival save compatibility',()=>{
   const s=memory(),p=fresh();p.levels[13]=2;p.team[0]=13;save(p,s)
   expect(load(s).profile.eventGuards).toEqual([13])
   const old=s.getItem(KEY)
-  p.seen=[332]
+  p.seen=[allMonsters.length]
   expect(()=>save(p,s)).toThrow()
   expect(s.getItem(KEY)).toBe(old)
   expect(s.getItem(BACKUP)).toBeNull()

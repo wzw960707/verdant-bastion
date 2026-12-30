@@ -1,0 +1,561 @@
+import { skill } from './rushSkill'
+
+// Dedicated species after the festival range (300–331). IDs are persisted in
+// sightings and kills. The order here is the order shown in the rush preview.
+export const rushExpansion = {
+  // 51–60 · 水墨长街
+  inkCrane: {
+    id: 332, el: 1, name: '泼墨仙鹤', color: '#64d9df', hp: 948, speed: .218, atk: 47,
+    phases: [
+      skill('inkBeak', '点墨长喙', 42, 58, 13, 112, '落笔惊鸿', '对角线泼墨，行动减速 3 秒', 'diagonal',
+        1.5, 3.8, 33, { kind: 'jam', seconds: 3 }),
+      skill('riceWing', '宣纸飞羽', 119, 48, 14, 121, '叠纸成山', '三股墨痕朝树心延伸，封地 3 秒', 'trident',
+        1.8, 3.5, 36, { kind: 'rupture', seconds: 3 }),
+      skill('craneSeal', '鹤足朱印', 85, 124, 12, 133, '雁字回锋', '折线钤印，延迟行动 1.5 秒', 'zigzag',
+        2, 2.9, 55, { kind: 'delay', seconds: 1.5 }),
+    ],
+  },
+  kiln: {
+    id: 333, el: 2, name: '青瓷窑鬼', color: '#f89164', hp: 1155, speed: .152, atk: 54,
+    phases: [
+      skill('kilnDoor', '炉膛鬼面', 81, 102, 15, 128, '窑火开门', '九宫窑火灼烧 4 秒，烧制瓷甲', 'burst',
+        1.7, 4.1, 35, { kind: 'scorch', seconds: 4 }),
+      skill('glazePipe', '釉浆流嘴', 124, 71, 12, 107, '青釉封身', '整列凝釉，冻结 1.6 秒', 'column',
+        1.5, 3.4, 41, { kind: 'frozen', seconds: 1.6 }),
+      skill('kilnCap', '裂瓷烟帽', 69, 31, 13, 146, '碎瓷飞雪', '轰击中心与相隔两格的方环', 'ring',
+        2.1, 3, 57, { kind: 'strike' }),
+    ],
+  },
+  panda: {
+    id: 334, el: 0, name: '铁竹熊侯', color: '#a2d86e', hp: 1105, speed: .164, atk: 55,
+    phases: [
+      skill('bambooRack', '铁竹背篓', 116, 54, 14, 123, '竹林拔节', '两列竹笋破土，禁部署 4 秒', 'rails',
+        1.6, 4.2, 36, { kind: 'rupture', seconds: 4 }),
+      skill('bambooCup', '翠节酒筒', 38, 99, 13, 112, '醉卧千峰', '双扇夹击，回复 92 点生命', 'hourglass',
+        1.8, 3.4, 34, { kind: 'heal', amount: 92 }),
+      skill('pawCuff', '碎岩掌箍', 112, 119, 13, 143, '撼岳连掌', '横扫三格，行动推迟 1.8 秒', 'sweep',
+        1.8, 2.8, 64, { kind: 'delay', seconds: 1.8 }),
+    ],
+  },
+  moonHare: {
+    id: 335, el: 3, name: '捣霜玉兔', color: '#b6dcff', hp: 936, speed: .226, atk: 46,
+    phases: [
+      skill('frostMortar', '捣霜玉臼', 65, 111, 15, 113, '捣药三更', '锁定两名行动最慢者，延迟 1.2 秒', 'pair',
+        1.5, 3.7, 35, { kind: 'delay', seconds: 1.2 }),
+      skill('jadePestle', '桂枝药杵', 124, 76, 12, 109, '掷杵成冰', '冰杵击中跳马格与中心，冻结 4 秒', 'knight',
+        1.5, 3.4, 39, { kind: 'frozen', seconds: 4 }),
+      skill('moonRibbon', '月缎耳结', 53, 40, 12, 134, '桂雪满庭', '隔行桂雪，行动减速 4 秒', 'stripes',
+        2.1, 3, 46, { kind: 'jam', seconds: 4 }),
+    ],
+  },
+  thunderKoi: {
+    id: 336, el: 4, name: '跃门雷鲤', color: '#ffe43a', hp: 980, speed: .214, atk: 49,
+    phases: [
+      skill('carpWhisker', '蓄雷金须', 39, 91, 12, 111, '游电摆尾', '两行交错放电，跨行命中引来援军', 'zigzag',
+        1.45, 3.8, 35, { kind: 'strike' }),
+      skill('koiScale', '龙门逆鳞', 87, 47, 14, 123, '逆水登阶', '向树心扬浪，获得 125 点盾', 'fan',
+        1.7, 3.6, 38, { kind: 'shield', amount: 125 }),
+      skill('thunderRoe', '雷池鱼卵', 111, 114, 13, 142, '万鲤惊潮', '雷光贯穿整行整列，吸走至多 42 灵露', 'axes',
+        2.1, 3, 51, { kind: 'drain', amount: 42 }),
+    ],
+  },
+  shadowPuppet: {
+    id: 337, el: 2, name: '走马影偶', color: '#f36784', hp: 963, speed: .207, atk: 48,
+    phases: [
+      skill('silkRod', '提线操杆', 80, 29, 13, 116, '借影登台', '优先掳走低攻守卫 3.5 秒，断杆释放', 'point',
+        1.6, 4.2, 0, { kind: 'swallow', seconds: 3.5 }),
+      skill('screenLamp', '走马灯盏', 122, 93, 14, 113, '烛影连营', '隔行投下火影，灼烧 3 秒', 'stripes',
+        1.8, 3.6, 36, { kind: 'scorch', seconds: 3 }),
+      skill('paintedMask', '彩绘戏面', 52, 79, 13, 137, '落幕牵魂', '上下双扇牵魂，每人回复 16 点', 'hourglass',
+        2, 3, 51, { kind: 'leech', amount: 16 }),
+    ],
+  },
+  teaSpirit: {
+    id: 338, el: 0, name: '雾岭茶仙', color: '#b6ed70', hp: 993, speed: .189, atk: 48,
+    phases: [
+      skill('teaLid', '沸香盖碗', 77, 48, 14, 115, '苦茗回甘', '菱形散播茶毒 4 秒，沏入旧毒', 'diamond',
+        1.7, 3.9, 32, { kind: 'poison', seconds: 4 }),
+      skill('teaSnout', '碧玉壶嘴', 32, 87, 12, 104, '云雾冲泡', '整行热雾，行动减速 3 秒', 'lane',
+        1.55, 3.5, 38, { kind: 'jam', seconds: 3 }),
+      skill('teaBasket', '采春茶篓', 106, 118, 14, 139, '百草争春', '隔格落下茶叶，施毒 5 秒', 'checker',
+        2.2, 3.1, 45, { kind: 'poison', seconds: 5 }),
+    ],
+  },
+  paperLion: {
+    id: 339, el: 4, name: '醒狮纸将', color: '#ffba56', hp: 1080, speed: .195, atk: 53,
+    phases: [
+      skill('lionBrow', '点睛眉镜', 82, 43, 13, 123, '采青夺彩', '十字夺取至多 38 灵露，失手便追击', 'cross',
+        1.5, 3.8, 37, { kind: 'drain', amount: 38 }),
+      skill('jawBell', '吞云颌铃', 72, 107, 14, 115, '锣响开道', '整行狮吼，延迟 1.3 秒', 'lane',
+        1.6, 3.4, 42, { kind: 'delay', seconds: 1.3 }),
+      skill('silkBall', '引狮绣球', 125, 113, 13, 146, '平地惊雷', '九宫格踏裂地面 4 秒', 'burst',
+        1.9, 2.9, 56, { kind: 'rupture', seconds: 4 }),
+    ],
+  },
+  chimes: {
+    id: 340, el: 3, name: '雪岭编钟', color: '#9ae4f6', hp: 1120, speed: .158, atk: 51,
+    phases: [
+      skill('bassBell', '沉雪甬钟', 81, 90, 15, 127, '低鸣问雪', '斜邻与中心冻结 1.7 秒', 'saltire',
+        1.6, 3.9, 33, { kind: 'frozen', seconds: 1.7 }),
+      skill('bellBeam', '编钟横簨', 48, 38, 13, 113, '断梁余韵', '折线音波，行动减速 4 秒', 'zigzag',
+        1.7, 3.4, 40, { kind: 'jam', seconds: 4 }),
+      skill('malachiteMace', '孔雀石槌', 125, 80, 13, 144, '万籁俱寂', '全场静默，延迟行动 1.4 秒', 'board',
+        2.4, 3.2, 39, { kind: 'delay', seconds: 1.4 }),
+    ],
+  },
+  riverJudge: {
+    id: 341, el: 1, name: '渡川判官', color: '#45cbb9', hp: 1190, speed: .181, atk: 56,
+    phases: [
+      skill('verdictBrush', '判潮朱笔', 35, 69, 13, 132, '勾魂判词', '勾选生命比例最高的两人，各汲取 30 点', 'pair',
+        1.6, 3.9, 41, { kind: 'leech', amount: 30 }),
+      skill('ferryBook', '渡川名册', 106, 104, 15, 126, '借路阴兵', '三路放出潜行者，注意揭隐', 'point',
+        1.8, 4, 0, { kind: 'summon', type: 'stalker', count: 3 }),
+      skill('tideSeal', '分水官印', 84, 35, 13, 152, '两岸同归', '三道河床朝树心崩裂，封地 5 秒', 'trident',
+        2.2, 3, 54, { kind: 'rupture', seconds: 5 }),
+    ],
+  },
+  // 61–70 · 深海遗城
+  angler: {
+    id: 342, el: 1, name: '渊灯鮟鱇', color: '#52e7fc', hp: 1044, speed: .196, atk: 50,
+    phases: [
+      skill('lureBulb', '诱光肉灯', 68, 33, 13, 119, '亮饵诱捕', '吞下前锋 4 秒，破灯救援', 'point',
+        1.5, 3.9, 0, { kind: 'swallow', seconds: 4 }),
+      skill('fangCage', '鲸骨牙笼', 73, 99, 15, 127, '囚笼合拢', '方环与中心禁部署 4 秒', 'ring',
+        1.9, 3.6, 39, { kind: 'rupture', seconds: 4 }),
+      skill('abyssGill', '深渊鳃盖', 126, 65, 13, 143, '幽渊吐息', '扇形喷出毒潮，持续 4 秒', 'fan',
+        1.9, 2.9, 54, { kind: 'poison', seconds: 4 }),
+    ],
+  },
+  urchin: {
+    id: 343, el: 4, name: '针潮海胆', color: '#db8bfc', hp: 979, speed: .209, atk: 48,
+    phases: [
+      skill('shockSpine', '带电棘针', 44, 47, 12, 113, '千针护体', '方环与中心齐射，外围伤害更高', 'ring',
+        1.8, 4, 30, { kind: 'strike' }),
+      skill('tubeFoot', '踏浪管足', 77, 124, 13, 116, '伏针暗礁', '两列毒刺，施毒 4 秒', 'rails',
+        1.6, 3.5, 39, { kind: 'poison', seconds: 4 }),
+      skill('urchinEye', '万针瞳', 88, 78, 14, 139, '暴雨梨花', '跳马格与中心针雨，延迟 1.7 秒', 'knight',
+        2, 2.9, 54, { kind: 'delay', seconds: 1.7 }),
+    ],
+  },
+  coral: {
+    id: 344, el: 2, name: '血珊瑚公爵', color: '#ff716a', hp: 1115, speed: .166, atk: 54,
+    phases: [
+      skill('coralBud', '红珊瑚芽', 43, 47, 13, 126, '烟礁筑巢', '唤来两名工程者修筑礁群', 'point',
+        1.8, 4.3, 0, { kind: 'summon', type: 'engineer', count: 2 }),
+      skill('calyx', '石灰骨杯', 114, 108, 14, 118, '赤礁喷泉', '十字喷出热泉，灼烧 4 秒', 'cross',
+        1.5, 3.4, 41, { kind: 'scorch', seconds: 4 }),
+      skill('reefHeart', '礁群脉心', 79, 73, 14, 148, '血潮涨落', '隔行吸血，每人回复 13 点', 'stripes',
+        2.1, 3, 48, { kind: 'leech', amount: 13 }),
+    ],
+  },
+  nautilus: {
+    id: 345, el: 3, name: '回潮鹦鹉螺', color: '#93cef8', hp: 1165, speed: .151, atk: 52,
+    phases: [
+      skill('chamber', '分水气室', 100, 64, 15, 131, '沉浮螺旋', '双扇扬冰，凝成 135 点浮盾', 'hourglass',
+        1.8, 4.1, 35, { kind: 'shield', amount: 135 }),
+      skill('siphuncle', '贯壳细管', 45, 101, 12, 107, '逐浪抽丝', '横扫三格，吸取至多 40 灵露', 'sweep',
+        1.4, 3.5, 40, { kind: 'drain', amount: 40 }),
+      skill('nautilusHood', '霜纹头巾', 45, 47, 13, 146, '倒卷冰河', '整行整列倒灌寒流，冻结 2 秒', 'axes',
+        2.1, 3, 48, { kind: 'frozen', seconds: 2 }),
+    ],
+  },
+  kelp: {
+    id: 346, el: 0, name: '藻海缚王', color: '#61d395', hp: 1028, speed: .184, atk: 49,
+    phases: [
+      skill('holdfast', '攀岩固着器', 83, 122, 14, 124, '绿潮缠足', '藻带分三路缠绕，减速 4 秒', 'trident',
+        1.7, 4, 32, { kind: 'jam', seconds: 4 }),
+      skill('bladder', '浮藻气囊', 38, 69, 13, 109, '爆囊毒雾', '中心与斜邻施毒 4 秒', 'saltire',
+        1.5, 3.4, 41, { kind: 'poison', seconds: 4 }),
+      skill('kelpBlade', '锯齿叶刃', 116, 40, 12, 141, '海底森林', '整列升起藻林，封地 5 秒', 'column',
+        1.9, 2.8, 58, { kind: 'rupture', seconds: 5 }),
+    ],
+  },
+  walrus: {
+    id: 347, el: 3, name: '破冰海象', color: '#d1edff', hp: 1190, speed: .155, atk: 57,
+    phases: [
+      skill('walrusTusk', '冲冰象牙', 51, 91, 14, 133, '破冰犁沟', '整行犁开冰面，禁部署 3 秒', 'lane',
+        1.7, 4, 40, { kind: 'rupture', seconds: 3 }),
+      skill('saltBristle', '盐霜硬须', 85, 66, 13, 113, '吹雪白障', '折线吹雪，冻结 1.8 秒', 'zigzag',
+        1.6, 3.4, 38, { kind: 'frozen', seconds: 1.8 }),
+      skill('haulHarness', '牵船皮索', 123, 119, 13, 153, '冰川拖曳', '三行拖入浮冰，延迟 1.6 秒', 'ranks',
+        2.2, 3.1, 49, { kind: 'delay', seconds: 1.6 }),
+    ],
+  },
+  diver: {
+    id: 348, el: 2, name: '锈海寻宝客', color: '#d77951', hp: 1060, speed: .182, atk: 53,
+    phases: [
+      skill('airHose', '供氧软管', 121, 55, 12, 116, '深潜换气', '整列冒出气泡，回复 84 点生命', 'column',
+        1.6, 4.1, 36, { kind: 'heal', amount: 84 }),
+      skill('diveHelmet', '黄铜潜盔', 70, 54, 15, 129, '铜盔聚火', '聚光灼烧菱形区域 4 秒', 'diamond',
+        1.7, 3.4, 39, { kind: 'scorch', seconds: 4 }),
+      skill('salvageClaw', '打捞钳', 42, 118, 13, 142, '海床起吊', '双钳截击两人，偷取至多 52 灵露', 'pair',
+        1.8, 2.9, 60, { kind: 'drain', amount: 52 }),
+    ],
+  },
+  ray: {
+    id: 349, el: 4, name: '裂空电鳐', color: '#87b2ff', hp: 965, speed: .228, atk: 48,
+    phases: [
+      skill('rayDisc', '电鳐胸盘', 80, 87, 15, 117, '电幕滑翔', '隔行放电，推迟行动 1 秒', 'stripes',
+        1.8, 3.9, 30, { kind: 'delay', seconds: 1 }),
+      skill('wingTip', '掠水翼尖', 30, 63, 12, 111, '擦弦走电', '电弧扫过两条对角线', 'diagonal',
+        1.5, 3.3, 41, { kind: 'strike' }),
+      skill('barbedTail', '锯尾电鞭', 119, 117, 12, 139, '回旋电狱', '方环与中心带电，减速 4 秒', 'ring',
+        2.1, 3, 49, { kind: 'jam', seconds: 4 }),
+    ],
+  },
+  oyster: {
+    id: 350, el: 0, name: '翡翠珠母', color: '#71f0be', hp: 1150, speed: .153, atk: 51,
+    phases: [
+      skill('pearl', '翡翠灵珠', 79, 91, 15, 132, '吐珠养贝', '珠光震荡九宫格，结成 148 点盾', 'burst',
+        1.8, 4.1, 32, { kind: 'shield', amount: 148 }),
+      skill('shellHinge', '合贝铰链', 122, 65, 12, 114, '合瓣藏锋', '合拢贝壳吞人 3 秒，断链救人', 'point',
+        1.5, 3.8, 0, { kind: 'swallow', seconds: 3 }),
+      skill('mantleSkirt', '珠光外膜', 43, 116, 13, 147, '碎玉浪花', '双扇散射毒珠，施毒 4 秒', 'hourglass',
+        2.1, 3, 53, { kind: 'poison', seconds: 4 }),
+    ],
+  },
+  kraken: {
+    id: 351, el: 1, name: '沉城巨章', color: '#6084de', hp: 1220, speed: .175, atk: 58,
+    phases: [
+      skill('sucker', '沉船吸盘', 34, 88, 14, 134, '八腕锁港', '两列缠身，每人汲取 19 生命', 'rails',
+        1.7, 3.9, 37, { kind: 'leech', amount: 19 }),
+      skill('inkSac', '深水墨囊', 87, 46, 14, 127, '墨海蔽日', '墨汁淹没全场，行动减速 3 秒', 'board',
+        2.2, 3.7, 32, { kind: 'jam', seconds: 3 }),
+      skill('shipwreck', '沉城残桅', 116, 103, 13, 154, '覆城巨浪', '沿三道浪脊摧毁阵线', 'trident',
+        2.1, 2.9, 55, { kind: 'strike' }),
+    ],
+  },
+  // 71–80 · 齿轮天港
+  airship: {
+    id: 352, el: 2, name: '焰帆飞艇', color: '#ffac68', hp: 1108, speed: .18, atk: 54,
+    phases: [
+      skill('gasBag', '引燃气囊', 82, 44, 15, 126, '飘火空投', '跳马格与中心落下燃弹，灼烧 3 秒', 'knight',
+        1.7, 4, 35, { kind: 'scorch', seconds: 3 }),
+      skill('gondola', '悬吊艇舱', 68, 115, 14, 119, '高空伞降', '三路空降突袭者', 'point',
+        1.7, 4.1, 0, { kind: 'summon', type: 'raider', count: 3 }),
+      skill('propeller', '逆风螺桨', 128, 81, 12, 142, '燃云航迹', '折线轰炸航道，封锁部署 4 秒', 'zigzag',
+        2, 2.9, 54, { kind: 'rupture', seconds: 4 }),
+    ],
+  },
+  loom: {
+    id: 353, el: 1, name: '雾丝织机', color: '#68cfeb', hp: 1092, speed: .169, atk: 51,
+    phases: [
+      skill('shuttle', '飞梭龙骨', 42, 94, 13, 124, '经线入扣', '整列缠上经线，行动减速 3 秒', 'column',
+        1.5, 3.7, 36, { kind: 'jam', seconds: 3 }),
+      skill('warpBeam', '雾丝经轴', 91, 39, 14, 124, '纬线回穿', '纬线贯穿整行，施毒 4 秒', 'lane',
+        1.6, 3.5, 38, { kind: 'poison', seconds: 4 }),
+      skill('heddle', '千丝综框', 119, 113, 13, 147, '云锦天罗', '隔格织就冻网，冻结 1.6 秒', 'checker',
+        2.1, 2.9, 47, { kind: 'frozen', seconds: 1.6 }),
+    ],
+  },
+  dynamo: {
+    id: 354, el: 4, name: '雷涌发电机', color: '#e8fc68', hp: 1065, speed: .186, atk: 51,
+    phases: [
+      skill('rotor', '过载转子', 80, 77, 15, 129, '火花跃迁', '十字火花，积蓄第三次放电', 'cross',
+        1.5, 3.8, 38, { kind: 'strike' }),
+      skill('insulator', '白瓷绝缘柱', 38, 42, 12, 108, '绝缘隔离', '两列绝缘带，封地 4 秒', 'rails',
+        1.7, 3.5, 39, { kind: 'rupture', seconds: 4 }),
+      skill('dynamoCoil', '励磁绕组', 119, 114, 14, 146, '电网崩落', '全场断电，吸取至多 55 灵露', 'board',
+        2.4, 3.2, 41, { kind: 'drain', amount: 55 }),
+    ],
+  },
+  sawmill: {
+    id: 355, el: 0, name: '棘轮伐木机', color: '#b8cc56', hp: 1154, speed: .165, atk: 56,
+    phases: [
+      skill('sawDisc', '棘齿圆锯', 45, 99, 15, 132, '纵锯开路', '横扫三格，锯齿撕裂相邻阵线', 'sweep',
+        1.5, 3.8, 42, { kind: 'strike' }),
+      skill('feedRoller', '进木滚轮', 111, 121, 13, 121, '碎木扬尘', '扇形木屑阻滞行动 4 秒', 'fan',
+        1.6, 3.5, 39, { kind: 'jam', seconds: 4 }),
+      skill('timberClamp', '猎木夹爪', 106, 43, 13, 152, '横断年轮', '方环与中心裂开 5 秒', 'ring',
+        2.1, 3, 54, { kind: 'rupture', seconds: 5 }),
+    ],
+  },
+  clocktower: {
+    id: 356, el: 3, name: '封冬钟楼', color: '#b3beff', hp: 1167, speed: .149, atk: 52,
+    phases: [
+      skill('clockHand', '逆时分针', 80, 53, 14, 130, '零点报时', '十字贯穿，推迟行动 1.4 秒', 'axes',
+        1.7, 4, 34, { kind: 'delay', seconds: 1.4 }),
+      skill('escapement', '擒纵齿', 43, 105, 13, 119, '霜摆交错', '双扇洒霜，冻结 1.8 秒', 'hourglass',
+        1.7, 3.4, 37, { kind: 'frozen', seconds: 1.8 }),
+      skill('counterweight', '落钟重锤', 110, 123, 14, 154, '长冬尽头', '菱形重击，回复 120 点生命', 'diamond',
+        2, 2.9, 55, { kind: 'heal', amount: 120 }),
+    ],
+  },
+  locust: {
+    id: 357, el: 0, name: '蒸汽飞蝗', color: '#8cdb46', hp: 946, speed: .235, atk: 47,
+    phases: [
+      skill('jumpSpring', '跳足弹簧', 38, 116, 13, 113, '蓄汽弹射', '跳马格与中心喷汽，减速 3 秒', 'knight',
+        1.5, 3.8, 36, { kind: 'jam', seconds: 3 }),
+      skill('swarmValve', '蝗群气阀', 96, 46, 13, 112, '蝗云过境', '召来三只飞行者', 'point',
+        1.65, 4, 0, { kind: 'summon', type: 'flyer', count: 3 }),
+      skill('mandible', '剪叶板牙', 81, 96, 13, 138, '啃尽青苗', '连啃三行，每人回复 12 生命', 'ranks',
+        2.1, 2.9, 47, { kind: 'leech', amount: 12 }),
+    ],
+  },
+  printer: {
+    id: 358, el: 1, name: '油墨印王', color: '#738beb', hp: 1076, speed: .179, atk: 51,
+    phases: [
+      skill('typeCase', '活字字盘', 81, 62, 15, 121, '雕版留痕', '隔格烙印，施毒 3 秒', 'checker',
+        1.8, 3.9, 32, { kind: 'poison', seconds: 3 }),
+      skill('inkRoller', '油墨辊', 49, 116, 13, 116, '覆版重压', '九宫压印，行动延迟 1.4 秒', 'burst',
+        1.6, 3.5, 40, { kind: 'delay', seconds: 1.4 }),
+      skill('paperFeed', '吞纸轮', 124, 98, 13, 143, '倒印千行', '反向套印，隔行重击', 'stripes',
+        2.1, 2.9, 51, { kind: 'strike' }),
+    ],
+  },
+  cannon: {
+    id: 359, el: 2, name: '赤膛要塞', color: '#eb674b', hp: 1205, speed: .148, atk: 58,
+    phases: [
+      skill('breech', '连发炮闩', 111, 65, 15, 135, '试射校准', '试射两处，灼烧 3 秒，锁定旧弹坑', 'pair',
+        1.6, 4.1, 41, { kind: 'scorch', seconds: 3 }),
+      skill('rangefinder', '测距镜组', 49, 39, 12, 110, '纵深炮击', '三路炮击，延迟 1.2 秒', 'trident',
+        1.8, 3.5, 40, { kind: 'delay', seconds: 1.2 }),
+      skill('shellRack', '穿甲弹架', 57, 116, 14, 154, '城塞齐鸣', '菱形弹幕轰穿阵地', 'diamond',
+        2.1, 3, 61, { kind: 'strike' }),
+    ],
+  },
+  glider: {
+    id: 360, el: 3, name: '冰翼信使', color: '#8de9ff', hp: 952, speed: .232, atk: 46,
+    phases: [
+      skill('mailBag', '冰封邮袋', 60, 104, 14, 118, '退回原件', '冻结最靠近树心的守卫 2.2 秒', 'point',
+        1.4, 3.8, 46, { kind: 'frozen', seconds: 2.2 }),
+      skill('rudder', '霜帆尾舵', 126, 78, 13, 110, '白线折返', '折线掠过，每人吸取 23 点生命', 'zigzag',
+        1.6, 3.4, 39, { kind: 'leech', amount: 23 }),
+      skill('iceStamp', '暴雪邮戳', 70, 42, 12, 139, '全境急递', '风雪覆盖全场，行动减速 3.5 秒', 'board',
+        2.3, 3, 41, { kind: 'jam', seconds: 3.5 }),
+    ],
+  },
+  foundry: {
+    id: 361, el: 4, name: '万械总督', color: '#ffcd58', hp: 1230, speed: .179, atk: 58,
+    phases: [
+      skill('commandGear', '督造主齿', 80, 82, 15, 138, '编队出厂', '放出两名重装者，优先摧毁主齿', 'point',
+        1.7, 4.2, 0, { kind: 'summon', type: 'heavy', count: 2 }),
+      skill('sparkAnvil', '导电砧座', 39, 119, 13, 129, '分流电铠', '隔行放电，重建 165 点护盾', 'stripes',
+        1.9, 3.6, 39, { kind: 'shield', amount: 165 }),
+      skill('pressArm', '锻压机械臂', 120, 48, 14, 158, '千钧合模', '双扇合拢，封锁部署 5 秒', 'hourglass',
+        2.1, 2.9, 55, { kind: 'rupture', seconds: 5 }),
+    ],
+  },
+  // 81–90 · 荒原百兽
+  pangolin: {
+    id: 362, el: 2, name: '赤砂穿山甲', color: '#ed905d', hp: 1180, speed: .161, atk: 56,
+    phases: [
+      skill('scaleBelt', '赤砂鳞带', 108, 53, 14, 131, '抱甲滚沙', '滚过整行，架起 138 点砂盾', 'lane',
+        1.7, 4, 38, { kind: 'shield', amount: 138 }),
+      skill('sandSnout', '嗅炎长吻', 39, 87, 13, 116, '熔砂喷吐', '双扇喷出熔砂，灼烧 4 秒', 'hourglass',
+        1.7, 3.4, 40, { kind: 'scorch', seconds: 4 }),
+      skill('scaleTail', '倒刺鳞尾', 121, 115, 13, 152, '沙脊崩塌', '两条对角线陷落 4 秒', 'diagonal',
+        2, 2.9, 56, { kind: 'rupture', seconds: 4 }),
+    ],
+  },
+  vulture: {
+    id: 363, el: 4, name: '噬风秃鹫', color: '#edbf8c', hp: 965, speed: .231, atk: 50,
+    phases: [
+      skill('baldCrest', '风蚀骨冠', 77, 35, 13, 116, '食腐俯冲', '追击两名伤势最重的守卫，施毒 4 秒', 'pair',
+        1.4, 3.8, 40, { kind: 'poison', seconds: 4 }),
+      skill('quillBlade', '裂风翼刃', 123, 74, 13, 118, '盘旋气流', '方环与中心受击，延迟 1.5 秒', 'ring',
+        1.85, 3.5, 37, { kind: 'delay', seconds: 1.5 }),
+      skill('talon', '铁索鹫爪', 53, 122, 14, 144, '无声掠食', '扇形割裂，每人汲取 24 生命', 'fan',
+        1.9, 2.9, 54, { kind: 'leech', amount: 24 }),
+    ],
+  },
+  baobab: {
+    id: 364, el: 0, name: '千岁瓶树', color: '#89ca70', hp: 1215, speed: .145, atk: 52,
+    phases: [
+      skill('waterTrunk', '蓄水瓶干', 79, 93, 15, 135, '旱季储水', '整列抽取至多 46 灵露，滋养侧枝', 'column',
+        1.7, 4.1, 36, { kind: 'drain', amount: 46 }),
+      skill('fruitPod', '巨木果舱', 117, 46, 14, 129, '裂果成林', '三路孵出变异者', 'point',
+        1.8, 4, 0, { kind: 'summon', type: 'mutant', count: 3 }),
+      skill('buttress', '板状巨根', 40, 121, 14, 155, '地底河床', '三道根须钻出毒泉，施毒 4 秒', 'trident',
+        2, 3, 54, { kind: 'poison', seconds: 4 }),
+    ],
+  },
+  scarabKing: {
+    id: 365, el: 3, name: '寒玉蜣王', color: '#75f5ec', hp: 1110, speed: .18, atk: 54,
+    phases: [
+      skill('snowBall', '寒玉雪球', 48, 108, 15, 128, '推雪成墙', '横扫三格，冻结 1.9 秒', 'sweep',
+        1.5, 3.9, 34, { kind: 'frozen', seconds: 1.9 }),
+      skill('elytra', '琉璃鞘翅', 108, 55, 14, 122, '冻光反照', '隔格反光，凝结 120 点冰盾', 'checker',
+        1.8, 3.6, 35, { kind: 'shield', amount: 120 }),
+      skill('hornFork', '翻山叉角', 49, 47, 12, 145, '山雪倾泻', '隔行雪崩，封地 4 秒', 'stripes',
+        2, 2.9, 49, { kind: 'rupture', seconds: 4 }),
+    ],
+  },
+  mirageFox: {
+    id: 366, el: 1, name: '蜃楼沙狐', color: '#77c4ee', hp: 978, speed: .222, atk: 49,
+    phases: [
+      skill('mirageGem', '蜃光额珠', 80, 52, 12, 115, '分身障眼', '召出两道潜行狐影', 'point',
+        1.6, 4.2, 0, { kind: 'summon', type: 'stalker', count: 2 }),
+      skill('veilEar', '听潮狐耳', 40, 39, 12, 109, '海市低语', '两条对角线吸走至多 37 灵露', 'diagonal',
+        1.6, 3.5, 39, { kind: 'drain', amount: 37 }),
+      skill('mistTail', '流雾长尾', 119, 102, 15, 141, '蜃景破灭', '九宫格迷雾，行动减速 4 秒', 'burst',
+        1.9, 2.8, 55, { kind: 'jam', seconds: 4 }),
+    ],
+  },
+  rhino: {
+    id: 367, el: 0, name: '苔甲巨犀', color: '#9cbb76', hp: 1210, speed: .167, atk: 59,
+    phases: [
+      skill('ramHorn', '裂林犀角', 37, 68, 14, 138, '开林突刺', '三路冲刺，阵线越深冲锋越猛', 'trident',
+        1.8, 4, 40, { kind: 'strike' }),
+      skill('mossBack', '寄苔背甲', 102, 46, 15, 127, '雨林披甲', '菱形震荡，覆盖 154 点苔盾', 'diamond',
+        1.7, 3.5, 38, { kind: 'shield', amount: 154 }),
+      skill('stoneAnkle', '沉岩踝锁', 108, 125, 13, 156, '群峰震怒', '贯穿整行整列，行动延迟 1.8 秒', 'axes',
+        2.1, 3, 54, { kind: 'delay', seconds: 1.8 }),
+    ],
+  },
+  relicOwl: {
+    id: 368, el: 3, name: '星砂夜枭', color: '#c5afff', hp: 992, speed: .207, atk: 49,
+    phases: [
+      skill('owlDial', '守夜眼盘', 61, 52, 14, 119, '更深漏断', '双扇流沙，延迟行动 1.4 秒', 'hourglass',
+        1.7, 3.9, 33, { kind: 'delay', seconds: 1.4 }),
+      skill('earTuft', '听星角羽', 117, 35, 12, 111, '极夜无声', '十字霜羽，冻结 4 秒', 'cross',
+        1.5, 3.4, 39, { kind: 'frozen', seconds: 4 }),
+      skill('owlChart', '寒星图谱', 91, 112, 14, 146, '落星点兵', '两路召来召唤者，尽快打断', 'point',
+        1.9, 3.6, 0, { kind: 'summon', type: 'summoner', count: 2 }),
+    ],
+  },
+  ibis: {
+    id: 369, el: 2, name: '丹霞朱鹮', color: '#ff6f96', hp: 988, speed: .218, atk: 49,
+    phases: [
+      skill('redPlume', '丹霞长缨', 107, 41, 12, 117, '丹顶引焰', '沿两条对角线灼烧 5 秒', 'diagonal',
+        1.55, 3.8, 34, { kind: 'scorch', seconds: 5 }),
+      skill('curvedBill', '赤玉弯喙', 34, 81, 13, 114, '啄火还巢', '双啄之后回复 93 点生命', 'pair',
+        1.5, 3.4, 44, { kind: 'heal', amount: 93 }),
+      skill('emberPinion', '流霞覆羽', 106, 99, 14, 141, '朝霞万里', '隔行铺开霞火，灼烧 4 秒', 'stripes',
+        2.1, 3, 48, { kind: 'scorch', seconds: 4 }),
+    ],
+  },
+  hyena: {
+    id: 370, el: 1, name: '沼毒鬣王', color: '#57d3a9', hp: 1075, speed: .205, atk: 53,
+    phases: [
+      skill('packWhistle', '围猎骨哨', 73, 93, 13, 125, '群猎号令', '放出两名吸能者，分散拦截', 'point',
+        1.7, 4.1, 0, { kind: 'summon', type: 'siphoner', count: 2 }),
+      skill('swampJaw', '泥沼裂颚', 39, 58, 14, 120, '含毒撕咬', '横咬三格，施毒 5 秒', 'sweep',
+        1.45, 3.3, 43, { kind: 'poison', seconds: 5 }),
+      skill('bristle', '刺毒鬃毛', 118, 46, 13, 148, '瘴雾奔涌', '菱形瘴气阻滞行动 4 秒', 'diamond',
+        2, 2.9, 53, { kind: 'jam', seconds: 4 }),
+    ],
+  },
+  sphinx: {
+    id: 371, el: 4, name: '天罚狮身像', color: '#ffd275', hp: 1255, speed: .176, atk: 59,
+    phases: [
+      skill('riddleTablet', '谜语石板', 80, 117, 15, 140, '神谕试炼', '跳马格与中心夺取至多 45 灵露', 'knight',
+        1.7, 3.9, 38, { kind: 'drain', amount: 45 }),
+      skill('solarWing', '日轮石翼', 36, 54, 14, 131, '砂金审判', '方环与中心迟滞 1.6 秒', 'ring',
+        1.9, 3.5, 41, { kind: 'delay', seconds: 1.6 }),
+      skill('sunDisk', '天罚日盘', 90, 32, 13, 160, '万象裁决', '雷光裁决全场，留意命中人数的奇偶', 'board',
+        2.4, 3.1, 44, { kind: 'strike' }),
+    ],
+  },
+  // 91–100 · 星舟尽头
+  comet: {
+    id: 372, el: 2, name: '逐日彗犬', color: '#ff9e82', hp: 1020, speed: .233, atk: 54,
+    phases: [
+      skill('cometCore', '炽星犬牙', 47, 79, 13, 122, '追日咬击', '扇形扑咬留下 3 秒灼烧', 'fan',
+        1.5, 3.8, 38, { kind: 'scorch', seconds: 3 }),
+      skill('orbitCollar', '轨道项圈', 85, 94, 13, 119, '近星加速', '沿折线划开阵形，近星时加速', 'zigzag',
+        1.6, 3.4, 42, { kind: 'strike' }),
+      skill('plasmaTail', '离子彗尾', 118, 44, 14, 148, '长尾扫天', '彗尾扫裂整行 5 秒', 'lane',
+        1.9, 2.8, 58, { kind: 'rupture', seconds: 5 }),
+    ],
+  },
+  nebula: {
+    id: 373, el: 1, name: '星云天蚕', color: '#78b1fc', hp: 1127, speed: .171, atk: 53,
+    phases: [
+      skill('nebulaCocoon', '云涡蚕茧', 105, 60, 15, 135, '星云收束', '方环与中心每人汲取 18 生命', 'ring',
+        1.8, 4, 35, { kind: 'leech', amount: 18 }),
+      skill('threadCone', '银丝锥管', 37, 104, 13, 118, '星丝穿梭', '双列缠丝，行动延迟 1.5 秒', 'rails',
+        1.6, 3.5, 41, { kind: 'delay', seconds: 1.5 }),
+      skill('nebulaSpiracle', '凝云气门', 99, 118, 14, 149, '云海沉坠', '双扇凝云，冻结 2 秒', 'hourglass',
+        2.1, 3, 52, { kind: 'frozen', seconds: 2 }),
+    ],
+  },
+  pulsar: {
+    id: 374, el: 4, name: '脉冲星蛙', color: '#ad8dff', hp: 1005, speed: .214, atk: 50,
+    phases: [
+      skill('vocalSac', '星脉声囊', 80, 102, 15, 127, '脉冲蛙鸣', '三行共振，行动减速 3 秒', 'ranks',
+        1.8, 3.9, 34, { kind: 'jam', seconds: 3 }),
+      skill('pulseToe', '跃星趾垫', 125, 118, 12, 114, '电跃三连', '跳马格与中心吸取至多 43 灵露', 'knight',
+        1.5, 3.4, 41, { kind: 'drain', amount: 43 }),
+      skill('radioEye', '射电复眼', 49, 43, 13, 146, '寂静射线', '整列强脉冲，延迟 2 秒', 'column',
+        1.9, 2.8, 58, { kind: 'delay', seconds: 2 }),
+    ],
+  },
+  greenhouse: {
+    id: 375, el: 0, name: '星舟花房', color: '#90f5a5', hp: 1185, speed: .154, atk: 53,
+    phases: [
+      skill('seedVault', '星种贮藏室', 55, 109, 14, 133, '种子苏醒', '打开种匣，放出两名召唤者', 'point',
+        1.7, 4.3, 0, { kind: 'summon', type: 'summoner', count: 2 }),
+      skill('sunGlass', '聚光穹顶', 80, 38, 15, 124, '逆光生长', '隔格闪耀，回复 116 点生命', 'checker',
+        1.85, 3.5, 35, { kind: 'heal', amount: 116 }),
+      skill('sprinkler', '露水喷淋头', 122, 83, 13, 154, '失控繁殖', '全场降下孢雨，施毒 3 秒', 'board',
+        2.4, 3.1, 42, { kind: 'poison', seconds: 3 }),
+    ],
+  },
+  glacier: {
+    id: 376, el: 3, name: '冻星方舟', color: '#83d1f5', hp: 1220, speed: .151, atk: 56,
+    phases: [
+      skill('cryoPod', '星霜休眠舱', 79, 78, 15, 137, '长眠航程', '封入休眠舱 4.5 秒，击穿舱壁解救', 'point',
+        1.6, 4.2, 0, { kind: 'swallow', seconds: 4.5 }),
+      skill('prowBlade', '冰棱舰艏', 34, 107, 13, 123, '切开冻海', '三路向树心破冰，冻结 1.7 秒', 'trident',
+        1.85, 3.5, 39, { kind: 'frozen', seconds: 1.7 }),
+      skill('stasisRing', '凝滞舷环', 118, 47, 14, 155, '万年漂流', '方环与中心汲取至多 50 灵露', 'ring',
+        2.1, 2.9, 53, { kind: 'drain', amount: 50 }),
+    ],
+  },
+  quasar: {
+    id: 377, el: 4, name: '耀变星瞳', color: '#e5acff', hp: 1048, speed: .202, atk: 54,
+    phases: [
+      skill('jetLens', '双极光瞳', 79, 72, 15, 126, '两极喷流', '上下双扇射线，离焦点越远伤害越高', 'hourglass',
+        1.7, 3.8, 38, { kind: 'strike' }),
+      skill('accretion', '吸积光带', 36, 86, 13, 117, '星际捕获', '锁定两人，行动减速 4 秒', 'pair',
+        1.5, 3.4, 44, { kind: 'jam', seconds: 4 }),
+      skill('quasarFlare', '伽马焰冠', 110, 35, 14, 149, '极昼闪爆', '隔行闪爆，行动延迟 1.5 秒', 'stripes',
+        2.1, 3, 52, { kind: 'delay', seconds: 1.5 }),
+    ],
+  },
+  redDwarf: {
+    id: 378, el: 2, name: '红矮熔星', color: '#ff5439', hp: 1205, speed: .16, atk: 57,
+    phases: [
+      skill('starMantle', '熔星幔层', 51, 61, 14, 137, '地核聚变', '菱形灼烧 4 秒，积热后释放焰浪', 'diamond',
+        1.7, 4, 37, { kind: 'scorch', seconds: 4 }),
+      skill('basaltBelt', '陨铁星带', 114, 98, 14, 127, '暗面冷却', '斜邻与中心受击，铸成 156 点盾', 'saltire',
+        1.6, 3.5, 41, { kind: 'shield', amount: 156 }),
+      skill('solarLoop', '日珥弧', 101, 36, 13, 156, '赤潮喷发', '三道焰浪延伸至树心，灼烧 4 秒', 'trident',
+        2.1, 2.9, 55, { kind: 'scorch', seconds: 4 }),
+    ],
+  },
+  archive: {
+    id: 379, el: 3, name: '万象藏书塔', color: '#bbcafb', hp: 1160, speed: .162, atk: 55,
+    phases: [
+      skill('indexWheel', '检索星轮', 80, 43, 14, 132, '索引寒章', '折线冰封 1.6 秒，记录元素印记', 'zigzag',
+        1.6, 3.8, 35, { kind: 'frozen', seconds: 1.6 }),
+      skill('iceScroll', '永冬书简', 42, 94, 13, 123, '封存记忆', '九宫格吸取至多 44 灵露', 'burst',
+        1.7, 3.5, 42, { kind: 'drain', amount: 44 }),
+      skill('libraryLock', '禁书封锁环', 99, 120, 14, 151, '万卷归寂', '隔格封存阵地 4 秒', 'checker',
+        2.2, 3, 50, { kind: 'rupture', seconds: 4 }),
+    ],
+  },
+  starGate: {
+    id: 380, el: 1, name: '无涯潮汐门', color: '#51e0f5', hp: 1235, speed: .179, atk: 58,
+    phases: [
+      skill('gateOrbit', '环潮门轨', 43, 78, 14, 140, '双门共振', '双列共振，行动延迟 1.4 秒', 'rails',
+        1.7, 3.9, 39, { kind: 'delay', seconds: 1.4 }),
+      skill('tideKey', '涨落星钥', 90, 37, 13, 126, '倒悬海渊', '隔行抽水，每人回复 15 点生命', 'stripes',
+        1.9, 3.5, 41, { kind: 'leech', amount: 15 }),
+      skill('eventHorizon', '归墟视界', 109, 105, 15, 158, '星潮倒灌', '潮汐涌遍全场，冻结 1.5 秒', 'board',
+        2.4, 3.1, 45, { kind: 'frozen', seconds: 1.5 }),
+    ],
+  },
+  worldSeed: {
+    id: 381, el: 0, name: '创世星种', color: '#d3ff72', hp: 1350, speed: .183, atk: 62,
+    phases: [
+      skill('originSprout', '太初胚芽', 80, 39, 15, 148, '初生万物', '方环与中心生毒 4 秒，催生星兽', 'ring',
+        1.85, 4, 41, { kind: 'poison', seconds: 4 }),
+      skill('skyRoot', '通天根须', 40, 112, 14, 139, '枝分天地', '三路穿刺，根须吸收伤势结盾', 'trident',
+        1.95, 3.5, 47, { kind: 'shield', amount: 180 }),
+      skill('worldHeart', '世界胚心', 103, 92, 15, 168, '万物归一', '全场每人汲取 10 点，星兽越多回生越强', 'board',
+        2.5, 3.2, 53, { kind: 'leech', amount: 10 }),
+    ],
+  },
+} as const

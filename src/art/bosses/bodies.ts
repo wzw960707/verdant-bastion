@@ -8,6 +8,9 @@ import { bodies as two } from './rush/expedition2'
 import { bodies as three } from './rush/expedition3'
 import { bodies as four } from './rush/expedition4'
 import { bodies as five } from './rush/expedition5'
+import { placeholders } from './rush/placeholders'
+import { bodies as six } from './rush/expedition6'
+import { bodies as eight } from './rush/expedition8'
 
 function lava(p: Brush) {
   const { pair, path, line, shade, grad, move, oval, wash, glare, dot, wing, pose, stage } = p
@@ -434,4 +437,7 @@ export const illustrations: Record<BossId, Illustration> = {
   ...three,
   ...four,
   ...five,
+  ...placeholders.bodies,
+  ...six,
+  ...eight,
 }
