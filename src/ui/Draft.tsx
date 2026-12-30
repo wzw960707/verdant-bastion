@@ -91,7 +91,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
       onClick={()=>{if(b.chooseBoon(choice))onChosen()}}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
       <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd><Check/></span>
-      <span className="boonArt"><Icon name={card.icon} size={96}/></span>
+      <span className="boonArt"><Icon name={card.icon} size={96} variant="boon" tier={card.tier} category={card.category}/></span>
       <span className="boonTitle">
        <b>{card.name}</b>
        <small className="boonCategory">{card.category==='风险'&&<TriangleAlert aria-hidden="true"/>}{card.category}</small>
@@ -127,7 +127,7 @@ export function BuildLog({battle:b,close}:{battle:Battle;close:()=>void}){
    {b.build.spirits.length>0&&<p>召唤灵驻守树心旁，每波战斗时行动，不占部署格。至多三只，森芽灵额外加入。</p>}
    {boonIds.filter(id=>stacks[id]).map(id=>{
     const c=boons[id],guard=Array.from(b.build.traits).find(([,trait])=>trait===id)?.[0]
-    return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60}/>
+    return <div key={id} data-tier={c.tier}><Icon name={c.icon} size={60} variant="boon" tier={c.tier} category={c.category}/>
      <div>
       <b>{c.name}{c.max>1?' · '+stacks[id]+'/'+c.max+' 层':''}</b> <small className="boonKind">{rarities[c.tier]} · {c.category}</small>
       <p>{guard!==undefined&&guards[guard].name+' · '}{c.max>1?'每层 · ':''}{description(b,id)}</p>

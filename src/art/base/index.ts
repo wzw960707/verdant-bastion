@@ -8,6 +8,8 @@ import { expedition, garden } from './harbor'
 import { activity, upgradeLight } from './effects'
 
 export { palettes } from './palette'
+export { BuildingCrest } from './crests'
+export { BaseIcon, type BaseBonusKey } from './icons'
 
 const buildings = {
   hall, training, lab, workshop, warehouse, museum, expedition, garden,
@@ -20,7 +22,7 @@ export const BuildingArt = memo(function BuildingArt({ id, level, upgrading }: {
 }) {
   const m = materials(id, level, useId())
   return h('svg', {
-    className: 'sb-art', viewBox: '-150 0 300 216', preserveAspectRatio: 'xMidYMid meet',
+    className: 'sb-art', viewBox: '-132 -3 264 214', preserveAspectRatio: 'xMidYMid meet',
     'aria-hidden': true, 'data-building': id, 'data-level': level,
     strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round',
   }, m.defs, landscape(m),

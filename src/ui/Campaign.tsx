@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {BookOpen,Check,Cog,Gem,Lock,Skull,Waves} from 'lucide-react'
-import {drawChapter,type Landscape} from '../art/chapter'
+import {chapterScenes,drawChapter,drawStage,type ChapterScene,type Landscape} from '../art/chapter'
 import {advancementDrops,partIds,partNames} from '../game/advancement'
 import {bossForm,bosses} from '../game/bosses'
 import {monsters} from '../game/content'
@@ -10,7 +10,6 @@ import {bossRushTitle} from '../game/worlds'
 import {BossPortrait} from './BossPortrait'
 import {ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} from './common'
 
-const chapterScenes:Landscape[]=['forest','tide','lava','frost','storm','citadel']
 const worldScenes:Landscape[]=['forest','lava','frost','storm','ruins','rift']
 const guardians:Record<Landscape,number>={forest:0,tide:6,lava:3,frost:4,storm:5,citadel:2,ruins:10,rift:11}
 
@@ -32,6 +31,15 @@ export function ChapterBanner({chapter,world=false,rush=false,title,progress,bef
  </header>
 }
 
+export function StagePicture({scene,stage,boss}:{scene:ChapterScene;stage:number;boss?:number}){
+ const canvas=useRef<HTMLCanvasElement>(null)
+ useLayoutEffect(()=>drawStage(canvas.current!.getContext('2d')!,scene,stage),[scene,stage])
+ return <>
+  <canvas className="stageLandscape" ref={canvas} width={384} height={288} aria-hidden="true"/>
+  {boss!==undefined&&<Portrait enemy id={boss} size={144}/>}
+ </>
+}
+
 export function StageCard({number,name,selected,locked,kind='normal',stars,best,art,onSelect,world=false}:{
  number:string;name:string;selected:boolean;locked:boolean;kind?:'normal'|'elite'|'boss'
  stars?:number;best?:number;art:ReactNode;onSelect:()=>void;world?:boolean
@@ -47,7 +55,7 @@ export function StageCard({number,name,selected,locked,kind='normal',stars,best,
    {locked?<Lock/>:stars!==undefined?[0,1,2].map(n=><Icon key={n} name="star" size={26} className={n<stars?'':'spent'}/>):
     best!==undefined?best+' 分':'未通关'}
   </span>
-  {world&&kind!=='normal'&&<small>{kind==='boss'?'首领':'精英'}</small>}
+  {kind!=='normal'&&<small>{kind==='boss'?'首领':'精英'}</small>}
  </button>
 }
 

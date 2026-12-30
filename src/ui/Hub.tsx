@@ -4,8 +4,8 @@ import {guildState} from '../game/guild'
 import {BasePanel} from './BasePanel'
 import {GuildPanel} from './GuildPanel'
 import {WorldMap} from './WorldMap'
-import {ChapterBanner,MissionPanel,StageCard} from './Campaign'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {ChapterBanner,MissionPanel,StageCard,StagePicture} from './Campaign'
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {Settings,BookOpen,Plus,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
@@ -14,6 +14,7 @@ import {purchaseRelic,repeatGemChance,tasks,victoryGems,type Profile} from '../g
 import {setRelicState} from '../game/loadout'
 import {equipRelic,relicById,type RelicId} from '../game/relics'
 import {havenArt} from '../art/haven'
+import {chapterScenes,chapterTint} from '../art/chapter'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,LevelStart,Pop,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
@@ -209,16 +210,15 @@ export function Hub(a:Actions){
  </div></>}
  </div>
 }
-const stageIcons=['seed','dew','sun','shield','moon','crystal','flag'] as const
 function Story({p,play,next}:Actions&{next:number}){
  const [idx,select]=useState(next)
  const [mode,setMode]=useState<CampaignMode>('story')
- const level=makeLevel(mode,idx),ch=level.chapter
+ const level=makeLevel(mode,idx),ch=level.chapter,scene=chapterScenes[ch]
  const challenge=isChallenge(mode)
  const cleared=challenge?campaign.filter(s=>p.cleared.includes(mode+'-'+s.index)).length:p.stars.filter(Boolean).length
  function change(n:number){select(campaign[next].chapter===n?next:n*8)}
  return <div className="campaignView storyPage">
-  <section className="panel chapter">
+  <section className="panel chapter" style={{'--region':chapterTint(scene)} as CSSProperties}>
    <ChapterBanner chapter={ch} title={chapters[ch][0]}
     before={<button className="round" aria-label="上一章" disabled={!ch} onClick={()=>change(ch-1)}><ArrowLeft/></button>}
     after={<button className="round" aria-label="下一章" disabled={ch===chapters.length-1} onClick={()=>change(ch+1)}><ArrowRight/></button>}/>
@@ -232,7 +232,7 @@ function Story({p,play,next}:Actions&{next:number}){
      <StageCard key={s.index} number={label(s)} name={s.name} kind={i===7?'boss':'normal'}
       selected={idx===s.index} locked={s.index>next} stars={challenge?undefined:p.stars[s.index]}
       best={p.records[mode+'-'+s.index]} onSelect={()=>select(s.index)}
-      art={i===7?<Portrait enemy id={s.boss} size={118}/>:<Icon name={stageIcons[i]} size={96}/>}/>
+      art={<StagePicture scene={scene} stage={i} boss={i===7?s.boss:undefined}/>}/>
     )}
    </div>
    <div className="row campaignProgress">

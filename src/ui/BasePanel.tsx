@@ -4,13 +4,8 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  Coins,
-  Gem,
   Hammer,
-  Leaf,
   LockKeyhole,
-  Sparkles,
-  Sprout,
 } from 'lucide-react'
 import {
   BASE_MAX_LEVEL,
@@ -22,8 +17,8 @@ import {
   type BaseState,
   type BuildingId,
 } from '../game/base'
-import { describeBonuses } from '../game/relics'
-import { BuildingArt, palettes } from '../art/base'
+import { bonusDisplay, type Bonuses } from '../game/relics'
+import { BaseIcon, BuildingArt, BuildingCrest, palettes, type BaseBonusKey } from '../art/base'
 import './base.css'
 
 export interface BasePanelProps {
@@ -41,19 +36,42 @@ function Wallet({ coins, gems }: BaseCost) {
     h(
       'span',
       null,
-      h(Coins, { 'aria-hidden': 'true' }),
+      h(BaseIcon, { name: 'coins' }),
       coins.toLocaleString('zh-CN'),
       h('span', { className: 'sb-unit' }, ' 金币'),
     ),
     h(
       'span',
       null,
-      h(Gem, { 'aria-hidden': 'true' }),
+      h(BaseIcon, { name: 'crystal' }),
       gems.toLocaleString('zh-CN'),
       h('span', { className: 'sb-unit' }, ' 幻晶'),
     ),
   )
 }
+
+// The next level includes the perks of unbuilt sites. Join by stat key, so
+// the icon, sign and unit don't depend on text parsing or the order of rows.
+function BonusRows({ current, next }: { current: Bonuses; next?: Bonuses | null }) {
+  const shown = next ?? current
+  return (Object.keys(shown) as BaseBonusKey[]).map(key => {
+    const { name, value } = bonusDisplay(key, shown[key]!)
+    const amount = current[key]
+    return h(
+      'div', { className: 'sb-stat', key },
+      h(BaseIcon, { name: key }),
+      h('span', { className: 'sb-stat-name' }, name),
+      ' ',
+      h('span', { className: 'sb-values' },
+        next && h(Fragment, null,
+          amount === undefined ? h('span', { className: 'sb-empty', 'aria-label': '尚未生效' }, '—')
+            : bonusDisplay(key, amount).value,
+          h(ArrowRight, { size: 16, 'aria-hidden': true })),
+        h('strong', null, value)),
+    )
+  })
+}
+
 export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: BasePanelProps) {
   const [selection, select] = useState<BuildingId>('hall')
   const [inspect, setInspect] = useState(false)
@@ -81,7 +99,6 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
     return () => window.clearTimeout(timer)
   }, [effects, selection, level, summary])
   const total = baseBuildings.reduce((sum, { id }) => sum + state.levels[id], 0)
-  const perks = describeBonuses(calculateBaseBonuses(state.levels))
   function open(id: BuildingId, totals = false) {
     select(id)
     setSummary(totals)
@@ -118,7 +135,7 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
       h(
         'header',
         { className: 'sb-head' },
-        h(Sprout, { className: 'sb-mark', 'aria-hidden': 'true' }),
+        h(BaseIcon, { name: 'sprout' }),
         h('h2', null, '星芽基地'),
         h(
           'span',
@@ -136,7 +153,7 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
             'aria-pressed': summary,
             onClick: () => (summary ? goBack() : open(selection, true)),
           },
-          h(Sparkles, { size: 18, 'aria-hidden': 'true' }),
+          h(BaseIcon, { name: 'summary' }),
           '总加成',
         ),
       ),
@@ -160,13 +177,15 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
                 onClick: () => open(id),
               },
               h('span', { className: 'sb-picture' },
-                h(BuildingArt, { id, level: site.level, upgrading: upgrading === id })),
-              site.canUpgrade &&
-                h(
-                  'span',
-                  { className: 'sb-ready', 'aria-label': site.level ? '可升级' : '可建造' },
-                  site.level ? h(ArrowUp, null) : h(Hammer, null),
-                ),
+                h(BuildingArt, { id, level: site.level, upgrading: upgrading === id }),
+                h(BuildingCrest, { id }),
+                (site.canUpgrade || site.maxed) &&
+                  h(
+                    'span',
+                    { className: 'sb-ready', 'aria-label': site.maxed ? '已满级' : site.level ? '可升级' : '可建造' },
+                    site.maxed ? h(BaseIcon, { name: 'crown' })
+                      : h(site.level ? ArrowUp : Hammer, { 'aria-hidden': true, strokeWidth: 3 }),
+                  )),
               h('span', { className: 'sb-caption' },
                 h('b', null, name),
                 h('span', { className: 'sb-level' }, site.level ? 'Lv. ' + site.level : '待建'),
@@ -199,7 +218,7 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
             ? h(
                 Fragment,
                 null,
-                h('h3', null, '基地总加成'),
+                h('h3', { className: 'sb-summary-title' }, h(BaseIcon, { name: 'summary' }), '基地总加成'),
                 h(
                   'p',
                   null,
@@ -212,7 +231,7 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
                 h(
                   'div',
                   { className: 'sb-perks' },
-                  perks.map(text => h('div', { key: text }, h(Leaf, { size: 18 }), text)),
+                  h(BonusRows, { current: calculateBaseBonuses(state.levels) }),
                 ),
                 h('button', { type: 'button', className: 'sb-soft', onClick: goBack }, '查看建筑'),
               )
@@ -224,24 +243,17 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
                 h(
                   'div',
                   { className: 'sb-title', 'aria-live': 'polite' },
+                  h(BuildingCrest, { id: selection }),
                   h('h3', null, current.name),
-                  h('b', null, level ? 'Lv. ' + level : '尚未建造'),
+                  h('b', { className: 'sb-level' },
+                    info.maxed && h(BaseIcon, { name: 'crown' }), level ? 'Lv. ' + level : '尚未建造'),
                 ),
                 h('p', null, current.desc),
                 h(
                   'div',
                   { className: 'sb-benefits', 'aria-live': 'polite' },
                   h('div', null, h('b', null, '当前加成'), info.next && h('b', null, '升至 ', level + 1, ' 级')),
-                  describeBonuses(info.next ?? info.current).map((next, i) => {
-                    const previous = describeBonuses(info.current)[i]
-                    return h(
-                      'div',
-                      { key: next },
-                      h('span', null, previous ?? next.split(' ')[0]),
-                      info.next &&
-                        h(Fragment, null, h(ArrowRight, { size: 16 }), h('strong', null, next.split(' ').at(-1))),
-                    )
-                  }),
+                  h(BonusRows, { current: info.current, next: info.next }),
                 ),
                 h(
                   'div',

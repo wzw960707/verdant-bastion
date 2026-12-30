@@ -1,5 +1,5 @@
 import { createElement, useLayoutEffect, useRef, type CSSProperties } from 'react'
-import { iconCanvas, type IconName } from '../art/items'
+import { boonIconCanvas, iconCanvas, type BoonIconTier, type IconName } from '../art/items'
 import { sprite } from '../art/sprites'
 import type { Profile } from '../game/profile'
 import type { EvolutionId } from '../game/evolution'
@@ -18,8 +18,12 @@ function Picture({ source, size, className }: { source: HTMLCanvasElement; size:
   })
 }
 
-export function Icon({ name, size = 34, className = '' }: { name: IconName; size?: number; className?: string }) {
-  return createElement(Picture, { source: iconCanvas(name), className: 'icon ' + className, size })
+export function Icon({ name, size = 34, className = '', variant, tier, category }: {
+  name: IconName; size?: number; className?: string
+  variant?: 'boon'; tier?: BoonIconTier; category?: string
+}) {
+  const source = variant === 'boon' ? boonIconCanvas(name, tier, category) : iconCanvas(name)
+  return createElement(Picture, { source, className: 'icon ' + (variant === 'boon' ? 'boonIcon ' : '') + className, size })
 }
 
 export function Portrait({ id, size = 132, enemy = false, form, profile, skinId }: {

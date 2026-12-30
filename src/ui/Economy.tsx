@@ -12,7 +12,7 @@ import {badgeProgress,itemLimit,passLevels,passXpCap,seasonBadges,seasonGain,tas
 import {goods,guards,seasons,mods,modInfo} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
 import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop} from './common'
-import {paintBed,paintCrop,paintGardenEffect,paintNeeds,paintTool,type CropStage} from '../art/garden'
+import {paintBed,paintCrop,paintGardenEffect,paintGardenItem,paintNeeds,paintTool,type CropStage,type GardenItem} from '../art/garden'
 import './supplies.css'
 
 function experienceHint(p:Profile,source:string,amount:number){
@@ -105,13 +105,13 @@ export function Season({p,play,update}:Actions){
  {modal==='album'&&<BadgeAlbum p={p} close={()=>show(null)}/>}
  </div>
 }
-function BedArt({slot,surplusCrop,scale}:{slot:number;surplusCrop?:number;scale:number}){
+function BedArt({slot,surplusCrop,scale,watered=false}:{slot:number;surplusCrop?:number;scale:number;watered?:boolean}){
  const ref=useRef<HTMLCanvasElement>(null)
  useLayoutEffect(()=>{
   const c=ref.current!.getContext('2d')!
   c.setTransform(scale,0,0,scale,0,0)
-  paintBed(c,slot,surplusCrop)
- },[slot,surplusCrop,scale])
+  paintBed(c,slot,surplusCrop,watered)
+ },[slot,surplusCrop,scale,watered])
  return <canvas className="gardenBed" ref={ref} width={320*scale} height={200*scale} aria-hidden="true"/>
 }
 
@@ -132,15 +132,17 @@ const tools={
  spray:{name:'杀虫',need:'生虫',hint:'清除害虫，保护增产'}
 }
 
-function ToolArt({tool}:{tool:CareTool}){
+function GardenIcon({name}:{name:CareTool|GardenItem}){
  const ref=useRef<HTMLCanvasElement>(null)
+ const item=name==='moonFertilizer'||name==='basket'
  useLayoutEffect(()=>{
   const c=ref.current!.getContext('2d')!
   c.setTransform(3,0,0,3,96,96)
   c.clearRect(-32,-32,64,64)
-  paintTool(c,tool)
- },[tool])
- return <canvas ref={ref} width={192} height={192} aria-hidden="true"/>
+  if(item)paintGardenItem(c,name)
+  else paintTool(c,name)
+ },[item,name])
+ return <canvas ref={ref} className={item?'icon':undefined} width={192} height={192} aria-hidden="true"/>
 }
 
 function NeedArt({needs,young}:{needs:CareTool[];young:boolean}){
@@ -302,8 +304,8 @@ export function Garden({p,update}:Actions){
  <section className="panel garden" data-effects={p.settings.effects}>
   <header className="gardenHead">
    <h2><Sprout aria-hidden/>星舟温室</h2>
-   <span><Icon name="leaf"/>月华肥 × {p.bag[2]}</span>
-   <span><Icon name="harvestBasket"/>累计收获 {p.harvest}</span>
+   <span><GardenIcon name="moonFertilizer"/>月华肥 × {p.bag[2]}</span>
+   <span><GardenIcon name="basket"/>累计收获 {p.harvest}</span>
    <div className="gardenCapacity">
     <span aria-live="polite">花圃 {p.plots.length} / {maxPlots}</span>
     {offer?<button className="btn" aria-haspopup="dialog" onClick={()=>confirmExpansion(offer.from)}>
@@ -325,7 +327,7 @@ export function Garden({p,update}:Actions){
     <Sprout aria-hidden/>一键播种<small>{sowing.count}</small><Icon name="coin"/>{sowing.cost}
    </button>
    <button className="gold" disabled={!ready} onClick={()=>act({type:'harvest'})}>
-    <Icon name="harvestBasket"/>一键收获<small>{ready}</small>
+    <GardenIcon name="basket"/>一键收获<small>{ready}</small>
    </button>
   </div>
   <div className={p.gardenLevel?'plots expanded':'plots'}>{p.plots.map((plant,i)=>{
@@ -334,7 +336,8 @@ export function Garden({p,update}:Actions){
    const needs=bed?.needs??[],surplus=bed&&bed.amount>crop.amount
    return <div className="plot" data-stage={stage} role="group" aria-label={'花圃 '+(i+1)} key={i}>
     <div className="plotScene" aria-hidden="true">
-     <BedArt slot={i} scale={p.gardenLevel?2:3} surplusCrop={surplus&&stage==='ripe'?plant?.crop:undefined}/>
+     <BedArt slot={i} scale={p.gardenLevel?2:3} watered={plant?.care?.water}
+      surplusCrop={surplus&&stage==='ripe'?plant?.crop:undefined}/>
      {plant&&bed?<CropArt crop={plant.crop} stage={bed.stage}/>:<Plus className="sowMark"/>}
      {!!needs.length&&<NeedArt needs={needs} young={stage==='seedling'}/>}
      {fx&&p.settings.effects&&<PlotFeedback key={fx.type+fx.at} effect={fx}/>}
@@ -366,13 +369,13 @@ export function Garden({p,update}:Actions){
         aria-label={done?'已'+name:name}
         title={done?'已'+name:active?hint+'，生长进度 +'+careBoost[tool]+'%':'暂时无需'+name}
         onClick={()=>act({type:tool,slot:i})}>
-        <ToolArt tool={tool}/>{name}{done&&<Check aria-hidden/>}
+        <GardenIcon name={tool}/>{name}{done&&<Check aria-hidden/>}
        </button>
       })}
       <button className="fertilize" disabled={!p.bag[2]||bed.full} aria-label="用月华肥催熟并收获"
        title={bed.full?'库存已满':p.bag[2]?'消耗 1 份月华肥，立即催熟并收获':'月华肥不足'}
        onClick={()=>act({type:'fertilize',slot:i})}>
-       <small><Icon name="leaf"/>×1</small>催熟
+       <small><GardenIcon name="moonFertilizer"/>×1</small>催熟
       </button>
      </div>}
    </div>

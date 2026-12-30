@@ -1,66 +1,106 @@
 import {rng} from '../game/content'
-import {painter, type Ink} from './paint'
+import {painter,type Ink} from './paint'
+import {background,foreground,landscapes,type Landscape} from './chapter/landscape'
+import {airship,beacon,citadel,lodge,portal,spire,volcano} from './chapter/landmarks'
+import {bridge,cascade,coral,ledge,pine} from './chapter/scenery'
+import {stageSite,type ChapterScene} from './chapter/stages'
 
-// Sky, horizon, distant hills, near bank, light. Keep the sun and the
-// character on the same side of the crop as the banner changes shape.
-const palettes={
- forest:['#106882','#ffe8a0','#57af82','#12584e','#fff585'],
- tide:['#256dbe','#a9ffff','#4eacc3','#174b75','#9fffe3'],
- lava:['#8d2f56','#ffc674','#b7433d','#49203c','#ffcd61'],
- frost:['#3072b5','#dffffa','#6eafde','#314b80','#ccffff'],
- storm:['#462785','#fdc4ff','#8153ab','#291d59','#ffe581'],
- citadel:['#127583','#fff4ad','#67ae7a','#134858','#a5ff81'],
- ruins:['#854641','#ffde86','#be7942','#492b38','#fff5ab'],
- rift:['#28155d','#d697fa','#624aaf','#221d56','#ffaafa']
+export type {Landscape,ChapterScene}
+export const chapterScenes=['forest','tide','lava','frost','storm','citadel'] as const
+export function chapterTint(scene:Landscape){return landscapes[scene].rim}
+
+// The readable title occupies the left 38% and the guardian stands on the
+// right bank. Keep the landmark in the gap, including at compact widths.
+function panorama(c:Ink,scene:Landscape,rand:()=>number){
+ const {move,path,line,shade,glow,oval}=painter(c)
+ const t=landscapes[scene]
+ const island=(x:number,y:number,s:number)=>move(x,y,0,()=>ledge(c,t.rim,t.rock,t.ink),s)
+ const falls=(x:number,y:number,s:number)=>move(x,y,0,()=>cascade(c),s,(143-y)/86)
+ const focus=430
+ switch(scene){
+  case 'forest':
+  case 'citadel':
+   for(const x of [253,289,520,552,696])move(x,130,0,()=>pine(c),.38+rand()*.58)
+   island(306,91,.85)
+   falls(316,85,.55)
+   island(551,114,.62)
+   falls(548,108,.41)
+   move(349,134,0,()=>bridge(c,t.rim,'#b57037'),.91,.75)
+   island(focus,143,1.27)
+   move(focus,134,0,()=>scene==='forest'?lodge(c,rand):citadel(c),.95)
+   if(scene==='citadel'){
+    for(const x of [300,537]){
+     island(x,87,.5)
+     move(x,82,0,()=>spire(c),.55)
+    }
+   }
+   break
+  case 'tide':
+   path('M218 133Q237 18 319 37Q382 44 398 139L355 139Q341 75 307 76Q278 78 269 133Z',shade(37,137,'#93e6ac','#30859e','#214474'),'')
+   line('M263 64L302 43L330 47L353 65','#c0efad',6)
+   island(focus,141,.97)
+   move(focus,132,0,()=>beacon(c),.94)
+   for(const x of [386,468])move(x,136,0,()=>coral(c),.48)
+   move(520,132,0,()=>{
+    path('M-30 -7H27L20 0H-23Z','#3c5067','')
+    path('M-2 -41L-25 -10H-2ZM1 -46L25 -12H1Z','#ffffcf','#f7b45c',1.5)
+   },.78)
+   break
+  case 'lava':
+   move(focus,139,0,()=>volcano(c,rand),1.1)
+   for(const x of [295,566]){
+    island(x,142,.77)
+    move(x,138,0,()=>citadel(c,true),.5)
+   }
+   glow(focus,135,62,'#ff9b1d93')
+   break
+  case 'frost':
+   for(const x of [288,347,506,554,636])move(x,132,0,()=>pine(c,true),.66+rand()*.62)
+   island(focus,141,1.34)
+   move(focus,132,0,()=>lodge(c,rand,true),.96)
+   for(const [x,y] of [[379,135],[410,142],[471,138]])oval(x,y,29,4,'#eaffff')
+   break
+  case 'storm':
+   for(const [x,y,s] of [[288,96,.71],[538,123,.43],[695,85,.58]]){
+    island(x,y,s)
+    move(x,y-3,0,()=>spire(c),s*.86)
+   }
+   move(focus,138,-.09,()=>airship(c),1.08)
+   break
+  case 'ruins':
+   for(const [x,s] of [[280,.64],[367,.81],[512,.57],[580,.47]])move(x,138,0,()=>spire(c),s)
+   island(focus,143,1.24)
+   move(focus,139,0,()=>citadel(c,true))
+   break
+  case 'rift':
+   island(focus,143,1.17)
+   move(focus,137,0,()=>portal(c))
+   break
+ }
+ // Ground the guardian against a bright patch of sky and a shaded lip.
+ glow(613,85,98,t.mist+'a9')
+ island(614,171,1.38)
 }
-export type Landscape=keyof typeof palettes
 
 export function drawChapter(c:Ink,scene:Landscape){
- const [sky,horizon,hills,bank,light]=palettes[scene]
- const {box,shade,path,line,move,oval,dot,star,glow}=painter(c)
- const random=rng(1601)
- c.setTransform(2,0,0,2,0,0)
- box(0,0,800,180,0,shade(0,145,sky,horizon))
- glow(534,76,207,light+'ce')
- dot(534,76,48,'#fff8cdac')
- dot(534,76,41,'#ffffdb')
- for(let i=0;i<22;i++){
-  oval(random()*800,8+random()*92,18+random()*95,1+random()*4,'#fffdd839')
- }
- if(scene==='storm'){
-  line('M708 -5l-48 40 28 1-59 57 18-42-22-2 32-52',light,4)
-  line('M655 50l-40 5-16 21','#fffde6',2)
- }
- // Parallax layers in silhouette, with a clear gap around the setting sun.
- for(let layer=0;layer<2;layer++){
-  const color=layer?bank:hills
-  for(let i=0;i<15;i++){
-   const x=i*62+random()*28,y=38+random()*49+layer*24+Math.max(0,49-Math.abs(530-x)*.29)
-   move(x,y,0,()=>{
-    path('M-105 132L-40 49 -13 29 0 0 23 33 36 39 103 132Z',color,'')
-    path('M0 0L-9 42 -28 45 -41 69 -63 92 -40 49 -13 29Z',scene==='frost'?'#efffff':'#fff3af40','')
-    if(scene==='lava')line('M0 2L-6 24 8 35 -19 76',light,3)
-   })
-  }
- }
- box(0,132,800,48,0,shade(132,181,light,hills,bank))
- for(let i=0;i<90;i++)oval(random()*800,133+random()*43,4+random()*28,random()*1.4,'#fffece79')
- for(const x of [308,374,409,685,724,771]){
-  const height=34+random()*68
-  move(x,150,0,()=>{
-   if(scene==='citadel'||scene==='ruins'){
-    box(-15,-65,30,73,2,bank)
-    path('M-23 -60L0 -102 23 -60Z',bank,'')
-    for(const y of [-51,-32,-13])box(-3,y,6,10,3,light)
-   }else if(scene==='forest'||scene==='frost'){
-    path('M-3 8V-15L-30 -9 -13 -36 -22 -31 -10 -62 -16 -59 0 -108 16 -59 10 -62 22 -31 13 -36 30 -9 3 -15V8Z',bank,'')
-   }
-  },height/80)
- }
- path('M0 69Q235 104 347 146L477 181H0ZM800 96Q733 150 682 151L526 181H800Z',bank,'')
- for(let i=0;i<42;i++){
-  const x=300+random()*500,y=random()*180
-  glow(x,y,12,light+'77')
-  star(x,y,1+random()*4,'#fffdda')
- }
+ const rand=rng(1601)
+ c.save()
+ c.setTransform(c.canvas.width/800,0,0,c.canvas.height/180,0,0)
+ background(c,scene,800,rand)
+ panorama(c,scene,rand)
+ foreground(c,scene,800,rand,true)
+ c.restore()
+}
+
+export function drawStage(c:Ink,scene:ChapterScene,stage:number){
+ const rand=rng(7919+stage*197)
+ c.save()
+ c.setTransform(c.canvas.width/240,0,0,c.canvas.height/180,0,0)
+ background(c,scene,240,rand,stage)
+ c.save()
+ c.translate(120,92)
+ stageSite(c,scene,stage,rand)
+ c.restore()
+ foreground(c,scene,240,rand,false)
+ c.restore()
 }

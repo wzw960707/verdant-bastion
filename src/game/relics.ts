@@ -59,10 +59,15 @@ export function combineBonuses(...sources: Bonuses[]): Bonuses {
   return result
 }
 
+export function bonusDisplay(key: BonusKey, amount: number) {
+  const [name, , unit, sign = '+'] = bonusRules[key]
+  return { name, value: unit === '开关' ? '' : sign + amount + unit }
+}
+
 export function describeBonuses(bonuses: Bonuses): string[] {
   return (Object.keys(bonuses) as BonusKey[]).map(key => {
-    const [name, , unit, sign = '+'] = bonusRules[key]
-    return unit === '开关' ? name : name + ' ' + sign + bonuses[key] + unit
+    const { name, value } = bonusDisplay(key, bonuses[key]!)
+    return value ? name + ' ' + value : name
   })
 }
 
