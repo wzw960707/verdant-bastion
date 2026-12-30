@@ -90,7 +90,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
       data-automatic={choice===automatic} aria-keyshortcuts={String(i+1)} aria-description={nextBranches(id)}
       onClick={()=>{if(b.chooseBoon(choice))onChosen()}}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
-      <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd><Check/></span>
+      <span className="boonKey" aria-hidden="true"><span>{i+1}</span><Check/></span>
       <span className="boonArt"><Icon name={card.icon} size={96} variant="boon" tier={card.tier} category={card.category}/></span>
       <span className="boonTitle">
        <b>{card.name}</b>
@@ -110,7 +110,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
    </div>
    <div className="draftFooter">
     <button className="btn" onClick={review}><Layers/>本局构筑 · {total}</button>
-    <span>点选卡片或按 1–3 领取</span>
+    <span>轻点一张卡片领取</span>
    </div>
   </div>
  </Pop>

@@ -12,11 +12,6 @@ function viewportSize(){
  const viewport=window.visualViewport
  return {w:viewport?.width||window.innerWidth,h:viewport?.height||window.innerHeight}
 }
-function dimensions():CSSProperties{
- const {w,h}=viewportSize()
- // Only the desktop frame uses this scale. Compact layouts size the canvas separately.
- return {'--frame-scale':Math.min(w/1600,h/940),'--visual-height':h+'px'} as CSSProperties
-}
 export type ViewportSupport='portrait'|'supported'
 export function viewportSupport(width:number,height:number,_coarse=false):ViewportSupport{
  if(height>width)return 'portrait'
@@ -28,7 +23,9 @@ export default function App(){
  const current=useRef(p)
  const [battle,setBattle]=useState<Battle|null>(null)
  const [popup,show]=useState<'help'|'settings'|null>(null)
- const [size,resize]=useState(dimensions)
+ const [{w,h},resize]=useState(viewportSize)
+ const portrait=viewportSupport(w,h)==='portrait'
+ const size={'--visual-width':w+'px','--visual-height':h+'px'} as CSSProperties
  const [saveError,setSaveError]=useState('')
  const [message,setMessage]=useState('')
  const timer=useRef(0)
@@ -70,10 +67,13 @@ export default function App(){
  clearTimeout(timer.current);setMessage('');show(null)
  setBattle(new Battle(l,current.current))
  }
- const actions:Actions={p,update,toast,play,help:()=>show('help'),settings:()=>show('settings')}
+ const actions:Actions={p,portrait,update,toast,play,help:()=>show('help'),settings:()=>show('settings')}
  useLayoutEffect(()=>{
- const layout=()=>resize(dimensions())
- layout()
+  const layout=()=>{
+   const next=viewportSize()
+   resize(prev=>prev.w===next.w&&prev.h===next.h?prev:next)
+  }
+  layout()
   window.addEventListener('resize',layout)
   window.addEventListener('orientationchange',layout)
   window.visualViewport?.addEventListener('resize',layout)

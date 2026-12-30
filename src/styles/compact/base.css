@@ -1,13 +1,13 @@
 html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
-#root { position:relative }
 .game {
   /* Some embedded browsers resize visualViewport before updating dvh. */
-  --app-height:min(var(--viewport-height),var(--visual-height,100vh));
+  --app-height:var(--visual-height,var(--viewport-height));
+  --usable-height:calc(var(--app-height) - var(--safe-top) - var(--safe-bottom));
   --safe-top:env(safe-area-inset-top,0px);
   --safe-right:env(safe-area-inset-right,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-left:env(safe-area-inset-left,0px);
-  /* Only the compact UI uses CSS pixels. Keep touch areas independent of the artwork. */
+  /* Size touch controls independently of the artwork. */
   --gutter:clamp(10px,3.1vw,16px);
   --space:clamp(8px,var(--app-height) * .015,14px);
   --title-size:18px;
@@ -20,16 +20,24 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
   --stroke:1.5px;
   --radius:12px;
   --raised:inset 0 1px #ffffff24,inset 0 -2px #041d1d38,0 1px 0 1px #0b2c2999,0 3px 6px #031c2030;
-  inset:0;
-  width:100%;
+  width:var(--visual-width,100%);
   height:var(--app-height);
-  transform:none;
   font-size:var(--body-size);
   font-weight:550;
   line-height:1.48;
   font-variant-numeric:tabular-nums;
 }
-.game.hubMode { overflow:visible }
+/* Use the extra room on taller phones for reading and touch targets. */
+@media (min-width:380px) and (orientation:portrait), (min-width:780px) and (orientation:landscape) {
+  .game {
+    --body-size:14px;
+    --heading-size:17px;
+    --title-size:19px;
+    --control-height:40px;
+    --action-height:44px;
+  }
+  .homeView .menu button { font-size:13px }
+}
 h1,h2,h3 { letter-spacing:.35px; text-shadow:0 1px 1px #112e24; font-weight:750 }
 h2,.challenge h2,.eventArchive h2 { font-size:var(--heading-size) }
 h3,.eventSubgrid h3 { font-size:15px }
@@ -62,7 +70,7 @@ svg { stroke-width:2 }
   text-shadow:0 1px 1px #082425;
   font-weight:700;
 }
-.round { width:38px; height:38px }
+.round { width:max(38px,var(--control-height)); height:max(38px,var(--control-height)) }
 .chapter .round,.bestiary .round { width:var(--control-height); height:var(--control-height) }
 .round svg,.chapter .round svg,.bestiary .round svg { width:19px; height:19px }
 .btn,.gold,.listItem>.btn,.listItem>.gold,.eventTask .btn,.eventShop .btn {
@@ -88,6 +96,8 @@ svg { stroke-width:2 }
 }
 .toast {
   top:calc(10px + var(--safe-top));
+  left:calc((100% + var(--safe-left) - var(--safe-right)) / 2);
+  overflow-wrap:anywhere;
   max-width:calc(100% - var(--safe-left) - var(--safe-right) - 28px);
   font-size:var(--body-size);
   letter-spacing:0;

@@ -23,7 +23,7 @@ const routes=worlds.map(w=>{
  return sections
 })
 
-export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number;classic:()=>void;classicTitle:string}){
+export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{next:number;classic:()=>void;classicTitle:string}){
  const [index,select]=useState(next)
  const [mode,setMode]=useState<WorldMode>('story')
  const [special,setSpecial]=useState(0)
@@ -85,6 +85,6 @@ export function WorldMap({p,play,next,classic,classicTitle}:Actions&{next:number
     {bossRush.objective.bosses.map((id,i)=><div key={id}><BossPortrait id={id} size={110}/><small>{i+1} · {bosses[bossForm(id)].name}</small></div>)}
    </div>}
   </section>
-  <MissionPanel level={level} p={p} play={play} lockReason={locked?'先通关前一关':undefined}/>
+  <MissionPanel level={level} portrait={portrait} p={p} play={play} lockReason={locked?'先通关前一关':undefined}/>
  </div>
 }

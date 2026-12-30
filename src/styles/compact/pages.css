@@ -3,6 +3,7 @@
   display:grid;
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr);
+  padding-bottom:var(--safe-bottom);
 }
 .inside .top {
   column-gap:5px;
@@ -22,8 +23,8 @@
   min-width:0;
   overflow:auto;
   padding:var(--space) calc(var(--gutter) + var(--safe-right))
-          calc(14px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
-  scroll-padding-block:var(--space) calc(12px + var(--safe-bottom));
+          14px calc(var(--gutter) + var(--safe-left));
+  scroll-padding-block:var(--space) 12px;
   animation:appear .18s;
 }
 .page>.panel,.split,.eventCenter { width:100%; height:auto; margin-inline:auto; max-width:1020px }

@@ -169,7 +169,7 @@
 .sb-ready svg { width: 1.06em; height: 1.06em; stroke-width: 2.8 }
 .sb-ready:has([data-icon=crown]) { background: linear-gradient(#75492e,#392437); border-color: #ffdc7b; box-shadow: 0 0 0 1.5px #322539,0 3px 4px #071c2d99 }
 .sb-ready .sb-icon { width: 1.28em; height: 1.28em }
-.sb-pips { display: flex; gap: 4px; margin-top: .56em }
+.sb-pips { display: flex; max-width: 90%; gap: 4px; margin-top: .56em }
 .sb-pips i { height: 6px; width: 1.15em; border-radius: 2px; background: #051f1c; box-shadow: 0 1px #a4e7c043,inset 0 1px 2px #051417 }
 .sb-pips i[data-lit=true] { background: linear-gradient(#ffffff96,transparent 50%,#1137394a),var(--tint); box-shadow: 0 0 6px color-mix(in srgb,var(--tint),transparent 65%) }
 .sb-detail {
@@ -328,7 +328,7 @@
   .sb-site b { font-size: 1em }
   .sb-head .sb-soft { min-height: 36px; padding-block: .22em }
 }
-@container starbase (max-width: 535px) and (max-height: 490px) {
+@container starbase (min-width: 400px) and (max-width: 535px) and (max-height: 490px) {
   .sb-sites { grid-template-columns: repeat(3,minmax(0,1fr)) }
 }
 @container starbase (max-width: 305px) {

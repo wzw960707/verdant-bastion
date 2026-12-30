@@ -17,52 +17,6 @@
 }
 .battleSupplies .listItem strong { overflow-wrap: anywhere }
 
-/* Keep the full catalogue inside the fixed 1600 × 940 game frame.
-   Smaller screens already use the store's responsive grid and scroll area. */
-@media (min-width:1100px) and (min-height:650px) and (orientation:landscape) {
-  .store .wares:is(.supplies,.relicWares) {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0,1fr));
-    gap: 18px;
-    margin-top: 18px;
-  }
-  .store :is(.supplies,.relicWares) .ware {
-    display: grid;
-    grid-template-columns: 75px minmax(0,1fr);
-    grid-template-rows: 75px 60px auto;
-    gap: 6px 12px;
-    height: auto;
-    padding: 11px 16px 20px;
-    text-align: left;
-  }
-  .store :is(.supplies,.relicWares) .ware>.icon { --art: 75px }
-  .store :is(.supplies,.relicWares) h3 { font-size: 24px; letter-spacing: .5px }
-  .store .supplies h3 span,.relicCaption span { display: block; margin-top: 4px }
-  .store :is(.supplies,.relicWares) .ware p {
-    grid-column: 1/-1;
-    font-size: 20px;
-    line-height: 1.4;
-    min-height: 0;
-  }
-  .store :is(.supplies,.relicWares) .ware button {
-    grid-column: 1/-1;
-    min-height: 50px;
-    font-size: 21px;
-    border-radius: 15px;
-    padding-block: 5px;
-  }
-  .store .relicWares .ware {
-    grid-template-columns: 60px minmax(0,1fr);
-    grid-template-rows: 60px minmax(min-content,1fr) auto;
-    gap: 5px 12px;
-    padding: 10px 14px 14px;
-  }
-  .store .relicWares .ware>.icon { --art: 60px }
-  .store .relicWares .ware p { font-size: 19px; line-height: 1.32 }
-  .battleSupplies>p:first-child { margin: 0 0 14px; font-size: 20px }
-  .battleSupplies .listItem { margin-bottom: 9px; padding: 7px 18px }
-  .battleSupplies .listItem p { margin: 0; line-height: 1.35 }
-}
 
 .store .relicToolbar {
   flex-wrap: wrap;

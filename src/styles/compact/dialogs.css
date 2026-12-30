@@ -22,10 +22,10 @@
   container-type:inline-size;
 }
 .pop.wide { width:min(100%,672px) }
-.popHeader { margin:7px 8px 0; padding-inline:40px; min-height:36px }
-.fancy { gap:clamp(5px,2cqi,12px); font-size:var(--title-size); letter-spacing:.35px }
+.popHeader { margin:7px 8px 0; padding-inline:42px; min-height:var(--control-height) }
+.fancy { white-space:normal; text-wrap:balance; gap:clamp(5px,2cqi,12px); font-size:var(--title-size); letter-spacing:.35px }
 .fancy:before,.fancy:after { flex-basis:clamp(10px,7cqi,40px); height:1px }
-.close { width:36px; height:36px; border-color:#ffdc93 }
+.close { width:var(--control-height); height:var(--control-height); border-color:#ffdc93 }
 .popBody { padding:10px var(--inset) 15px; scroll-padding-block:10px }
 .popBody>p:first-child,.popBody>.lvlInfo>:first-child { margin-top:0 }
 .pop p { margin-block:8px 10px }
@@ -74,7 +74,7 @@
 .guideSteps button { min-height:var(--action-height); padding-inline:12px }
 .swaps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; margin:4px 0 0 }
 .prizes { margin:10px 0 14px; padding:9px; border-radius:var(--radius) }
-@container (min-width:540px) {
+@container (min-width:500px) {
   .preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:center }
   .savePanel { margin:0 }
   .swaps { grid-template-columns:repeat(6,minmax(0,1fr)) }
@@ -89,7 +89,14 @@
   .popBody { padding-block:7px 12px }
   .stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch }
   .stack p,.stack button:last-child:nth-child(even) { grid-column:1/-1 }
-  .options label { min-height:42px; padding-block:3px }
+  .options label { min-height:40px; padding-block:2px }
+  .preferences .balanceOpen { margin-top:5px }
+  @container (min-width:500px) and (max-width:570px) {
+    .preferences { gap:12px }
+    .saveActions { gap:4px }
+    .saveActions .btn { font-size:12px }
+    .options .balanceOpen { padding-inline:4px; font-size:12px }
+  }
   .options label:last-child { border-bottom:0 }
 }
 

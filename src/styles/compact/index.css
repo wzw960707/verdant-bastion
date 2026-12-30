@@ -1,3 +1,4 @@
+/* Safe area and touch sizes are shared by every screen. */
 @import './base.css';
 @import './home.css';
 @import './dialogs.css';
@@ -6,5 +7,6 @@
 @import './events.css';
 @import './economy.css';
 @import './garden.css';
+/* Short screens split long lists and details into independent panes. */
 @import './landscape.css';
 @import './battle.css';

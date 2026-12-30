@@ -1,43 +1,36 @@
 /* The field guide shares the standard modal's focus, scrolling and safe area. */
-.fieldGuide { font-size:21px }
 .fieldGuide b { color:var(--tint) }
-.fieldGuide .tabs { margin-bottom:14px }
 .landChange,.stoneGrid>div,.recipeGrid>div {
- border-radius:18px;
- padding:12px 15px;
  background:linear-gradient(105deg,color-mix(in srgb,var(--tint) 11%,#082d29),#092623);
  border:1px solid color-mix(in srgb,var(--tint) 44%,#10342a);
 }
-.landChange { display:flex; align-items:center; gap:15px }
-.stoneGrid,.recipeGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
-.stoneGrid>div>div,.recipeGrid>div>div,.recipePair span { display:flex; align-items:center; gap:7px }
+.landChange { display:flex; align-items:center }
+.stoneGrid,.recipeGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.stoneGrid>div>div,.recipeGrid>div>div,.recipePair span { display:flex; align-items:center }
 .stoneGrid>div>span { color:#fff2c7 }
-.stoneGrid p,.landChange p,.recipeGrid p { font-size:19px; margin:4px 0 0; line-height:1.48 }
-.recipeGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
-.recipeGrid>div { padding:9px 12px }
+.stoneGrid p,.landChange p,.recipeGrid p { margin:4px 0 0; line-height:1.48 }
+.recipeGrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .recipeGrid>div>div>span:last-child { margin-left:auto }
 .recipeGrid>div>div:first-child>span { color:#bed2be; font-size:.85em }
 .recipeGrid>div.discovered { border-color:var(--tint) }
 .recipeGrid>div.discovered>div:first-child>span { color:var(--gold) }
-.recipeGrid .recipePair { justify-content:start; gap:0; color:#f4ebc5; font-size:.9em }
+.recipeGrid .recipePair { justify-content:start; color:#f4ebc5; font-size:.9em }
 .recipeGrid .recipePair>span:last-child { margin-left:0 }
 .recipePair span+span:before { content:'+'; margin-inline:8px; color:#c3e5d0 }
 .recipePair span { gap:2px }
 .reactionResult { color:#c5f8cf }
-@media (max-width:1099px), (max-height:649px), (orientation:portrait) {
- .fieldGuide,.stoneGrid p,.landChange p,.recipeGrid p { font-size:var(--body-size) }
- .fieldGuide .tabs { margin-bottom:7px }
- .fieldGuide .centerBtn { margin-top:12px }
- .landChange,.stoneGrid>div,.recipeGrid>div { padding:7px 9px; border-radius:12px }
- .landChange { gap:8px }
- .landChange .icon { --art:34px }
- .stoneGrid,.recipeGrid { gap:6px }
- .stoneGrid>div>div,.recipeGrid>div>div { gap:4px }
- .stoneGrid>div>div .icon { --art:27px }
- .stoneGrid p,.landChange p,.recipeGrid p { margin-top:2px }
- .recipePair .icon { --art:18px }
- .recipeGrid .recipePair { gap:0 }
- @container (max-width:485px) {
-  .recipeGrid,.stoneGrid { grid-template-columns:1fr }
- }
+.fieldGuide,.stoneGrid p,.landChange p,.recipeGrid p { font-size:var(--body-size) }
+.fieldGuide .tabs { margin-bottom:7px }
+.fieldGuide .centerBtn { margin-top:12px }
+.landChange,.stoneGrid>div,.recipeGrid>div { padding:7px 9px; border-radius:12px }
+.landChange { gap:8px }
+.landChange .icon { --art:34px }
+.stoneGrid,.recipeGrid { gap:6px }
+.stoneGrid>div>div,.recipeGrid>div>div { gap:4px }
+.stoneGrid>div>div .icon { --art:27px }
+.stoneGrid p,.landChange p,.recipeGrid p { margin-top:2px }
+.recipePair .icon { --art:18px }
+.recipeGrid .recipePair { gap:0 }
+@container (max-width:485px) {
+ .recipeGrid,.stoneGrid { grid-template-columns:1fr }
 }

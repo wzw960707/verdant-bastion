@@ -23,6 +23,12 @@ import {battleText,Icon,LevelInfo,Pop,Portrait,type Actions} from './common'
 type Dialog='pause'|'bag'|'exit'|'level'|'weather'|'evolve'|'build'|'pauseBuild'|null
 type Props=Actions&{battle:Battle;home:()=>void;covered:boolean}
 const portraitView=new BoardView(true)
+// Keep CSS and hit testing tied to the same board geometry on rotation.
+const landscapeStyle={
+ '--scene-aspect':landscapeView.width/landscapeView.height,
+ '--lane-top':landscapeView.top/landscapeView.width,
+ '--lane-bottom':landscapeView.bottom/landscapeView.width
+} as CSSProperties
 const centre={col:Math.floor(BOARD_COLS/2),row:Math.floor(BOARD_ROWS/2)}
 const directions:Record<string,[number,number]>={
  ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]
@@ -56,7 +62,7 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
  }
  return b.terrain.describe(col,row,b.waveTime)||'先在下方选择一名守卫'
 }
-export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}:Props){
+export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help,covered}:Props){
  const canvas=useRef<HTMLCanvasElement>(null)
  const returnFocus=useRef<HTMLElement|null>(null)
  const [feedback,inform]=useState<Feedback>()
@@ -77,7 +83,6 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  const [reward,setReward]=useState<Reward|null>(null)
  const [hoverCard,setHoverCard]=useState(-1)
  const settled=useRef(false),wasActive=useRef(false)
- const portrait=(window.visualViewport?.height??window.innerHeight)>(window.visualViewport?.width??window.innerWidth)
  const [vertical,setVertical]=useState<BoardView>()
  const view=portrait?(vertical??portraitView):landscapeView
  const effects=p.settings.effects,drafting=b.drafting
@@ -449,7 +454,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  // The portrait strip fits the festival briefing on its own. The stage panel keeps the full affinity rules.
  const showTheme=ready&&!encounter&&!(portrait&&festival)&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
- const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&weathers[l.weather]}</button>
+ const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={()=>modal('weather')}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>}{!portrait&&<span>{weathers[l.weather]}</span>}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={openHelp}><BookOpen/></button>
  return <div className="field" onClickCapture={filterRepeat} onContextMenu={e=>{
   if(dialog==='evolve'){e.preventDefault();lastTap.current=null;cancelEvolution()}
@@ -458,7 +463,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  onDoubleClick={e=>{e.preventDefault();e.stopPropagation()}}
  onContextMenu={e=>{e.preventDefault();lastTap.current=null;dragging.current?.();select(null)}}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>
- <div className="scene">
+ <div className="scene" style={portrait?undefined:landscapeStyle}>
  {/* A touch synthesizes click after pointerup. Open the panel on that final
      event so the same tap cannot also select a newly mounted branch. */}
  <canvas ref={canvas} className={'world '+(sel!==null?'aiming':'')} tabIndex={0} aria-label={portrait?'战场 · 九行五列，敌人从上方进攻，树心在下方':'战场 · 五行九列'} aria-describedby={hint||detail?'fieldTip':undefined}
@@ -496,9 +501,9 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  <Icon name="flag" size={55}/><Icon name="skull" size={46}/></button>
  <div className="topright">
  {!portrait&&weatherButton}
- <button className="speed hud battleControl" data-speed={speed} aria-label="切换倍速" aria-description={'当前 '+speed+' 倍速'} aria-keyshortcuts="F" title="切换倍速 F" onClick={cycle}><Icon name="battleSpeed" size={44}/>{speed}×</button>
+ <button className="speed hud battleControl" data-speed={speed} aria-label="切换倍速" aria-description={'当前 '+speed+' 倍速'} aria-keyshortcuts="F" title="切换倍速" onClick={cycle}><Icon name="battleSpeed" size={44}/>{speed}×</button>
  {!portrait&&guideButton}
- <button className="round battleControl" title="暂停 空格" aria-label="暂停" onClick={pause}><Icon name="battlePause" size={52}/></button>
+ <button className="round battleControl" title="暂停" aria-label="暂停" onClick={pause}><Icon name="battlePause" size={52}/></button>
  <button className="round battleControl" aria-label="设置" title="设置" onClick={openSettings}><Icon name="battleSettings" size={52}/></button>
  </div>
  </div>
@@ -518,16 +523,16 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  <div className="dock">
  <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包" aria-description={boosts||undefined} title={boosts||'使用背包补给'}>
- <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
+ <Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
  <small>+{+b.rate.toFixed(1)} / 秒</small><span><Backpack size={20}/></span></button>
  <div className="hand">
- {team.map((id,i)=>{
+ {team.map(id=>{
  const g=guards[id],cost=b.cost(id),match=b.disaster.matches(id)
  const tag=<span aria-hidden="true" className={'elementTag'+(!g.atk?' support':match?'':' weak')}>{elements[g.el]} {g.atk?b.attackPercent(id)+'%':'辅'}</span>
  return <button key={id} className={'gcard '+(event?.guard===id?'homeGuard ':'')+(sel===id?'active ':'')+(b.energy<cost?'poor':'')} style={{'--theme':g.theme} as CSSProperties}
  onPointerDown={e=>drag(e,id)} onClick={e=>{if(e.detail===0||!skipCardClick.current)choose(id,e.detail===0)}} aria-pressed={sel===id}
  onPointerEnter={e=>{if(e.pointerType==='mouse'){inform(undefined);setHoverCard(id)}}} onPointerLeave={()=>setHoverCard(-1)} aria-label={'部署'+g.name} aria-description={battleText(b.skillText(id),portrait)}>
- <Portrait id={id} profile={b.profile} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span><span className="key">{i+1}</span>
+ <Portrait id={id} profile={b.profile} size={138}/><span className="cost"><Icon name="dew" size={26}/>{cost}</span>
  {g.name.length<4?<b>{tag}{g.name}</b>:<b className={g.name.length>4?'longLabel':'mediumLabel'}>{tag}<span>{g.name.slice(0,2)}</span><span>{g.name.slice(2)}</span></b>}</button>
  })}
  {Array.from({length:maxTeamSlots-team.length},(_,i)=>
@@ -537,17 +542,16 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  <div className="tools">
  {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'}
- title={festival.action.name+' E · '+battleText(festival.action.aim,portrait)} onClick={e=>choose('event',e.detail===0)}>
+ title={festival.action.name+' · '+battleText(festival.action.aim,portrait)} onClick={e=>choose('event',e.detail===0)}>
  <span><Icon name={festivalIcons[event.id].action} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
- <button onClick={e=>choose('rain',e.detail===0)} className={'skill meteorSkill '+(sel==='rain'?'active':'')} title="星雨 Q · 范围攻击" aria-label="星雨" aria-keyshortcuts="Q" aria-pressed={sel==='rain'}>
+ <button onClick={e=>choose('rain',e.detail===0)} className={'skill meteorSkill '+(sel==='rain'?'active':'')} title="星雨 · 范围攻击" aria-label="星雨" aria-keyshortcuts="Q" aria-pressed={sel==='rain'}>
  <span><Icon name="meteor" size={68}/>{b.starCD>0&&<i>{Math.ceil(b.starCD)}</i>}</span>星雨</button>
- {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill evolutionSkill '+(sel==='evolve'?'active':'')} title="进化 U" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="evolution" size={68}/></span>进化</button>}
- <button onClick={e=>choose('recycle',e.detail===0)} className={'skill '+(sel==='recycle'?'active':'')} title="回收 R" aria-label="回收" aria-pressed={sel==='recycle'}><span><Icon name="shovel" size={70}/></span>回收</button>
+ {hasEvolution&&<button onClick={e=>choose('evolve',e.detail===0)} className={'skill evolutionSkill '+(sel==='evolve'?'active':'')} title="进化" aria-label="进化" aria-keyshortcuts="U" aria-pressed={sel==='evolve'}><span><Icon name="evolution" size={68}/></span>进化</button>}
+ <button onClick={e=>choose('recycle',e.detail===0)} className={'skill '+(sel==='recycle'?'active':'')} title="回收" aria-label="回收" aria-pressed={sel==='recycle'}><span><Icon name="shovel" size={70}/></span>回收</button>
  </div>
  <div className="begin">
  {ready||b.breakTime>0?<button className="gold start" onClick={begin}><Icon name={ready?'swords':'flag'} size={55}/>{ready?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:
  <div className="kills"><Icon name="skull" size={40}/>击退 <strong>{b.kills}</strong></div>}
- <button className="guideLink" onClick={openHelp}><BookOpen size={21}/>战斗指南</button>
  </div>
  </div>
  </div>

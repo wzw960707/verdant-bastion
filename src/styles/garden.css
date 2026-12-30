@@ -1,9 +1,7 @@
 /* Greenhouse. The seed tray previews each fully grown plant. */
 .page>.garden{
- --bed-gap:17px;
- display:flex;flex-direction:column;gap:10px;padding:15px 34px;
- background:radial-gradient(ellipse at 12% 0%,#597d444d,transparent 60%),linear-gradient(155deg,#295e46,#123f35 64%,#0d342e);
- overflow-y:auto;scrollbar-width:thin;font-variant-numeric:tabular-nums
+ display:flex;flex-direction:column;
+ background:radial-gradient(ellipse at 12% 0%,#597d444d,transparent 60%),linear-gradient(155deg,#295e46,#123f35 64%,#0d342e);scrollbar-width:thin;font-variant-numeric:tabular-nums
 }
 .garden>*{flex:none}
 .gardenHead,.gardenHead h2,.gardenHead>span,.gardenTools,.seedTray span,.seedTray small,.plotTitle,.growMeter,.growMeter span,.cropDrop{
@@ -12,14 +10,13 @@
 .gardenHead,.gardenTools{gap:var(--bed-gap);flex-wrap:wrap}
 .gardenHead h2,.seedSummary{margin-right:auto}
 .gardenHead h2 svg{color:#b5f975;width:1em;height:1em}
-.gardenHead>span{font-size:.95em;color:#ffeab7}
+.gardenHead>span{color:#ffeab7}
 .gardenHead .icon,.gardenTools .icon{--art:1.4em}
 .gardenCapacity,.gardenCapacity strong,.gardenBalance{
- display:flex;align-items:center;gap:.6em
+ display:flex;align-items:center
 }
 .gardenCapacity{padding-left:.8em;border-left:1px solid #d4eba554;color:#ceefbb}
-.gardenCapacity button{
- min-height:54px;padding:5px 16px;font-size:21px;gap:.3em;
+.gardenCapacity button{gap:.3em;
  background:linear-gradient(#4e8465,#1c5490 180%);color:#fff2c5
 }
 .gardenCapacity svg{width:1.1em;height:1.1em}
@@ -35,24 +32,21 @@
 }
 .gardenBalance .icon{--art:1.3em}
 .gardenOrder .row{margin-top:1em}
-.seedPicker{display:flex;flex-direction:column;min-width:0;min-height:0;gap:10px}
-.seedTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-.seedTabs button{
- min-height:54px;border-radius:15px;border:2px solid #85ad7866;
- background:#133d33;color:#c8e5c7;font-size:20px
+.seedPicker{display:flex;flex-direction:column;min-width:0;min-height:0}
+.seedTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.seedTabs button{border:2px solid #85ad7866;
+ background:#133d33;color:#c8e5c7
 }
 .seedTabs button[aria-pressed=true]{
  color:#213d2b;text-shadow:none;background:linear-gradient(#fff2ae,#f2c25e);border-color:#ffeac1
 }
 .seedTray{
- display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:9px;min-height:0;
- padding:2px 6px 3px 2px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#e3c277 #10392c;
- border-radius:14px;scroll-padding-block:3px
+ display:grid;align-content:start;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#e3c277 #10392c;scroll-padding-block:3px
 }
 .seedTray button{
  display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto;
- justify-items:start;align-content:center;gap:2px 10px;min-width:0;line-height:1.28;
- border:2px solid #91bd7870;border-radius:18px;padding:9px 12px;
+ justify-items:start;align-content:center;min-width:0;
+ border:2px solid #91bd7870;
  background:linear-gradient(145deg,#214c3c,#0b302b);box-shadow:inset 0 -3px #0d272939;
  color:#ebf3d3
 }
@@ -62,32 +56,28 @@
  background:radial-gradient(ellipse at 0 20%,#8ba349,#397346 70%,#245339);
  box-shadow:inset 0 0 0 2px #ffe18b41,0 0 10px #ffce5533
 }
-.seedTray .plant{grid-row:1/4;align-self:center;width:84px;height:84px;filter:drop-shadow(0 3px 2px #09251b55)}
-.seedTray b{font-size:24px}
+.seedTray .plant{grid-row:1/4;align-self:center;filter:drop-shadow(0 3px 2px #09251b55)}
 .seedTime{grid-area:2/2/3/-1;color:#c4e6cf}
 .seedTime svg,.gardenTools svg,.growMeter svg{width:1em;height:1em}
-.seedPrice{grid-area:1/3;align-self:center;font-size:19px;color:#ffe39c}
-.seedRewards{grid-area:3/2/4/-1;flex-wrap:wrap;font-size:18px;color:#fff2be}
+.seedPrice{grid-area:1/3;align-self:center;color:#ffe39c}
+.seedRewards{grid-area:3/2/4/-1;flex-wrap:wrap;color:#fff2be}
 .seedTray .cropDrop,.cropDrop{gap:.12em}
 .seedTray .icon,.growMeter .icon{--art:1.3em}
-.seedCheck{position:absolute;top:5px;left:5px;width:1em;height:1em;background:#ffe490;color:#24503b;border-radius:50%;padding:2px;stroke-width:4}
+.seedCheck{position:absolute;background:#ffe490;color:#24503b;border-radius:50%;padding:2px;stroke-width:4}
 .seedSummary,.garden>p,.plotInfo>span{color:#cce5cc}
 .seedSummary{display:flex;flex-direction:column;line-height:1.4}
 .garden .short{color:#ffbb9c}
-.garden>p{font-size:19px;text-align:center}
-.gardenTools button{min-height:54px;padding:6px 18px;font-size:22px;gap:.36em}
+.gardenTools button{gap:.36em}
 .gardenTools button small{border-radius:2em;min-width:1.5em;line-height:1.5;text-align:center;background:#10342642;font-weight:750}
 .gardenTools .gold small{background:#7e450e27}
-.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--bed-gap);margin-block:auto}
+.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--bed-gap)}
 .plot{
- position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:10px;
- padding:0 14px 13px;border-radius:22px;border:2px solid #8cb16f;
- background:linear-gradient(165deg,#457142,#173f2e 85%);box-shadow:0 5px 0 #061e1a6b
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;border:2px solid #8cb16f;
+ background:linear-gradient(165deg,#457142,#173f2e 85%)
 }
 .plot[data-stage=ripe]{border-color:#ffdf71;background:linear-gradient(150deg,#917936,#465c2d 80%);box-shadow:0 0 13px #ffdc6f40}
 .plotScene{
- position:relative;grid-column:1/-1;margin-inline:-14px;aspect-ratio:8/5;overflow:hidden;
- border-radius:20px 20px 0 0;pointer-events:none
+ position:relative;grid-column:1/-1;aspect-ratio:8/5;overflow:hidden;pointer-events:none
 }
 .gardenBed{width:100%;height:100%;border-radius:inherit}
 .gardenNeeds,.gardenFx,.pickedCrop{position:absolute;inset:0;width:100%;height:100%}
@@ -97,17 +87,16 @@
  position:absolute;left:43%;top:49%;width:14%;height:auto;aspect-ratio:1;
  padding:1%;border-radius:50%;color:#fff6c7;background:#6d3c23b5;border:2px dashed #ffe5a8
 }
-.plotTitle{gap:.36em;flex-wrap:wrap;line-height:1.25}
+.plotTitle{flex-wrap:wrap;line-height:1.25}
 .plotTitle .needsCare{color:#ffe0a0}
-.plotTitle span{color:#baf098;font-size:.8em;white-space:nowrap}
+.plotTitle span{color:#baf098;white-space:nowrap}
 .plot[data-stage=ripe] .plotTitle span{color:#ffdf71}
-.plotInfo{display:flex;align-items:center;gap:12px;min-width:0;justify-content:space-between}
-.plotTitle h3{font-size:26px;white-space:nowrap}
+.plotInfo{align-items:center;min-width:0;justify-content:space-between}
+.plotTitle h3{white-space:nowrap}
 .plotInfo .plotYield{display:flex;align-items:center;gap:.32em;color:#ffedb2;white-space:nowrap}
 .plotYield .icon{--art:1.4em}
 .plotInfo .surplus{border-radius:1em;background:#726120;box-shadow:0 0 0 1px #ffdf75;padding:0 .35em}
-.growMeter{flex:1;min-width:5.8em;flex-direction:column;gap:1px;max-width:160px}
-.plotInfo>span,.growMeter{font-size:.88em}
+.growMeter{flex:1}
 .growMeter span{white-space:nowrap;gap:.2em;line-height:1.4}
 .growMeter progress{
  appearance:none;display:block;min-width:0;width:100%;height:.47em;
@@ -116,13 +105,11 @@
 .growMeter progress::-webkit-progress-bar{border-radius:2em;background:#082d28}
 .growMeter progress::-webkit-progress-value{border-radius:2em;background:linear-gradient(90deg,#66c96e,#eafe7e)}
 .growMeter progress::-moz-progress-bar{border-radius:2em;background:#b6eb65}
-.plot button{min-height:62px;font-size:21px}
-.careTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.careTools button{
- gap:4px;line-height:1.12;border:2px solid #81aba4;border-radius:15px;font-weight:800;
+.careTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.careTools button{line-height:1.12;border:2px solid #81aba4;border-radius:15px;font-weight:800;
  color:#d6ebe1;background:#163f38;box-shadow:inset 0 -3px #09221e40,0 2px 0 #09221e80
 }
-.careTools canvas{width:39px;height:39px;filter:drop-shadow(0 2px 1px #093e4633)}
+.careTools canvas{filter:drop-shadow(0 2px 1px #093e4633)}
 .careTools [data-tool]:enabled{
  color:#0a3440;text-shadow:0 1px #ffffff9c;
  background:linear-gradient(#bfedff,#52c8fc);border-color:#e0ffff
@@ -131,55 +118,13 @@
 .careTools [data-tool=spray]:enabled{background:linear-gradient(#d7ffbd,#6fe4aa);border-color:#e0ffd6;color:#144332}
 .careTools [data-done=true]{filter:none;color:#b4e9b1;background:#163d31;border-color:#628e6d}
 .careTools [data-done=true] canvas{opacity:.65}
-.careTools svg{position:absolute;top:0;right:0;width:20px;height:20px;padding:2px;background:#adfa8f;color:#134531;border-radius:50%;stroke-width:4}
+.careTools svg{position:absolute;padding:2px;background:#adfa8f;color:#134531;border-radius:50%;stroke-width:4}
 .careTools .fertilize{
- flex-direction:column;gap:0;border-color:#bdb4ee;color:#fff1bb;
+ flex-direction:column;border-color:#bdb4ee;color:#fff1bb;
  background:linear-gradient(#625589,#423758)
 }
-.fertilize small{display:flex;align-items:center;font-size:.8em;gap:.12em}
+.fertilize small{display:flex;align-items:center;gap:.12em}
 .fertilize .icon{--art:1.45em}
-/* On the desktop frame, keep all nine beds and the batch tools in view. */
-@media (min-width:1100px) and (min-height:650px) and (orientation:landscape){
- .page>.garden{
-  display:grid;grid-template-columns:440px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
-  gap:10px 22px
- }
- .gardenHead{grid-column:1/-1}
- .seedPicker{grid-area:2/1/5/2}
- .seedTray{flex:1;overscroll-behavior:contain}
- .plots{gap:12px}
- .plot{padding:0 9px 11px}
- .plotScene{margin-inline:-9px}
- .plotInfo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
- .plotTitle,.growMeter{grid-column:1/-1;justify-content:space-between}
- .plotTitle{grid-row:1;gap:3px}
- .plotTitle h3{font-size:24px;letter-spacing:.5px}
- .plotTitle span{font-size:17px}
- .plotInfo:has(.plotYield) .plotTitle{display:contents}
- .plotTitle h3{grid-area:1/1}
- .plotTitle span{grid-area:2/1/3/-1}
- .plotYield{grid-area:1/2;justify-self:end}
- .growMeter{grid-row:3;min-width:0;max-width:none;flex-direction:row;gap:6px}
- .careTools button{flex-direction:column;font-size:17px;gap:1px}
- .careTools canvas{width:32px;height:32px}
- .plots.expanded{margin:0;grid-auto-rows:1fr}
- .expanded .plot{
-  grid-template-columns:37% minmax(0,1fr);align-content:center;
-  padding:6px 8px 7px;gap:5px 8px;border-radius:18px
- }
- .expanded .plotScene{grid-column:1;margin:0;border-radius:12px}
- .expanded .plotInfo{gap:1px 3px}
- .expanded .plotTitle{flex-direction:column;align-items:start}
- .expanded .plotTitle h3{font-size:20px}
- .expanded .plotTitle span,.expanded .plotInfo>span,.expanded .growMeter{font-size:16px}
- .expanded .plotYield .icon{--art:1.18em}
- .expanded .plot button{min-height:54px;border-radius:12px}
- .expanded .plotAction,.expanded .careTools{grid-column:1/-1}
- .expanded .careTools{gap:6px}
- .expanded .careTools button{font-size:16px}
- .expanded .careTools canvas{width:26px;height:26px}
- .expanded .careTools svg{width:16px;height:16px}
-}
 /* Only sowing and harvesting extend the button over the soil. */
 .plot .plotAction{position:static}
 .plot .plotAction:not(:disabled):is(:hover,:active){transform:none;filter:none;border-color:#fffacd}
@@ -192,8 +137,7 @@
  border:2px solid #683b20;border-radius:90% 30% 50% 50%
 }
 .harvestGain{
- display:flex;align-items:center;gap:.2em;padding:.1em .42em;border-radius:1em;
- font-size:1.3em;color:#fff7c5;background:#143d2bed;box-shadow:0 0 0 2px #ffdb73
+ display:flex;align-items:center;gap:.2em;padding:.1em .42em;border-radius:1em;color:#fff7c5;background:#143d2bed;box-shadow:0 0 0 2px #ffdb73
 }
 .harvestGain .icon{--art:1.25em}
 .harvestGain:has(.cropDrop+.cropDrop){font-size:1em}

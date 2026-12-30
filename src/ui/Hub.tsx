@@ -119,7 +119,7 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
    {shortcuts.map(([key,icon,description])=>
     <button key={key} className={key==='events'?'featured':undefined} aria-label={pages[key]}
      aria-description={ready[key]?'有奖励可领取':description} onClick={()=>go(key)}>
-     <Icon name={icon} size={64}/><span>{pages[key]}</span><small>{description}</small>
+     <Icon name={icon} size={64}/><span>{pages[key]}</span>
      {ready[key]&&<i aria-hidden="true"/>}
     </button>)}
   </nav>
@@ -168,7 +168,7 @@ export function Hub(a:Actions){
  </div></>}
  </div>
 }
-function Story({p,play,next}:Actions&{next:number}){
+function Story({p,play,portrait,next}:Actions&{next:number}){
  const [idx,select]=useState(next)
  const [mode,setMode]=useState<CampaignMode>('story')
  const level=makeLevel(mode,idx),ch=level.chapter,scene=chapterScenes[ch]
@@ -199,10 +199,10 @@ function Story({p,play,next}:Actions&{next:number}){
     {challenge?<span>最高分独立记录</span>:<span><Icon name="star"/>{p.stars.reduce((a,b)=>a+b,0)} / {campaign.length*3}</span>}
    </div>
   </section>
-  <MissionPanel level={level} p={p} play={play} lockReason={idx>next?'通关前一关解锁':undefined}/>
+  <MissionPanel level={level} portrait={portrait} p={p} play={play} lockReason={idx>next?'通关前一关解锁':undefined}/>
  </div>
 }
-function Challenge({mode,p,play}:Actions&{mode:Mode}){
+function Challenge({mode,p,play,portrait}:Actions&{mode:Mode}){
  const l=makeLevel(mode),end=mode==='endless',daily=mode==='daily'
  return <div className="split equal challengePage">
  <section className="panel challenge">
@@ -213,7 +213,7 @@ function Challenge({mode,p,play}:Actions&{mode:Mode}){
  <h3>{end?'个人最高　'+p.best+' 波':'本期最高分　'+(p.records[l.key]||0)}</h3>
  <div className="row center">{end?'按击退数结算奖励':p.cleared.includes(l.key)?<><Check/>再次通关有 {repeatGemChance[mode]*100}% 概率获得 {victoryGems.repeat} 颗晶石</>:<><Icon name="coin"/>首胜额外 110 <Icon name="crystal"/>{victoryGems.first}</>}</div>
  </section>
- <section className="panel details"><h2>挑战情报</h2><LevelInfo level={l}/>
+ <section className="panel details"><h2>挑战情报</h2><LevelInfo level={l} portrait={portrait}/>
  {end?<p>首领按波次轮替，第一位为{monsters[l.boss].name}。</p>:<span className="row center"><Clock/>共 {l.waves.length} 波</span>}
  <LevelStart level={l} play={play}>开始挑战</LevelStart>
  </section>

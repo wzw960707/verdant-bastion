@@ -100,11 +100,10 @@ function Rewards({level,cleared}:{level:Level;cleared:boolean}){
  </section>
 }
 
-export function MissionPanel({level,p,play,lockReason}:Pick<Actions,'p'|'play'>&{level:Level;lockReason?:string}){
+export function MissionPanel({level,p,play,portrait,lockReason}:Pick<Actions,'p'|'play'|'portrait'>&{level:Level;lockReason?:string}){
  const [reading,open]=useState(false)
  const cleared=p.cleared.includes(level.key)
  const number=isCampaign(level.mode)?label(level).split(' ').at(-1):undefined
- const portrait=(window.visualViewport?.height??innerHeight)>(window.visualViewport?.width??innerWidth)
  const name=level.mode==='rush'?bossRushTitle:level.name
  return <>
   <section className={'panel missionPanel '+(level.world?'atlasDetails':'details')} aria-label="选中关卡">

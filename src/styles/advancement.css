@@ -1,8 +1,8 @@
 /* Guard advancement uses the same panel and tap targets as skills and talents. */
-.heroInfo .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:4px}
+.heroInfo .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
 .heroInfo .tabs button{padding-inline:2px;min-width:0}
 .heroInfo .heroHead strong{flex-wrap:wrap;align-items:center}
-.advancement{display:grid;gap:.51em;color:#e7f4de;font-size:18px;line-height:1.35}
+.advancement{display:grid;color:#e7f4de;line-height:1.35}
 .rankHeader,.rankAction,.rankChanges,.materialDrops{display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
 .rankHeader,.rankAction{justify-content:space-between}
 .rankHeader>span:last-child,.advancement>small{font-size:.9em;color:#c6decf}
@@ -24,7 +24,7 @@
 .rankChanges{font-size:.93em;justify-content:space-between;color:#cff9d4}
 .rankChanges span{white-space:nowrap}
 .rankPassive{padding:.4em .62em;border-radius:.45em;background:#0d2e3199;border-left:3px solid #9dd7cd}
-.rankAction .gold{font-size:1.07em;padding:.38em .9em;min-height:2.5em}
+.rankAction .gold{font-size:1.07em;padding:.38em .9em}
 .rankAction small{font-size:.98em;color:#ffdfa6}
 .materialDrops{justify-content:center;font-size:.9em;margin:.35em auto}
 .materialDrops span,.materialDrops strong{padding:.18em .6em;border-radius:.65em;background:#092f2bb8;color:#bcf5cc}

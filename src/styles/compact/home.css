@@ -16,7 +16,6 @@
 .currencies .icon { --art:20px; margin:0; transform:none }
 
 .homeView {
-  --usable-height:calc(var(--app-height) - var(--safe-top) - var(--safe-bottom));
   --home-gap:clamp(4px,(var(--usable-height) - 420px) * .035,18px);
   --menu-height:min(var(--usable-height) * .32 + 66px,416px);
   --rim:1px;
@@ -95,7 +94,6 @@
 }
 .menu button { container-type:size;gap:1px;border-radius:11px;font-size:12px }
 .menu button .icon { --art:clamp(16px,100cqh - 21px,52px) }
-.menu small { display:none }
 .menu i { width:10px;top:4px;right:6px }
 
 /* In short panels the party and the action share one row. */
@@ -114,11 +112,19 @@
   .adventureHero { --button-height:40px;--label-height:21px;--welcome-gap:6px }
 }
 
-/* On wider screens both panels use the full height below the header. */
+/* A narrow half-screen still needs the full chapter name. */
+@container adventure (max-width:273px) {
+  .campaignLink { padding-inline:4px; column-gap:3px }
+  .campaignLink>svg { display:none }
+  .campaignLink b { grid-column:2/-1 }
+  .campaignLink>span:first-of-type { white-space:normal; text-wrap:balance }
+}
+
+/* In landscape, keep all fifteen shortcuts within thumb reach. */
 @media (orientation:landscape) and (min-width:540px) {
   .homeView {
     --home-gap:clamp(6px,(var(--usable-height) - 290px) * .09,20px);
-    grid-template-columns:minmax(0,500px) minmax(0,540px);
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);
     column-gap:clamp(10px,2.5vw,28px);
   }
@@ -134,4 +140,5 @@
   .homeView .currencies span { padding-inline:3px 5px;font-size:13px }
   .homeView .currencies .icon { --art:17px }
   .homeView .homeTraining { padding-inline:5px;font-size:12px }
+  .homeView { column-gap:10px; padding-inline:calc(8px + var(--safe-left)) calc(8px + var(--safe-right)) }
 }

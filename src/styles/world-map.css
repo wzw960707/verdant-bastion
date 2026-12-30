@@ -1,25 +1,22 @@
 /* Both maps reserve a real row for the action, outside the intel scroller. */
 .page.page-story,.page.page-worlds{container:campaign / size;overflow:visible}
 .campaignView{
- --region:#b2f37e;--accent:#ffdd7d;--pad:22px;--gap:14px;--card-gap:14px;--corner:20px;
- --banner:166px;--artwork:94px;--number:19px;--caption:19px;--heading:34px;
- display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
- gap:26px;height:100%;margin-inline:auto;font-variant-numeric:tabular-nums
+ --region:#b2f37e;--accent:#ffdd7d;
+ display:grid;grid-template-rows:minmax(0,1fr);height:100%;margin-inline:auto;font-variant-numeric:tabular-nums
 }
-.worldAtlas{--banner:134px;--gap:10px;--card-gap:10px;--artwork:70px}
+.worldAtlas{--card-gap:10px}
 .campaignView>section.panel{
  display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad);
  border-radius:calc(var(--corner) + var(--pad)*.6);border:2px solid #d1b978;
  background:radial-gradient(ellipse at 35% 0,#34726190,transparent 68%),linear-gradient(160deg,#15483f,#092d2c);
- box-shadow:inset 0 0 0 4px #a9dc9520,0 3px 0 2px #082729,0 8px 20px #041e226e;
  min-height:0;min-width:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#cfb271 #0d332f
 }
 .campaignView>section.panel>*{flex:none;min-width:0}
 .campaignView :focus-visible{outline-offset:-3px;outline:2px solid #fff6a0}
 .campaignView button:enabled:active{transform:scale(.98)}
 .chapterBanner{
- position:relative;isolation:isolate;display:flex;align-items:center;gap:1em;
- height:var(--banner);padding:0 .8em;overflow:hidden;
+ position:relative;isolation:isolate;display:flex;align-items:center;
+ height:var(--banner);overflow:hidden;
  border-radius:var(--corner);border:1px solid #ffe39c9c;background:#205a54
 }
 .chapterBanner>canvas:first-child,.chapterBanner:after{
@@ -30,7 +27,7 @@
  linear-gradient(0deg,#021f284f,transparent 42%)
 }
 .chapterBanner .portrait{
- position:absolute;right:17%;bottom:-6%;height:108%;width:auto;z-index:-1;
+ position:absolute;right:17%;width:auto;z-index:-1;
  filter:drop-shadow(0 4px 4px #061e2c94)
 }
 .atlasList .chapterBanner .portrait{right:28%}
@@ -39,19 +36,18 @@
 .lootTitle,.lootTitle strong,.lootItems>span,.challengePayout,.enemyPreview{
  display:flex;align-items:center;gap:.4em
 }
-.chapterTitle>span{font-size:var(--caption);color:var(--region);font-weight:800;letter-spacing:.1em}
+.chapterTitle>span{font-size:var(--caption);color:var(--region);font-weight:800}
 .chapterTitle>span:before{content:"";width:.48em;height:.48em;background:currentColor;transform:rotate(45deg);margin:.12em}
-.chapterTitle em{font-size:.94em;font-style:normal;letter-spacing:0;color:#fff3cf;margin-left:.55em}
-.chapterTitle h2{font-size:42px;letter-spacing:.1em;color:#fff5c9;text-shadow:0 2px 1px #092e34,0 3px 12px #001811}
+.chapterTitle em{font-style:normal;letter-spacing:0;color:#fff3cf}
+.chapterTitle h2{color:#fff5c9;text-shadow:0 2px 1px #092e34,0 3px 12px #001811}
 .campaignView .round,.atlasClassic,.intelButton{
  background:linear-gradient(130deg,#26594edf,#092d32f5);color:#fff0b9;
  border:1px solid #e8cb84c9;box-shadow:inset 0 2px #ffffff22,0 2px 4px #031e2480
 }
-.campaignView .round{width:54px;height:54px}
-.atlasClassic,.intelButton{font-size:var(--caption);border-radius:.78em;padding:.42em .55em;gap:.24em;min-height:2.6em}
+.atlasClassic,.intelButton{font-size:var(--caption);border-radius:.78em;gap:.24em}
 .atlasClassic svg,.intelButton svg,.nodeMeta svg,.atlasRoute svg,.missionStats svg{width:1.14em;height:1.14em}
 .campaignView .tabs{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
  border-radius:var(--corner);background:#062522bc;box-shadow:0 1px #b2ffc233,inset 0 2px 4px #011d2170
 }
 .campaignView .tabs button{border-radius:calc(var(--corner) - 3px);min-width:0;padding-inline:0}
@@ -65,13 +61,12 @@
 .atlasRegions,.routeNodes,.campaignView .stages,.specialNodes,.thrones{
  display:grid;gap:var(--card-gap);grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)
 }
-.campaignView .atlasRegions{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.campaignView .atlasRegions{grid-template-columns:repeat(6,minmax(0,1fr))}
 .atlasRegions button,.specialNodes button,.thrones>div{
  padding:.38em .15em;gap:.18em;min-width:0;font-size:var(--caption);color:#e1f1df;
  background:linear-gradient(#306450,#144239);border-radius:.75em;border:1px solid #97c59250
 }
 .atlasRegions span,.specialNodes span{display:grid;line-height:1.38}
-.atlasRegions .icon{--art:1.73em}
 .atlasRegions small,.specialNodes small{font-size:.86em;color:#c4dccc}
 .atlasRegions [aria-pressed=true],.specialNodes [aria-pressed=true]{
  border-color:var(--region);color:#fff4b8;
@@ -85,14 +80,14 @@
 .campaignView>section.panel>:is(.stages,.routeNodes,.specialNodes,.thrones){flex:1 0 auto}
 .routeNodes.longRoute{grid-template-columns:repeat(3,minmax(0,1fr))}
 .specialNodes{grid-template-columns:repeat(2,minmax(0,1fr))}
-.specialNodes button{gap:.7em;text-align:left;font-size:1em}
+.specialNodes button{text-align:left}
 .thrones>div{display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(#583d4a,#272736);border-color:#c79262a3}
-.thrones small{font-size:var(--caption);color:#ffe4ae;text-align:center}
+.thrones small{color:#ffe4ae;text-align:center}
 
 /* The number, illustration and status have independent space even on locked cards. */
 .campaignView .mapCard{
  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
- height:auto;min-width:0;gap:.14em;padding:.86em .1em .32em;line-height:1.32;
+ height:auto;min-width:0;line-height:1.32;
  border-radius:var(--corner);border:1.5px solid #8cb88b82;color:#f0f4d9;
  background:radial-gradient(ellipse at 50% 33%,#47765b,#1a493e 82%);
  box-shadow:inset 0 2px #faffbb17,inset 0 -4px #06221f42,0 2px 3px #04161c54
@@ -103,8 +98,7 @@
 .mapCard.locked:not(.active) .stageArt{filter:saturate(.65) brightness(.8)}
 .campaignView .mapCard.active{
  border-color:#fff39c;color:#fff9bc;
- background:radial-gradient(ellipse at 50% 30%,#a1bb50,#397649 65%,#2b603e);
- box-shadow:inset 0 0 0 2px #ffce55,0 0 0 2px #ae772a,0 0 15px #ffce5b63
+ background:radial-gradient(ellipse at 50% 30%,#a1bb50,#397649 65%,#2b603e)
 }
 .campaignView .mapCard>.routeNumber:first-child,.mapCard small,.cardCheck{
  position:absolute;inset:.28em auto auto .5em;padding:0;height:auto;
@@ -121,20 +115,20 @@
 .mapCard.active small{display:none}
 .stageArt{display:grid;place-items:center;width:var(--artwork);height:var(--artwork);max-width:100%}
 .stageArt :is(.icon,.portrait){--art:var(--artwork);max-width:100%;object-fit:contain}
-.mapCard .nodeName{font-size:1em;text-shadow:0 1px 2px #062020}
-.nodeMeta{display:flex;align-items:center;justify-content:center;min-height:1.2em;font-size:var(--caption);color:#f2e6bd}
+.mapCard .nodeName{text-shadow:0 1px 2px #062020}
+.nodeMeta{display:flex;align-items:center;justify-content:center;min-height:1.2em;color:#f2e6bd}
 .nodeMeta .icon{--art:1.24em}
-.longRoute .mapCard{flex-direction:row;padding:.95em .35em .65em;gap:.36em;--artwork:62px}
-.longRoute .nodeMeta{position:absolute;bottom:.17em;right:.6em}
+.longRoute .mapCard{flex-direction:row}
+.longRoute .nodeMeta{position:absolute;right:.6em}
 
 /* Selected mission. Only the long description scrolls. */
 .campaignView>section.missionPanel{
- overflow:visible;gap:var(--gap);text-align:left;
+ overflow:visible;text-align:left;
  background:radial-gradient(ellipse at 92% 0,#29675a,transparent 60%),linear-gradient(158deg,#123c39,#0a282b);
  border-color:#edcd84;padding-bottom:calc(var(--pad) + 4px)
 }
 .missionHeading{
- display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.42em .2em;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
  padding:0 .15em .6em;border-bottom:1px solid #e3e4a84d
 }
 .missionHeading h2{display:flex;align-items:center;gap:.45em;font-size:var(--heading);white-space:nowrap;color:#fff4cb}
@@ -144,7 +138,7 @@
  box-shadow:inset 0 1px #fff7d5,0 2px 3px #0524257a;text-shadow:none
 }
 .intelButton{grid-area:1/2/3/3;align-self:center;color:#fff1b2}
-.missionStats{font-size:var(--caption);color:#d2e6db;gap:1em;flex-wrap:wrap}
+.missionStats{font-size:var(--caption);color:#d2e6db}
 .missionStats svg{color:#93d9c1}
 .campaignView>section.panel>.missionIntel{
  flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;
@@ -157,30 +151,29 @@
 .missionIntel .guardianInfo>.portrait{display:none}
 .guardianInfo strong{color:#ffe2a4}
 .missionIntel .lvlInfo>.fact:not(.fact~.fact){order:-1;color:#fff6d3}
-.missionPanel .lvlInfo p,.missionPanel .lvlInfo .fact{font-size:.9em;line-height:1.48}
+.missionPanel .lvlInfo p,.missionPanel .lvlInfo .fact{line-height:1.48}
 .missionPanel .lvlInfo .fact{gap:.55em;margin:.4em 0}
 .missionPanel .lvlInfo .fact strong{min-width:2.2em}
 .missionPanel .lvlInfo>p{margin-bottom:.35em}
-.enemyPreview{font-size:var(--caption);color:#d2e6db;gap:.65em;padding:.22em .1em}
+.enemyPreview{font-size:var(--caption);color:#d2e6db;padding:.22em .1em}
 .enemyPreview>span:first-child{margin-right:.45em}
 .foe{
- display:grid;place-items:center;width:3.45em;aspect-ratio:1;border-radius:.82em;
+ display:grid;place-items:center;aspect-ratio:1;
  border:1px solid #99c7a583;background:radial-gradient(ellipse at 50% 30%,#498066,#143d34);
  box-shadow:inset 0 -3px #02242577
 }
 .foe.leader{border-color:#f6ad6e;background:radial-gradient(ellipse at 50% 30%,#ae604b,#4b2538)}
-.foe .portrait{--art:3.25em}
 .lootPreview{
- display:grid;gap:.4em;padding-top:.5em;border-top:1px solid #ffe08a59;
+ display:grid;border-top:1px solid #ffe08a59;
  background:linear-gradient(#f3dd8410,transparent);font-size:var(--caption)
 }
 .lootTitle{justify-content:space-between;white-space:nowrap;gap:.1em}
 .lootTitle .icon{--art:1.65em}
 .lootTitle strong{font-size:1.1em}
-.lootTitle small{color:#c1d6c9;font-size:.92em}
-.lootItems{display:flex;gap:.45em;justify-content:space-between}
+.lootTitle small{color:#c1d6c9}
+.lootItems{display:flex;justify-content:space-between}
 .lootItems>span{
- --loot:#ffdc77;flex:1;gap:.17em;justify-content:center;padding:.32em .04em;
+ --loot:#ffdc77;flex:1;justify-content:center;
  border:1px solid color-mix(in srgb,var(--loot) 48%,transparent);border-radius:.7em;
  background:linear-gradient(160deg,color-mix(in srgb,var(--loot) 22%,#0a2326),#0e3030);
  color:#e4f2e2;white-space:nowrap;line-height:1.35
@@ -189,12 +182,11 @@
 .lootItems>span:nth-last-child(2){--loot:#f4aaff}
 .lootItems>span:last-child{--loot:#99ebb8}
 .lootItems b{color:var(--loot)}
-.lootItems .icon{--art:2.05em}
-.lootItems svg{color:var(--loot);width:1.55em;height:1.55em;fill:#ffffff26}
+.lootItems svg{color:var(--loot);fill:#ffffff26}
 .lootPreview .challengePayout{justify-content:center;font-size:1em;line-height:1.4;color:#fff1c0;gap:.38em}
 .lootPreview .challengePayout .icon{--art:1.44em}
 .campaignView .missionPanel>.levelStart{
- order:0;width:100%;min-height:74px;letter-spacing:.1em;font-size:30px;border-radius:var(--corner)
+ order:0;width:100%;letter-spacing:.1em;border-radius:var(--corner)
 }
 .missionPanel>.levelStart .icon{--art:1.55em}
 .missionPanel>.levelStart:disabled{
@@ -204,69 +196,67 @@
 .campaignView>.scrim .pop{max-height:100%}
 .campaignView .stages .mapCard{height:auto;gap:.14em}
 
-/* Compact views use the page's safe-area-adjusted content box. */
-@media (max-width:1099px),(max-height:649px),(orientation:portrait){
- .page.page-story,.page.page-worlds{padding-block:8px calc(10px + var(--safe-bottom))}
- .campaignView{
-  --pad:10px;--gap:8px;--card-gap:7px;--corner:11px;--caption:12px;--number:12px;--heading:16px;
-  --banner:clamp(72px,17cqh,150px);--artwork:clamp(34px,7cqh,70px);
-  gap:10px;max-width:1060px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)
- }
- .worldAtlas{--gap:6px;--banner:clamp(54px,14cqh,118px);--artwork:clamp(27px,6.5cqh,60px)}
- .campaignView>section.panel{border-width:1px;box-shadow:inset 0 0 0 2px #ffffff0b,0 2px 7px #031e2078}
- .chapterBanner{gap:.6em;padding:0 .54em}
- .chapterBanner .portrait{height:100%;bottom:0}
- .chapterTitle h2{font-size:16px}
- .chapterTitle h2,.missionHeading h2{letter-spacing:.04em}
- .chapterTitle>span{letter-spacing:0}
- .chapterTitle em{font-size:11px;margin-left:.12em}
- .chapterTitle .icon{--art:18px}
- .campaignView .round{width:36px;height:36px}
- .atlasClassic,.intelButton{min-height:36px;padding:4px 7px}
- .campaignView .tabs{gap:2px;padding:2px}
- .campaignView .tabs button{font-size:var(--body-size);border-width:1px;min-height:36px}
- .campaignView .tabs button .icon{--art:18px}
- .campaignView .atlasModes button{font-size:12px}
- .campaignView .atlasRegions{gap:3px}
- .atlasRegions button{min-height:40px;font-size:11px;gap:1px;padding:2px 0;flex-direction:column}
- .atlasRegions small{font-size:11px}
- .atlasRegions .icon{--art:22px}
- .atlasRoute{font-size:12px}
- .specialNodes button{font-size:var(--body-size);gap:.35em}
- .specialNodes .icon{--art:36px}
- .specialNodes svg{width:16px}
- .thrones .portrait{--art:clamp(35px,7cqh,68px)}
- .thrones small{font-size:11px}
- .campaignView .mapCard{padding:1.2em 1px .32em;gap:2px;font-size:12px}
- .campaignView .mapCard.active{box-shadow:inset 0 0 0 1px #ffce55,0 0 0 1px #e5b140,0 0 7px #ffd65a5e}
- .mapCard .nodeName{font-size:12px}
- .nodeMeta,.mapCard small{font-size:11px}
- .longRoute .mapCard{--artwork:32px;padding:.78em 1px;gap:.1em}
- .longRoute .nodeMeta{bottom:.08em}
- .campaignView>section.missionPanel{gap:7px}
- .missionHeading{gap:0 4px;padding-bottom:6px}
- .missionStats{gap:.68em;grid-column:1/-1;flex-wrap:nowrap}
- .missionStats span{gap:.2em}
- .intelButton{grid-row:1/2}
- .missionPanel .lvlInfo p,.missionPanel .lvlInfo .fact{font-size:var(--body-size)}
- .campaignView .missionPanel>.levelStart{min-height:44px;font-size:15px}
- .lootPreview{gap:5px;padding-top:4px}
- .lootTitle small{font-size:11px}
- .lootItems{gap:4px}
- .lootItems>span{font-size:12px;padding:4px 1px;gap:2px}
- .lootItems .icon{--art:20px}
- .lootItems svg{width:16px;height:16px}
- .campaignView .missionIntel .fact{margin:.32em 0}
- .missionIntel .themeInfo{margin-block:.3em}
- .enemyPreview{gap:.5em}
- .foe{width:3.1em;border-radius:.64em}
- .foe .portrait{--art:2.95em}
+/* Layout follows the space inside the return bar and safe insets. */
+.page.page-story,.page.page-worlds{padding-block:8px 10px}
+.campaignView{
+ --pad:10px;--gap:8px;--card-gap:7px;--corner:11px;--caption:12px;--number:12px;--heading:16px;
+ --banner:clamp(72px,17cqh,150px);--artwork:clamp(34px,7cqh,70px);
+ gap:10px;max-width:1060px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)
 }
+.worldAtlas{--gap:6px;--banner:clamp(54px,14cqh,118px);--artwork:clamp(27px,6.5cqh,60px)}
+.campaignView>section.panel{border-width:1px;box-shadow:inset 0 0 0 2px #ffffff0b,0 2px 7px #031e2078}
+.chapterBanner{gap:.6em;padding:0 .54em}
+.chapterBanner .portrait{height:100%;bottom:0}
+.chapterTitle h2{font-size:16px}
+.chapterTitle h2,.missionHeading h2{letter-spacing:.04em}
+.chapterTitle>span{letter-spacing:0}
+.chapterTitle em{font-size:11px;margin-left:.12em}
+.chapterTitle .icon{--art:18px}
+.campaignView .round{width:36px;height:36px}
+.atlasClassic,.intelButton{min-height:36px;padding:4px 7px}
+.campaignView .tabs{gap:2px;padding:2px}
+.campaignView .tabs button{font-size:var(--body-size);border-width:1px;min-height:36px}
+.campaignView .tabs button .icon{--art:18px}
+.campaignView .atlasModes button{font-size:12px}
+.campaignView .atlasRegions{gap:3px}
+.atlasRegions button{min-height:40px;font-size:11px;gap:1px;padding:2px 0;flex-direction:column}
+.atlasRegions small{font-size:11px}
+.atlasRegions .icon{--art:22px}
+.atlasRoute{font-size:12px}
+.specialNodes button{font-size:var(--body-size);gap:.35em}
+.specialNodes .icon{--art:36px}
+.specialNodes svg{width:16px}
+.thrones .portrait{--art:clamp(35px,7cqh,68px)}
+.thrones small{font-size:11px}
+.campaignView .mapCard{padding:1.2em 1px .32em;gap:2px;font-size:12px}
+.campaignView .mapCard.active{box-shadow:inset 0 0 0 1px #ffce55,0 0 0 1px #e5b140,0 0 7px #ffd65a5e}
+.mapCard .nodeName{font-size:12px}
+.nodeMeta,.mapCard small{font-size:11px}
+.longRoute .mapCard{--artwork:32px;padding:.78em 1px;gap:.1em}
+.longRoute .nodeMeta{bottom:.08em}
+.campaignView>section.missionPanel{gap:7px}
+.missionHeading{gap:0 4px;padding-bottom:6px}
+.missionStats{gap:.68em;grid-column:1/-1;flex-wrap:nowrap}
+.missionStats span{gap:.2em}
+.intelButton{grid-row:1/2}
+.missionPanel .lvlInfo p,.missionPanel .lvlInfo .fact{font-size:var(--body-size)}
+.campaignView .missionPanel>.levelStart{min-height:44px;font-size:15px}
+.lootPreview{gap:5px;padding-top:4px}
+.lootTitle small{font-size:11px}
+.lootItems{gap:4px}
+.lootItems>span{font-size:12px;padding:4px 1px;gap:2px}
+.lootItems .icon{--art:20px}
+.lootItems svg{width:16px;height:16px}
+.campaignView .missionIntel .fact{margin:.32em 0}
+.missionIntel .themeInfo{margin-block:.3em}
+.enemyPreview{gap:.5em}
+.foe{width:3.1em;border-radius:.64em}
+.foe .portrait{--art:2.95em}
 
 /* Use one named container per query. Older mobile engines drop the entire
    rule when given a comma-separated list of containers. Measurements exclude
    the top bar and safe insets. */
-@container campaign ((width < 680px) and (height > 430px)) or (width < 510px){
+@container campaign ((width < 680px) and (height > 430px)) or (width < 458px){
  .campaignView{
   --pad:8px;--banner:clamp(48px,calc(17cqh - 36px),130px);--artwork:clamp(24px,calc(7cqh - 6px),56px);
   --list:clamp(286px,54cqh,486px);
@@ -281,7 +271,7 @@
  .campaignView .stages .mapCard{padding:1.18em 1px .28em}
  .campaignView .atlasRegions button{min-height:36px}
 }
-@container campaign (height <= 430px) and (width >= 510px){
+@container campaign (height <= 430px) and (width >= 458px){
  .campaignView{
   --pad:7px;--gap:5px;--card-gap:5px;--banner:clamp(44px,calc(30cqh - 34px),80px);
   --artwork:clamp(24px,calc(20cqh - 28px),48px);gap:8px
@@ -329,12 +319,18 @@
  .lootItems .icon{--art:16px}
  .lootItems svg{width:13px;height:13px}
 }
-@container campaign (width >= 510px) and (width < 600px) and (height <= 430px){
+@container campaign (width >= 458px) and (width < 600px) and (height <= 430px){
  .worldAtlas{--pad:4px;--gap:3px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
  .worldAtlas .atlasRegions{gap:1px}
  .worldAtlas .atlasRegions button{border-width:0}
  .worldAtlas .mapCard .stageArt{--artwork:14px}
  .worldAtlas .mapCard .nodeName{justify-self:end}
+ .campaignView .stages,.campaignView .routeNodes{column-gap:3px}
+ .campaignView .mapCard .nodeName{letter-spacing:0}
+ .missionHeading h2{white-space:normal;line-height:1.25}
+ .chapterBanner{gap:4px;padding-inline:4px}
+ .atlasClassic svg,.intelButton svg{display:none}
+ .storyPage .stage .nodeName{letter-spacing:0}
 }
 @container mission (width < 276px){
  .lootItems .icon,.lootItems svg{display:none}
@@ -362,11 +358,9 @@
  .lootItems .icon,.lootItems svg{display:none}
  .lootPreview .challengePayout{grid-column:1/-1;font-size:11px}
 }
-@media (max-width:1099px),(max-height:649px),(orientation:portrait){
- .advancement{font-size:var(--body-size);gap:.63em}
- .rankAction .gold{min-height:40px}
- .heroInfo .tabs{gap:2px}
-}
+.advancement{font-size:var(--body-size);gap:.63em}
+.rankAction .gold{min-height:40px}
+.heroInfo .tabs{gap:2px}
 @media (orientation:landscape) and (min-width:600px) and (max-height:620px){
  .page-relics .rc-frame{padding:6px;gap:5px}
  .page-relics .rc-head{padding-bottom:5px}
@@ -389,7 +383,7 @@
  linear-gradient(0deg,#01162987,transparent 27%);box-shadow:inset 0 1px #fffad78c,inset 0 -2px #08263085
 }
 .storyPage .chapterBanner .portrait{
- left:65%;width:23%;height:106%;bottom:-3%;object-fit:contain;object-position:50% 95%;
+ left:65%;width:23%;object-fit:contain;object-position:50% 95%;
  filter:drop-shadow(0 0 2px #ffffc8) drop-shadow(0 4px 4px #061e2c9e)
 }
 .storyPage .chapterTitle>span{gap:.52em;text-shadow:0 1px 3px #051622}

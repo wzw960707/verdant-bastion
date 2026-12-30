@@ -1,5 +1,5 @@
-/* Only the canvas uses world coordinates. Keep the five lanes (y=151…721
-   of 1600×940) between the physical HUD and the hint / command rows. */
+/* Place the playable lanes between the status and command bars.
+   Only the illustration uses the board's intrinsic aspect ratio. */
 .arena {
   inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   width:auto;
@@ -13,12 +13,12 @@
 }
 .scene {
   --board-end:calc(100cqh - var(--dock-height) - var(--tip-height) - 10px);
-  --scene-width:min(100cqw, var(--board-end) * 1600 / 721, (var(--board-end) - var(--hud-height) - 6px) * 1600 / 570);
+  --scene-width:min(100cqw, var(--board-end) / var(--lane-bottom), (var(--board-end) - var(--hud-height) - 6px) / (var(--lane-bottom) - var(--lane-top)));
   width:var(--scene-width);
   height:auto;
-  aspect-ratio:1600/940;
+  aspect-ratio:var(--scene-aspect);
   inset:auto;
-  top:max(0px,calc(var(--hud-height) + 6px - 151 / 1600 * var(--scene-width)));
+  top:max(0px,calc(var(--hud-height) + 6px - var(--lane-top) * var(--scene-width)));
   left:50%;
   transform:translateX(-50%);
 }
@@ -108,10 +108,9 @@
   border-radius:14px;
   box-shadow:inset 0 1px #ffec9a77,0 0 0 1px #162c25,0 3px 9px #071f20aa;
 }
-.dock:before,.dock:after,.energy .halo,.hand .key,.begin .guideLink { display:none }
 .energy,.hand,.tools,.begin { width:100%; min-width:0; height:100%; margin:0; padding:0 }
 .energy .icon { --art:clamp(23px,6.5cqh,32px); margin:0 }
-.energy strong { font-size:clamp(16px,4.3cqh,18px) }
+.energy strong { line-height:1.32; font-size:clamp(16px,4.3cqh,18px) }
 .energy small { font-size:11px; line-height:1.4 }
 .energy span { top:3px; right:0 }
 .energy svg { width:14px; height:14px }
@@ -186,7 +185,8 @@
   .energy span { display:none }
 }
 @container (max-width:600px) {
-  .weather { font-size:0; gap:0 }
+  .weather { gap:0 }
+  .weather span { display:none }
   .stageTag svg { display:none }
   .stageTag { font-size:12px; min-width:95px; padding-inline:4px }
   .wave { padding-inline:6px; font-size:12px }
@@ -203,4 +203,22 @@
   :is(.festivalArena,.withEvolution) .gold.start { flex-direction:column; gap:2px }
   :is(.festivalArena,.withEvolution) .tools { gap:3px }
   :is(.festivalArena,.withEvolution) .hand .gcard b { font-size:11px }
+}
+
+/* Reserve space for all six cards even with four skills beside a cutout. */
+@container (max-width:575px) {
+  .arena:not(.portraitBattle) .dock {
+    left:4px; right:4px; padding-inline:3px; gap:3px;
+    grid-template-columns:48px minmax(0,1fr) 74px 64px;
+  }
+  .arena:not(.portraitBattle):is(.withEvolution,.festivalArena) .dock {
+    grid-template-columns:48px minmax(0,1fr) 112px 64px;
+  }
+  .arena.festivalArena.withEvolution:not(.portraitBattle) .dock {
+    grid-template-columns:48px minmax(0,1fr) 150px 64px;
+  }
+  .arena:not(.portraitBattle) .tools { gap:2px }
+  .hand { gap:2px }
+  .hand .cost { padding-right:2px }
+  .hand .elementTag { padding-inline:1px }
 }

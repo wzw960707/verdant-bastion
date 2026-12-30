@@ -1,12 +1,12 @@
-/* Keep the base rules, compact layout and feature overrides in cascade order. */
+/* Shared artwork and component styles. */
 @import './styles/base.css';
 @import './styles/battle.css';
 @import './styles/dialogs.css';
 @import './styles/hub.css';
 @import './styles/garden.css';
 
-/* Compact layouts work in viewport pixels. The desktop frame is scaled as a unit. */
-@import './styles/compact/index.css' (max-width:1099px), (max-height:649px), (orientation:portrait);
+/* One touch layout in CSS pixels, in both orientations. */
+@import './styles/compact/index.css';
 
 @import './styles/field-guide.css';
 @import './styles/draft.css';

@@ -12,7 +12,7 @@ import {BossPortrait} from './BossPortrait'
 import {worlds} from '../game/worlds'
 import {mapNames,modeNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type ChallengeMode,type Level} from '../game/levels'
 export type Page='base'|'relics'|'guild'|'worlds'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
-export type Actions={p:Profile;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
+export type Actions={p:Profile;portrait:boolean;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export {Icon,Portrait}
 export function El({el}:{el:number}){
  return <span className="el" style={{color:colors[el]}}><Icon name={elementIcons[el]} size={28}/>{elements[el]}</span>

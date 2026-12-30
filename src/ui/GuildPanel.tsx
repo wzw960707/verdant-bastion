@@ -176,24 +176,22 @@ const guildStyles=`
 .titleCard small{display:block;color:#d6e8ce}
 .titleCard.active{border-color:#f2cf76;background:linear-gradient(90deg,#6b4a2c88,#214d4588);box-shadow:0 0 15px #f2c5682b}
 .titleCard .gold,.titleCard .btn{min-width:90px}
-@media (max-width:1099px), (max-height:649px), (orientation:portrait){
- .guildPanel{gap:11px}
- .guildPanel>section{gap:10px}
- .guildOverview,.achievementList,.titleList{overflow:visible;padding:0}
- .bossCard,.guildPanel .taskList,.guildSide{padding:12px 11px}
- .guildTask .row{flex-wrap:wrap;gap:2px}
- .bossCard h2{font-size:18px}
- .bossCard .row.center{gap:8px}
- .bossCard .portrait{--art:82px}
- .guildHint{font-size:var(--body-size)}
- .guildTask{min-height:61px;gap:7px;padding:7px 0}
- .guildTask>.icon{--art:28px}
- .guildTask>.gold,.guildTask>.btn{min-width:67px}
- .guildShopItem small,.achievement small,.titleCard small{font-size:var(--caption-size)}
- .guildShopItem .btn,.achievement>.gold,.titleCard .gold,.titleCard .btn{min-width:62px}
- .guildStat strong{font-size:20px}
- .medallion{width:35px;height:35px}
- .medallion svg{width:20px}
- .equippedTitle b{font-size:17px}
-}
+.guildPanel{gap:11px}
+.guildPanel>section{gap:10px}
+.guildOverview,.achievementList,.titleList{overflow:visible;padding:0}
+.bossCard,.guildPanel .taskList,.guildSide{padding:12px 11px}
+.guildTask .row{flex-wrap:wrap;gap:2px}
+.bossCard h2{font-size:18px}
+.bossCard .row.center{gap:8px}
+.bossCard .portrait{--art:82px}
+.guildHint{font-size:var(--body-size)}
+.guildTask{min-height:61px;gap:7px;padding:7px 0}
+.guildTask>.icon{--art:28px}
+.guildTask>.gold,.guildTask>.btn{min-width:67px}
+.guildShopItem small,.achievement small,.titleCard small{font-size:var(--caption-size)}
+.guildShopItem .btn,.achievement>.gold,.titleCard .gold,.titleCard .btn{min-width:62px}
+.guildStat strong{font-size:20px}
+.medallion{width:35px;height:35px}
+.medallion svg{width:20px}
+.equippedTitle b{font-size:17px}
 ` 

@@ -73,7 +73,7 @@ function BadgeAlbum({p,close}:{p:Profile;close:()=>void}){
  </Pop>
 }
 
-export function Season({p,play,update}:Actions){
+export function Season({p,play,update,portrait}:Actions){
  const [modal,show]=useState<'level'|'album'|null>(null)
  const month=calendar().month,level=makeLevel('season'),rank=Math.floor(p.xp/tierXp)
  const {points,earned,next}=badgeProgress(p)
@@ -101,7 +101,7 @@ export function Season({p,play,update}:Actions){
  <button className="btn" disabled={!p.pass||rank<tier||bonus} onClick={()=>update(d=>claimBonus(d,tier),'星辉道具已入背包')}><Icon name={goods[i%3].icon}/>{!p.pass?<Lock/>:bonus?'已领取':'星辉'}</button>
  </div>})}</div>
  </section>
- {modal==='level'&&<Pop title="赛季远征" wide close={()=>show(null)}><LevelInfo level={level}/><button className="gold centerBtn" onClick={()=>play(level)}>进入战场</button></Pop>}
+ {modal==='level'&&<Pop title="赛季远征" wide close={()=>show(null)}><LevelInfo level={level} portrait={portrait}/><button className="gold centerBtn" onClick={()=>play(level)}>进入战场</button></Pop>}
  {modal==='album'&&<BadgeAlbum p={p} close={()=>show(null)}/>}
  </div>
 }

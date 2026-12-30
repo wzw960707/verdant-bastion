@@ -26,6 +26,9 @@
 .teamSlots { display:grid; flex:none; gap:.35em; margin-top:.4em; font-size:var(--body-size,20px) }
 .teamSlots small { font-size:var(--caption-size,18px); color:var(--mint) }
 .teamLine { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(4px,1cqw,10px) }
+@container (max-width:244px) {
+  .teamLine { gap:2px }
+}
 .teamLine button,.slotCandidates button {
   border:1px solid #a5d8af77; border-radius:var(--radius,14px);
   color:var(--mint); background:#092d29ad; min-width:0;

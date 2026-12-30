@@ -528,10 +528,10 @@ const styles = `
 .rc-filters,.rc-tabs{color:var(--muted);font-size:.95em}
 .rc-filters label,.rc-filters select{min-height:max(42px,2.7em);border:1px solid #acdabb70;background:#0a2d2a;border-radius:.65em;padding:0 .7em;color:#e3faeb}
 .rc-filters label{flex:1;min-width:0;gap:.42em}
-.rc-filters input{padding:.46em .15em;flex:1;user-select:text;-webkit-user-select:text}
+.rc-filters input{min-height:38px;font-size:16px;padding:.46em .15em;flex:1;user-select:text;-webkit-user-select:text}
 .rc-filters input::placeholder{color:#a5c7be}
 .rc-filters input::-webkit-search-cancel-button{display:none}
-.rc-filters label button{width:2.3em;height:2.3em}
+.rc-filters label button{width:36px;height:36px}
 .rc-filters>span{min-width:3em;text-align:right}
 .rc-tabs{flex-wrap:wrap;gap:.45em}
 .rc-tabs button{flex:1 0 auto}
@@ -575,9 +575,13 @@ const styles = `
 .rc-effect{align-items:baseline;color:var(--mint)}
 .rc-effect strong{font-size:.87em;white-space:nowrap;color:#153928;background:var(--mint);border-radius:.46em;padding:.12em .4em}
 .rc-team,.rc-group,.rc-actions,.rc-bonuses{display:grid;gap:.42em}
+.rc-group{container-type:inline-size}
 .rc-group,.rc-bonuses{padding:.7em;border-radius:.75em;border:1px solid var(--line);background:#082b29ad}
 .rc-guards{grid-template-columns:repeat(6,minmax(0,1fr));gap:.32em}
 .rc-guards>button{overflow:hidden;border-radius:50%}
+@container (max-width:286px){
+  .rc-group .rc-members{grid-template-columns:repeat(4,minmax(0,48px));justify-content:center}
+}
 .relic-codex :is(.rc-members,.rc-guards) button[aria-pressed=true]{border:2px solid var(--gold);background:#416642;box-shadow:0 0 0 1px #0b2622}
 .rc-dot{position:absolute;right:13%;bottom:5%;border-radius:50%;width:.7em;height:.7em;background:#a3c7ce;border:2px solid #092c29}
 .rc-dot[data-match=true]{background:var(--gold)}
@@ -587,7 +591,7 @@ const styles = `
 .rc-actions>div>.rc-buy{flex:2}
 .rc-actions>div>.rc-equip{color:#133727;background:linear-gradient(#c8ffad,#7cdb9b);border-color:#d6ffbe}
 .rc-actions>div>button:disabled{color:#c3dad2;background:#34564e;border-color:#648479;box-shadow:none}
-.rc-bonuses summary{min-height:1.65em;color:var(--gold);font-size:.93em}
+.rc-bonuses summary{min-height:40px;color:var(--gold);font-size:.93em}
 .rc-bonuses summary::after{content:"＋";margin-left:auto}
 .rc-bonuses[open] summary::after{content:"－"}
 .relic-codex .rc-back{display:none}
@@ -630,7 +634,6 @@ const styles = `
   .rc-switch{grid-column:2;grid-row:1/3}
   .rc-switch button svg{display:none}
   .relic-codex .rc-switch button{padding:.32em .6em;min-height:36px}
-  .rc-filters input{font-size:16px}
   .rc-guards,.rc-members{gap:.38em}
   .rc-team,.rc-group{gap:.52em}
   .rc-set .rc-members{max-width:340px}
