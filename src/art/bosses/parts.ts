@@ -1,22 +1,15 @@
 import type { BossEncounter, BossPart, BossPartId } from '../../game/bosses'
 import { type Brush, type Illustration, ink, brass, lacquer, porcelain, midnight, snow, sea } from '../festival/brush'
 import { flame, ice, jade, lime, tau, violet, type Ink } from '../paint'
-import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire, crystal } from './primitives'
+import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire, crystal, lens, rim } from './primitives'
+import { organs as one } from './rush/expedition1'
+import { organs as two } from './rush/expedition2'
+import { organs as three } from './rush/expedition3'
+import { organs as four } from './rush/expedition4'
+import { organs as five } from './rush/expedition5'
 
 // Details below are in a local frame of radius 14. No part is baked into
 // its parent sprite, so its intact, charging and ruined states are separable.
-function lens(p: Brush, r: number, colors: string[]) {
-  p.dot(0, 0, r, p.grad(-r * .28, -r * .4, r * 1.4, ...colors), ink, 1.8)
-  p.oval(-r * .3, -r * .53, r * .4, r * .16, '#ffffffcc', '', 0, -.42)
-}
-
-function rim(p: Brush, n: number, colors = brass) {
-  const { dot, shade, line } = p
-  dot(0, 0, 14, shade(-14, 14, ...colors), ink, 2)
-  dot(0, 0, 10.4, dark, ink, 1.5)
-  radial(p, n, () => line('M0 -13V-11', ink, 1.4))
-}
-
 function snowflake(p: Brush, count: number) {
   radial(p, count, () => {
     p.path('M-1 -3L-2 -8L-5 -10L-2 -10L0 -15L2 -10L5 -10L2 -8L1 -3Z',
@@ -416,39 +409,14 @@ const motifs = {
   },
 } satisfies Partial<Record<BossPartId, Illustration>>
 
-// Rush parts reuse the same visual motifs, with their own hit circles and state.
+// Each target is drawn independently of the body so it can break in place.
 const organs: Record<BossPartId, Illustration> = {
   ...motifs,
-  royalCell: motifs.hatch, waxComb: motifs.compoundEye, beeNeedle: motifs.sting,
-  bellows: motifs.vent, crucible: motifs.furnace, mallet: motifs.gauntlet,
-  iceSkate: motifs.sickle, bowTie: motifs.prism, iceCrown: motifs.diadem,
-  spool: motifs.turbine, sail: motifs.quill, streamer: motifs.whisker,
-  auger: motifs.saw, goggles: motifs.periscope, shovel: motifs.crusher,
-  keystone: motifs.lodestone, doorKnocker: motifs.maw, threshold: motifs.ram,
-  lipPetal: motifs.maw, nectar: motifs.sap, dreamRoot: motifs.tendril,
-  emberEgg: motifs.sun, crest: motifs.quill, tailFan: motifs.dust,
-  fresnel: motifs.periscope, signalFlag: motifs.echoFin, fogHorn: motifs.blowhole,
-  warDrum: motifs.reactor, drumstick: motifs.pendulum, gong: motifs.dial,
-  blackPawn: motifs.pendulum, knightHelm: motifs.carapace, kingCross: motifs.diadem,
-  bloodGoblet: motifs.maw, batWing: motifs.nightEar, bloodDrop: motifs.pupil,
-  antler: motifs.whisker, garland: motifs.seed, lotusHoof: motifs.knot,
-  bombard: motifs.mortar, plastron: motifs.carapace, powder: motifs.furnace,
-  nerve: motifs.rainPearl, filament: motifs.tendril, lightSac: motifs.brine,
-  needle: motifs.pendulum, azimuth: motifs.dial, gimbal: motifs.turbine,
-  spinneret: motifs.mycelium, venomFang: motifs.fang, eggCluster: motifs.cocoon,
-  padlock: motifs.hatch, coinStack: motifs.dial, chestTooth: motifs.fang,
-  mossMask: motifs.knot, stoneWing: motifs.riverScale, idolBase: motifs.ram,
-  hoof: motifs.gauntlet, horn: motifs.fang, noseRing: motifs.periscope,
-  tusk: motifs.harpoon, frostFlipper: motifs.echoFin, flukes: motifs.fluke,
-  electrode: motifs.voltaic, positiveFin: motifs.northPole, negativeFin: motifs.southPole,
-  coupler: motifs.ram, whistle: motifs.blowhole, boiler: motifs.furnace,
-  astrolabe: motifs.dial, scroll: motifs.hourglass, thirdEye: motifs.pupil,
-  helix: motifs.cyclone, eyeStalk: motifs.ocellus, slime: motifs.sap,
-  wick: motifs.furnace, runePaper: motifs.shard, tassel: motifs.gills,
-  hook: motifs.sickle, skull: motifs.maw, broadside: motifs.mortar,
-  tuningPin: motifs.pendulum, soundHole: motifs.howl, strings: motifs.baleen,
-  sandEye: motifs.pupil, scarab: motifs.carapace, sundial: motifs.dial,
-  corona: motifs.diadem, redGiant: motifs.sun, darkStar: motifs.singularity,
+  ...one,
+  ...two,
+  ...three,
+  ...four,
+  ...five,
 }
 
 // The circle is drawn in the part's own coordinate system. Its centre never

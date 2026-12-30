@@ -1,8 +1,13 @@
 import type { BossId } from '../../game/bosses'
 import { type Brush, type Illustration, ink, brass, porcelain, midnight, snow, sea } from '../festival/brush'
-import { flame, ice, jade, violet, lime, wood } from '../paint'
+import { flame, ice, violet, lime, wood } from '../paint'
 import { basalt, cobalt, abyss, iron, rust, bark, rose, ivory, dark, radial, fire, crystal } from './primitives'
 import * as strongholds from './strongholds'
+import { bodies as one } from './rush/expedition1'
+import { bodies as two } from './rush/expedition2'
+import { bodies as three } from './rush/expedition3'
+import { bodies as four } from './rush/expedition4'
+import { bodies as five } from './rush/expedition5'
 
 function lava(p: Brush) {
   const { pair, path, line, shade, grad, move, oval, wash, glare, dot, wing, pose, stage } = p
@@ -421,97 +426,12 @@ function chaos(p: Brush) {
   })
 }
 
-// Each rush mask is drawn from its centreline outwards. The face moves during
-// windup while the silhouette and the three targetable sockets stay aligned.
-function mask(palette: string[], outline: string, inlay: string, eyeY: number): Illustration {
-  return p => {
-    const { shade, move, pair, path, line, clip, wash, stage, pose, wing } = p
-    const trim = stage === 2 ? flame : stage === 1 ? brass : palette
-    const enamel = shade(16, 144, ...palette)
-    const metal = shade(20, 136, ...midnight)
-    pair(80, () => {
-      wash(outline, enamel)
-      clip(outline, () => {
-        line(outline, '#ffffff80', 11)
-        path(inlay, metal, ink, 3)
-        line(inlay, trim[1], 1.5)
-        if (stage) line(outline, trim[1], 10)
-        wash('M0 18L58 30L0 66ZM0 96L72 71L65 151H0Z', '#22194230')
-      })
-      line(outline, ink, 3.6)
-    })
-    move(80, eyeY + 3 * pose + wing, 0, () => {
-      path('M-33 -18L0 -6L33 -18L28 6L0 23L-28 6Z', shade(-18, 20, ...midnight), ink, 3)
-      pair(0, () => {
-        p.glare(15, 0, 1, .94, trim[1])
-        line('M3 13L19 9L9 17', trim[0], 1.8)
-      })
-      p.gem(0, 17, 6 + stage, trim)
-    })
-  }
-}
-
 export const illustrations: Record<BossId, Illustration> = {
   lava, storm, frost, void: devourer, machine, tree, time: traveler, chaos,
   ...strongholds,
-  hive: mask(brass, 'M0 12L12 30L28 19L24 48C61 -3 94 49 57 78Q84 110 32 108L28 128L0 149',
-    'M0 49L23 41L33 64L65 42L48 76L31 87L0 92M0 103L34 95L31 110L0 118M0 127L26 120L0 148', 73),
-  forge: mask(rust, 'M0 23H52L73 37L57 63L36 73L31 105L60 121V143H0',
-    'M0 40H67L48 60L0 66M0 101L28 89L30 108L52 127H0', 79),
-  penguin: mask(cobalt, 'M0 15Q40 14 43 65Q72 75 70 118L45 105L48 132L62 145L0 142',
-    'M0 23Q39 28 40 67L66 101L39 87L31 63L0 42M0 139L27 133Q51 90 0 74', 55),
-  kite: mask(brass, 'M0 8L73 55L43 88L68 127L41 114L34 140L24 106L0 152',
-    'M0 14L64 55L0 86L36 94L0 142M37 85L56 115L34 104Z', 66),
-  drill: mask(bark, 'M0 27L20 35Q53 4 56 50L44 66L66 84L73 130L51 119L32 137L0 144',
-    'M0 35L40 53L60 90L46 122L0 145M34 88L57 90L67 118L47 105Z', 73),
-  portal: mask(abyss, 'M0 10L29 26L53 20L67 56L55 73L57 122L71 146H0',
-    'M0 38Q43 38 43 83V127H0M51 32L60 55L52 65L42 48Z', 78),
-  orchid: mask(rose, 'M0 9Q32 12 29 42Q81 9 66 68L49 85Q85 137 26 120L0 149',
-    'M0 45L14 21L23 57L60 39L39 78L60 104L24 99L0 142', 65),
-  phoenix: mask(flame, 'M0 9L24 43L59 13L55 39L74 31L61 74L70 99L38 93L53 137L17 121L0 151',
-    'M0 47L48 31L35 61L66 45L51 78L28 89L43 121L0 98', 74),
-  beacon: mask(brass, 'M0 8L42 31L66 23L61 55L40 48L36 69L49 113L66 126V145H0',
-    'M0 18L32 29L26 60H0M0 80L36 65L42 86L0 107M0 128L47 110L61 133H0', 86),
-  drummer: mask(rust, 'M0 14L29 34Q67 17 56 66L72 92L64 136L40 127L23 145H0',
-    'M0 27L49 53L63 114L42 101Q34 143 0 137M0 82Q37 80 28 114L0 128', 58),
-  chess: mask(midnight, 'M0 8H9V20H22V32H10V42L51 24L42 68L37 89L55 111L65 140H0',
-    'M0 54L43 37L33 78L21 86L40 113H0M0 122H50L56 134H0', 75),
-  bat: mask(rose, 'M0 40L28 12L33 49Q50 23 73 24L65 65L73 105Q44 85 34 132L15 119L0 148',
-    'M0 50L26 25L29 67L65 35L43 81L63 91L37 108L0 140', 73),
-  stag: mask(lime, 'M0 36L16 43L29 12L34 34L55 13L50 38L72 27L58 56L38 60L64 74L43 91L52 143L22 134L0 145',
-    'M0 51L21 52L42 28L37 50L62 39L31 75L46 119L0 136', 76),
-  tortoise: mask(flame, 'M0 26L27 17L45 48Q67 54 73 99L54 109L64 137H27L0 128',
-    'M0 35L31 43L45 62L68 94L42 103L23 127L0 112M35 57L26 90L6 99L0 46', 75),
-  jelly: mask(sea, 'M0 11Q62 11 69 79L47 93Q69 110 40 146L28 106L15 141L0 119',
-    'M0 26Q49 20 60 76L36 91L44 121L24 90L0 104M0 31L16 47L0 60', 72),
-  compass: mask(brass, 'M0 7L19 26L50 20L55 52L74 78L55 103L51 139L19 132L0 153',
-    'M0 25Q54 27 54 80Q52 129 0 134M0 45L43 80L0 112', 79),
-  spider: mask(violet, 'M0 18L31 45L65 14L69 58L57 45L38 69L71 74L74 121L55 91L39 99L57 148L19 125L0 141',
-    'M0 24L29 50L59 28L32 78L62 82L41 93L18 114L0 129', 78),
-  mimic: mask(brass, 'M0 20H34Q64 20 64 55L69 74L54 84L67 101L59 139L0 145',
-    'M0 30H35L53 54V66H0M0 70L62 77L49 97L58 117L0 127M0 92L17 80L27 104L36 86L42 100L0 120', 47),
-  totem: mask(lime, 'M0 12L35 23L33 47L73 38L66 82L44 104L30 102V123L47 145H0',
-    'M0 24L25 32L17 74L67 48L55 82L29 97L24 123H0M0 132H33L39 141H0', 78),
-  bull: mask(rust, 'M0 35L24 43Q52 44 64 9Q82 48 43 67L69 84L50 97L52 141L15 137L0 122',
-    'M0 44L30 55L41 80L53 83L34 96L41 133L0 113M35 52L60 29L45 57Z', 68),
-  narwhal: mask(cobalt, 'M0 8L15 43L40 39L69 20L58 61Q81 99 43 114L62 143L27 135L0 146',
-    'M0 15L11 49L36 52L54 42L46 68L63 90Q57 114 0 126', 79),
-  eel: mask(lime, 'M0 43C9 -8 74 16 57 58L71 46L61 92L39 99Q32 134 65 135Q22 151 0 121',
-    'M0 65C11 1 70 26 43 62L59 61L37 89Q11 117 41 139L0 113', 59),
-  train: mask(iron, 'M0 17H54L43 39L48 68L63 80V121L73 145H0',
-    'M0 28H39L35 52H0M0 59H41V95H0M0 104L48 99L63 137L45 117L0 131', 56),
-  oracle: mask(violet, 'M0 9L22 33L48 25L45 59L68 83L50 108L62 138L24 127L0 151',
-    'M0 24L35 44L38 69L57 85L39 85L50 121L0 93M0 102L27 120L0 140', 73),
-  snail: mask(sea, 'M0 31L26 49Q56 3 64 35Q68 48 46 63Q72 86 45 116L71 138L0 144',
-    'M0 43L30 60L55 27L39 72Q60 126 0 122M0 94L29 76Q41 113 0 107', 57),
-  lantern: mask(jade, 'M0 10L38 24L32 43Q69 54 60 99L37 119L43 139L14 133L0 150',
-    'M0 22L31 30L20 41L37 56L42 94L26 111L0 120M0 51L19 64L16 99L0 107', 62),
-  pirate: mask(bark, 'M0 13L36 33L73 24L58 64L40 65L47 90L69 102L59 137L0 144',
-    'M0 19L35 42L63 34L52 57H0M0 95L31 71L39 94L57 110L0 135', 77),
-  harp: mask(rose, 'M0 38L33 12Q72 14 53 64Q39 90 67 118L39 139L0 147',
-    'M0 48L36 25L47 48Q28 96 54 113L0 130M11 42V120M24 34V114M35 34V105', 96),
-  pyramid: mask(brass, 'M0 8L35 60H47V80L60 99V115H71V144H0',
-    'M0 22L24 59L0 71M0 86L40 66V84L0 103M0 119L54 97V114L0 135', 89),
-  eclipse: mask(abyss, 'M0 8L16 37L45 15L46 52L74 44L57 79L72 105L45 107L49 139L16 124L0 151',
-    'M0 26L37 43L48 72L65 99L38 95L40 123L0 108M0 46Q42 51 32 86L0 105', 73),
+  ...one,
+  ...two,
+  ...three,
+  ...four,
+  ...five,
 }
