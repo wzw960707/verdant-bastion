@@ -1,5 +1,5 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from '../paint'
-import {drawFestivalIcon} from './festival'
+import {drawFestivalIcon,isFestivalAction} from './festival'
 import {drawExpeditionIcon,isExpeditionIcon} from './expedition'
 import {meteor,evolution} from './skills'
 import {battleHome,battleSpeed,battlePause,battleSettings} from './controls'
@@ -363,6 +363,15 @@ export function item(c:Ink,key:IconName){
 const cache=new Map<IconName,HTMLCanvasElement>()
 export function iconCanvas(name:IconName){
  let image=cache.get(name)
- if(!image){image=canvas(192);const c=image.getContext('2d')!;c.translate(96,96);c.scale(1.8,1.8);item(c,name);cache.set(name,image)}
+ if(!image){
+  // Only the eight poster illustrations are enlarged on high-density screens.
+  const scale=isFestivalAction(name)?2:1
+  image=canvas(192*scale)
+  const c=image.getContext('2d')!
+  c.translate(image.width/2,image.height/2)
+  c.scale(1.8*scale,1.8*scale)
+  item(c,name)
+  cache.set(name,image)
+ }
  return image
 }

@@ -89,9 +89,6 @@
 }
 @container (max-width:330px) {
   .store .tabs { flex-basis:100% }
-  .eventCard { column-gap:4px; padding-inline:5px }
-  .eventCard .icon { --art:26px }
-  .eventPoster h2 { font-size:15px }
 }
 @container (max-width:280px) {
   .season .listItem { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }

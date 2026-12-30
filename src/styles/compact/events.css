@@ -3,7 +3,7 @@
 .eventArchive>.row>div:first-child { display:contents }
 .eventArchive p { grid-column:1/-1; grid-row:2 }
 .eventCurrency { padding:3px 7px; gap:3px; font-size:var(--caption-size); border-width:1px; border-radius:12px }
-.eventCurrency .icon { --art:17px }
+.eventCurrency .icon { --art:24px }
 .eventCards {
   flex:none;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -17,7 +17,7 @@
   grid-template-columns:auto minmax(0,1fr);
   gap:2px 6px;
   justify-items:start;
-  padding:5px 7px;
+  padding:3px 7px;
   border-width:var(--stroke);
   border-radius:var(--radius);
   text-align:left;
@@ -25,10 +25,10 @@
 }
 .eventCard:hover { transform:none }
 .eventCard.active { box-shadow:inset 0 0 0 1px #fff2a32e,0 0 7px color-mix(in srgb,var(--event-a),transparent 72%) }
-.eventCard .icon { grid-row:1/3; --art:clamp(28px,9cqi,38px) }
-.eventCard b { grid-row:1; font-size:var(--body-size); align-self:end }
+.eventCard .icon { grid-area:1/1/3/2; --art:clamp(34px,12.5cqi,46px); filter:drop-shadow(0 1px 1px #03132480) }
+.eventCard b { grid-area:1/2; font-size:var(--body-size); align-self:end }
 .eventRibbon {
-  grid-row:2;
+  grid-area:2/2;
   position:static;
   align-self:start;
   background:#092d2aae;
@@ -41,13 +41,15 @@
 }
 .eventCard small { display:none }
 .eventPoster { padding:9px; gap:8px; border-radius:var(--radius); border-width:1px }
-.eventOrb { width:clamp(38px,15cqi,60px); height:auto; aspect-ratio:1 }
-.eventOrb .icon { --art:78% }
+.eventOrb { width:clamp(46px,17cqi,70px); height:auto; aspect-ratio:1 }
+.eventOrb .icon { --art:94% }
 .eventPoster h2 { font-size:var(--heading-size); margin:2px 0 3px }
 .eventPoster strong { font-size:var(--body-size) }
 .eyebrow { margin-bottom:2px; font-size:11px; letter-spacing:.3px }
 .eventDetail>p { margin:9px 0 }
 .eventMechanic { gap:6px; padding:8px; border-width:1px; margin:9px 0; border-radius:var(--radius) }
+.eventRules>.icon,.eventMastery>.icon { --art:clamp(32px,10cqi,42px) }
+.eventShop>.icon { --art:38px }
 .eventMechanic b { font-size:14px }
 .eventMechanic p { margin-top:3px }
 .eventFacts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:8px 0 }
@@ -63,3 +65,8 @@
 .eventSubgrid h3 { margin-bottom:7px }
 .eventShop b,.eventTask b { font-size:var(--body-size) }
 .eventShop small,.eventTask small { font-size:var(--caption-size); margin-top:2px }
+@container (max-width:330px) {
+  .eventCard { column-gap:4px; padding-inline:5px }
+  .eventCard .icon { --art:clamp(28px,12.5cqi,38px) }
+  .eventPoster h2 { font-size:15px }
+}

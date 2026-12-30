@@ -12,6 +12,7 @@ export function EventCenter({p,play,update}:Actions){
  const [selected,setSelected]=useState(Math.max(0,recommended))
  const detailRef=useRef<HTMLElement>(null)
  const event=eventDefinitions[selected]||eventDefinitions[0]
+ const art=festivalIcons[event.id]
  const level=makeLevel('event',selected),endless=makeLevel('endless',event.id)
  const progress=p.eventProgress[event.id]||0,tokens=p.eventTokens[event.id]||0
  const action=eventActions[event.mechanic],boss=monsterFor(event.boss)
@@ -20,16 +21,19 @@ export function EventCenter({p,play,update}:Actions){
  useEffect(()=>{detailRef.current?.scrollTo({top:0})},[selected])
  return <div className="eventCenter" style={{'--event-a':event.colors[0],'--event-b':event.colors[1],'--event-c':event.colors[2]} as React.CSSProperties}>
   <section className="panel eventArchive">
-   <div className="row between"><div><h2>节日与主题活动</h2><p>活动全年开放，奖励永久保留。再次通关有 {repeatGemChance.event*100}% 概率获得 {victoryGems.repeat} 颗晶石。</p></div><div className="eventCurrency"><Icon name={festivalIcons[event.id].currency} size={34}/>{tokens} {event.currency}</div></div>
+   <div className="row between"><div><h2>节日与主题活动</h2><p>活动全年开放，奖励永久保留。再次通关有 {repeatGemChance.event*100}% 概率获得 {victoryGems.repeat} 颗晶石。</p></div><div className="eventCurrency"><Icon name={art.currency} size={38}/>{tokens} {event.currency}</div></div>
    <div className="eventCards">{eventDefinitions.map((e,i)=>{
     const owned=p.eventBadges.includes(e.badge),active=i===selected
     return <button key={e.id} aria-pressed={active} className={'eventCard '+(active?'active':'')} onClick={()=>setSelected(i)} style={{'--event-a':e.colors[0],'--event-b':e.colors[1],'--event-c':e.colors[2]} as React.CSSProperties}>
-     <span className="eventRibbon">{i===recommended?'当期推荐':owned?'已收藏':'档案'}</span><Icon name={festivalIcons[e.id].action} size={66}/><b>{e.name.split(' · ')[0]}</b><small>{e.mechanicName}</small>
+     <Icon name={festivalIcons[e.id].action} size={74}/>
+     <b>{e.name.split(' · ')[0]}</b>
+     <span className="eventRibbon">{i===recommended?'当期推荐':owned?'已收藏':'档案'}</span>
+     <small>{e.mechanicName}</small>
     </button>
    })}</div>
   </section>
   <section ref={detailRef} className="panel eventDetail">
-   <div className="eventPoster"><div className="eventOrb"><Icon name={festivalIcons[event.id].action} size={102}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
+   <div className="eventPoster"><div className="eventOrb"><Icon name={art.action} size={114}/></div><div><span className="eyebrow">{event.season} · {selected===recommended?'正在轮换':'档案试炼'}</span><h2>{event.name}</h2><strong>{event.tagline}</strong></div></div>
    <div className="row eventActions" role="group" aria-label="选择活动模式" aria-describedby="festivalAdvice">
     <LevelStart level={level} play={play}>进入活动战场</LevelStart>
     <button className="btn" aria-describedby="festivalEndlessRules" onClick={()=>play(endless)}><InfinityIcon/>{label(endless)}</button>
@@ -43,7 +47,7 @@ export function EventCenter({p,play,update}:Actions){
    <p id="festivalEndlessRules"><strong>节日无尽</strong>　{festivalEndlessRules}</p>
    <p>{event.story}</p>
    <div className="eventMechanic eventRules" aria-live="polite">
-    <Icon name={festivalIcons[event.id].action} size={48}/>
+    <Icon name={art.action} size={48}/>
     <div>
      <div className="row between">
       <b>{event.mechanicName}</b>
@@ -57,11 +61,11 @@ export function EventCenter({p,play,update}:Actions){
    <div className="eventEnemies"><b>活动敌潮</b>{[...event.enemyIds,event.boss].map((id,i)=><Portrait key={id} id={id} enemy size={i===3?104:82}/>)}</div>
    <p><strong>{boss.name}</strong>　{boss.desc}</p>
   <div className="eventMastery">
-   <Icon name={festivalIcons[event.id].badge} size={42}/>
+   <Icon name={art.badge} size={50}/>
    <div><strong>{p.claims.includes(masteryKey(event.id))?'技艺挑战已完成':'技艺挑战 · 首次达成并通关标准战场 +'+masteryBonus+' '+event.currency}</strong>
    <p>{masteryGoal(event.mechanic)}</p></div>
   </div>
-  <div className="eventSubgrid"><div><h3>专属委托</h3>{list.map(t=><div className="eventTask" key={t.id}><span className="grow"><b>{t.name}</b><small>{Math.min(t.value,t.need)} / {t.need} · +{t.tokens} {event.currency}</small></span><button className="btn" disabled={p.claims.includes(t.id)||t.value<t.need} onClick={()=>update(s=>claimEventTask(s,event,t.id),'活动奖励已领取')}>{p.claims.includes(t.id)?'已领取':'领取'}</button></div>)}</div><div><h3>档案商店 · 收藏 {p.eventItems[event.id].filter(Boolean).length}/3</h3>{event.items.map((name,i)=><div className="eventShop" key={name}><Icon name={festivalIcons[event.id].items[i]} size={43}/><span className="grow"><b>{name}</b><small>库存 × {p.eventItems[event.id][i]}　{eventPrices[i]} {event.currency}</small></span><button className="btn" disabled={tokens<eventPrices[i]} onClick={()=>update(s=>buyEvent(s,event,i),name+' 已兑换')}>兑换</button></div>)}</div></div>
+  <div className="eventSubgrid"><div><h3>专属委托</h3>{list.map(t=><div className="eventTask" key={t.id}><span className="grow"><b>{t.name}</b><small>{Math.min(t.value,t.need)} / {t.need} · +{t.tokens} {event.currency}</small></span><button className="btn" disabled={p.claims.includes(t.id)||t.value<t.need} onClick={()=>update(s=>claimEventTask(s,event,t.id),'活动奖励已领取')}>{p.claims.includes(t.id)?'已领取':'领取'}</button></div>)}</div><div><h3>档案商店 · 收藏 {p.eventItems[event.id].filter(Boolean).length}/3</h3>{event.items.map((name,i)=><div className="eventShop" key={name}><Icon name={art.items[i]} size={48}/><span className="grow"><b>{name}</b><small>库存 × {p.eventItems[event.id][i]}　{eventPrices[i]} {event.currency}</small></span><button className="btn" disabled={tokens<eventPrices[i]} onClick={()=>update(s=>buyEvent(s,event,i),name+' 已兑换')}>兑换</button></div>)}</div></div>
   </section>
  </div>
 }
