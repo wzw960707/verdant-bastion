@@ -1,4 +1,4 @@
-import { createElement as h, Fragment, useRef, useState, type CSSProperties } from 'react'
+import { createElement as h, Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +63,23 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
   const current = baseBuildings.find(item => item.id === selection)!
   const info = previewUpgrade(state, selection)
   const { level, cost, missing } = info
+  const last = useRef({ selection, level })
+  const [upgrading, setUpgrading] = useState<BuildingId>()
+  // Only celebrate a committed level increase. A click may be rejected by the
+  // owner, and switching to an already higher-level site isn't an upgrade.
+  useLayoutEffect(() => {
+    const previous = last.current
+    last.current = { selection, level }
+    if (!effects || summary || previous.selection !== selection || level <= previous.level ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setUpgrading(undefined)
+      return
+    }
+    setUpgrading(selection)
+    // Compact layouts can hide either copy mid-animation, cancelling animationend.
+    const timer = window.setTimeout(() => setUpgrading(undefined), 900)
+    return () => window.clearTimeout(timer)
+  }, [effects, selection, level, summary])
   const total = baseBuildings.reduce((sum, { id }) => sum + state.levels[id], 0)
   const perks = describeBonuses(calculateBaseBonuses(state.levels))
   function open(id: BuildingId, totals = false) {
@@ -142,7 +159,8 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
                 style: { '--tint': palettes[id][0] } as CSSProperties,
                 onClick: () => open(id),
               },
-              h('span', { className: 'sb-picture' }, h(BuildingArt, { id, level: site.level })),
+              h('span', { className: 'sb-picture' },
+                h(BuildingArt, { id, level: site.level, upgrading: upgrading === id })),
               site.canUpgrade &&
                 h(
                   'span',
@@ -201,7 +219,8 @@ export function BasePanel({ state, effects = true, onUpgrade, onOpenRelics }: Ba
             : h(
                 Fragment,
                 null,
-                h('div', { className: 'sb-hero' }, h(BuildingArt, { id: selection, level })),
+                h('div', { className: 'sb-hero' },
+                  h(BuildingArt, { key: selection, id: selection, level, upgrading: upgrading === selection })),
                 h(
                   'div',
                   { className: 'sb-title', 'aria-live': 'polite' },

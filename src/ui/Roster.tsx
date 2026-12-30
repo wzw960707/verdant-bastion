@@ -18,10 +18,8 @@ function useDetailPanel(){
    const panel=ref.current
    if(!panel)return
    const page=panel.closest('.page')
-   if(!page||getComputedStyle(page).overflowY!=='auto') {
-    if(getComputedStyle(panel).overflowY==='auto')panel.scrollTop=0
-    return
-   }
+   if(getComputedStyle(panel).overflowY==='auto')panel.scrollTop=0
+   if(!page||getComputedStyle(page).overflowY!=='auto')return
    const bounds=page.getBoundingClientRect(),entry=panel.getBoundingClientRect()
    if(entry.bottom<=bounds.bottom-8&&entry.top>=bounds.top)return
    panel.scrollIntoView({

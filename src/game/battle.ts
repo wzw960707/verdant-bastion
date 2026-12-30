@@ -19,7 +19,7 @@ import {ReactionFields,type Reaction} from './reactions'
 import {Terrain} from './terrain'
 import {Disaster,offThemePercent,poisonDps,scorchDps} from './disaster'
 import {Festival} from './festival'
-import {BOARD_COLS,BOARD_ROWS,counters,markedHitFactor,elements,guards,isBoardCell,mobId,monsterFor,rng,eventById,react} from './content'
+import {BOARD_COLS,BOARD_ROWS,counters,markedHitFactor,elements,goods,guards,isBoardCell,mobId,monsterFor,rng,eventById,react,supplyBoosts} from './content'
 import {campaignPattern,challengeRules,isCampaign,isChallenge,pursuitMultiplier,repeatResistance,waveFor,waveScale,type Level} from './levels'
 import {guardBonuses,stats,type Profile,type Result} from './profile'
 export type Phase='ready'|'playing'|'draft'|'pause'|'won'|'lost'
@@ -29,8 +29,12 @@ export type Enemy=Actor & {encounter?:BossEncounter;focus?:BossPartId;displayRow
 export type Shot={x:number;y:number;to:Enemy;from:Unit;speed:number;atk:number;id:number;binding?:'vine'|'bloom';flight?:Flight}
 export type Effect={kind:'spawn'|'hit'|'down'|'cast'|'heal'|'gain'|'ray'|'boom'|'rain'|'block'|'warning'|'wave'|'reaction'|'charge'|'tunnel';reaction?:Reaction;mine?:MineId;blade?:BladeId|'leaf';magnet?:MagnetId;lion?:LanceId;burst?:boolean;x:number;y:number;el:number;toX?:number;toY?:number;text?:string}
 export const STEP=1/30
+export const DRAFT_SECONDS=3
 export const MAX_EFFECTS=250
 export const MAX_SHOTS=256
+const maxEnergy=9999
+type Boost=keyof typeof supplyBoosts
+const boostIds=Object.keys(supplyBoosts) as Boost[]
 const distance=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y)
 const alive=(a:Actor)=>a.hp>0
 export class Battle {
@@ -61,6 +65,7 @@ export class Battle {
   return count
  }
  cursor=0;waveTime=0;breakTime=0;nextId=0
+ draftRemaining=0
  message='';messageTime=0;reason=''
  readonly fields=new ReactionFields()
  readonly terrain:Terrain
@@ -68,6 +73,7 @@ export class Battle {
  readonly festival?:Festival
  private random:()=>number
  private pending=0
+ private readonly boostTicks:Record<Boost,number>={spring:0,rage:0,element:0}
  private readonly auraSources:Unit[]=[]
  readonly build:Build
  private schedule:Level['waves'][number]
@@ -155,7 +161,10 @@ export class Battle {
   const text=guards[id].describe(this.guardStats[id].cd,this.build.stacks,this.dewFactor(id))
   return this.elementHint(id)+' · '+(this.festival?this.festival.guardHint(id)+' · ':'')+text
  }
- get rate(){return this.grid.rate+5*(1+(this.bonuses.dewRate??0)/100)*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)*(this.festival?.fullMoon?1.65:1)+1.5*this.build.stacks.dew-2*this.build.stacks.haste+this.terrain.rate(this)}
+ get rate(){
+  const extra=this.boostTicks.spring?supplyBoosts.spring.dew:0
+  return extra+this.grid.rate+5*(1+(this.bonuses.dewRate??0)/100)*(this.level.weather===0?1.1:1)*(this.level.mod===7?1.35:1)*(this.festival?.fullMoon?1.65:1)+1.5*this.build.stacks.dew-2*this.build.stacks.haste+this.terrain.rate(this)
+ }
  get event(){return this.level.event?eventById(this.level.event):undefined}
  get eventPhase(){return this.festival?.phase??0}
  get eventText(){return this.festival?.status??''}
@@ -184,11 +193,25 @@ export class Battle {
   if(this.active||this.drafting)this.phase='pause'
   else if(this.paused)this.phase=this.build.choices.length?'draft':'playing'
  }
+ get automaticBoon(){
+  const hand=this.build.choices
+  return hand.find(({card})=>card.category!=='风险')??hand[0]
+ }
+ // Only the visible offer spends time. Combat and the next intermission
+ // stay frozen even if the frame that finishes the countdown is very late.
+ advanceDraft(realSeconds:number,speed:number){
+  if(!this.drafting||!Number.isFinite(realSeconds)||realSeconds<=0||!Number.isFinite(speed)||speed<=0)return false
+  this.draftRemaining=Math.max(0,this.draftRemaining-realSeconds*speed)
+  if(this.draftRemaining>1e-9)return false
+  const choice=this.automaticBoon
+  return !!choice&&this.chooseBoon(choice)
+ }
  chooseBoon(choice:Choice){
   if(!this.drafting||!this.build.take(this,choice))return false
   this.phase='playing'
+  this.draftRemaining=0
   this.breakTime=4
-  this.notify('潮间赐福 · '+choice.card.name)
+  this.notify('已获得赐福 · '+choice.card.name)
   this.fx('wave',4,2)
   return true
  }
@@ -327,13 +350,67 @@ export class Battle {
  }
  return ''
  }
- useItem(i:number){
- if(this.finished||this.build.choices.length||!Number.isInteger(i)||i<0||i>1||!this.profile.bag[i])return false
- if(i===1&&this.hp>=5)return false
- const dew=skillBonuses(this.bonuses).bottle
- if(i===0)this.energy+=dew;else this.hp++
- this.notify(i?'树心恢复 1 点':'灵露 +'+dew)
- return true
+ get bottleDew(){return skillBonuses(this.bonuses).bottle}
+ get supplyStatus(){
+  return boostIds.filter(id=>this.boostTicks[id]>0)
+   .map(id=>supplyBoosts[id].label+' '+Math.ceil(this.boostTicks[id]*STEP)+' 秒').join(' · ')
+ }
+ private canShield(u:Unit){return alive(u)&&!u.tree&&!u.shielded&&!this.swallowed(u)}
+ // Opening the backpack pauses play. A paused boon draft must still block use.
+ itemIssue(i:number,{bag}:Pick<Profile,'bag'>=this.profile){
+  const item=goods[i]
+  if(!Number.isInteger(i)||!item||this.finished||this.drafting||this.build.choices.length)return '无法使用'
+  const id=item.effect
+  if(id==='fertilizer')return '仅限温室'
+  if((id==='spring'||id==='rage'||id==='element')&&this.boostTicks[id])
+   return '剩余 '+Math.ceil(this.boostTicks[id]*STEP)+' 秒'
+  if(!Number.isSafeInteger(bag[i])||bag[i]<=0)return '暂无库存'
+  if((id==='bottle'||id==='spring')&&this.energy>=maxEnergy)return '灵露已满'
+  if(id==='heart'&&this.hp>=5)return '树心已满'
+  if(id==='shield'&&!this.units.some(u=>this.canShield(u)))return '无需护盾'
+  if(id==='freeze'&&!this.enemies.some(e=>alive(e)&&e.root<item.seconds))return '无可冻目标'
+  return ''
+ }
+ // App.update supplies the latest inventory copy. The battle's starting
+ // profile is a snapshot and can be stale after the first purchase or use.
+ useItem(i:number,inventory:Pick<Profile,'bag'>=this.profile){
+  if(this.itemIssue(i,inventory))return false
+  const item=goods[i]
+  switch(item.effect){
+   case 'bottle':{
+    const before=Math.floor(this.energy)
+    this.energy=Math.min(maxEnergy,this.energy+this.bottleDew)
+    this.notify('灵露 +'+(Math.floor(this.energy)-before))
+    break
+   }
+   case 'heart':
+    this.hp++
+    this.notify('树心恢复 1 点')
+    break
+   case 'spring':case 'rage':case 'element':{
+    const boost=supplyBoosts[item.effect]
+    this.boostTicks[item.effect]=Math.round(boost.seconds/STEP)
+    this.notify(item.name+' · '+boost.seconds+' 秒')
+    break
+   }
+   case 'shield':
+    for(const u of this.units)if(this.canShield(u)){
+     u.shielded=true
+     this.fx('block',u.x,u.y,3)
+    }
+    this.notify('护盾结晶 · 在场守卫已获得护盾')
+    break
+   case 'freeze':
+    for(const e of this.enemies)if(alive(e)&&e.root<item.seconds){
+     e.root=item.seconds
+     this.fx('gain',e.x,e.y,3,'冻结')
+    }
+    this.notify('冻结卷轴 · '+item.seconds+' 秒')
+    break
+   default:return false
+  }
+  inventory.bag[i]--
+  return true
  }
  spawn(id:number,y:number,x=9.4,child=false,parent?:Enemy){
  const m=monsterFor(id)
@@ -451,6 +528,7 @@ export class Battle {
  const ignite=impact?.ignite??0,splashLimit=impact?.splashLimit
  const impactCount=this.enemies.length
  const mul=counters(el,m.el),s=this.build.stacks
+ if(!u.tree&&mul>1&&this.boostTicks.element)damage*=1+supplyBoosts.element.damage/100
  const piercing=pierce||g.role==='pierce'||!!s.ruins&&this.terrain.stoneAt(Math.floor(u.x),u.y)?.kind==='ruins'
  // Resolve against the previous mark. Like the elemental multiplier, this
  // scales the initiating strike once, before any splash or chain is derived.
@@ -523,6 +601,7 @@ export class Battle {
  if(f?.lane(u.y)&&(f.kind==='waterpark'||f.kind==='ice'))aura*=1.35
  if(this.fields.active.length&&this.fields.covers('bio',u))aura*=1.2+.25*s.bio+(this.bonuses.bio??0)/100
  if(this.build.total)aura*=actionFactor(this,u)
+ if(!u.tree&&this.boostTicks.rage)aura*=1+supplyBoosts.rage.haste/100
  u.timer-=dt*this.siteMultiplier(u,'haste')*this.terrain.speed(this,u)*(this.level.weather===3?.88:1)*(tile===3?1.32:1)*aura*(u.jam>0?.5:1)
  if(u.timer>0)return
  const blind=f?.eclipse&&!f.lane(u.y)
@@ -771,7 +850,7 @@ export class Battle {
  }
  private step(){
  this.time+=STEP;this.messageTime-=STEP;this.starCD=Math.max(0,this.starCD-STEP)
- this.energy=Math.min(9999,this.energy+this.rate*STEP)
+ this.energy=Math.min(maxEnergy,this.energy+this.rate*STEP)
  this.festival?.tick(this,STEP)
  if(this.breakTime>0){
   if(this.breakTime<=STEP+1e-9)this.nextWave()
@@ -802,6 +881,8 @@ export class Battle {
   else{s.x+=(s.to.x-s.x)/d*travel;s.y+=(s.to.y-s.y)/d*travel}
  }
  for(const e of this.enemies)this.advanceEnemy(e,STEP)
+ // Count complete simulation steps so pause, draft and preparation cost no time.
+ for(const id of boostIds)if(this.boostTicks[id])this.boostTicks[id]--
  this.enemies=this.enemies.filter(alive);this.units=this.units.filter(alive)
  const g=this.level.goal
  if(this.world?.status(this)==='failed'){
@@ -819,6 +900,7 @@ export class Battle {
   }else{
    this.festival?.onWaveClear(this)
    this.phase='draft'
+   this.draftRemaining=DRAFT_SECONDS
    this.build.offer(this)
   }
  }
@@ -839,7 +921,7 @@ export class Battle {
  this.notify('第 '+(this.wave+1)+' 波来袭'+(this.world?.stage.map.kind==='dynamic'&&this.world.stage.map.phases.some(p=>p.fromWave===this.wave)?' · 路线已改变':!this.world&&isCampaign(this.level.mode)&&this.level.index>=3?' · '+campaignPattern(this.level,this.wave).name:'')+tip)
  this.spawnDue()
  }
- retreat(){if(this.level.mode==='endless'&&!this.finished&&this.phase!=='ready'){this.build.discard();this.phase='lost';this.reason='已安全撤离'}}
+ retreat(){if(this.level.mode==='endless'&&!this.finished&&this.phase!=='ready'){this.build.discard();this.draftRemaining=0;this.phase='lost';this.reason='已安全撤离'}}
  advance(seconds:number){
  if(!this.active)return
  this.pending+=seconds

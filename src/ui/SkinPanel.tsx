@@ -1,9 +1,9 @@
 import {useState,type CSSProperties} from 'react'
-import {Check,RefreshCw} from 'lucide-react'
+import {Check,Palette,RefreshCw} from 'lucide-react'
 import {guards} from '../game/content'
 import {evolutions,pathsFor} from '../game/evolution'
 import {skinNames} from '../game/profile'
-import {buyGuardSkin,equipGuardSkin,skinsFor,skinForGuard} from '../game/skins'
+import {buyGuardSkin,equipGuardSkin,motifNames,skinsFor,skinForGuard} from '../game/skins'
 import {Icon,Pop,Portrait,type Actions} from './common'
 import './skins.css'
 
@@ -33,27 +33,32 @@ export function SkinPanel({id,p,update,close}:Props){
   <div className="wardrobe" style={{'--dye':skin?.colors[1]??guards[id].theme} as CSSProperties}>
    <div className="skinStage">
     <div className="skinDisplay"><Portrait id={id} profile={p} skinId={preview} form={form} size={275}/></div>
-    {paths.length>0&&<button className="btn skinPose" onClick={()=>cycle((pose+1)%(paths.length+1))}
-     aria-label="切换进化预览"><RefreshCw/>{form?evolutions[form].name:'预览进化'}</button>}
+    <div className="skinActions">
+     {paths.length>0&&<button className="btn skinPose" onClick={()=>cycle((pose+1)%(paths.length+1))}
+      aria-label="切换进化预览"><RefreshCw/>{form?evolutions[form].name:'预览进化'}</button>}
+     <button className="btn skinTeam" aria-pressed={preview===null} onClick={()=>select(null)}>
+      {worn===null?<Check aria-label="当前穿戴"/>:<Palette/>}跟随全队
+     </button>
+    </div>
    </div>
    <div className="skinControls">
     <div className="skinTitle" aria-live="polite"><strong>{name}</strong>
-     <span>{skin?.rarity??'全队'}</span><span><Icon name="crystal" size={27}/>{p.gems}</span>
+     <span>{skin?motifNames[skin.motif]+' · '+skin.rarity:'全队配色'}</span>
+     <span><Icon name="crystal" size={27}/>{p.gems}</span>
     </div>
     <div className="skinChoices" role="group" aria-label="可预览皮肤">
-     {[null,...skinsFor(id)].map(s=>{
-      const key=s?.id??null,selected=key===preview
-      const status=!s?'全队配色':p.guardSkins.unlocked.includes(s.id)?s.rarity:
+     {skinsFor(id).map(s=>{
+      const status=p.guardSkins.unlocked.includes(s.id)?s.rarity:
        s.price?s.price+' 晶石':s.level===1?'招募解锁':s.level+' 级解锁'
-      return <button key={key??'team'} aria-pressed={selected} onClick={()=>select(key)}
-       style={{'--dye':s?.colors[1]??guards[id].theme} as CSSProperties}>
-       <Portrait id={id} profile={p} skinId={key} size={85}/>
-       <span><b>{s?.name??'跟随全队'}</b><small>{status}</small></span>
-       {worn===key&&<Check aria-label="当前穿戴"/>}
+      return <button key={s.id} aria-pressed={s.id===preview} onClick={()=>select(s.id)}
+       style={{'--dye':s.colors[1]} as CSSProperties}>
+       <Portrait id={id} profile={p} skinId={s.id} size={92}/>
+       <span><b>{s.name}</b><small>{status}</small></span>
+       {worn===s.id&&<Check aria-label="当前穿戴"/>}
       </button>
      })}
     </div>
-    <span className="skinHint">仅改变外观，进化后保留专属配色。</span>
+    <span className="skinHint">皮肤仅改变外观{paths.length>0?'，进化后保留':''}。</span>
     <button className="gold skinApply" disabled={active||!!locked} onClick={apply}>{action}</button>
    </div>
   </div>

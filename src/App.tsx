@@ -15,7 +15,7 @@ function viewportSize(){
 function dimensions():CSSProperties{
  const {w,h}=viewportSize()
  // Only the desktop frame uses this scale. Compact layouts size the canvas separately.
- return {'--frame-scale':Math.min(w/1600,h/940)} as CSSProperties
+ return {'--frame-scale':Math.min(w/1600,h/940),'--visual-height':h+'px'} as CSSProperties
 }
 export type ViewportSupport='portrait'|'supported'
 export function viewportSupport(width:number,height:number,_coarse=false):ViewportSupport{
@@ -112,7 +112,7 @@ export default function App(){
  <main style={size} className={'game '+(battle?'battleMode':'hubMode')}>
  {battle?<BattleScreen key={battle.run} {...actions} battle={battle} home={()=>setBattle(null)} covered={!!popup}/>:<Hub {...actions}/>}
  {popup==='help'&&<Guide battle={battle} close={()=>show(null)}/>}
- {popup==='settings'&&<Preferences {...actions} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setBattle(null)}}}/>}
+ {popup==='settings'&&<Preferences {...actions} battle={battle} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setBattle(null)}}}/>}
  {message&&<div role="status" className="toast" key={message}>{message}</div>}
  </main>
  </>

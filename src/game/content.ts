@@ -124,10 +124,24 @@ export const eventMonsters:Monster[]=eventDefinitions.flatMap((event,index)=>eve
 const eventMonsterMap=new Map(eventMonsters.map(m=>[m.id,m]))
 export const allMonsters=[...monsters,...eventMonsters]
 export function monsterFor(id:number):Monster{return monsters[id]??eventMonsterMap.get(id)??monsters[0]}
+export const supplyBoosts={
+ spring:{label:'涌泉',seconds:15,dew:16},
+ rage:{label:'狂暴',seconds:12,haste:40},
+ element:{label:'增幅',seconds:15,damage:50}
+} as const
+const {spring,rage,element}=supplyBoosts
+const freezeSeconds=4
+// Bag indices are part of the save format. Keep the original three slots
+// stable for the greenhouse, guild shop and season pass.
 export const goods=[
- {name:'星露瓶',desc:'战斗中补充 120 灵露',icon:'dew',price:60},
- {name:'树心果',desc:'战斗中修复 1 点树心',icon:'heart',price:90},
- {name:'月华肥',desc:'让温室作物提前成熟',icon:'leaf',price:40}
+ {effect:'bottle',name:'星露瓶',desc:'战斗中补充 120 灵露',icon:'dew',price:60},
+ {effect:'heart',name:'树心果',desc:'战斗中修复 1 点树心',icon:'heart',price:90},
+ {effect:'fertilizer',name:'月华肥',desc:'让温室作物提前成熟',icon:'leaf',price:40},
+ {effect:'spring',name:'灵露涌泉',desc:`${spring.seconds} 秒内，每秒额外获得 ${spring.dew} 灵露`,icon:'dewSpring',price:105},
+ {effect:'rage',name:'全队狂暴药剂',desc:`全体守卫行动速度 +${rage.haste}%，持续 ${rage.seconds} 秒`,icon:'ragePotion',price:120},
+ {effect:'shield',name:'护盾结晶',desc:'在场守卫各获得一层护盾，格挡一次敌袭',icon:'shield',price:120},
+ {effect:'freeze',name:'冻结卷轴',desc:`场上敌人停止移动和普攻 ${freezeSeconds} 秒，首领技能照常`,icon:'iceScroll',price:100,seconds:freezeSeconds},
+ {effect:'element',name:'元素增幅符',desc:`守卫的元素克制伤害 +${element.damage}%，持续 ${element.seconds} 秒`,icon:'elementSeal',price:110}
 ] as const
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
 export {BOARD_COLS, BOARD_ROWS, isBoardCell} from './grid'

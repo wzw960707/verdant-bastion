@@ -1,6 +1,6 @@
 import {partIds,partNames} from '../game/advancement'
 import {bossTarget} from '../art/worldMap'
-import {boons,type Choice} from '../game/boons'
+import {boons} from '../game/boons'
 import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
 import {House,Pause,Play,Settings,FastForward,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield} from 'lucide-react'
@@ -128,12 +128,11 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   }else select(null)
   inform({upgraded:upgrade.unit});audio.play('claim')
  }
- const chooseBoon=useCallback((choice:Choice)=>{
-  if(!b.chooseBoon(choice))return
+ const finishDraft=useCallback(()=>{
   select(null)
   returnFocus.current=canvas.current
   redraw(n=>n+1)
- },[b])
+ },[])
  function openSettings(){suspend();settings()}
  function openHelp(){suspend();help()}
  function pause(){
@@ -404,6 +403,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   b.eventText+'　'+festival.action.name+(festival.cooldown>0?' '+Math.ceil(festival.cooldown)+' 秒':'可用')):''
  const challenge=event&&festival&&!p.claims.includes(masteryKey(event.id))?festival.masteryHint(b.wave):''
  const status=b.messageTime>0?b.message:eventHint
+ const boosts=b.supplyStatus
  const action=typeof sel==='number'?guards[sel].name+' · '+b.elementHint(sel):sel==='rain'?'星雨':sel==='event'?festival?.action.name:sel==='evolve'?'进化':'回收'
  const aim=cursor??hover.current
  const site=aim&&typeof sel==='number'?[
@@ -433,6 +433,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  festival?(challenge&&!ready?status+'　'+challenge:status):b.messageTime>0?b.message:
  worldHint?worldHint:
  reaction?reaction.name+' · '+reaction.description:
+ boosts?boosts:
  b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
  ready&&b.challenge?modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制':
  ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备圣物，善用局内进化与赐福':
@@ -505,7 +506,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   {portrait&&guideButton}
  </div>}
  <div className="dock">
- <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包">
+ <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包" aria-description={boosts||undefined} title={boosts||'使用背包补给'}>
  <div className="halo"/><Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
  <small>+{+b.rate.toFixed(1)} / 秒</small><span><Backpack size={20}/></span></button>
  <div className="hand">
@@ -536,7 +537,7 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  </div>
  </div>
  {b.build.choices.length>0&&<Draft key={b.wave} battle={b} open={drafting&&!covered&&!dialog}
-   choose={chooseBoon} pause={pause} review={()=>modal('build')}/>}
+   speed={speed} onChosen={finishDraft} pause={pause} review={()=>modal('build')}/>}
  {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
  {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>
@@ -554,10 +555,21 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  {dialog==='evolve'&&upgrade&&<EvolutionPanel battle={b} view={view} {...upgrade}
   select={selection=>setUpgrade({...upgrade,selection})} close={cancelEvolution} confirm={evolve}/>}
  {dialog==='weather'&&<Environment battle={b} view={view} close={()=>modal(null)} rules={()=>modal('level')}/>}
- {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)}>
- <p>灵露每秒自动增长，点击背包道具补给。</p>
- {goods.slice(0,2).map((g,i)=><div className="listItem" key={g.name}><Icon name={g.icon} size={68}/><div className="grow"><strong>{g.name} × {p.bag[i]}</strong><p>{g.desc}</p></div>
- <button className="btn" disabled={!p.bag[i]||i===1&&b.hp>=5} onClick={()=>{if(update(s=>{if(!s.bag[i]||!b.useItem(i))return false;s.bag[i]--}))modal(null)}}>使用</button></div>)}</Pop>}
+ {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)} wide>
+ <div className="battleSupplies">
+ <p>{ready?'备战时使用的限时补给从开战起计时。':'背包打开时战斗暂停。'}同种增益生效期间不能重复使用。</p>
+ {goods.map((g,i)=>{
+  if(g.effect==='fertilizer')return null
+  const issue=b.itemIssue(i,p)
+  return <div className="listItem" key={g.effect}>
+   <Icon name={g.icon} size={64}/>
+   <div className="grow"><strong>{g.name} × {p.bag[i]}</strong>
+    <p>{g.effect==='bottle'?`战斗中补充 ${b.bottleDew} 灵露`:g.desc}</p></div>
+   <button className="btn" disabled={!!issue} aria-label={issue?g.name+'，'+issue:'使用'+g.name}
+    onClick={()=>{if(update(s=>b.useItem(i,s))){inform(undefined);modal(null)}}}>{issue||'使用'}</button>
+  </div>
+ })}
+ </div></Pop>}
  {reward&&<Pop title={win?'守护成功':endless?'深渊战报':'防线失守'} close={home} wide>
  <div className="result">
  {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　{b.challenge||l.mode==='story'&&l.index>=5?'进阶主力、装备圣物，再尝试新的进化与赐福组合':'试试在薄弱战线增派守卫'}</p>}

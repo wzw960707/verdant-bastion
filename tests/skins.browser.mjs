@@ -59,22 +59,33 @@ async function exercise(width,height){
  const panel=page.getByRole('dialog',{name:'芽弓手 · 专属皮肤'})
  const previewArt=panel.locator('.skinStage canvas')
  const cards=panel.locator('.skinChoices button'),apply=panel.locator('.skinApply')
+ const team=panel.locator('.skinTeam'),paid=cards.nth(2)
  const open=async()=>{await press('守卫殿堂');await press('皮肤');await panel.waitFor()}
  try{
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   await open()
-  assert.equal(await cards.count(),4)
+  assert.equal(await cards.count(),6)
   const initial=await saved(),base=await image(previewArt)
-  await click(cards.nth(1))
+  assert.equal(await team.getAttribute('aria-pressed'),'true')
+  await click(cards.nth(0))
   await checkLayout(panel,label)
   const rare=await image(previewArt)
   assert(rare!==base)
-  await click(cards.nth(2))
+  await click(cards.nth(1))
   assert(await apply.isDisabled())
   assert.match(await apply.innerText(),/3 级解锁/)
-  await click(cards.last())
+  const previews=new Set([base,rare,await image(previewArt)])
+  for(const [index,level] of [2,5,8].entries()){
+   await click(cards.nth(3+index))
+   assert(await apply.isDisabled())
+   assert.equal(await apply.innerText(),'达到 '+level+' 级解锁')
+   assert((await panel.locator('.skinTitle').innerText()).includes(['节庆','星界','机械'][index]))
+   previews.add(await image(previewArt))
+  }
+  await click(paid)
   const legend=await image(previewArt)
-  assert(legend!==base&&legend!==rare)
+  previews.add(legend)
+  assert.equal(previews.size,7,'team and all six previews must differ')
   const forms=new Set([legend])
   for(let i=0;i<3;i++){
    await press('切换进化预览')
@@ -86,25 +97,50 @@ async function exercise(width,height){
   await press('关闭')
   await press('皮肤')
   assert(await apply.isDisabled())
-  await click(cards.last())
+  await click(paid)
   assert.match(await apply.innerText(),/25 晶石购买并穿戴/)
   await click(apply)
   assert(await apply.isDisabled())
   const p=await saved()
   assert.equal(p.gems,10)
-  const id=p.guardSkins.equipped[0]
+  let id=p.guardSkins.equipped[0]
   assert(id&&p.guardSkins.unlocked.includes(id))
-  await click(cards.nth(0))
+  await click(team)
   await click(apply)
   assert.equal((await saved()).guardSkins.equipped[0],null)
-  await click(cards.last())
+  await click(paid)
   assert.equal(await apply.innerText(),'穿戴')
   await click(apply)
   assert.equal((await saved()).gems,p.gems)
   await page.reload({waitUntil:'networkidle'})
   await open()
-  assert.equal(await cards.last().getAttribute('aria-pressed'),'true')
+  assert.equal(await paid.getAttribute('aria-pressed'),'true')
   assert(legend===await image(previewArt))
+  // Reopen an existing level-eight save that predates the three new designs.
+  if([1280,390,667].includes(width)){
+   await page.evaluate(()=>{
+    const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
+    p.levels[0]=8
+    localStorage.setItem(key,JSON.stringify(p))
+   })
+   await page.reload({waitUntil:'networkidle'})
+   await open()
+   const theme=width===1280?0:width===390?1:2
+   const card=cards.nth(3+theme)
+   await click(card)
+   const art=await image(previewArt)
+   assert.equal(await apply.innerText(),'穿戴')
+   await click(apply)
+   const next=await saved()
+   id=next.guardSkins.equipped[0]
+   assert.equal(id,'guard-0-'+['festival','astral','mecha'][theme])
+   assert.equal(next.gems,p.gems)
+   await page.reload({waitUntil:'networkidle'})
+   await open()
+   assert.equal(await card.getAttribute('aria-pressed'),'true')
+   assert.equal(art,await image(previewArt))
+   await checkLayout(panel,label+' new outfit')
+  }
   await page.keyboard.press('Escape')
   await panel.waitFor({state:'detached'})
   await click(page.locator('.rosterGrid .gcard').last())
@@ -157,22 +193,52 @@ async function checkAtlas(){
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   const result=await page.evaluate(async()=>{
    const {sprite}=await import('/src/art/sprites.ts')
+   const {dressGuard}=await import('/src/art/skins.ts')
    const {guardSkins}=await import('/src/game/skins.ts')
+   const {guards}=await import('/src/game/content.ts')
    const {pathsFor}=await import('/src/game/evolution.ts')
    const sample=document.createElement('canvas')
    sample.width=sample.height=64
    const c=sample.getContext('2d',{willReadFrequently:true})
    const issues=[]
-   let frames=0,branches=0,minChange=Infinity
+   const dye=document.createElement('canvas')
+   dye.width=dye.height=160
+   const ctx=dye.getContext('2d',{willReadFrequently:true})
+   let frames=0,branches=0,minChange=Infinity,minShape=Infinity
    function pixels(pic){
     c.clearRect(0,0,64,64)
     c.drawImage(pic,0,0,64,64)
     return c.getImageData(0,0,64,64).data
    }
+   for(const [id] of guards.entries()){
+    const shapes=[]
+    for(const skin of guardSkins.filter(s=>s.guard===id)){
+     // This swatch has tone 165, the middle ramp stop. The face centre
+     // stays clear of accessories, so this also catches cross-guard dye leaks.
+     ctx.fillStyle='#e06435'
+     ctx.fillRect(0,0,160,160)
+     dressGuard(ctx,skin,0,0)
+     const pixel=ctx.getImageData(80,80,1,1).data
+     for(const [k,v] of [224,100,53].entries()){
+      const channel=parseInt(skin.colors[1].slice(1+2*k,3+2*k),16)
+      if(Math.abs(pixel[k]-(v*.14+channel*.86))>1)issues.push([skin.id,'dye',k])
+     }
+     if(!['festival','astral','mecha'].includes(skin.motif))continue
+     const pic=pixels(sprite(id,false,0,false,undefined,0,skin.id))
+     for(const previous of shapes){
+      let delta=0
+      for(let i=3;i<pic.length;i+=4)if(Math.abs(pic[i]-previous[i])>80)delta++
+      minShape=Math.min(minShape,delta)
+      if(delta<40)issues.push([skin.id,'silhouette',delta])
+     }
+     shapes.push(pic)
+    }
+   }
    for(const s of guardSkins){
     const id=s.guard
     if(sprite(id,true)!==sprite(id,true,0,false,undefined,0,s.id))issues.push([s.id,'enemy'])
-    if(sprite((id+1)%20)!==sprite((id+1)%20,false,0,false,undefined,0,s.id))issues.push([s.id,'foreign'])
+    const other=(id+1)%guards.length
+    if(sprite(other)!==sprite(other,false,0,false,undefined,0,s.id))issues.push([s.id,'foreign'])
     for(const form of [undefined,...pathsFor(id)]){
      if(form)branches++
      for(const frame of form?[0,4,7,9]:[0,4,6,11]){
@@ -194,11 +260,11 @@ async function checkAtlas(){
      }
     }
    }
-   return {skins:guardSkins.length,branches,frames,minChange,issues:issues.slice(0,10)}
+   return {skins:guardSkins.length,branches,frames,minChange,minShape,issues:issues.slice(0,10)}
   })
   console.log('Skin atlas',result)
   assert.deepEqual(result.issues,[])
-  assert(result.skins>=60&&result.branches>=108)
+  assert(result.skins>=120&&result.branches>=216)
  }finally{await page.close()}
 }
 

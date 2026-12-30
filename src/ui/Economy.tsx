@@ -1,17 +1,18 @@
 import {teamHue} from '../game/skins'
-import {relicPrice,relics as designs} from '../game/relics'
+import {relicPrice,relics as designs,skillBonuses} from '../game/relics'
 import {squadBonuses} from '../game/loadout'
-import {useEffect,useRef,useState} from 'react'
-import {Check,ChevronRight,Clock,Gift,Lock,Sparkles} from 'lucide-react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {Check,ChevronRight,Clock,Gift,Lock,Plus,Sparkles,Sprout} from 'lucide-react'
 import {audio} from '../audio/sound'
 import {festivalAdvice,masteryGoal} from '../game/festival'
-import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,skinNames,tasks,crops,grow,cropSeconds} from '../game/profile'
-import {badgeProgress,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
+import {masteryKey,masteryBonus,claim,claimPass,claimBonus,buy,buyEvent,claimEventTask,eventTasks,eventPrices,harvestXp,skinNames,tasks,crops,cropProgress,cropSeconds,tendPlots,type GardenAction} from '../game/profile'
+import {badgeProgress,itemLimit,passLevels,passXpCap,seasonBadges,seasonGain,taskXp,tierXp,type Profile} from '../game/profile'
 import {goods,guards,relics,seasons,mods,modInfo,eventDefinitions,featuredEventIndex} from '../game/content'
 import {makeLevel,calendar} from '../game/levels'
 import {Icon,Portrait,Progress,type Actions,type Page,LevelInfo,Pop,ThemeInfo} from './common'
+import {paintBed,paintCrop,type CropStage} from '../art/garden'
 import {festivalIcons} from '../art/festival'
-import {type IconName} from '../art/items'
+import './supplies.css'
 
 function experienceHint(p:Profile,source:string,amount:number){
  const {xp,badgeXp}=seasonGain(p,amount)
@@ -103,26 +104,125 @@ export function Season({p,play,update}:Actions){
  {modal==='album'&&<BadgeAlbum p={p} close={()=>show(null)}/>}
  </div>
 }
+function BedArt({slot}:{slot:number}){
+ const ref=useRef<HTMLCanvasElement>(null)
+ useLayoutEffect(()=>{
+  const c=ref.current!.getContext('2d')!
+  c.setTransform(3,0,0,3,0,0)
+  paintBed(c,slot)
+ },[slot])
+ return <canvas className="gardenBed" ref={ref} width={960} height={600} aria-hidden="true"/>
+}
+
+function CropArt({crop,stage}:{crop:number;stage:CropStage}){
+ const ref=useRef<HTMLCanvasElement>(null)
+ useLayoutEffect(()=>{
+  const c=ref.current!.getContext('2d')!
+  c.setTransform(3,0,0,3,0,0)
+  c.clearRect(0,0,160,160)
+  paintCrop(c,crop,stage)
+ },[crop,stage])
+ return <canvas className="plant" ref={ref} width={480} height={480} aria-hidden="true"/>
+}
+
+const stageNames={seedling:'幼苗',growing:'生长中',ripe:'已成熟'}
+const produce={coin:'金币',crystal:'幻晶',dew:goods[0].name}
+function countdown(seconds:number){
+ const two=(n:number)=>String(n).padStart(2,'0')
+ const hours=Math.floor(seconds/3600)
+ return (hours?hours+':':'')+two(Math.floor(seconds/60)%60)+':'+two(seconds%60)
+}
+
 export function Garden({p,update}:Actions){
- const [seed,plant]=useState(0),[now,time]=useState(Date.now)
- useEffect(()=>{const t=setInterval(()=>time(Date.now()),1000);return ()=>clearInterval(t)},[])
+ const [seed,selectSeed]=useState(0),[now,setNow]=useState(Date.now)
+ const [effect,setEffect]=useState<{slots:number[];sowing:boolean;plots:Profile['plots']}|null>(null)
+ const times=useMemo(()=>crops.map((_,i)=>cropSeconds(p,i)),[p])
+ const beds=p.plots.map(plant=>plant&&cropProgress(plant,times[plant.crop],now))
+ const empty=beds.filter(b=>!b).length,ready=beds.filter(b=>b?.stage==='ripe').length
+ const growing=empty+ready<beds.length
+ useEffect(()=>{
+  if(!growing)return
+  const refresh=()=>setNow(Date.now())
+  const timer=window.setInterval(refresh,1000)
+  document.addEventListener('visibilitychange',refresh)
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+ },[growing])
+ useEffect(()=>{
+  if(!effect)return
+  const timer=window.setTimeout(()=>setEffect(null),1200)
+  return ()=>clearTimeout(timer)
+ },[effect])
+
+ function act(action:GardenAction){
+  const at=Date.now(),sowing=action.type==='sow'
+  const crop=crops[sowing?action.crop:p.plots[action.slot??0]?.crop??0]
+  const message=sowing?'已种下 '+crop.name+(action.slot===undefined?' × '+empty:''):
+   action.slot===undefined?'已收获所有成熟作物，奖励已入账':'收获 '+crop.name+'，奖励已入账'
+  let slots:number[]=[]
+  const success=update(d=>{
+   slots=tendPlots(d,action,at)
+   return slots.length>0
+  },message)
+  setNow(at)
+  if(!success)return
+  if(!sowing)audio.play('claim')
+  if(p.settings.effects)setEffect({slots,sowing,plots:p.plots})
+ }
+
  return <section className="panel garden">
- <div className="row between"><h2>星舟温室</h2><div className="row"><Icon name="leaf"/>月华肥 × {p.bag[2]}　累计收获 {p.harvest}</div></div>
- <p>选择种子后在空花圃种下，离线也能生长。{experienceHint(p,'每次收获',harvestXp)}</p>
- <div className="tabs">{crops.map((c,i)=><button key={c.name} onClick={()=>plant(i)} className={i===seed?'active':''}>
- <span><Icon name={c.icon}/>{c.name}</span><small>{+(cropSeconds(p,i)/60).toFixed(1)} 分钟</small><small>产出 × {c.amount}</small></button>)}</div>
- <div className="plots">{p.plots.map((v,i)=>{
- const crop=crops[v?.crop??seed]
- const remain=v?Math.max(0,Math.ceil((v.time+cropSeconds(p,v.crop)*1000-now)/1000)):0
- return <div className="plot" key={i}>
- <div className="plant"><Icon name={v&&!remain?crop.icon:'seed'} size={v?166:108}/></div>
- <h3>{v?crop.name:'空花圃'} · {i+1}</h3>
- <span>{remain?Math.floor(remain/60)+' 分 '+remain%60+' 秒':v?'已成熟':'等待播种'}{remain>0&&<small>催熟需月华肥 × 1</small>}</span>
- <button aria-label={remain?'用月华肥催熟并收获':undefined} className={remain?'btn':'gold'} disabled={!!remain&&!p.bag[2]} onClick={()=>{
- update(s=>grow(s,i,seed,Date.now(),remain>0),v?'收获 '+crop.name+'，奖励已入账':'已种下 '+crop.name);time(Date.now())
- }}>{v?remain?'催熟并收获':'收获':'种下'+crop.name}</button>
- </div>
- })}</div>
+  <header className="gardenHead">
+   <h2><Sprout aria-hidden/>星舟温室</h2>
+   <span><Icon name="leaf"/>月华肥 × {p.bag[2]}</span>
+   <span><Icon name="harvestBasket"/>累计收获 {p.harvest}</span>
+  </header>
+  <div className="seedTray" role="group" aria-label="选择种子">
+   {crops.map((crop,i)=><button key={crop.name} aria-pressed={seed===i} onClick={()=>selectSeed(i)}>
+    <CropArt crop={i} stage="ripe"/>
+    <b>{crop.name}</b>
+    <small><Clock aria-hidden/>{times[i]%3600?+(times[i]/60).toFixed(1)+' 分钟':times[i]/3600+' 小时'}</small>
+    <span><Icon name={crop.icon}/>{produce[crop.icon]} × {crop.amount}</span>
+    {seed===i&&<Check className="seedCheck" aria-hidden/>}
+   </button>)}
+  </div>
+  <div className="gardenTools">
+   <span>选好种子，点空花圃种下</span>
+   <button className="btn" disabled={!empty} onClick={()=>act({type:'sow',crop:seed})}>
+    <Sprout aria-hidden/>一键播种<small>{empty}</small>
+   </button>
+   <button className="gold" disabled={!ready} onClick={()=>act({type:'harvest'})}>
+    <Icon name="harvestBasket"/>一键收获<small>{ready}</small>
+   </button>
+  </div>
+  <div className="plots">{p.plots.map((plant,i)=>{
+   const bed=beds[i],crop=crops[plant?.crop??seed]
+   const fx=effect?.slots.includes(i)?effect:null
+   const picked=fx?.plots[i]
+   const stage=bed?.stage??'empty'
+   return <div className="plot" data-stage={stage} role="group" aria-label={'花圃 '+(i+1)} key={i}>
+    <div className="plotScene" aria-hidden="true">
+     <BedArt slot={i}/>
+     {plant&&bed?<CropArt crop={plant.crop} stage={bed.stage}/>:<Plus className="sowMark"/>}
+     {fx?.sowing&&<span className="seedDrop"/>}
+     {picked&&<span className="harvestGain"><Icon name={crops[picked.crop].icon}/>+{crops[picked.crop].amount}</span>}
+    </div>
+    <div className="plotInfo">
+     <div className="plotTitle"><h3>{plant?crop.name:'空花圃'}</h3>
+      {bed&&<span>{stageNames[bed.stage]}</span>}
+     </div>
+     {bed?<div className="growMeter">
+      {bed.remaining>0?<span role="timer"><Clock aria-hidden/>{countdown(bed.remaining)}</span>:
+       <span><Icon name={crop.icon}/>{produce[crop.icon]} × {crop.amount}</span>}
+      <progress aria-label={crop.name+'生长进度'} value={bed.progress} max={1}/>
+     </div>:<span>等待播种</span>}
+    </div>
+    {!bed?<button className="gold plotAction" onClick={()=>act({type:'sow',crop:seed,slot:i})}>种下{crop.name}</button>:
+     !bed.remaining?<button className="gold plotAction" onClick={()=>act({type:'harvest',slot:i})}>收获</button>:
+     <button className="btn fertilize" disabled={!p.bag[2]} aria-label="用月华肥催熟并收获" onClick={()=>act({type:'fertilize',slot:i})}>
+      催熟并收获<small>{p.bag[2]?'月华肥 × 1':'月华肥不足'}</small>
+     </button>}
+   </div>
+  })}</div>
+  <p>离线也能生长。{experienceHint(p,'每次收获',harvestXp)}</p>
  </section>
 }
 export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void}){
@@ -132,7 +232,8 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  <div className="row between"><div className="tabs">{['补给道具','圣物','守卫外观'].map((t,i)=><button key={i} className={tab===i?'active':''} onClick={()=>choose(i)}>{t}</button>)}</div>
  <button className="btn" onClick={()=>go(shop?'bag':'shop')}><Icon name={shop?'bag':'chest'}/>{shop?'查看背包':'前往商店'}</button></div>
  {tab===1&&<button className="btn" onClick={()=>go('relics')}><Icon name="book"/>全部遗物与套装</button>}
- <p>{tab===2?'全队配色仅对未穿戴专属皮肤的守卫生效。':shop?'使用战斗与任务获得的金币购买物品。':tab===1?'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':'在战斗中点击灵露图标使用补给，月华肥可用于温室。'}</p>
+ <p>{tab===2?'全队配色仅对未穿戴专属皮肤的守卫生效。':tab===1?shop?'使用战斗与任务获得的金币购买物品。':'此处展示未装备的圣物。进入守卫殿堂可装备或卸下。':
+ (shop?'金币购买后存入背包。':'')+'点击战场的灵露图标使用补给，月华肥在温室使用。'}</p>
  <div className={'wares '+(tab===0?'supplies':'')}>
  {tab===2?skinNames.map((name,i)=>{
  const owned=i===0||p.skins.includes(i),inUse=p.skin===i
@@ -141,10 +242,15 @@ export function Store({p,update,shop,go}:Actions&{shop:boolean;go:(x:Page)=>void
  <button className="gold" disabled={inUse||!owned&&p.gems<35} onClick={()=>update(s=>{if(!owned)return buy(s,'skin',i);s.skin=i},'已应用 '+name)}>{inUse?'使用中':owned?'使用':<><Icon name="crystal"/>35 兑换</>}</button></div>
  }):items.map((it,i)=>{
  const count=tab?p.relics[i]:p.bag[i],price=tab?relicPrice(designs[i],bonuses):it.price
+ const full=tab===0&&count>=itemLimit
+ const garden='effect' in it&&it.effect==='fertilizer'
+ const desc='effect' in it&&it.effect==='bottle'?`战斗中补充 ${skillBonuses(bonuses).bottle} 灵露`:it.desc
  return <div key={it.name} className="ware">
- <Icon name={it.icon as IconName} size={147}/><h3>{it.name} × {count}</h3><p>{it.desc}</p>
- {shop?<button className="gold" disabled={p.coins<price} onClick={()=>{if(update(s=>buy(s,tab?'relic':'item',i),it.name+' 已入背包'))audio.play('claim')}}><Icon name="coin"/>{price} 购买</button>:
- <button className="btn" onClick={()=>go(tab?'team':i===2?'garden':'story')}><Sparkles/>{tab?'前往装备':i===2?'前往温室':'前往战役'}</button>}
+ <Icon name={it.icon} size={147}/><h3>{it.name} <span>× {count}</span></h3><p>{desc}</p>
+ {shop?<button className="gold" disabled={full||p.coins<price} aria-label={full?it.name+' 库存已满':`购买${it.name}，${price} 金币`}
+  onClick={()=>{if(update(s=>buy(s,tab?'relic':'item',i),it.name+' 已入背包'))audio.play('claim')}}>
+  {full?'库存已满':<><Icon name="coin"/>{price} 购买</>}</button>:
+ <button className="btn" onClick={()=>go(tab?'team':!count?'shop':garden?'garden':'story')}><Sparkles/>{tab?'前往装备':!count?'去购买':garden?'前往温室':'前往战役'}</button>}
  </div>})}
  </div>
  </section>

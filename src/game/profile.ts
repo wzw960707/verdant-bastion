@@ -10,8 +10,10 @@ import {achievementDefinitions,syncAchievements} from './achievements'
 import {guildState} from './guild'
 export {masteryKey} from './content'
 import {masteryKey} from './content'
-export const SAVE_VERSION=4
+export const SAVE_VERSION=5
 export const KEY='verdant-bastion.v2', BACKUP=KEY+'.bak'
+export const itemLimit=100_000_000
+const startingItems=[2,1,2]
 // Calibrated against an active three-plot, 30-day simulation. The former
 // short loops allowed runaway currency generation through immediate harvests.
 export const crops=[{name:'星莓',time:1800,icon:'coin',amount:8},{name:'幻晶蕨',time:21600,icon:'crystal',amount:1},{name:'朝露花',time:3600,icon:'dew',amount:1}] as const
@@ -40,7 +42,7 @@ export function fresh(){
  prismStones:0,parts:emptyParts(),advancementRanks:guards.map(()=>0),
  coins:420,gems:35,team:[0,1,2,3,4,5],
  levels,talents:guards.map(()=>0),equipment:guards.map(()=>-1),
- bag:[2,1,2],relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
+ bag:goods.map((_,i)=>startingItems[i]??0),relics:[1,0,0,0],plots:Array<Plant|null>(3).fill(null),stars:Array<number>(48).fill(0),
  seen:[] as number[],skins:[] as number[],skin:0,claims:[] as string[],cleared:[] as string[],
  records:{} as Record<string,number>,lastRun:'',runs:[] as string[],
  kills:0,wins:0,harvest:0,placed:0,best:0,tutorial:true,
@@ -83,9 +85,11 @@ export function rollover(p:Profile,date=new Date()){
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
 export function decode(raw:string){
  const x=JSON.parse(raw)
- if(!x||![1,2,3,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
+ if(!x||![1,2,3,4,SAVE_VERSION].includes(x.v)||!Array.isArray(x.levels)||!Array.isArray(x.stars))throw Error('存档版本或格式不符')
  const p=fresh()
  const invalid=()=>{throw Error('存档数据不完整或已损坏')}
+ // Only the exact pre-v5 bag is eligible for padding. A short v5 bag is corrupt.
+ if(x.v<5&&Array.isArray(x.bag)&&x.bag.length===3)x.bag=x.bag.concat(p.bag.slice(3))
  // v1 and early v2 saves predate the eight festival guards. Only extend
  // the known legacy shape. Arbitrary truncations must still fail validation.
  const legacySize=guards.findIndex(g=>g.event)
@@ -113,7 +117,7 @@ export function decode(raw:string){
  const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
  if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
  if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
- const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,1e8]]
+ const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.team,guards.length-1],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.skins,3,1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
  p.parts=readParts(p.parts)
  if(p.advancementRanks.some((rank,id)=>rank>0&&!p.levels[id]))invalid()
@@ -298,8 +302,9 @@ export function buy(p:Profile,type:'relic'|'item'|'skin',i:number){
   setRelicState(p,order.state);p.coins=order.coins
   return true
  }
- const cost=goods[i]?.price
- if(!cost||p.coins<cost)return false
+ if(!validInt(i,goods.length-1)||!validInt(p.bag[i],itemLimit-1))return false
+ const cost=goods[i].price
+ if(p.coins<cost)return false
  p.coins-=cost;p.bag[i]++;return true
 }
 export function buyEvent(p:Profile,event:EventDefinition,i:number){
@@ -325,12 +330,19 @@ export function upgrade(p:Profile,g:number){
 export function cropSeconds(p:Profile,index:number){
  return growthTime(crops[index].time,squadBonuses(p).team)
 }
+export function cropProgress(plant:Plant,seconds:number,now:number){
+ const elapsed=now-plant.time,duration=seconds*1000
+ const progress=clamp(elapsed/duration,0,1)
+ const remaining=Math.max(0,Math.ceil((duration-elapsed)/1000))
+ const stage=progress===1?'ripe':progress<1/3?'seedling':'growing'
+ return {progress,remaining,stage} as const
+}
 export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=false){
  if(!validInt(slot,2)||!validInt(crop,2))return false
  const plant=p.plots[slot]
  if(!plant){p.plots[slot]={crop,time:now};return true}
  const c=crops[plant.crop]
- if(now-plant.time<cropSeconds(p,plant.crop)*1000){
+ if(cropProgress(plant,cropSeconds(p,plant.crop),now).remaining){
  if(!fertilize||!p.bag[2])return false
  p.bag[2]--
  }
@@ -338,6 +350,25 @@ export function grow(p:Profile,slot:number,crop:number,now=Date.now(),fertilize=
  else if(plant.crop===1)p.gems+=c.amount
  else p.bag[0]+=c.amount
  p.plots[slot]=null;p.harvest++;addSeasonXp(p,harvestXp);return true
+}
+export type GardenAction=
+ |{type:'sow';crop:number;slot?:number}
+ |{type:'harvest';slot?:number}
+ |{type:'fertilize';slot:number}
+
+// A batch shares a timestamp and a save. Never toggle a bed into the opposite
+// action, even if its contents changed since the last UI update.
+export function tendPlots(p:Profile,action:GardenAction,now=Date.now()){
+ const changed:number[]=[]
+ p.plots.forEach((plant,slot)=>{
+  if(action.slot!==undefined&&slot!==action.slot)return
+  if(action.type==='sow'){
+   if(!plant&&grow(p,slot,action.crop,now))changed.push(slot)
+  }else if(plant&&grow(p,slot,plant.crop,now,action.type==='fertilize'&&action.slot===slot)){
+   changed.push(slot)
+  }
+ })
+ return changed
 }
 export function guardBonuses(p:Profile,i:number,squad=squadBonuses(p)):Bonuses{
  // Bench previews also include the wearer's own item, never its team aura.

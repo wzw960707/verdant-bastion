@@ -4,26 +4,79 @@ import {eventDefinitions,guards} from '../src/game/content'
 import {evolutions,pathsFor} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {buy,decode,fresh,settle,stats,upgrade,type Profile} from '../src/game/profile'
-import {buyGuardSkin,equipGuardSkin,guardSkins,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
+import {buyGuardSkin,equipGuardSkin,guardSkins,motifNames,skinForGuard,skinsFor,validGuardSkins} from '../src/game/skins'
 
 const reload=(p:Profile)=>decode(JSON.stringify(p))
 const [first,veteran,legend]=skinsFor(0)
 describe('guard wardrobe',()=>{
  test('all regular and festival guards have independent designs and permanent IDs',()=>{
+  expect(guardSkins).toHaveLength(guards.length*6)
   expect(new Set(guardSkins.map(s=>s.id)).size).toBe(guardSkins.length)
   expect(new Set(guardSkins.map(s=>s.name)).size).toBe(guardSkins.length)
   guards.forEach((_,id)=>{
    const skins=skinsFor(id)
-   expect(skins.map(s=>s.rarity)).toEqual(['稀有','史诗','传说'])
-   expect(new Set(skins.map(s=>s.motif)).size).toBe(3)
+   const keys=['recruit','veteran','legend','festival','astral','mecha']
+   expect(skins.map(s=>s.id)).toEqual(keys.map(key=>'guard-'+id+'-'+key))
+   expect(skins.map(s=>s.rarity)).toEqual(['稀有','史诗','传说','稀有','史诗','传说'])
+   expect(skins.map(s=>s.level)).toEqual([1,3,1,2,5,8])
+   expect(skins.map(s=>s.price)).toEqual([0,0,25,0,0,0])
+   expect(skins.slice(3).map(s=>s.motif)).toEqual(['festival','astral','mecha'])
+   expect(new Set(skins.map(s=>s.motif)).size).toBe(6)
+   expect(new Set(skins.map(s=>s.colors.join())).size).toBe(6)
    for(const skin of skins){
+    expect(motifNames[skin.motif]).toBeTruthy()
     expect(skinForGuard(id,skin.id)).toBe(skin)
     expect(skinForGuard((id+1)%guards.length,skin.id)).toBeUndefined()
+    expect(new Set(skin.colors).size).toBe(3)
     expect(skin.colors.every(hex=>/^#[0-9a-f]{6}$/i.test(hex))).toBe(true)
     expect(skin.name.length).toBeGreaterThan(1)
    }
   })
   expect(skinsFor(-1)).toEqual([])
+ })
+ test.each(['festival','astral','mecha'])('%s has an individual colour ramp for every guard',motif=>{
+  const series=guardSkins.filter(s=>s.motif===motif)
+  expect(new Set(series.map(s=>s.colors.join())).size).toBe(guards.length)
+ })
+ test('each themed design unlocks at its level for regular and festival guards',()=>{
+  const p=fresh()
+  p.coins=100000
+  for(const [i,event] of eventDefinitions.entries()){
+   const b=new Battle(makeLevel('event',i),p)
+   expect(settle(p,{...b.result(),won:true})?.unlocked,event.name).toBe(true)
+  }
+  const gems=p.gems
+  for(const [id,guard] of guards.entries()){
+   if(!p.levels[id])expect(upgrade(p,id),guard.name).toBe(true)
+   for(const skin of skinsFor(id).slice(3)){
+    while(p.levels[id]<skin.level-1)expect(upgrade(p,id),skin.name).toBe(true)
+    expect(p.guardSkins.unlocked).not.toContain(skin.id)
+    expect(equipGuardSkin(p,id,skin.id)).toBe(false)
+    expect(buyGuardSkin(p,id,skin.id)).toBe(false)
+    expect(upgrade(p,id)).toBe(true)
+    expect(equipGuardSkin(p,id,skin.id),skin.name).toBe(true)
+    expect(equipGuardSkin(p,(id+1)%guards.length,skin.id)).toBe(false)
+   }
+  }
+  expect(p.gems).toBe(gems)
+  expect(p.guardSkins.unlocked).toHaveLength(guards.length*5)
+  expect(reload(p).guardSkins).toEqual(p.guardSkins)
+ })
+ test('older wardrobes receive earned themes once without replacing purchased equipment',()=>{
+  const p=fresh()
+  expect(buyGuardSkin(p,0,legend.id)).toBe(true)
+  expect(equipGuardSkin(p,0,legend.id)).toBe(true)
+  p.levels.splice(0,4,8,5,2,1)
+  const q=reload(p)
+  for(const [id,level] of p.levels.entries()){
+   for(const s of skinsFor(id)){
+    const owned=s.price?s===legend:level>=s.level
+    expect(q.guardSkins.unlocked.includes(s.id),s.name).toBe(owned)
+   }
+  }
+  expect(q.guardSkins.equipped).toEqual(p.guardSkins.equipped)
+  expect(q.gems).toBe(p.gems)
+  expect(reload(q).guardSkins).toEqual(q.guardSkins)
  })
  test('a new profile has recruitment rewards, no equipped skins and independent arrays',()=>{
   const p=fresh()

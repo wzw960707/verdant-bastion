@@ -2,13 +2,216 @@ import {pickBoon} from './battleActions'
 import {describe,expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {campaign,makeLevel,pursuitMultiplier} from '../src/game/levels'
-import {fresh} from '../src/game/profile'
-import {mobId,bossId,guards} from '../src/game/content'
+import {buy,decode,fresh} from '../src/game/profile'
+import {mobId,bossId,goods,guards} from '../src/game/content'
 function empty(i=0){
  const b=new Battle(campaign[i],fresh())
  b.enemies=[];b.units=[];b.energy=1500
  return b
 }
+describe('wave boon countdown',()=>{
+ function offer(){
+  // The first card is a risk card for this hand. An oversized combat
+  // frame must leave the entire selection window available.
+  const b=new Battle({...campaign[0],waves:[[],[],[]],seed:10},fresh())
+  b.start()
+  b.advance(60)
+  expect(b.drafting).toBe(true)
+  expect(b.draftRemaining).toBe(3)
+  return b
+ }
+ test.each([[1,3],[2,1.5],[3,1]])('%d× grants the displayed safe boon once after %d real seconds',(speed,duration)=>{
+  const b=offer(),[risk,safe,other]=b.build.choices
+  expect(risk.card.category).toBe('风险')
+  expect(safe.card.category).not.toBe('风险')
+  expect(b.automaticBoon).toBe(safe)
+  const before=[b.time,b.waveTime,b.energy,b.starCD]
+  expect(b.advanceDraft(duration/2,speed)).toBe(false)
+  expect(b.draftRemaining).toBeCloseTo(1.5)
+  expect(b.advanceDraft(duration/2-.001,speed)).toBe(false)
+  expect([b.time,b.waveTime,b.energy,b.starCD]).toEqual(before)
+  expect(b.build.total).toBe(0)
+  expect(b.advanceDraft(.001,speed)).toBe(true)
+  expect(b.advanceDraft(60,speed)).toBe(false)
+  expect(b.chooseBoon(other)).toBe(false)
+  expect(b.build.stacks[safe.id]).toBe(1)
+  expect([b.draftRemaining,b.build.total,b.breakTime,b.wave]).toEqual([0,1,4,0])
+ })
+ test('pause and speed changes preserve spent time and a late frame cannot skip preparation',()=>{
+  const b=offer(),hand=b.build.choices
+  b.advanceDraft(.75,1)
+  b.pause()
+  expect(b.advanceDraft(30,3)).toBe(false)
+  b.pause()
+  expect(b.build.choices).toBe(hand)
+  expect(b.draftRemaining).toBe(2.25)
+  b.advanceDraft(1,2)
+  expect(b.draftRemaining).toBe(.25)
+  expect(b.advanceDraft(30,3)).toBe(true)
+  expect([b.breakTime,b.wave,b.build.total]).toEqual([4,0,1])
+ })
+ test('a manual pick wins before expiry and the next hand has a fresh clock',()=>{
+  const b=offer(),choice=b.build.choices[2]
+  b.advanceDraft(.999,3)
+  expect(b.chooseBoon(choice)).toBe(true)
+  expect(b.advanceDraft(.01,3)).toBe(false)
+  expect(b.build.stacks[choice.id]).toBe(1)
+  expect(b.build.total).toBe(1)
+  b.nextWave()
+  b.advance(STEP)
+  expect(b.chooseBoon(choice)).toBe(false)
+  expect(b.draftRemaining).toBe(3)
+  for(let i=0;i<90;i++)b.advanceDraft(STEP,1)
+  expect(b.build.total).toBe(2)
+  b.nextWave()
+  b.advance(STEP)
+  expect(b.phase).toBe('won')
+  expect(b.advanceDraft(3,1)).toBe(false)
+  expect(b.draftRemaining).toBe(0)
+ })
+})
+describe('battle supplies',()=>{
+ function arena(){
+  const p=fresh()
+  p.bag.fill(2)
+  const b=new Battle({...campaign[0],waves:[[],[]],mod:0,weather:0,tiles:[]},p)
+  b.units=[];b.energy=1500
+  b.spawn(mobId(0,0),4,8).speed=0 // keep the wave open for timed effects
+  return b
+ }
+ test('a purchased supply survives reload and consumes only the latest inventory copy',()=>{
+  const p=fresh()
+  expect(buy(p,'item',3)).toBe(true)
+  const saved=decode(JSON.stringify(p))
+  const b=new Battle(campaign[0],saved),draft=structuredClone(saved)
+  b.start();b.pause()
+  const rate=b.rate
+  expect(b.useItem(3,draft)).toBe(true)
+  expect(b.rate).toBeCloseTo(rate+16)
+  expect(saved.bag[3]).toBe(1)
+  expect(decode(JSON.stringify(draft)).bag[3]).toBe(0)
+  draft.bag[0]=0
+  expect(b.useItem(0,draft)).toBe(false)
+  expect(b.paused).toBe(true)
+ })
+ test('spring grants exactly 240 extra dew over 15 combat seconds, with no stacking or pause drain',()=>{
+  const b=arena(),rate=b.rate,before=b.energy
+  expect(b.useItem(3)).toBe(true)
+  expect(b.useItem(3)).toBe(false)
+  expect(b.profile.bag[3]).toBe(1)
+  b.advance(30);b.start();b.advance(5);b.pause();b.advance(30)
+  expect(b.supplyStatus).toBe('涌泉 10 秒')
+  expect(b.energy).toBeCloseTo(before+5*(rate+16))
+  b.pause();b.advance(10)
+  expect(b.rate).toBeCloseTo(rate)
+  expect(b.energy).toBeCloseTo(before+15*rate+240)
+  expect(b.supplyStatus).toBe('')
+  expect(b.useItem(3)).toBe(true)
+ })
+ test('rage speeds current and newly deployed guards and expires independently of spring',()=>{
+  const b=arena()
+  b.deploy(0,0,0);b.start()
+  expect(b.useItem(3)).toBe(true)
+  expect(b.useItem(4)).toBe(true)
+  expect(b.useItem(4)).toBe(false)
+  b.deploy(1,0,1)
+  expect(b.units).toHaveLength(2)
+  for(const u of b.units)u.timer=60
+  b.advance(12)
+  expect(b.supplyStatus).toBe('涌泉 3 秒')
+  for(const u of b.units)expect(u.timer).toBeCloseTo(60-12*1.4)
+  b.advance(1)
+  for(const u of b.units)expect(u.timer).toBeCloseTo(60-12*1.4-1)
+ })
+ test('shield protects each live guard once and skips dead guards and escort trees',()=>{
+  const b=arena()
+  expect(b.useItem(5)).toBe(false)
+  for(let i=0;i<4;i++)b.deploy(0,i,0)
+  const [a,c,dead,tree]=b.units
+  dead.hp=0;tree.tree=true
+  expect(b.useItem(5)).toBe(true)
+  expect(b.units.map(u=>u.shielded)).toEqual([true,true,false,false])
+  expect(b.useItem(5)).toBe(false)
+  expect(b.profile.bag[5]).toBe(1)
+  expect(b.damageUnit(a,30,b.enemies[0])).toBe(false)
+  expect(a.hp).toBe(a.max)
+  expect(a.shielded).toBe(false)
+  expect(c.shielded).toBe(true)
+  expect(b.damageUnit(a,30,b.enemies[0])).toBe(true)
+  expect(a.hp).toBeLessThan(a.max)
+ })
+ test('freeze stops movement and attacks, preserves longer roots and excludes later arrivals',()=>{
+  const b=arena()
+  b.enemies[0].root=8
+  expect(b.useItem(6)).toBe(false)
+  b.deploy(0,0,0)
+  const u=b.units[0],attacker=b.spawn(0,0,.9),walker=b.spawn(0,1,6)
+  u.timer=60;attacker.timer=0
+  b.start();b.pause()
+  expect(b.useItem(6)).toBe(true)
+  expect(b.useItem(6)).toBe(false)
+  expect(b.profile.bag[6]).toBe(1)
+  expect(b.enemies[0].root).toBe(8)
+  expect(attacker.root).toBe(4)
+  const late=b.spawn(0,2,6)
+  b.pause();b.advance(4-STEP)
+  expect(u.hp).toBe(u.max)
+  expect(walker.x).toBe(6)
+  expect(late.x).toBeLessThan(6)
+  b.advance(STEP*2)
+  expect(u.hp).toBeLessThan(u.max)
+  expect(walker.x).toBeLessThan(6)
+ })
+ test('element seal only amplifies favourable strikes once, and expires after 15 seconds',()=>{
+  const b=arena()
+  b.deploy(0,0,0)
+  const hit=(element:number)=>{
+   const e=b.spawn(mobId(0,element),2,8)
+   b.strike(b.units[0],e,10)
+   return e.max-e.hp
+  }
+  const base=[0,1,4].map(hit)
+  expect(b.useItem(7)).toBe(true)
+  expect(b.useItem(7)).toBe(false)
+  expect(hit(0)).toBeCloseTo(base[0])
+  expect(hit(1)).toBeCloseTo(base[1]*1.5)
+  expect(hit(4)).toBeCloseTo(base[2])
+  b.start();b.advance(15)
+  expect(hit(1)).toBeCloseTo(base[1])
+ })
+ test('instant items cap at full dew and health without double spending',()=>{
+  const b=arena()
+  expect(b.useItem(1)).toBe(false)
+  b.hp=4
+  expect(b.useItem(1)).toBe(true)
+  expect(b.hp).toBe(5)
+  expect(b.useItem(0)).toBe(true)
+  expect(b.energy).toBe(1620)
+  b.energy=9990
+  expect(b.useItem(0)).toBe(true)
+  expect(b.energy).toBe(9999)
+  expect(b.useItem(3)).toBe(false)
+  expect(b.profile.bag.slice(0,4)).toEqual([0,1,2,2])
+ })
+ test('invalid slots, garden fertilizer, empty stock, drafting and finished battles never spend items',()=>{
+  const b=arena()
+  b.profile.bag[4]=0
+  const before=b.profile.bag.slice(),energy=b.energy
+  for(const i of [-1,NaN,1.5,goods.length,2,4])expect(b.useItem(i)).toBe(false)
+  expect(b.energy).toBe(energy)
+  b.start();b.enemies=[];b.advance(STEP)
+  expect(b.drafting).toBe(true)
+  expect(b.useItem(3)).toBe(false)
+  b.pause()
+  expect(b.useItem(3)).toBe(false)
+  for(const phase of ['won','lost'] as const){
+   b.build.discard();b.phase=phase
+   expect(b.useItem(7)).toBe(false)
+  }
+  expect(b.profile.bag).toEqual(before)
+  expect(b.supplyStatus).toBe('')
+ })
+})
 describe('fixed-step engine',()=>{
  test('pursuit requires live mixed neighbours at impact and resets each wave',()=>{
   const wave=[{row:4,id:0,at:0},{row:4,id:0,at:1}]

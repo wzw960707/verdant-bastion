@@ -1,13 +1,68 @@
 import {useRef,useState} from 'react'
-import {Download,Upload,History,ArrowRight,ChevronRight,Volume2,Music2} from 'lucide-react'
+import {Download,Upload,History,ArrowRight,ChevronRight,Volume2,Music2,FileJson,Copy,Check} from 'lucide-react'
+import {balanceSnapshot} from '../game/balanceSnapshot'
 import {BACKUP,decode,type Profile} from '../game/profile'
-import type {Battle} from '../game/battle'
+import {DRAFT_SECONDS,type Battle} from '../game/battle'
 import {offThemePercent,warningSeconds} from '../game/disaster'
 import {markSeconds,mineRoot,refundPercent,relayMultiplier} from '../game/skills'
 import {elements} from '../game/content'
 import {Icon,El,Pop,Portrait,type Actions} from './common'
-export function Preferences({p,update,restore,toast,close,saveError}:Actions&{saveError:string;restore:(s:Profile)=>void;close:()=>void}){
+import './options.css'
+
+type Snapshot=ReturnType<typeof balanceSnapshot>
+
+function BalanceDialog({snapshot,back}:{snapshot:Snapshot;back:()=>void}){
+ const {battle,resources}=snapshot
+ const level=battle?.level
+ const text=JSON.stringify(snapshot,null,2)
+ const preview=useRef<HTMLTextAreaElement>(null)
+ const [status,setStatus]=useState<'idle'|'copying'|'copied'|'manual'>('idle')
+ async function copy(){
+  // Keep focus inside Pop while the browser asks for clipboard access.
+  if(status==='copying')return
+  setStatus('copying')
+  try{
+   await navigator.clipboard.writeText(text)
+   setStatus('copied')
+  }catch{
+   // Non-secure contexts may have no Clipboard API. Keep the selection
+   // available for the native copy menu if the legacy command is denied too.
+   const field=preview.current
+   if(!field)return
+   field.focus({preventScroll:true})
+   field.select()
+   try{
+    if(document.execCommand('copy')){setStatus('copied');return}
+   }catch{ /* manual copy remains available */ }
+   setStatus('manual')
+  }
+ }
+ return <Pop title="调试信息 · 平衡快照" close={back} wide>
+  <div className="balanceOverview">
+   <strong>{level?[...new Set([level.label,level.name])].join('　'):'家园 · 当前无对局'}</strong>
+   <span>{battle?'第 '+battle.wave+' / '+(battle.totalWaves??'∞')+' 波':snapshot.team.length+' 位出战守卫'}</span>
+  </div>
+  <div className="balanceMetrics">
+   {battle?<><span>树心 {battle.hp}</span><span>灵露 {Math.floor(battle.energy)}</span><span>击退 {battle.kills}</span><span>漏怪 {battle.escaped}</span></>:
+    <><span>金币 {resources.coins}</span><span>幻晶 {resources.gems}</span><span>彩石 {resources.prismStones}</span></>}
+  </div>
+  <textarea ref={preview} className="balanceJson" readOnly spellCheck={false} aria-label="平衡快照 JSON" value={text}/>
+  <div className="balanceStatus" role="status">
+   {status==='manual'?'已选中全文，请长按或按 Ctrl / ⌘ + C 复制':
+    status==='copied'?'已复制完整 JSON 快照':status==='copying'?'正在复制…':'仅含游戏数据，不能用于恢复存档'}
+  </div>
+  <div className="row center balanceActions">
+   <button className="btn" onClick={back}>返回设置</button>
+   <button className="gold" onClick={copy} aria-disabled={status==='copying'}>
+    {status==='copied'?<Check/>:<Copy/>}一键复制
+   </button>
+  </div>
+ </Pop>
+}
+
+export function Preferences({p,battle,update,restore,toast,close,saveError}:Actions&{battle:Battle|null;saveError:string;restore:(s:Profile)=>void;close:()=>void}){
  const [next,setNext]=useState<Profile>()
+ const [snapshot,setSnapshot]=useState<Snapshot>()
  const picker=useRef<HTMLInputElement>(null)
  function offer(raw:string|null){
  try{
@@ -20,6 +75,7 @@ export function Preferences({p,update,restore,toast,close,saveError}:Actions&{sa
  link.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}))
  link.download='翠境守望-'+p.day+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  }
+ if(snapshot)return <BalanceDialog snapshot={snapshot} back={()=>setSnapshot(undefined)}/>
  if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.stars.filter(Boolean).length+next.worldStars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
  return <Pop title="游戏设置" close={close} wide>
  <div className="preferences">
@@ -27,6 +83,9 @@ export function Preferences({p,update,restore,toast,close,saveError}:Actions&{sa
  {(['music','sound'] as const).map(k=><label key={k}>{k==='music'?<Music2/>:<Volume2/>}{k==='music'?'背景音乐':'游戏音效'}
  <input type="range" min={0} max={100} value={Math.round(p.settings[k]*100)} onChange={e=>update(s=>{s.settings[k]=+e.target.value/100})}/><strong>{Math.round(p.settings[k]*100)}%</strong></label>)}
  {(['effects','guide'] as const).map(k=><label key={k}>{k==='effects'?'环境粒子与动态光效':'备战引导'}<button className={'switch '+(p.settings[k]?'on':'')} role="switch" aria-checked={p.settings[k]} onClick={()=>update(s=>{s.settings[k]=!s.settings[k]})}><i/></button></label>)}
+ <button className="btn balanceOpen" onClick={()=>setSnapshot(balanceSnapshot(p,battle))}>
+  <FileJson/>调试信息 / 导出平衡快照<ChevronRight/>
+ </button>
  </div>
  <div className="savePanel">
  <h3>本地存档</h3>
@@ -58,7 +117,7 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
  <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
- <p>波间赐福三选一。点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。5 秒内未选择会自动选第一张非风险卡。暂停或查看本局构筑时倒计时停止。获得赐福后有 4 秒整备，也可以直接迎击。</p>
+ <p>波间赐福三选一。点卡片或按 1–3 立即生效。方向键移动焦点，按回车选取。倒计时 {DRAFT_SECONDS} 秒，随战斗倍速加快，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。获得赐福后有 4 秒整备，也可以直接迎击。</p>
  <p>1–6 选守卫　Q 星雨　E 活动技能　U 进化　R 回收　F 倍速<br/>方向键选格，Enter 确认，Esc 取消。战场上按空格开始或暂停，聚焦按钮时按空格或 Enter 操作按钮。</p></>}
  </div>
  <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>

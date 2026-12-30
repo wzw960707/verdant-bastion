@@ -251,33 +251,139 @@
   .sb-level { font-size: .73em }
 }
 
-/* SVG animation is confined to local parts. No JavaScript tick or blur filters. */
+/* Decorative layers are absent from the static version, including mid-flight
+   when the OS preference changes. The art itself stays fully readable. */
+.sb-activity,.sb-upgrade { display: none; pointer-events: none }
+.star-base[data-effects=false] button { transition: none }
+.star-base[data-effects=false] button:not(:disabled):active { transform: none }
+@media (prefers-reduced-motion: reduce) {
+  .star-base button:not(:disabled):active { transform: none }
+}
+
+/* Local SVG joints keep the scenery still. No JS tick or animated filters. */
 @keyframes sb-turn { to { transform: rotate(360deg) } }
 @keyframes sb-drift { 50% { transform: translateY(-4px) } }
 @keyframes sb-glow { 0%,100% { opacity: .54 } 50% { opacity: 1 } }
+@keyframes sb-breathe { 50% { transform: scale(1.009,1.018) } }
+@keyframes sb-arrive { from { transform: scale(1.055); opacity: .55 } }
+@keyframes sb-dew {
+  0%,100% { opacity: 0 }
+  22%,68% { opacity: .96 }
+  50% { transform: translate(8px,-25px) }
+  100% { transform: translate(-4px,-56px) }
+}
+@keyframes sb-impact {
+  0%,66%,100% { opacity: 0; transform: scale(.3) }
+  70% { opacity: 1; transform: scale(.87) }
+  86% { opacity: 0; transform: scale(1.35) }
+}
+@keyframes sb-embers {
+  0%,100% { opacity: 0 }
+  20% { opacity: 1; transform: translate(-4px,-9px) }
+  63% { opacity: .94; transform: translate(6px,-28px) }
+  100% { transform: translate(-3px,-56px) }
+}
+@keyframes sb-chaff {
+  0%,100% { opacity: 0 }
+  25%,66% { opacity: .9 }
+  50% { transform: translate(21px,-7px) rotate(13deg) }
+  100% { transform: translate(61px,16px) rotate(25deg) }
+}
+@keyframes sb-page {
+  0%,53%,100% { opacity: 0; transform: scaleX(1) }
+  56% { opacity: 1; transform: scaleX(1) }
+  69% { opacity: 1; transform: scale(.1,1.26) }
+  82% { opacity: 1; transform: scaleX(-1) }
+  87% { opacity: 0; transform: scaleX(-1) }
+}
+@keyframes sb-wind {
+  from { opacity: 0; transform: translateX(28px) }
+  30%,60% { opacity: .94 }
+  to { opacity: 0; transform: translateX(-28px) }
+}
+@keyframes sb-petals {
+  0%,100% { opacity: 0 }
+  18%,76% { opacity: 1 }
+  37% { transform: translate(11px,27px) rotate(9deg) }
+  74% { transform: translate(-7px,49px) rotate(-6deg) }
+  100% { transform: translate(4px,81px) rotate(10deg) }
+}
+@keyframes sb-flash {
+  0% { opacity: 0; transform: scale(.24) }
+  28% { opacity: .87 }
+  100% { opacity: 0; transform: scale(1.35) }
+}
+@keyframes sb-wave {
+  0% { opacity: 0; transform: scale(.18) }
+  22%,48% { opacity: 1 }
+  100% { opacity: 0; transform: scale(1.44) }
+}
 @keyframes sb-smoke {
   0% { opacity: 0; transform: translate(-5px,9px) scale(.72) }
   35% { opacity: .68 }
   100% { opacity: 0; transform: translate(12px,-15px) scale(1.18) }
 }
-@keyframes sb-fire { 0%,100% { transform: scale(.96,.89) } 45% { transform: scale(1.02,1.06) } 70% { transform: scale(.94,.98) } }
+@keyframes sb-fire {
+  0%,100% { transform: scale(.96,.9); opacity: .84 }
+  27% { transform: scale(1.04,1.05); opacity: 1 }
+  46% { transform: scale(1,.95); opacity: .93 }
+  69% { transform: scale(.93,1.1); opacity: 1 }
+}
 @keyframes sb-rise { 0% { opacity: 0; transform: translateY(11px) } 40% { opacity: .95 } 100% { opacity: 0; transform: translateY(-20px) } }
 @keyframes sb-ripple { from { transform: scale(.6); opacity: .9 } to { transform: scale(1.42); opacity: 0 } }
 @keyframes sb-stream { to { stroke-dashoffset: -24 } }
 @media (prefers-reduced-motion: no-preference) {
+  .star-base[data-effects=true] {
+    .sb-picture .sb-art,.sb-ready { transition: transform .24s ease-out }
+    .sb-site:focus-visible .sb-art { transform: scale(1.045) }
+    .sb-site:focus-visible .sb-ready { transform: translateY(-2px) scale(1.1) }
+    .sb-hero .sb-art { animation: sb-arrive .32s ease-out }
+    .sb-site:nth-child(even) { --phase: -2.2s }
+    .sb-site:nth-child(3n) { --phase: -1.4s }
+  }
+  @media (hover:hover) {
+    .star-base[data-effects=true] .sb-site:hover {
+      .sb-art { transform: scale(1.045) }
+      .sb-ready { transform: translateY(-2px) scale(1.1) }
+    }
+  }
   .star-base[data-effects=true] .sb-art {
-    .sb-turn,.sb-turn-back,.sb-mill,.sb-aura { transform-box: fill-box; transform-origin: center; animation: sb-turn 16s linear infinite }
+    .sb-activity,.sb-upgrade { display: inline }
+    &[data-level="0"] .sb-activity { opacity: .52 }
+    .sb-orbit,.sb-impact,.sb-resonance,.sb-petals,.sb-chaff,.sb-flash,.sb-wave {
+      transform-box: fill-box; transform-origin: center;
+    }
+    .sb-dew { animation: sb-dew 4.8s ease-in-out infinite }
+    .sb-resonance { animation: sb-ripple 3.2s ease-out infinite }
+    .sb-impact { animation: sb-impact 3.7s ease-out infinite -1.8s }
+    .sb-orbit { animation: sb-turn 3.9s linear infinite }
+    .sb-embers { animation: sb-embers 1.8s ease-out infinite }
+    .sb-chaff { animation: sb-chaff 4.7s ease-in-out infinite -1.7s }
+    .sb-page { transform-box: fill-box; transform-origin: left center; animation: sb-page 4.4s ease-in-out infinite -2s }
+    .sb-script { animation: sb-rise 4.4s ease-out infinite -.7s }
+    .sb-wind { animation: sb-wind 2.9s ease-in-out infinite -.6s }
+    .sb-petals { animation: sb-petals 5.2s ease-in-out infinite }
+    .sb-dew.sb-late { animation-delay: -2.4s }
+    .sb-embers.sb-late { animation-delay: -.9s }
+    .sb-petals.sb-late { animation-delay: -2.6s }
+    .sb-flash { animation: sb-flash .56s ease-out both }
+    .sb-wave { animation: sb-wave .78s cubic-bezier(.16,.68,.32,1) both }
+    .sb-turn,.sb-turn-back,.sb-mill { transform-box: fill-box; transform-origin: center; animation: sb-turn 16s linear infinite }
     .sb-turn-back { animation-direction: reverse; animation-duration: 11s }
     .sb-mill { animation-duration: 24s }
-    .sb-aura { animation-duration: 54s }
-    .sb-float,.sb-airship { animation: sb-drift 3.6s ease-in-out infinite }
-    .sb-airship { animation-duration: 5s }
+    .sb-airship { animation: sb-drift 5s ease-in-out infinite }
+    .sb-smoke { animation: sb-smoke 3.8s ease-in-out infinite }
+    .sb-fire { transform-box: fill-box; transform-origin: center bottom; animation: sb-fire 1.05s ease-in-out infinite }
+    .sb-ripple { transform-box: fill-box; transform-origin: center; animation: sb-ripple 2.4s ease-out infinite }
+  }
+  /* Limit the more detailed lighting and moving water to the inspected site. */
+  .star-base[data-effects=true] :is(.sb-hero,.sb-site[aria-pressed=true],.sb-site:focus-visible) .sb-art {
+    .sb-structure { transform-box: fill-box; transform-origin: center bottom; animation: sb-breathe 4.6s ease-in-out infinite var(--phase,0s) }
+    .sb-aura { transform-box: fill-box; transform-origin: center; animation: sb-turn 54s linear infinite }
+    .sb-float { animation: sb-drift 3.6s ease-in-out infinite }
     .sb-pulse,.sb-twinkle { animation: sb-glow 2.8s ease-in-out infinite }
     .sb-twinkle { animation-duration: 1.95s }
     .sb-motes { animation: sb-rise 5.7s ease-in-out infinite }
-    .sb-smoke { animation: sb-smoke 3.8s ease-in-out infinite }
-    .sb-fire { transform-box: fill-box; transform-origin: center bottom; animation: sb-fire 1.3s ease-in-out infinite }
-    .sb-ripple { transform-box: fill-box; transform-origin: center; animation: sb-ripple 2.4s ease-out infinite }
     .sb-water path:last-child { stroke-dasharray: 15 9; animation: sb-stream 1.2s linear infinite }
   }
 }

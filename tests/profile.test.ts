@@ -1,6 +1,7 @@
 import {describe,expect,test} from 'vitest'
-import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade} from '../src/game/profile'
+import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade,crops,cropSeconds,cropProgress,tendPlots,harvestXp} from '../src/game/profile'
 import {campaign,makeLevel} from '../src/game/levels'
+import {goods} from '../src/game/content'
 const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
  const data=new Map<string,string>()
@@ -110,6 +111,108 @@ describe('progression and persistence',()=>{
 })
 
 
+describe('greenhouse',()=>{
+ test.each([0,1,2])('growth of crop %i uses the discounted time and the same boundary as harvest',crop=>{
+  const p=fresh()
+  p.baseLevels={...p.baseLevels,warehouse:1}
+  const start=1000,seconds=cropSeconds(p,crop),duration=seconds*1000
+  expect(seconds).toBeLessThan(crops[crop].time)
+  tendPlots(p,{type:'sow',slot:0,crop},start)
+  const plant=p.plots[0]!
+  expect(cropProgress(plant,seconds,start-1000).progress).toBe(0)
+  expect(cropProgress(plant,seconds,start)).toEqual({stage:'seedling',progress:0,remaining:seconds})
+  expect(cropProgress(plant,seconds,start+duration/2)).toEqual({stage:'growing',progress:.5,remaining:seconds/2})
+  expect(cropProgress(plant,seconds,start+duration-1).remaining).toBe(1)
+  expect(tendPlots(p,{type:'harvest'},start+duration-1)).toEqual([])
+  expect(cropProgress(plant,seconds,start+duration)).toEqual({stage:'ripe',progress:1,remaining:0})
+  expect(tendPlots(p,{type:'harvest'},start+duration)).toEqual([0])
+ })
+
+ test('sow fills only empty beds and harvest skips growing plants, even after reloading',()=>{
+  const p=fresh(),start=5000
+  expect(tendPlots(p,{type:'sow',slot:1,crop:1},start)).toEqual([1])
+  expect(tendPlots(p,{type:'sow',crop:0},start+1)).toEqual([0,2])
+  expect(tendPlots(p,{type:'sow',crop:2},start+2)).toEqual([])
+  expect(p.plots[0]).toEqual(p.plots[2])
+  const q=decode(JSON.stringify(p)),now=start+1+cropSeconds(q,0)*1000
+  expect(tendPlots(q,{type:'sow',crop:2},now)).toEqual([])
+  expect(tendPlots(q,{type:'harvest'},now)).toEqual([0,2])
+  expect(q.plots).toEqual([null,{crop:1,time:start},null])
+  expect(tendPlots(q,{type:'harvest'},now)).toEqual([])
+  expect(q.coins).toBe(p.coins+2*crops[0].amount)
+  expect(q.xp).toBe(p.xp+2*harvestXp)
+  expect(q.harvest).toBe(2)
+  expect(q.bag).toEqual(p.bag)
+ })
+
+ test('mixed mature crops grant each reward exactly once without spending fertilizer',()=>{
+  const p=fresh(),before=structuredClone(p)
+  crops.forEach((_,slot)=>tendPlots(p,{type:'sow',crop:slot,slot},0))
+  expect(tendPlots(p,{type:'harvest'},86400000)).toEqual([0,1,2])
+  expect(tendPlots(p,{type:'harvest'},86400000)).toEqual([])
+  expect(p.plots).toEqual([null,null,null])
+  expect(p.coins).toBe(before.coins+crops[0].amount)
+  expect(p.gems).toBe(before.gems+crops[1].amount)
+  expect(p.bag[0]).toBe(before.bag[0]+crops[2].amount)
+  expect(p.bag[2]).toBe(before.bag[2])
+  expect(p.harvest).toBe(3)
+  expect(p.xp).toBe(3*harvestXp)
+ })
+
+ test('only an explicit single-bed action can spend fertilizer',()=>{
+  const p=fresh()
+  p.bag[2]=1
+  tendPlots(p,{type:'sow',crop:1},1000)
+  expect(tendPlots(p,{type:'harvest'},1001)).toEqual([])
+  expect(tendPlots(p,{type:'fertilize',slot:1},1001)).toEqual([1])
+  expect(tendPlots(p,{type:'fertilize',slot:1},1001)).toEqual([])
+  expect(tendPlots(p,{type:'fertilize',slot:0},1001)).toEqual([])
+  expect(p.bag[2]).toBe(0)
+  expect(p.plots.map(Boolean)).toEqual([true,false,true])
+  expect(p.harvest).toBe(1)
+ })
+})
+
+describe('supply inventory',()=>{
+ test.each([1,2,3,4])('upgrades the three-slot v%i bag without replacing its original stock',v=>{
+  const profile=decode(JSON.stringify({...fresh(),v,bag:[0,5,17]}))
+  expect(profile.v).toBe(SAVE_VERSION)
+  expect(profile.bag).toEqual([0,5,17,0,0,0,0,0])
+  expect(decode(JSON.stringify(profile))).toEqual(profile)
+ })
+ test('rejects truncated, oversized and corrupt inventories',()=>{
+  const p=fresh()
+  for(const bag of [[1,2,3],p.bag.slice(0,-1),[...p.bag,0],...[-1,1.5,'1',100000001].map(n=>[...p.bag.slice(0,-1),n])]){
+   expect(()=>decode(JSON.stringify({...p,bag}))).toThrow()
+  }
+  for(const bag of [[1,2],[1,2,3,4],[1,-1,2]])expect(()=>decode(JSON.stringify({...p,v:4,bag}))).toThrow()
+ })
+ test('each listed price buys exactly one matching item and persists it, even with zero coins left',()=>{
+  expect(new Set(goods.map(g=>g.icon)).size).toBe(goods.length)
+  expect(new Set(goods.map(g=>g.effect)).size).toBe(goods.length)
+  expect(fresh().bag).toEqual([2,1,2,0,0,0,0,0])
+  goods.forEach((item,i)=>{
+   const p=fresh()
+   expect(item.price).toBeGreaterThan(0)
+   p.coins=item.price-1
+   const before=structuredClone(p)
+   expect(buy(p,'item',i)).toBe(false)
+   expect(p).toEqual(before)
+   p.coins++
+   expect(buy(p,'item',i)).toBe(true)
+   expect(p.coins).toBe(0)
+   expect(decode(JSON.stringify(p)).bag).toEqual(before.bag.map((n,j)=>n+Number(i===j)))
+  })
+ })
+ test('invalid slots and maxed-out stock cannot debit coins',()=>{
+  const p=fresh()
+  p.bag[3]=100_000_000
+  const before=structuredClone(p)
+  for(const i of [-1,NaN,1.25,goods.length,3])expect(buy(p,'item',i)).toBe(false)
+  expect(p).toEqual(before)
+ })
+})
+
 describe('season badge collection',()=>{
  const lastDay=new Date(2026,11,31,23,59)
  const nextMonth=new Date(2027,0,1)
@@ -185,7 +288,7 @@ describe('season badge collection',()=>{
    expect(claimBonus(p,tier)).toBe(false)
   }
   expect([p.coins-coins,p.gems-gems]).toEqual([2000,100])
-  expect(p.bag.map((n,i)=>n-bag[i])).toEqual([7,7,6])
+  expect(p.bag.map((n,i)=>n-bag[i])).toEqual([7,7,6,0,0,0,0,0])
   expect(claimPass(p,21)).toBe(false)
   expect(claimBonus(p,21)).toBe(false)
   expect(p.seasonAlbum).toEqual({'2026-12':13000})

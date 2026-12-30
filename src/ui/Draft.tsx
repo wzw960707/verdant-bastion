@@ -1,41 +1,46 @@
-import {useLayoutEffect,useRef,useState,type RefObject} from 'react'
-import {Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
-import type {Battle} from '../game/battle'
-import {boonIds,boons,rarities,type Boon,type BoonId,type Choice} from '../game/boons'
+import {useLayoutEffect,useRef,useState} from 'react'
+import {Check,Crown,Diamond,Gem,Layers,Sparkles,Timer,TriangleAlert} from 'lucide-react'
+import {DRAFT_SECONDS,type Battle} from '../game/battle'
+import {boonIds,boons,rarities,type Boon,type BoonId} from '../game/boons'
 import {guards} from '../game/content'
 import {trioName} from '../game/powers'
 import {draftKeys} from './choiceKeys'
 import {Icon,Pop} from './common'
 
 type Props={
- battle:Battle;open:boolean;choose:(choice:Choice)=>void
+ battle:Battle;open:boolean;speed:number;onChosen:()=>void
  pause:()=>void;review:()=>void
 }
 
-const draftMs=5000
 const emblems=[Diamond,Gem,Sparkles,Crown] as const
 
-// Keep the clock independent of both combat speed and the HUD's redraws.
-function DraftTimer({choice,choose,budget}:{choice:Choice;choose:Props['choose'];budget:RefObject<number>}){
- const [remaining,setRemaining]=useState(()=>budget.current)
+function DraftTimer({battle:b,speed,onChosen}:Pick<Props,'battle'|'speed'|'onChosen'>){
+ const [seconds,setSeconds]=useState(()=>Math.ceil(b.draftRemaining))
+ const bar=useRef<HTMLElement>(null)
  useLayoutEffect(()=>{
-  const deadline=performance.now()+budget.current
-  let timer:number
+  // A remount after pause or review resumes the same hand without billing
+  // hidden time. Only the fill needs a new value on every animation frame.
+  let previous=performance.now(),frame:number
+  function paint(){
+   bar.current!.style.transform='scaleX('+b.draftRemaining/DRAFT_SECONDS+')'
+   setSeconds(Math.ceil(b.draftRemaining))
+  }
   function tick(){
-   const left=deadline-performance.now()
-   if(left<=0){choose(choice);return}
-   setRemaining(left)
-   timer=window.setTimeout(tick,Math.min(left,100))
+   const now=performance.now()
+   if(b.advanceDraft((now-previous)/1000,speed)){onChosen();return}
+   if(!b.drafting)return
+   previous=now
+   paint()
+   frame=requestAnimationFrame(tick)
   }
-  tick()
-  return ()=>{
-   clearTimeout(timer)
-   budget.current=Math.max(0,deadline-performance.now())
-  }
- },[choice,choose,budget])
- return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={remaining<=2000}>
-  <Timer aria-hidden="true"/><strong>{Math.ceil(remaining/1000)} 秒</strong>后自动选择「{choice.card.name}」
-  <div className="draftTrack" aria-hidden="true"><i style={{transform:'scaleX('+remaining/draftMs+')'}}/></div>
+  paint()
+  frame=requestAnimationFrame(tick)
+  return ()=>cancelAnimationFrame(frame)
+ },[b,speed,onChosen])
+ return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={seconds<=1}>
+  <Timer aria-hidden="true"/><strong>{seconds} 秒</strong>后自动选择「{b.automaticBoon.card.name}」
+  <small className="draftSpeed">{speed}×</small>
+  <div className="draftTrack" aria-hidden="true"><i ref={bar}/></div>
  </div>
 }
 
@@ -50,18 +55,16 @@ function limit(c:Boon,stack:number){
  return c.trait?'守卫词条':c.temporary?'单波生效':'限选一次'
 }
 
-export function Draft({battle:b,open,choose,pause,review}:Props){
- // The same hand survives a pause or a visit to the build log.
- const budget=useRef(draftMs)
+export function Draft({battle:b,open,speed,onChosen,pause,review}:Props){
  const {choices,stacks,total}=b.build
  if(!open||!choices.length)return null
- const automatic=choices.find(({card})=>card.category!=='风险')??choices[0]
+ const automatic=b.automaticBoon
  return <Pop title="潮间赐福" close={pause} wide pause onKeyDown={draftKeys}>
   <div className="draft">
    <div className="draftLead">
     <span>第 {b.wave+1} 波已守住</span>
     <div className="draftStatus">
-     <DraftTimer choice={automatic} choose={choose} budget={budget}/>
+     <DraftTimer battle={b} speed={speed} onChosen={onChosen}/>
     </div>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>
@@ -70,9 +73,10 @@ export function Draft({battle:b,open,choose,pause,review}:Props){
      const {id,card,guard}=choice
      const Emblem=emblems[card.tier]
      return <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
-      aria-keyshortcuts={String(i+1)} onClick={()=>choose(choice)}>
+      data-automatic={choice===automatic} aria-keyshortcuts={String(i+1)}
+      onClick={()=>{if(b.chooseBoon(choice))onChosen()}}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
-      <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd></span>
+      <span className="boonKey" aria-hidden="true"><kbd>{i+1}</kbd><Check/></span>
       <span className="boonArt"><Icon name={card.icon} size={96}/></span>
       <span className="boonTitle">
        <b>{card.name}</b>
@@ -82,7 +86,10 @@ export function Draft({battle:b,open,choose,pause,review}:Props){
        {guard!==undefined&&guards[guard].name+' · '}
        {description(b,id).split(/(\d+(?:\.\d+)?%?)/g).map((part,j)=>j%2?<strong key={j}>{part}</strong>:part)}
       </span>
-      <span className="boonFoot">{limit(card,stacks[id])}</span>
+      <span className="boonFoot">
+       {choice===automatic&&<small className="boonAuto"><Timer aria-hidden="true"/>自动</small>}
+       {limit(card,stacks[id])}
+      </span>
      </button>
     })}
    </div>

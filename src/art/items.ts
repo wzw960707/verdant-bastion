@@ -1,7 +1,8 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from './paint'
 export const icons=['dew','coin','crystal','heart','tower','shield','meteor','evolution','shovel','sun','moon','book','chest','fire','leaf','frost','bolt','skull','swords','star','potion','bag','flag','crown','seed','lantern','rice','mooncake','pumpkin','cocoa','float','firefly','grain','mask','boat','ticket','wind','rock','ruins','gate','bog',
  'springLantern','springFirecracker','springLion','dragonPouch','dragonMugwort','dragonPaddle','moonCake','moonBrew','moonRabbit','halloweenCandy','halloweenCape','halloweenPumpkin','iceCocoa','iceStamp','iceCoal','poolJuice','poolFloat','poolWatergun','fireflyBottle','fireflyCompass','fireflyCrane','harvestBasket','harvestHoney','harvestStraw',
- 'springCurrency','dragonCurrency','moonCurrency','halloweenCurrency','iceCurrency','poolCurrency','fireflyCurrency','harvestCurrency','springBadge','dragonBadge','moonBadge','halloweenBadge','iceBadge','poolBadge','fireflyBadge','harvestBadge'] as const
+ 'springCurrency','dragonCurrency','moonCurrency','halloweenCurrency','iceCurrency','poolCurrency','fireflyCurrency','harvestCurrency','springBadge','dragonBadge','moonBadge','halloweenBadge','iceBadge','poolBadge','fireflyBadge','harvestBadge',
+ 'dewSpring','ragePotion','iceScroll','elementSeal'] as const
 export type IconName=typeof icons[number]
 export const elementIcons:IconName[]=['leaf','dew','fire','frost','bolt']
 export const festivalItemIcons:readonly (readonly [IconName,IconName,IconName])[]=[
@@ -341,6 +342,37 @@ export function item(c:Ink,key:IconName){
    for(const s of [-1,1])for(let j=-1;j<=1;j++)dot(s*30,j*12,2,k)
    star(0,0,17,'#fffad5');star(-15,-9,5);star(15,9,5)
   });break
+ case 'dewSpring':
+  path('M-40 15Q-36 42 0 43Q36 42 40 15Z',shade(15,43,...jade),outline,3)
+  oval(0,15,41,13,shade(2,28,...ice),k,5)
+  oval(0,14,40,12,'','#ffe785',3)
+  for(const side of [-1,1])move(0,0,0,()=>{
+   path('M-3 14Q7 -40 38 -10Q13 -19 10 16Z',shade(-18,17,...ice),'#155076',2)
+   dot(36,0,5,'#8bffff','#205872',2)
+   leaf(2,39,29,1.09,lime)
+  },side,1)
+  path('M-10 12Q-7 0 -9 -16L0 -29L9 -16Q7 0 10 12Z',shade(-25,12,...jade),'#125f70',2)
+  move(0,-28,0,()=>item(c,'dew'),.46)
+  star(-19,-27,7);star(3,10,10);break
+ case 'iceScroll':
+  move(0,0,.2,()=>{
+   box(-27,-36,54,72,4,shade(-35,35,'#9daee0','#f6fcff','#b9f5ff','#698ed6'),outline)
+   box(-21,-27,42,54,4,shade(-27,27,'#4078bf','#193d77'),'#fff1ae',2)
+   for(const y of [-35,35]){
+    box(-35,y-7,70,14,7,g,k,3)
+    for(const x of [-28,28])gem(x,y,6,ice)
+   }
+   move(0,0,0,()=>item(c,'frost'),.48)
+  })
+  star(-23,-26,8);star(26,14,7);break
+ case 'elementSeal':
+  dot(0,0,36,grad(0,-5,42,'#704793','#232151'),k,6)
+  dot(0,0,36,'',g,3)
+  for(const [i,pal] of [lime,jade,flame,ice,violet].entries())move(0,0,i*tau/5,()=>{
+   path('M0 -26L8 -10L0 0L-8 -10Z',pal[1],'#ffed9c',1.5)
+   gem(0,-33,11,pal,k)
+  })
+  dot(0,0,9,g,k,2);star(0,0,12);break
  case 'dew':
  leaf(-4,35,39,-1.3);leaf(4,34,38,1.2)
  path('M-2 -46C-10 -25 -35 -10 -34 10A34 32 0 1 0 34 10C34 -8 8 -34 -2 -46',grad(-9,-8,50,'#eeffff','#60fff2','#0dcdb5','#06839b','#035076'),'#113e4e',3)
@@ -463,15 +495,17 @@ export function item(c:Ink,key:IconName){
   path('M0 -42L10 -15L0 0Z','#be581f66','')
  })
  dot(0,0,9,g,k,1.6);star(-5,-7,9);break
- case 'potion':
+ case 'ragePotion':case 'potion':
   box(-13,-44,26,23,5,shade(-44,-24,...wood),k)
   oval(0,-42,12,4,'#facc8b',k,1.8)
   path('M-12 -19H12V-13C43 -1 40 43 6 44H-6C-41 43 -42 -1 -12 -13Z',shade(-19,42,'#fffbdc','#8bf4f8','#2a687c'),outline,3.5)
-  path('M-27 6Q-15 1 2 7Q14 11 27 4Q34 41 2 39Q-31 40 -27 6Z',shade(3,41,...jade),'#1a796d',2)
+  path('M-27 6Q-15 1 2 7Q14 11 27 4Q34 41 2 39Q-31 40 -27 6Z',shade(3,41,...(key==='ragePotion'?flame:jade)),key==='ragePotion'?'#941e37':'#1a796d',2)
   line('M-25 5Q-5 -2 7 6T26 5M-21 -1L-16 -6M-24 16L-18 26','#fff',3)
   box(-19,-27,38,10,4,g,k)
   for(const [x,y,r] of [[-11,11,3],[15,29,3],[12,-3,5]])dot(x,y,r,'#fffbd9')
-  line('M-8 22H8M0 14V30','#fff7b4',6);break
+  if(key==='ragePotion')path('M2 4L-13 23H-3L-6 37L14 15H4L9 4Z','#fff6a2','#982931',2)
+  else line('M-8 22H8M0 14V30','#fff7b4',6)
+  break
  case 'crown':
  path('M-33 31L-43 -24L-18 -5L0 -39L19 -5L44 -24L33 31Z',g,k)
  path('M-34 -7L-19 5L0 -20L18 5L35 -8L30 15H-29Z',shade(-16,18,'#ff985b','#b43b32'),k,2)
