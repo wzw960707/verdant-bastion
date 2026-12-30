@@ -73,8 +73,6 @@
 .guideSteps { margin-top:12px }
 .guideSteps button { min-height:var(--action-height); padding-inline:12px }
 .swaps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; margin:4px 0 0 }
-.stars .icon { --art:48px }
-.stars .icon:nth-child(2) { --art:62px; margin:0 8px 9px }
 .prizes { margin:10px 0 14px; padding:9px; border-radius:var(--radius) }
 @container (min-width:540px) {
   .preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:center }
@@ -93,4 +91,75 @@
   .stack p,.stack button:last-child:nth-child(even) { grid-column:1/-1 }
   .options label { min-height:42px; padding-block:3px }
   .options label:last-child { border-bottom:0 }
+}
+
+.pop.wide:has(.victory){
+  --report-inset:clamp(9px,3vw,18px);
+  width:min(100%,744px);padding-top:0
+}
+.victory{gap:9px;padding-block:2px 12px}
+.victoryStars{width:min(100%,23em)}
+.victorySummary{gap:7px}
+.victoryStats{padding-block:8px}
+.victory .resultDetails{column-gap:.8em}
+.victory .resultDetails p,.victory .resultHonors p,.victory .storyEnding{font-size:13px}
+.victoryLoot h3{font-size:15px}
+.lootGrid{gap:6px}
+.lootGrid span{font-size:12px}
+.lootGrid>li{padding:7px 3px}
+.victoryActions{padding-block:10px 12px;gap:8px}
+.victoryActions button{min-height:var(--action-height);padding:5px 3px}
+@container (max-width:570px){
+  .lootGrid>li{flex-direction:column;gap:2px;padding:6px 2px}
+  .lootGrid span{text-align:center}
+  .lootGrid :is(.icon,.portrait){--art:clamp(33px,11cqi,44px)}
+  .lootGrid [data-loot=first] .icon{--art:clamp(38px,12cqi,50px)}
+  .lootGrid>li>strong{font-size:12px;max-width:6em;text-wrap:balance}
+  .victory .resultDetails p{font-size:12px}
+  .victoryActions .gold{font-size:14px}
+}
+@container (max-width:330px){
+  .victoryActions{gap:6px}
+  .victoryActions button{gap:3px;padding-inline:1px}
+  .victoryActions:has(>button:nth-child(3)) svg{display:none}
+  .victoryStats dd{font-size:16px}
+  .lootGrid{gap:5px}
+  .lootGrid>li{padding:5px 1px}
+}
+@media (max-height:660px){
+  .victory{gap:6px;padding-block:0 7px}
+  .victorySummary{gap:4px}
+  .victoryStars{width:min(100%,216px)}
+  .victoryStats{padding-block:5px}
+  .victoryActions{padding-block:6px 8px}
+  .lootGrid>li{padding-block:4px}
+  .lootGrid :is(.icon,.portrait),.lootGrid [data-loot=first] .icon{--art:32px}
+}
+/* On a phone in landscape, put the rewards beside the stars and score.
+   The container width accounts for both safe-area insets. */
+@media (orientation:landscape) and (max-height:540px){
+  @container (min-width:490px){
+    .victory{grid-template-columns:minmax(0,36fr) minmax(0,64fr);column-gap:12px}
+    .victorySummary{grid-area:1/1}
+    .victoryStage{font-size:14px;column-gap:.4em}
+    .victoryStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 0}
+    .victoryStats>div:nth-child(3):before{display:none}
+    .victoryStats dd{font-size:16px}
+    .victoryLoot{grid-area:1/2;align-self:center}
+    .victoryLoot h3{margin-bottom:4px}
+    .lootGrid>li{flex-direction:column;gap:1px}
+    .lootGrid>li>strong,.lootGrid span{font-size:12px;text-align:center;text-wrap:balance}
+    .victory .resultDetails,.victory .resultHonors,.victory .storyEnding{grid-column:1/-1}
+    .victory .resultDetails p,.victory .resultHonors p{font-size:12px}
+    .victory .resultHonors p{padding-block:2px}
+    .victoryStars{width:min(100%,194px)}
+    .victoryStats{padding-block:3px}
+    /* Three rows of festival rewards fit beside the summary with horizontal cards. */
+    .lootGrid:has(>:nth-child(10))>li{flex-direction:row;gap:3px;padding:3px 1px}
+    .lootGrid:has(>:nth-child(10)) :is(.icon,.portrait){--art:28px}
+    .lootGrid:has(>:nth-child(10)) span{max-width:4em;text-align:left}
+  }
+  @container (min-width:490px) and (max-width:619px){
+    .lootGrid:has(>:nth-child(10)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
 }

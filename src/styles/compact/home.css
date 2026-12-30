@@ -17,32 +17,29 @@
 
 .homeView {
   --usable-height:calc(var(--app-height) - var(--safe-top) - var(--safe-bottom));
-  --home-width:550px;
-  --rail-column:var(--rail);
-  --hero-column:minmax(0,1fr);
-  container-type:size;
-  --home-gap:clamp(4px,(var(--usable-height) - 420px) * .045,24px);
+  --home-gap:clamp(4px,(var(--usable-height) - 420px) * .035,18px);
+  --menu-height:min(var(--usable-height) * .32 + 66px,416px);
   --rim:1px;
   --lift:var(--raised);
-  --rail:clamp(62px,17.5vw,84px);
-  --column-gap:clamp(6px,1.9vw,14px);
-  --toggle-height:clamp(58px,var(--usable-height) * .104,86px);
-  --link-height:clamp(40px,var(--usable-height) * .066,60px);
-  --link-gap:clamp(4px,var(--usable-height) * .008,8px);
-  --button-height:clamp(48px,var(--usable-height) * .075,64px);
-  --label-height:clamp(24px,var(--usable-height) * .035,30px);
-  --welcome-gap:clamp(9px,var(--usable-height) * .015,14px);
-  --party-gap:clamp(10px,var(--usable-height) * .022,20px);
+  --button-height:clamp(44px,var(--usable-height) * .065,62px);
+  --label-height:clamp(23px,var(--usable-height) * .032,30px);
+  --welcome-gap:clamp(7px,var(--usable-height) * .012,12px);
+  --party-gap:clamp(8px,var(--usable-height) * .014,16px);
+  container-type:size;
+  grid-template-columns:minmax(0,550px);
+  grid-template-rows:max-content minmax(168px,1fr) minmax(206px,var(--menu-height));
+  justify-content:center;
+  gap:var(--home-gap);
   padding:calc(var(--home-gap) + var(--safe-top)) calc(var(--gutter) + var(--safe-right))
           calc(var(--home-gap) + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
 }
-.homeView>.top { max-width:var(--home-width); gap:clamp(4px,1.7vw,10px) }
+.homeView>.top { gap:clamp(4px,1.7vw,10px) }
 .homeBrand,.homeTools { gap:clamp(4px,1.5vw,8px) }
 .homeBrand>.icon { --art:clamp(31px,9.8vw,46px) }
 .homeBrand h1 { font-size:var(--title-size); letter-spacing:2px; text-shadow:0 1px #4e3820,0 0 8px #073223 }
 .homeBrand small { font-size:11px; line-height:1.4; letter-spacing:.3px }
 .homeView .currencies { flex:1; justify-content:center; gap:4px }
-.homeView .currencies span { gap:3px; padding:3px 7px 3px 4px }
+.homeView .currencies span { gap:3px; padding:3px 6px 3px 3px }
 .homeView .homeTraining {
   order:1;
   justify-content:center;
@@ -63,19 +60,7 @@
   .homeView .currencies .icon { --art:17px }
 }
 
-.sideNav button {
-  font-size:var(--caption-size);line-height:1.3;gap:1px;
-  text-shadow:0 1px 2px #031b1b;border-radius:11px;
-}
-.sideNav .sideToggle { font-size:clamp(11px,3vw,13px); border-radius:16px }
-.sideToggle .icon { --art:min(var(--rail) - 30px,var(--toggle-height) - 21px,50px) }
-.sideToggle svg { top:6%;right:2px;width:12px;height:12px }
-.sideLinks .icon { --art:min(36px,var(--link-height) - 19px); flex-shrink:1;object-fit:contain }
-@media (orientation:portrait) {
-  .party { aspect-ratio:20/17;width:min(100%,(100cqh - var(--action-space)) * 20 / 17) }
-  .party .portrait { margin-bottom:10cqw }
-  .party .portrait:nth-of-type(2) { --art:57cqw; margin:0 -12.5cqw 7cqw }
-}
+.adventure { container:adventure / size }
 .party::after { box-shadow:0 2px #255d48,0 4px #103c38,0 6px 10px #0a282864 }
 .party .portrait { filter:drop-shadow(0 3px 2px #16342a99) }
 .welcome .gold {
@@ -87,109 +72,66 @@
 }
 .welcome .gold .icon { --art:min(clamp(30px,9.5vw,42px),var(--button-height) - 9px) }
 .welcome p { font-size:13px; padding:0 8px }
-@container (max-width:202px) {
-  .welcome p { padding-inline:3px;font-size:clamp(11.5px,7.1cqw,13px);word-spacing:-1.5px;letter-spacing:-.25px }
+@container (max-width:210px) {
+  .welcome p { padding-inline:4px; word-spacing:-1px }
 }
-.campaigns { gap:clamp(6px,1.2dvh,12px) clamp(10px,3vw,16px) }
+.campaigns { gap:clamp(4px,1cqh,9px) clamp(8px,3.4cqw,16px) }
 #campaignNote { font-size:12px;letter-spacing:.75px;gap:12px }
 .campaignLink {
-  grid-template-areas:"icon title arrow" "chapter chapter chapter" "count count count" "bar bar bar";
-  padding:clamp(8px,1.4dvh,16px) clamp(10px,3.3vw,18px);
-  gap:clamp(4px,.75dvh,8px) 5px;
-  border-radius:18px;text-shadow:0 1px 2px #082425;
+  padding:clamp(6px,2.7cqh,14px) clamp(6px,3.2cqw,18px);
+  gap:clamp(3px,1.4cqh,7px) 4px;
+  border-radius:15px;text-shadow:0 1px 2px #082425;
   font-size:var(--caption-size);
 }
-.campaignLink>.icon { --art:clamp(28px,4.8dvh,44px) }
+.campaignLink>.icon { --art:clamp(24px,9cqw,40px) }
 .campaignLink>svg { width:16px;height:16px }
-.campaignLink b { font-size:clamp(14px,4.15vw,18px) }
-.campaignLink>span:first-of-type { font-size:13px }
+.campaignLink b { font-size:clamp(14px,4.5cqw,18px) }
+.campaignLink>span:first-of-type { font-size:clamp(12px,4.3cqw,13px) }
 .campaignBar { height:5px }
-.menu { border-radius:19px;padding:6px 2px 7px }
-.menu button { flex-direction:column;gap:2px;min-height:48px;font-size:12px;line-height:1.35 }
-.menu button .icon { --art:clamp(29px,9.8vw,44px) }
-.menu i,.modeLink i { width:10px;border-width:1px;top:3px;right:calc(50% - 33px) }
+.menu {
+  --tile-gap:clamp(3px,var(--usable-height) * .007,7px);
+  gap:var(--tile-gap);padding:var(--tile-gap);
+  border-radius:16px;
+}
+.menu button { container-type:size;gap:1px;border-radius:11px;font-size:12px }
+.menu button .icon { --art:clamp(16px,100cqh - 21px,52px) }
+.menu small { display:none }
+.menu i { width:10px;top:4px;right:6px }
 
-/* Leave room for all four open links above a home indicator. */
-@container (max-height:530px) and (orientation:portrait) {
-  .adventure { --toggle-height:48px;--link-gap:3px;--link-height:36px }
-  .menu { padding-block:3px }
-  .menu button { flex-direction:row;gap:3px;min-height:36px }
-  .menu button .icon { --art:23px }
-  .menu i { right:1px;top:1px }
-  .campaignLink { padding-block:6px;row-gap:3px }
+/* In short panels the party and the action share one row. */
+@container adventure (max-height:320px) {
+  .adventureHero { flex-direction:row }
+  .party { width:min(42%,100% - 190px - var(--party-gap),100cqh * 4 / 3) }
+  .welcome { flex:1 }
+}
+@container adventure (max-height:250px) {
+  .campaignLink { padding-block:5px;row-gap:2px }
+  .campaignLink>.icon { --art:24px }
+}
+@container adventure (max-height:200px) {
+  .campaignLink { padding-block:3px }
+  .campaignLink>.icon { --art:20px }
+  .adventureHero { --button-height:40px;--label-height:21px;--welcome-gap:6px }
 }
 
-/* On low landscape screens the shortcut columns span both rows. */
+/* On wider screens both panels use the full height below the header. */
 @media (orientation:landscape) and (min-width:540px) {
   .homeView {
-    --home-width:1000px;
-    --home-gap:clamp(5px,(var(--usable-height) - 280px) * .08,18px);
-    --rail:clamp(62px,10.5vw,88px);
-    --column-gap:clamp(9px,2vw,20px);
-    --toggle-height:clamp(48px,var(--usable-height) * .15,78px);
-    --link-height:clamp(36px,var(--usable-height) * .112,56px);
-    --link-gap:clamp(3px,var(--usable-height) * .012,7px);
-    --button-height:clamp(42px,var(--usable-height) * .13,60px);
-    --party-gap:clamp(12px,2.4vw,28px);
+    --home-gap:clamp(6px,(var(--usable-height) - 290px) * .09,20px);
+    grid-template-columns:minmax(0,500px) minmax(0,540px);
+    grid-template-rows:auto minmax(0,1fr);
+    column-gap:clamp(10px,2.5vw,28px);
   }
   .homeView>.top { gap:6px }
   .homeView .currencies { justify-content:end }
   .homeView .homeTraining { order:0;width:auto;padding:3px 9px }
   .homeView .homeTraining small { display:block;margin:0 }
-  .adventure { grid-template-areas:"left hero right" "left maps right" }
-  .sideNav .sideToggle { font-size:clamp(11px,1.72vw,13px) }
-  .adventureHero { flex-direction:row }
-  .party { width:min(46%,100cqh * 4 / 3) }
-  .welcome { width:min(48%,310px) }
   .welcome .gold { border-radius:17px }
-  .campaigns { gap:5px 12px }
-  .campaignLink {
-    grid-template-areas:"icon title arrow" "chapter chapter count" "bar bar bar";
-    padding:7px 12px 9px;gap:4px 6px;border-radius:14px;
-  }
-  .campaignLink>.icon { --art:28px }
-  .campaignLink b { font-size:16px }
-  .campaignLink>span:first-of-type { font-size:12px }
-  .menu {
-    width:min(100%,var(--home-width));
-    max-width:calc(min(100%,var(--home-width)) - 2 * (var(--rail) + var(--column-gap)));
-    padding-block:3px 4px;
-  }
-  .menu button { flex-direction:row;gap:6px;min-height:40px }
-  .menu button .icon { --art:32px }
-  .menu i { right:3%;top:1px }
+  .menu { --tile-gap:clamp(4px,var(--usable-height) * .014,10px) }
 }
 @media (orientation:landscape) and (min-width:540px) and (max-width:639px) {
   .homeBrand .icon { display:none }
   .homeView .currencies span { padding-inline:3px 5px;font-size:13px }
   .homeView .currencies .icon { --art:17px }
   .homeView .homeTraining { padding-inline:5px;font-size:12px }
-  .campaignLink { padding-inline:7px;column-gap:3px }
-  .campaignLink span,.campaignLink>span:first-of-type { font-size:11px }
-}
-@media (orientation:landscape) and (max-height:360px) {
-  .homeView { --home-gap:3px;--link-gap:2px;--toggle-height:46px }
-  .campaigns { row-gap:3px }
-  .campaignLink { padding-block:4px 6px;row-gap:2px }
-  .campaignLink>.icon { --art:23px }
-  .menu { padding-block:2px }
-  .menu button { min-height:36px }
-}
-
-.modeNav { gap:8px }
-.modeLink {
-  min-height:60px;
-  padding:6px 10px;
-  gap:8px;
-  border-radius:var(--radius);
-  font-size:14px;
-  line-height:1.35;
-}
-.modeLink .icon { --art:36px }
-.modeLink small { font-size:var(--caption-size); letter-spacing:0; margin-top:2px }
-.modeLink>svg { width:16px; height:16px }
-.modeLink i { right:5px; top:5px }
-@container (max-width:365px) {
-  .modeNav { grid-template-columns:minmax(0,1fr) }
-  .modeLink { min-height:53px }
 }

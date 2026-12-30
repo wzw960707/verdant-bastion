@@ -139,8 +139,7 @@ try{
   monitor(p)
   await p.goto(url,{waitUntil:'networkidle'})
   const press=async(selector,n=0)=>p.locator(selector).nth(n)[touch?'tap':'click']()
-  await press('[aria-label="活动与挑战"]')
-  await press('.featured')
+  await press('[aria-label="节日活动中心"]')
   await press('.eventCard',index)
   const rules=await p.locator('.eventRules').innerText()
   assert.match(rules,/冷却 \d+ 秒/)
@@ -263,7 +262,6 @@ async function checkFestivalEndless(page){
  const sizes=[[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1280,720],[1600,940]]
  const button=name=>page.getByRole('button',{name,exact:true})
  const open=async i=>{
-  await button('活动与挑战').click()
   await button('节日活动中心').click()
   await page.locator('.eventCard').nth(i).click()
  }

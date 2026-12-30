@@ -1,22 +1,21 @@
-import {partIds,partNames} from '../game/advancement'
+import {BattleResult} from './BattleResult'
 import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
-import {trioName} from '../game/powers'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
-import {Ban,House,Play,Settings,Info,BookOpen,RotateCcw,LogOut,ChevronRight,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock} from 'lucide-react'
+import {Ban,Play,Settings,Info,BookOpen,RotateCcw,LogOut,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
-import {recipes,reactionIds} from '../game/reactions'
+import {recipes} from '../game/reactions'
 import {EvolutionPanel} from './EvolutionPanel'
 import {canEvolve,canEvolveUnit,escortHint,evolutionHint,wallStatus,evolutions,type EvolutionId} from '../game/evolution'
 import {type Battle,type Enemy,type Unit} from '../game/battle'
 import {warningSeconds} from '../game/disaster'
-import {type Reward,settle,masteryKey,masteryBonus,maxTeamSlots} from '../game/profile'
+import {type Reward,settle,masteryKey,maxTeamSlots} from '../game/profile'
 import {cellAt,Renderer,type Aim,type Selection} from '../art/render'
 import {festivalTip} from '../game/festival'
 import {festivalIcons} from '../art/festival'
 import {BoardView,landscapeView} from '../art/board'
-import {endlessBossInterval,isChallenge,label,modeNames,pursuitMultiplier,nextStoryLevel,levelObjective} from '../game/levels'
+import {endlessBossInterval,label,modeNames,pursuitMultiplier,levelObjective} from '../game/levels'
 import {bossRushTitle} from '../game/worlds'
 import {BOARD_COLS,BOARD_ROWS,elements,guards,goods,weathers,monsterFor} from '../game/content'
 import {audio,sceneForLevel} from '../audio/sound'
@@ -392,7 +391,6 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  useEffect(()=>{audio.setEventTheme(l.event)},[l.event])
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
- const win=b.phase==='won',nextLevel=nextStoryLevel(l)
  // Reserve space for targets from preparation through the last wave, even
  // while inspecting a cell or aiming a skill temporarily hides the buttons.
  const hasBossParts=l.world?.kind==='boss'||l.world?.kind==='bossRush'
@@ -587,32 +585,6 @@ export function BattleScreen({battle:b,p,update,play,home,settings,help,covered}
   </div>
  })}
  </div></Pop>}
- {reward&&<Pop title={win?'守护成功':endless?(event?'节日无尽战报':'深渊战报'):'防线失守'} close={home} wide>
- <div className="result">
- {win?<div className="stars">{[0,1,2].map(i=><Icon name="star" className={i>=reward.stars?'spent':''} size={i===1?117:94} key={i}/>)}</div>:<p>{b.reason}　·　{b.challenge||l.mode==='story'&&l.index>=5?'进阶主力、装备秘宝，再尝试新的进化与赐福组合':'试试在薄弱战线增派守卫'}</p>}
- <h3>{isChallenge(l.mode)&&label(l)+'　'}{l.name}　·　第 {b.wave+1} 波</h3>
- {win&&isChallenge(l.mode)&&<p>{modeNames[l.mode]}最高分　<strong>{p.records[l.key]}</strong></p>}
- <p>击退 {b.kills}　 部署 {b.placed}　 用时 {Math.floor(b.time)} 秒　 得分 {reward.score}</p>
- {b.evolved>0&&<p>{Array.from(b.evolutionCounts,([id,n])=><span key={id}>{guards[id].name}进化 <strong>{n} 次</strong>　</span>)}终技发动 <strong>{b.ultimates} 次</strong></p>}
- {b.build.total>0&&<p>本局赐福　<strong>{b.build.total} 次</strong></p>}
- {b.build.chimes>0&&<p>隐藏组合 · {trioName} ×{b.build.chimes}</p>}
- {b.fields.counts.size>0&&<p className="reactionResult">本局元素反应　<strong>{b.fields.counts.size} / {reactionIds.length}</strong>　共触发 {[...b.fields.counts.values()].reduce((sum,n)=>sum+n,0)} 次</p>}
- <div className="prizes">{reward.first&&<strong>首次通关</strong>}<Icon name="coin"/>+{reward.coins}<Icon name="crystal"/>+{reward.gems}
- {reward.xp>0&&<><Icon name="book"/>+{reward.xp} 赛季经验</>}
- {reward.badgeXp>0&&!reward.xp&&<><Icon name="star"/>+{reward.badgeXp} 徽章经验</>}</div>
- {(reward.prismStones>0||partIds.some(id=>reward.parts[id]))&&<div className="materialDrops">
-  {reward.prismStones>0&&<strong>彩石 +{reward.prismStones}</strong>}
-  {partIds.map(id=>reward.parts[id]>0&&<span key={id}>{partNames[id]} +{reward.parts[id]}</span>)}
- </div>}
- {reward.newAchievements.length>0&&<p>解锁成就 · {reward.newAchievements.join('、')}</p>}
- {reward.guildTasks.length>0&&<p>公会任务可领取 · {reward.guildTasks.join('、')}</p>}
- {reward.xp>0&&reward.badgeXp>0&&<p>通行证已满级 · 另获 {reward.badgeXp} 徽章经验</p>}
- {reward.newBadges.length>0&&<p><strong>收藏年轮徽章 · {reward.newBadges.join('、')}</strong></p>}
- {event&&win&&<p className="festivalReward"><Icon name={festivalIcons[event.id].currency} size={34}/><strong>{event.currency} +{reward.tokens}</strong>{reward.mastery&&'（含技艺奖励 +'+masteryBonus+'）'}{reward.first&&<><Icon name={festivalIcons[event.id].badge} size={34}/>{event.badge} · {event.items[0]}</>}{reward.unlocked&&'　解锁 '+guards[event.guard].name}</p>}
- {win&&l.mode==='story'&&!nextLevel&&<p>树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
- <div className="row center"><button className="btn" onClick={home}><House/>返回家园</button>
- <button className="btn" onClick={()=>play(l)}><RotateCcw/>再来一局</button>
- {win&&l.mode==='story'&&nextLevel&&<button className="gold" onClick={()=>play(nextLevel)}>下一关<ChevronRight/></button>}</div></div>
- </Pop>}
+ {reward&&<BattleResult battle={b} reward={reward} p={p} home={home} play={play}/>}
  </div>
 }

@@ -27,7 +27,7 @@ const viewports=[
  {name:'932x430-landscape',width:932,height:430,touch:true},
 ]
 const hubPages=[
- '经典战役 48 关','节日活动中心','每日秘境','周常试炼','无尽深渊','主题赛季',
+ '经典战役','节日活动中心','每日秘境','周常试炼','无尽深渊','主题赛季',
  '守卫殿堂','潮群图鉴','温室','任务与成就','背包','林间商店','排行榜',
 ]
 
@@ -96,10 +96,10 @@ async function auditLayout(page, label, selector) {
         const leading = parseFloat(style.lineHeight) / font
         if (leading < 1.45 || leading > 1.5) errors.push(name(el) + ' line height ' + leading)
       } else if (el.matches('small, .mobGrid b, .gcard b, .eventRibbon, .cost, .menu button')) size(11, 12)
-      else if (el.matches('.btn, .modeLink, .eventCard b, .eventTask b, .eventShop b, .fact, .hud, .options label')) size(13, 14)
+      else if (el.matches('.btn, .eventCard b, .eventTask b, .eventShop b, .fact, .hud, .options label')) size(13, 14)
       else if (el.matches('.welcome .gold')) size(17, 19)
       else if (el.matches('.gold')) size(13, 15)
-      if (el.matches('.panel, .round, .btn, .gold, .modeLink, .stage, .gcard, .eventCard, .hud, .dock') &&
+      if (el.matches('.panel, .round, .btn, .gold, .stage, .gcard, .eventCard, .hud, .dock') &&
           parseFloat(style.borderTopWidth) > 1.5) errors.push(name(el) + ' heavy border ' + style.borderTopWidth)
       if (el.matches('button, p, small, .fact, .eventCurrency, .eventRibbon, .listItem, .attributes') &&
           el.clientHeight && el.scrollHeight > el.clientHeight + tolerance &&
@@ -146,7 +146,7 @@ async function auditLayout(page, label, selector) {
       const rect = box(el)
       if (!within(rect, viewport)) errors.push(name(el) + ' unreachable ' + rectText(rect))
       for (let parent = el.parentElement; parent; parent = parent.parentElement) {
-        if (parent.matches('.pop, .panel, .popHeader, .popBody, .page, .row, .tabs, .listItem, .menu, .modeNav, .dock, .battleTop, .stage, .plot, .ware') &&
+        if (parent.matches('.pop, .panel, .popHeader, .popBody, .page, .row, .tabs, .listItem, .menu, .dock, .battleTop, .stage, .plot, .ware') &&
             !within(rect, box(parent))) errors.push(name(el) + ' outside ' + name(parent) + ' ' + rectText(rect))
         if (parent === surface) break
       }
@@ -233,7 +233,7 @@ async function assertFirstView(page, label, screen) {
       grid('.saveActions button', 3, 3)
       range('.options label', 'height', 40, 50)
       range('.saveActions button', 'height', touch.action, 58)
-    } else if (screen === '经典战役 48 关') {
+    } else if (screen === '经典战役') {
       grid('.stages .stage', 4, 8)
       inView('.stages .stage')
       inView('.chapter > .row:last-child')
@@ -392,7 +392,7 @@ async function exerciseGuide(page, label) {
 
 async function exercisePageStates(page, label, name) {
   const check = async state => auditLayout(page, label + ' ' + name + ' ' + state, '.hub')
-  if (name === '经典战役 48 关') {
+  if (name === '经典战役') {
     for(const [mode,coins,gems,defence] of [['精英挑战',120,6,18],['深渊挑战',240,12,30]]){
       const tab=page.getByRole('button',{name:mode,exact:true})
       await tab.tap()
@@ -533,12 +533,12 @@ async function exerciseHub(page, label) {
   for (const name of hubPages) {
     await openHubPage(page,name,'tap')
     await page.locator('.page').waitFor()
-    if (['经典战役 48 关','节日活动中心','每日秘境','周常试炼','无尽深渊'].includes(name))
+    if (['经典战役','节日活动中心','每日秘境','周常试炼','无尽深渊'].includes(name))
       await checkLevelStart(page,`${label} ${name}`)
     if (name === '主题赛季')
       await assertPinnedAction(page,`${label} 主题赛季远征`,'.season .challenge>.gold')
     await auditLayout(page, label + ' ' + name, '.hub')
-    if (['经典战役 48 关','节日活动中心','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
+    if (['经典战役','节日活动中心','守卫殿堂','潮群图鉴'].includes(name)) await assertFirstView(page, label, name)
     const last = page.locator('.page button').last()
     await assertControlFullyScrollable(page, last, label + ' ' + name + ' 页面底端')
     await exercisePageStates(page, label, name)
@@ -654,7 +654,7 @@ async function exerciseBattle(page,label,touch=true){
 }
 
 async function enterBattle(page){
- await button(page,'经典战役 48 关').first().click()
+ await openHubPage(page,'经典战役')
  await page.locator('.storyPage .levelStart').click()
  await page.locator('canvas.world').waitFor()
 }

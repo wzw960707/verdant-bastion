@@ -25,11 +25,7 @@
 .bossInfo{background:#061e254f;border-radius:24px;padding:12px 18px;margin-top:26px}
 .bossInfo p,.listItem p{margin:4px 0;font-size:20px}
 .result{text-align:center}
-.stars,.prizes{display:flex;align-items:center;justify-content:center}
-.stars .icon{animation:pop .54s backwards}
-.stars .icon:nth-child(2){animation-delay:.12s;margin:0 20px 30px}
-.stars .icon:nth-child(3){animation-delay:.26s}
-.prizes{margin:18px 0 34px;padding:21px 0;background:#0a2d29;border-radius:18px}
+.prizes{justify-content:center;margin:18px 0 34px;padding:21px 0;background:#0a2d29;border-radius:18px}
 .options label{display:flex;align-items:center;gap:14px;border-bottom:2px solid #abdaa82e;padding:19px 5px}
 .options input{margin-left:auto;accent-color:#f4c157;width:56%;height:32px;cursor:pointer}
 .options strong{width:71px;text-align:right}
@@ -39,6 +35,128 @@
 .savePanel{margin-top:28px}
 @keyframes rise{from{opacity:0;transform:translateY(15px) scale(.98)}}
 @keyframes appear{from{opacity:0}}
-@keyframes pop{from{opacity:0;transform:scale(2) rotate(31deg)}}
 @keyframes pulse{to{transform:scale(1.13)}}
 @keyframes float{50%{transform:translateY(-7px)}}
+
+/* Keep the header and actions in flow. Only the report scrolls on short
+   screens or when a run unlocks several rewards at once. */
+.pop.wide:has(.victory){
+ --report-inset:32px;
+ width:1040px;padding-top:14px;overflow:hidden;
+ background:
+  radial-gradient(ellipse at 50% 13%,#bbdb6b33,transparent 43%),
+  linear-gradient(155deg,#27634e,#103e38 45%,#0c3031 80%,#16433a)
+}
+.pop:has(.victory) .popHeader{margin-bottom:0}
+.pop:has(.victory) .fancy{letter-spacing:.12em;color:#ffecaa}
+.popBody:has(>.victory){display:flex;flex-direction:column;overflow:hidden;padding:0}
+.victory{
+ display:grid;gap:.54em;grid-template-columns:minmax(0,1fr);
+ min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d3b475 #0e342d;
+ padding:.13em var(--report-inset) .65em;text-align:center;line-height:1.3;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.victory:focus-visible{outline:2px solid #ffdf84;outline-offset:-3px}
+/* Festival first clears add a third row of loot. */
+@media (min-width:1100px) and (min-height:650px) and (orientation:landscape){
+ .victory:has(.lootGrid>:nth-child(10)){font-size:20px;gap:.4em}
+}
+.victorySummary{display:grid;justify-items:center;align-content:center;gap:.4em}
+.victoryStars{
+ position:relative;display:flex;align-items:center;justify-content:center;
+ width:min(100%,19.5em);aspect-ratio:340/96;
+ background:radial-gradient(ellipse closest-side,#ffda6659,transparent);
+ filter:drop-shadow(0 .13em .08em #08252299)
+}
+.victoryStars svg{position:absolute;inset:0;width:100%;height:100%}
+.victoryStars span{position:relative;display:grid;place-items:center;width:16.5%;aspect-ratio:1;transform:rotate(-11deg)}
+.victoryStars span:last-child{transform:rotate(11deg)}
+.victoryStars span:nth-of-type(2){
+ width:25%;margin:0 1%;transform:none;border-radius:50%;
+ background:radial-gradient(circle,#835526,#423629 59%,#ffef98 60%,#ac662b 63%,#fdd36b 65%,#fff4bb 68%,#784524 69%);
+ box-shadow:0 0 .95em #ffc32e69,inset 0 0 .26em #743604
+}
+.victoryStars .icon{position:absolute;--art:100%}
+.victoryStars .earned .icon{filter:drop-shadow(0 0 .4em #ffbf36b3)}
+.victoryStars .unearned .icon{filter:grayscale(1) brightness(.75);opacity:.58}
+.victoryStars[data-effects=true] .earned .icon{animation:starAward .42s .24s backwards}
+.victoryStars[data-effects=true] span:nth-of-type(2) .icon{animation-delay:.12s}
+.victoryStars[data-effects=true] span:last-child .icon{animation-delay:.36s}
+@keyframes starAward{
+ from{opacity:0;transform:scale(.45) rotate(-20deg)}
+ 70%{transform:scale(1.09) rotate(4deg)}
+}
+.victoryStage{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:.2em .65em}
+.victoryStage span:last-child{font:650 .8em/1.25 "Noto Sans CJK SC",sans-serif;color:#c1e6d2;white-space:nowrap}
+.victoryStats{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;width:100%;padding:.52em 0;
+ border:1px solid #adecc43d;border-radius:.9em;background:linear-gradient(#062421b8,#0b2c2ea6);
+ box-shadow:inset 0 .13em .32em #03232280,0 1px #a6ffe51f
+}
+.victoryStats>div{position:relative;align-content:center;padding-inline:.12em}
+.victoryStats>div+div:before{
+ content:"";position:absolute;inset:4% auto 4% 0;width:1px;background:linear-gradient(transparent,#99cdad99,transparent)
+}
+.victoryStats dt{display:flex;align-items:center;justify-content:center;gap:.3em;font-size:.92em;color:#c2e5d3}
+.victoryStats svg{width:1.08em;height:1.08em;color:#93edc6}
+.victoryStats dd{font-size:1.32em;font-weight:850;margin:.06em 0 0}
+.victoryStats dd span{font-size:.65em}
+.victoryStats>div:last-child :is(dt,dd,svg){color:var(--gold)}
+.victory .resultDetails,.victory .resultHonors{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.24em 1em}
+.victory .resultDetails:empty,.victory .resultHonors:empty{display:none}
+.victory .resultDetails p,.victory .resultHonors p,.victory .storyEnding{
+ font-size:.92em;line-height:1.45;margin:0;color:#d2e9da
+}
+.victory .resultDetails :is(.portrait,.icon){display:inline-block;--art:1.35em;vertical-align:-.32em;margin-right:.2em}
+.victory .resultDetails .portrait{--art:1.6em;vertical-align:-.42em}
+.victoryLoot h3{
+ display:flex;gap:.32em;align-items:center;justify-content:center;
+ margin-bottom:.32em;font-size:1.12em;letter-spacing:.08em
+}
+.victoryLoot h3 .icon{--art:1.55em}
+.victoryLoot h3:before,.victoryLoot h3:after{
+ content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#f5cd7b9c);margin-inline:.28em
+}
+.victoryLoot h3:after{transform:rotate(180deg)}
+.lootGrid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.46em;list-style:none;margin:0;padding:0
+}
+.lootGrid:has(>:last-child:is(:nth-child(3),:nth-child(6),:nth-child(9))){grid-template-columns:repeat(3,minmax(0,1fr))}
+.lootGrid:has(>:last-child:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.lootGrid>:only-child{grid-column:1/-1}
+.lootGrid>li{
+ --loot:#a3f7bb;--tint:#32644a;
+ display:flex;align-items:center;justify-content:center;gap:.4em;
+ padding:.52em .25em;min-width:0;line-height:1.24;
+ border:1px solid color-mix(in srgb,var(--loot) 52%,transparent);border-radius:.72em;
+ background:radial-gradient(ellipse at 30% 0,var(--tint),transparent 89%),#0b262a;
+ box-shadow:inset 0 1px #ffffff24,inset 0 -.19em .32em #041c2366,0 .09em .09em #061b2099
+}
+.lootGrid [data-loot=gold]{--loot:#ffe182;--tint:#785427}
+.lootGrid [data-loot=violet]{--loot:#ebbbff;--tint:#593871}
+.lootGrid [data-loot=aqua]{--loot:#92ffed;--tint:#216e75}
+.lootGrid [data-loot=blue]{--loot:#abdfff;--tint:#2a577c}
+.lootGrid [data-loot=fest]{--loot:#ffcca3;--tint:#753c44}
+.lootGrid [data-loot=first]{
+ --loot:#ffe590;--tint:#936027;
+ border-color:#ffd16b;box-shadow:inset 0 0 0 2px #5a361b,inset 0 0 .8em #ffcb5259
+}
+.lootGrid :is(.icon,.portrait){--art:2.95em;filter:drop-shadow(0 .1em .13em #04191ca6)}
+.lootGrid span{font-weight:600;font-size:.88em;text-align:left;min-width:0}
+.lootGrid strong{color:var(--loot);font-size:1em}
+.lootGrid span strong{display:inline-block;width:100%;font-size:1.33em;font-weight:850}
+.lootGrid [data-loot=fest] .portrait+span strong{font-size:1em;text-wrap:balance}
+.victory .resultHonors{gap:.35em .6em}
+.victory .resultHonors p{
+ display:flex;align-items:center;justify-content:center;gap:.4em;
+ padding:.22em .82em .22em .56em;border-radius:.65em;background:#021e266b;text-align:left
+}
+.victory .resultHonors .icon{--art:1.8em}
+.victoryActions{
+ flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.8em;
+ padding:.67em var(--report-inset) 1em;border-top:1px solid #d8e4a943;
+ background:linear-gradient(#12383585,#092d2b9c)
+}
+.victoryActions button{min-height:2.7em;padding:.32em .4em}
+.victoryActions .btn{border-color:#99c9a6}
+.victoryActions svg{width:1.12em;height:1.12em}

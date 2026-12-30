@@ -23,7 +23,7 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  const key=await page.evaluate(async()=>(await import('/src/game/profile.ts')).KEY)
  const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
- const open=async()=>{await button('家园与补给').click();await button('温室').click();await beds.first().waitFor()}
+ const open=async()=>{await button('温室').click();await beds.first().waitFor()}
  const expand=page.getByRole('button',{name:/^扩建花圃/})
  const order=page.getByRole('dialog',{name:'扩建花圃'})
  const confirm=order.getByRole('button',{name:/^确认扩建/})

@@ -1,20 +1,21 @@
 import {strict as assert} from 'node:assert'
 import {checkBossReadout} from './board.browser.mjs'
 
-const groups={
- '活动与挑战':['节日活动中心','主题赛季','每日秘境','周常试炼','无尽深渊','排行榜'],
- '任务与公会':['任务与成就','公会与成就'],
- '家园与补给':['星芽基地','温室','背包','林间商店'],
- '图鉴收藏':['潮群图鉴','秘宝阁'],
-}
+const shortcuts=[
+ '守卫殿堂','任务与成就','公会与成就',
+ '星芽基地','温室','林间商店',
+ '背包','潮群图鉴','秘宝阁',
+ '节日活动中心','主题赛季','排行榜',
+ '每日秘境','周常试炼','无尽深渊',
+]
 const classic='经典战役',world='世界远征'
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const mapButton=(page,title)=>button(page,title+'，查看当前进度')
 
 export async function openHubPage(page,name,method='click'){
- const group=Object.keys(groups).find(key=>groups[key].includes(name))
- if(group)await button(page,group)[method]()
- await button(page,name)[method]()
+ const home=page.locator('.homeView')
+ const target=name===classic||name===world?mapButton(home,name):button(home,name)
+ await target[method]()
 }
 
 export async function checkLevelStart(page,label){
@@ -39,11 +40,18 @@ async function checkSurface(surface,label){
   await document.fonts.ready
   await Promise.allSettled(root.getAnimations({subtree:true}).filter(a=>a.effect.getComputedTiming().endTime<Infinity).map(a=>a.finished))
   const errors=[],rect=el=>el.getBoundingClientRect()
-  const controls=[...root.querySelectorAll('button')].filter(el=>rect(el).height)
+  const home=root.matches('.homeView')
+  const controls=[...root.querySelectorAll('button')].filter(el=>home||rect(el).height)
   for(const el of [document.documentElement,document.querySelector('.game'),root,...root.querySelectorAll('*')]){
    if(el.clientWidth&&el.scrollWidth>el.clientWidth+1)errors.push(el.className+' horizontal overflow')
+   if((home||el===root)&&el.clientHeight&&el.scrollHeight>el.clientHeight+1)errors.push(el.className+' vertical overflow')
+   const owner=home&&el.parentElement?.closest('button')
+   if(owner&&el.clientWidth){
+    const a=rect(el),b=rect(owner)
+    if(a.left<b.left-1||a.right>b.right+1||a.top<b.top-1||a.bottom>b.bottom+1)
+     errors.push(el.tagName+' outside '+owner.innerText)
+   }
   }
-  if(root.scrollHeight>root.clientHeight+1)errors.push('vertical overflow')
   for(const [i,el] of controls.entries()){
    const a=rect(el),name=el.getAttribute('aria-label')||el.innerText
    if(a.top<0||a.left<0||a.right>innerWidth+1||a.bottom>innerHeight+1||a.width<36||a.height<36)
@@ -63,62 +71,27 @@ async function checkSurface(surface,label){
 
 export async function checkHome(page,label){
  const home=page.locator('.homeView')
- const {width,height}=page.viewportSize()
- const compact=width<1100||height<650||height>=width
  await checkSurface(home,label)
- assert.equal(await home.locator('button:not(.homeTraining)').count(),10)
+ assert.equal(await home.locator('button:not(.homeTraining)').count(),shortcuts.length+5)
  assert(await home.locator('button.homeTraining').count()<=1)
- assert.equal(await home.locator('.menu button').count(),compact?3:5)
- assert.equal(await home.locator('.menu button span:visible').count(),compact?3:5)
- assert.equal(await home.locator('.sideToggle[aria-expanded=false]').count(),compact?2:0)
- if(compact){
-  const left=await button(page,'家园与补给').boundingBox()
-  const right=await button(page,'图鉴收藏').boundingBox()
-  const hero=await home.locator('.adventureHero').boundingBox()
-  assert(left.x+left.width<=hero.x&&right.x>=hero.x+hero.width,label+' shortcuts flank the hero')
+ assert.equal(await home.locator('[aria-expanded],[aria-haspopup]').count(),0,label+' nested menu')
+ assert.equal(await page.getByRole('dialog').count(),0)
+ const tiles=home.locator('.menu button')
+ assert.deepEqual(await tiles.locator('span:visible').allInnerTexts(),shortcuts,label+' visible shortcuts')
+ const boxes=await tiles.evaluateAll(list=>list.map(el=>el.getBoundingClientRect().toJSON()))
+ for(const [i,box] of boxes.entries()){
+  const column=boxes[i%3],row=boxes[i-i%3]
+  assert(Math.abs(box.x-column.x)<1&&Math.abs(box.y-row.y)<1&&
+   Math.abs(box.width-boxes[0].width)<1&&Math.abs(box.height-boxes[0].height)<1,
+   label+' misaligned shortcut '+shortcuts[i])
  }
  const [left,right]=await Promise.all([classic,world].map(name=>mapButton(page,name).boundingBox()))
  assert(Math.abs(left.y-right.y)<1&&Math.abs(left.width-right.width)<1&&left.x+left.width+7<=right.x,label+' map pair')
  assert.match(await home.locator('.campaigns').innerText(),/独立记录进度/)
 }
 
-async function checkShortcuts(page,label){
- const home=page.locator('.homeView')
- const resume=button(page,'继续冒险')
- const before=await resume.boundingBox()
- const left=button(page,'家园与补给'),right=button(page,'图鉴收藏')
- for(const name of ['家园与补给','图鉴收藏']){
-  const toggle=button(page,name)
-  await toggle.tap()
-  assert.equal(await toggle.getAttribute('aria-expanded'),'true')
-  assert.equal(await page.getByRole('dialog').count(),0)
-  assert.deepEqual(await home.locator('.sideLinks button').allInnerTexts(),groups[name])
-  await checkSurface(home,label+' '+name)
-  assert.deepEqual(await resume.boundingBox(),before,label+' resume moved')
-  await toggle.tap()
-  assert.equal(await toggle.getAttribute('aria-expanded'),'false')
-  for(const item of groups[name]){
-   await openHubPage(page,item,'tap')
-   assert.equal(await page.locator('.inside .top h2').innerText(),item)
-   await button(page,'返回').tap()
-   assert.equal(await toggle.getAttribute('aria-expanded'),'false')
-  }
- }
- await left.tap()
- await right.tap()
- assert.equal(await left.getAttribute('aria-expanded'),'false')
- assert.equal(await right.getAttribute('aria-expanded'),'true')
- await button(page,'秘宝阁').focus()
- await page.keyboard.press('Escape')
- assert.equal(await right.getAttribute('aria-expanded'),'false')
- assert(await right.evaluate(el=>el===document.activeElement))
- await left.tap()
- await home.locator('h1').tap()
- assert.equal(await left.getAttribute('aria-expanded'),'false')
-}
-
 export async function exerciseCampaigns(browser,url){
- for(const [width,height] of [[320,568],[390,844],[667,375],[1280,720]]){
+ for(const [width,height] of [[320,568],[390,844],[430,932],[667,375],[844,390],[1280,720]]){
   const touch=width<1100,method=touch?'tap':'click',label=width+'×'+height
   const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
   const errors=[]
@@ -128,16 +101,12 @@ export async function exerciseCampaigns(browser,url){
   try{
    await page.goto(url,{waitUntil:'networkidle'})
    await checkHome(page,label)
+   assert(await page.locator('.homeTraining').isVisible(),label+' beginner action')
    assert.match(await page.locator('#destination').innerText(),/经典战役 · 1-1/)
-   if(touch)await checkShortcuts(page,label)
-   for(const [name,items] of Object.entries(groups)){
-    if(touch&&['家园与补给','图鉴收藏'].includes(name))continue
-    await press(name)
-    const pop=page.getByRole('dialog',{name,exact:true})
-    await checkSurface(pop,label+' '+name)
-    assert.deepEqual(await pop.locator('.modeLink').evaluateAll(links=>links.map(el=>el.ariaLabel)),items)
-    await page.keyboard.press('Escape')
-    await pop.waitFor({state:'hidden'})
+   for(const name of shortcuts){
+    await openHubPage(page,name,method)
+    assert.equal(await page.locator('.inside .top h2').innerText(),name,label+' direct navigation')
+    await press('返回')
    }
    // Record real first clears in both directions, then reload through the regular save reader.
    await page.evaluate(async()=>{
@@ -147,14 +116,28 @@ export async function exerciseCampaigns(browser,url){
     for(const level of [campaign[0],campaign[1],worldCampaign[0],campaign[0]]){
      settle(p,{level,won:true,run:'home-'+p.runs.length,wave:5,kills:10,placed:2,hp:5,seen:[],time:60,escaped:0})
     }
+    // On narrow screens large balances wrap above the beginner action.
+    p.coins=46052
+    p.gems=3011
     localStorage.setItem(KEY,JSON.stringify(p))
    })
    await page.reload({waitUntil:'networkidle'})
    await checkHome(page,label)
+   if(width===320){
+    const safe=await page.addStyleTag({content:'.game{--safe-top:47px;--safe-bottom:34px}'})
+    await checkHome(page,label+' safe area')
+    const top=await page.locator('.homeView .top').boundingBox()
+    const menu=await page.locator('.menu').boundingBox()
+    assert(top.y>=47&&menu.y+menu.height<=height-34,label+' intrudes into safe area')
+    await safe.evaluate(el=>el.remove())
+   }
    assert.match(await mapButton(page,classic).innerText(),/已完成 2 \/ 8/)
    assert.match(await mapButton(page,world).innerText(),/已完成 1 \/ 34/)
    assert.match(await page.locator('#destination').innerText(),/世界远征 · 1-2/)
-   if(touch)await press('家园与补给')
+   for(const name of ['任务与成就','公会与成就']){
+    assert.equal(await button(page,name).getAttribute('aria-description'),'有奖励可领取')
+    assert(await button(page,name).locator('i').isVisible(),label+' reward marker '+name)
+   }
    await press('继续冒险')
    await checkSurface(page.locator('.atlasList'),label+' 远征选关')
    await checkLevelStart(page,label+' 远征选关')
@@ -186,7 +169,7 @@ export async function exerciseCampaigns(browser,url){
     await press('返回家园')
    }
    assert.deepEqual(errors,[])
-   console.log(label+' home, groups, independent progress, continuation and map switching passed')
+   console.log(label+' home, 15 direct shortcuts, independent progress, continuation and map switching passed')
   }finally{await page.close()}
  }
 }

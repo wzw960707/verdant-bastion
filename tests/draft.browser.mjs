@@ -192,7 +192,6 @@ export async function exerciseCompanions(page){
 export async function exerciseEndlessDraft(page){
  const runs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2'))?.runs.length??0)
  const before=await runs()
- await page.getByRole('button',{name:'活动与挑战'}).click()
  await page.getByRole('button',{name:/无尽深渊/}).click()
  await page.locator('.challengePage .details .gold').click()
  const bounds=await page.locator('.world').boundingBox()

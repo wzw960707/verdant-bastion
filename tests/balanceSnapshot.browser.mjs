@@ -48,7 +48,7 @@ try{
   await settings.waitFor()
   await click(button('关闭'))
 
-  await click(page.getByRole('button',{name:'经典战役 48 关'}).first())
+  await click(button('经典战役，查看当前进度'))
   await click(page.locator('.storyPage .levelStart'))
   const ready=await open()
   assert.equal(ready.battle.phase,'ready')

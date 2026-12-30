@@ -6,7 +6,7 @@ import {GuildPanel} from './GuildPanel'
 import {WorldMap} from './WorldMap'
 import {ChapterBanner,MissionPanel,StageCard,StagePicture} from './Campaign'
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
-import {Settings,BookOpen,Plus,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
+import {Settings,BookOpen,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
 import {worlds} from '../game/worlds'
@@ -16,7 +16,7 @@ import {equipRelic,relicById,type RelicId} from '../game/relics'
 import {havenArt} from '../art/haven'
 import {chapterScenes,chapterTint} from '../art/chapter'
 import {type IconName} from '../art/items'
-import {Top,Icon,Currencies,LevelInfo,LevelStart,Pop,Portrait,type Actions,type Page} from './common'
+import {Top,Icon,Currencies,LevelInfo,LevelStart,Portrait,type Actions,type Page} from './common'
 import {Roster,Bestiary} from './Roster'
 import {trainingGoal} from '../game/training'
 import {Garden,Store,Quests,Season,EventCenter} from './Economy'
@@ -28,15 +28,6 @@ const pages:Record<Page,string>={
  quests:'任务与成就',rank:'排行榜',season:'主题赛季',events:'节日活动中心',
  base:'星芽基地',guild:'公会与成就',relics:'秘宝阁'
 }
-type MenuGroup={title:string;icon:IconName;items:[Page,IconName][];side?:'left'|'right'}
-const groups:MenuGroup[]=[
- {title:'活动与挑战',icon:'sun',items:[
-  ['events','lantern'],['season','crown'],['daily','sun'],['weekly','moon'],['endless','skull'],['rank','flag']
- ]},
- {title:'任务与公会',icon:'flag',items:[['quests','flag'],['guild','swords']]},
- {title:'家园与补给',icon:'chest',side:'left',items:[['base','tower'],['garden','seed'],['bag','bag'],['shop','chest']]},
- {title:'图鉴收藏',icon:'book',side:'right',items:[['book','book'],['relics','chest']]}
-]
 
 function campaignProgress(page:'story'|'worlds',p:Profile){
  const levels=page==='story'?campaign:worldCampaign
@@ -63,8 +54,6 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
  go:(page:Page)=>void;train:()=>void;classic:CampaignProgress;expedition:CampaignProgress
 }){
  const goal=trainingGoal(p)
- const [group,open]=useState<MenuGroup>()
- const side=group?.side
  const resume=classic.complete!==expedition.complete
   ?(classic.complete?expedition:classic)
   :(expedition.lastClear>classic.lastClear||!classic.cleared&&expedition.cleared?expedition:classic)
@@ -75,20 +64,14 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
  }
  const {day,month}=calendar()
  const featured=eventDefinitions[featuredEventIndex(month)]
- const subtitles:Partial<Record<Page,string>>={
-  events:featured?'推荐 · '+featured.season:'全年档案',season:seasons[month],daily:day,weekly:'周一轮换',endless:'最高 '+p.best+' 波',rank:'本地模拟榜',
-  quests:'每日 · 每周 · 收藏',guild:'公会任务 · 首领战',base:'升级建筑',garden:'播种与收获',bag:'查看物资',shop:'购买补给',
-  book:'查看敌军情报',relics:'收集与装备星辉秘宝'
- }
- return <>
- <div className="homeView" onClickCapture={e=>{
-  if(side&&!(e.target as Element).closest('.sideNav button'))open(undefined)
- }} onKeyDown={e=>{
-  if(side&&e.key==='Escape'){
-   e.currentTarget.querySelector<HTMLButtonElement>('.sideToggle[aria-expanded="true"]')?.focus()
-   open(undefined)
-  }
- }}>
+ const shortcuts:[Page,IconName,string][]=[
+  ['team','shield','编队与养成'],['quests','flag','每日 · 每周 · 收藏'],['guild','swords','公会任务 · 首领战'],
+  ['base','tower','升级建筑'],['garden','seed','播种与收获'],['shop','chest','购买补给'],
+  ['bag','bag','查看物资'],['book','book','查看敌军情报'],['relics','brassCharm','收集与装备星辉秘宝'],
+  ['events','lantern',featured?'推荐 · '+featured.season:'全年档案'],['season','crown',seasons[month]],['rank','star','本地模拟榜'],
+  ['daily','sun',day],['weekly','moon','周一轮换'],['endless','skull','最高 '+p.best+' 波']
+ ]
+ return <div className="homeView">
   <header className="top">
    <div className="homeBrand">
     <Icon name="tower" size={92}/>
@@ -104,19 +87,6 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
    </div>
   </header>
   <div className="adventure">
-   {groups.filter(item=>item.side).map(item=>{
-    const expanded=group===item,id='shortcuts-'+item.side
-    return <nav key={item.side} className={'sideNav '+item.side} aria-label={item.title}>
-     <button className="sideToggle" aria-expanded={expanded} aria-controls={id} onClick={()=>open(expanded?undefined:item)}>
-      <Icon name={item.icon} size={90}/><span>{item.title}</span><Plus aria-hidden="true"/>
-     </button>
-     <div className="sideLinks" id={id}>
-      {expanded&&item.items.map(([key,icon])=><button key={key} aria-description={subtitles[key]} onClick={()=>go(key)}>
-       <Icon name={icon} size={56}/><span>{pages[key]}</span>
-      </button>)}
-     </div>
-    </nav>
-   })}
    <section className="adventureHero" aria-label="继续冒险">
     <div className="party" aria-hidden="true">
      <svg className="partyHalo" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet" fill="none">
@@ -146,26 +116,14 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
    </nav>
   </div>
   <nav className="menu" aria-label="家园功能">
-   <button aria-label={pages.team} onClick={()=>go('team')}><Icon name="shield" size={70}/><span>{pages.team}</span></button>
-   {groups.filter(item=>!item.side).map(item=>{
-    const reward=item.items.some(([key])=>ready[key])
-    return <button key={item.title} aria-label={item.title} aria-haspopup="dialog" aria-description={reward?'有奖励可领取':undefined} onClick={()=>open(item)}>
-     <Icon name={item.icon} size={70}/><span>{item.title}</span>
-     {reward&&<i/>}
-    </button>
-   })}
+   {shortcuts.map(([key,icon,description])=>
+    <button key={key} className={key==='events'?'featured':undefined} aria-label={pages[key]}
+     aria-description={ready[key]?'有奖励可领取':description} onClick={()=>go(key)}>
+     <Icon name={icon} size={64}/><span>{pages[key]}</span><small>{description}</small>
+     {ready[key]&&<i aria-hidden="true"/>}
+    </button>)}
   </nav>
  </div>
- {group&&!side&&<Pop title={group.title} wide close={()=>open(undefined)}>
-  <nav className="modeNav" aria-label={group.title}>
-   {group.items.map(([key,icon])=><button key={key} className={'modeLink'+(key==='events'?' featured':'')} aria-label={pages[key]}
-    aria-description={ready[key]?'有奖励可领取':subtitles[key]} onClick={()=>go(key)}>
-    <Icon name={icon} size={72}/><span>{pages[key]}<small>{subtitles[key]}</small></span><ChevronRight/>
-    {ready[key]&&<i/>}
-   </button>)}
-  </nav>
- </Pop>}
- </>
 }
 
 export function Hub(a:Actions){

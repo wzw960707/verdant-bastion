@@ -8,36 +8,26 @@
 .currencies{margin-left:auto;gap:23px}
 .currencies span{display:flex;align-items:center;gap:10px;background:#102e28da;border:2px solid #e8cb7f;border-radius:34px;padding:6px 18px 6px 7px;min-width:150px;font:900 27px/1.4 Georgia;color:#ffeda8;box-shadow:0 4px 4px #08251f77}
 .currencies .icon{transform:scale(1.45);margin-left:4px}
-/* Keep the cards and the dock aligned while the two shortcuts flank the party. */
 .homeView{
- --rail:156px;
- --rail-column:1fr;
- --hero-column:606px;
- --column-gap:32px;
- --toggle-height:128px;
- --link-height:70px;
- --link-gap:10px;
  --button-height:90px;
  --label-height:42px;
  --welcome-gap:16px;
  --party-gap:12px;
- --home-width:1240px;
  --home-gap:22px;
  --rim:2px;
  --surface:linear-gradient(155deg,#224f43f7,#092e2dfc);
  --lift:inset 0 2px #ffffff20,inset 0 -4px #001c2138,0 3px 0 #041f20b3,0 8px 18px #03222252;
  display:grid;
- grid-template-columns:minmax(0,1fr);
- grid-template-rows:auto minmax(0,1fr) auto;
- gap:var(--home-gap);
- justify-items:center;
+ grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);
+ grid-template-rows:auto minmax(0,1fr);
+ gap:var(--home-gap) 48px;
  padding:28px 64px 34px;
  background:
   linear-gradient(#032524b8,#042d2b52 25%,#032d2d5c 44%,#052c29b8 67%,#041e20db),
-  radial-gradient(ellipse at 50% 38%,#9bf7951a 10%,#073c3530 55%,#05232463);
+  radial-gradient(ellipse at 26% 38%,#9bf7951a 10%,#073c3530 55%,#05232463);
 }
-.homeView>*{width:min(100%,var(--home-width));min-width:0}
-.homeView>.top{position:relative;inset:auto;width:100%;height:auto;gap:22px}
+.homeView>*{min-width:0;min-height:0}
+.homeView>.top{grid-column:1/-1;position:relative;inset:auto;width:100%;height:auto;gap:22px}
 .homeBrand,.homeTools{display:flex;align-items:center;gap:16px}
 .homeBrand h1{font-size:43px;line-height:1.4}
 .homeBrand small{display:block;color:#ffeeb2;line-height:1.45}
@@ -56,63 +46,11 @@
 
 .adventure{
  display:grid;
- grid-template-columns:var(--rail-column) var(--hero-column) var(--rail-column);
- grid-template-rows:minmax(0,1fr) auto;
- grid-template-areas:"left hero right" "maps maps maps";
- gap:var(--home-gap) var(--column-gap);
- min-height:0;
-}
-/* The toggle stays in the middle. Open links fill the rows above and below it. */
-.sideNav{
- --accent:#ffe296;
- --tint:#947035;
- grid-area:left;
- justify-self:end;width:var(--rail);
- container-type:size;
- display:grid;
- grid-template-rows:auto auto var(--toggle-height) auto auto;
  grid-template-columns:minmax(0,1fr);
- align-content:center;
- gap:var(--link-gap);
- min-height:0;
+ grid-template-rows:minmax(0,1fr) auto;
+ gap:var(--home-gap);
 }
-.sideNav.right{grid-area:right;justify-self:start;--accent:#a4f5f1;--tint:#297b8a}
-.sideLinks{display:contents}
-.sideNav button{
- flex-direction:column;gap:2px;
- border-radius:20px;
- background:var(--surface);
- border:var(--rim) solid color-mix(in srgb,var(--accent) 60%,transparent);
- box-shadow:var(--lift);
- text-shadow:0 2px 2px #051d20;
- font-size:20px;line-height:1.35;
-}
-.sideNav .sideToggle{
- grid-row:3;
- color:var(--accent);
- font-size:23px;font-weight:800;
- border-radius:32px;
- border-color:var(--accent);
- background:radial-gradient(ellipse at 50% 5%,var(--tint),transparent 80%),var(--surface);
-}
-.sideToggle .icon{--art:74px}
-.sideToggle svg{
- position:absolute;top:7%;right:6%;
- width:1em;height:1em;stroke-width:3;
- transition:transform .18s;
-}
-.sideToggle[aria-expanded=true] svg{transform:rotate(45deg)}
-.sideToggle[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--accent),var(--lift)}
-.sideLinks button{
- height:clamp(36px,(100cqh - var(--toggle-height)) / 4 - var(--link-gap),var(--link-height));
- animation:appear .15s ease-out;
-}
-.sideLinks .icon{--art:32px}
-.right .sideLinks button:first-child{grid-row:2}
-.right .sideLinks button:last-child{grid-row:4}
-
 .adventureHero{
- grid-area:hero;
  container-type:size;
  display:flex;flex-direction:column;align-items:center;justify-content:center;
  min-width:0;min-height:0;
@@ -166,7 +104,6 @@
 }
 
 .campaigns{
- grid-area:maps;
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
  gap:14px 24px;
 }
@@ -183,8 +120,8 @@
  --accent:#ffda80;
  display:grid;
  grid-template-columns:auto minmax(0,1fr) auto;
- grid-template-areas:"icon title arrow" "icon chapter count" "icon bar bar";
- gap:8px 18px;text-align:left;padding:17px 24px 20px;line-height:1.35;
+ grid-template-areas:"icon title arrow" "chapter chapter chapter" "count count count" "bar bar bar";
+ gap:6px 12px;text-align:left;padding:16px 22px 20px;line-height:1.35;
  border:var(--rim) solid #d5b86c;border-radius:28px;
  background:radial-gradient(ellipse 65% 160% at 0 0,#79b85e66,transparent),linear-gradient(125deg,#295c42,#10372fed);
  box-shadow:var(--lift);
@@ -195,7 +132,7 @@
  --accent:#9debf6;border-color:#78cdd8;
  background:radial-gradient(ellipse 65% 160% at 0 0,#40cdd24f,transparent),linear-gradient(125deg,#195569,#152d4cf7);
 }
-.campaignLink>.icon{grid-area:icon}
+.campaignLink>.icon{grid-area:icon;--art:64px}
 .campaignLink>svg{grid-area:arrow;justify-self:end;width:28px;height:28px;color:var(--accent)}
 .campaignLink b{grid-area:title;font-size:30px;letter-spacing:.06em;color:#fff5d7}
 .campaignLink>span:first-of-type{grid-area:chapter}
@@ -204,27 +141,34 @@
 .campaignLink .campaignBar{grid-area:bar}
 .campaignBar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
 .menu{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- padding:12px;background:var(--surface);
- border:var(--rim) solid #e1c77b91;border-radius:30px;box-shadow:var(--lift);
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ grid-template-rows:repeat(5,minmax(0,1fr));
+ gap:10px;padding:14px;
+ border:var(--rim) solid #e1c77b91;border-radius:32px;
+ background:linear-gradient(145deg,#103b32e8,#072929f5);
+ box-shadow:var(--lift);
 }
-.menu button{gap:16px;font-size:25px;color:#ffeec1}
-.menu button+button:before{content:"";position:absolute;width:var(--rim);height:78%;background:linear-gradient(transparent,#f5d78280,transparent);left:0}
-.menu i,.modeLink i{position:absolute;background:#f2573c;border:2px solid #fff19b;width:19px;aspect-ratio:1;border-radius:50%;top:4px;right:calc(50% - 40px)}
-.menu i{right:12%}
+.menu button{
+ flex-direction:column;gap:2px;
+ border:var(--rim) solid #bbdfaa38;border-radius:20px;
+ background:linear-gradient(155deg,#366552,#17413b);
+ box-shadow:inset 0 2px #ffffff12,inset 0 -3px #082b293b;
+ color:#fff1c5;font-size:24px;line-height:1.32;
+}
+.menu button.featured{background:linear-gradient(145deg,#895332,#593625);border-color:#ffc873aa}
+.menu small{color:#d3e9ce;font-size:17px}
+.menu .featured small{color:#ffe6ba}
+.menu i{
+ position:absolute;top:8%;right:6%;width:17px;aspect-ratio:1;
+ background:#f2573c;border:var(--rim) solid #fff19b;border-radius:50%;
+}
 @media(prefers-reduced-motion:reduce){
- .party .portrait,.sideLinks button{animation:none}
- .sideToggle svg{transition:none}
+ .party .portrait{animation:none}
 }
-.modeNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.modeLink{border-radius:22px;text-align:left;justify-content:start;padding:13px 15px;gap:16px;background:linear-gradient(140deg,#356855,#123931);font-size:26px;color:#fff1be}
-.modeLink.featured{background:linear-gradient(110deg,#85512d,#58422b)}
-.modeLink svg{margin-left:auto}
-.modeLink small{display:block;font-size:18px;color:#d7ebc8;letter-spacing:.5px}
-.modeLink i{right:8px;top:8px}
 @media(hover:hover){
- .menu button:hover .icon{transform:translateY(-4px) scale(1.05)}
- .campaignLink:enabled:hover,.modeLink:enabled:hover{transform:translateY(-2px)}
+ .menu button:hover .icon{transform:translateY(-3px) scale(1.05)}
+ .campaignLink:enabled:hover{transform:translateY(-2px)}
 }
 .page{position:absolute;left:56px;right:56px;top:143px;bottom:47px;animation:rise .28s}
 .page>.panel,.split{height:100%}

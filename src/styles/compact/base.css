@@ -56,7 +56,7 @@ svg { stroke-width:2 }
 .row>*,.prizes>* { max-width:100% }
 .row>button { flex-shrink:0 }
 .row svg,.btn svg,.gold svg,.options svg { width:17px; height:17px }
-.round,.btn,.hud,.modeLink,.menu,.panel,.gold {
+.round,.btn,.hud,.menu,.panel,.gold {
   border-width:var(--stroke);
   box-shadow:var(--raised);
   text-shadow:0 1px 1px #082425;
