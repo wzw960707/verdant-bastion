@@ -99,9 +99,9 @@ export function LevelStart({level,play,lockReason,children}:Pick<Actions,'play'>
  </button>
 }
 
-export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolean}){
- const guardian=l.world&&'guardian' in l.world?l.world.guardian:undefined
- const leaderId=guardian?.enemyId??l.boss
+export function LevelInfo({level:l,portrait=false,enemyId}:{level:Level;portrait?:boolean;enemyId?:number}){
+ const guardian=enemyId===undefined&&l.world&&'guardian' in l.world?l.world.guardian:undefined
+ const leaderId=enemyId??guardian?.enemyId??l.boss
  const leader=leaderId>=0?monsterFor(leaderId):undefined,event=l.event&&eventById(l.event)
  const form=l.world&&leader?.boss?bosses[bossForm(leader.id)]:undefined
  const challenge=isChallenge(l.mode)?challengeRules[l.mode]:undefined
@@ -109,7 +109,7 @@ export function LevelInfo({level:l,portrait=false}:{level:Level;portrait?:boolea
  {leader&&<div className={guardian?'bossInfo guardianInfo':'bossInfo'}>
   {form?<BossPortrait id={leader.id} size={114}/>:<Portrait id={leader.id} enemy size={114}/>}
   <div>
-   <strong>{leader.boss?'首领':'精英头目'} · {guardian?.name??form?.name??leader.name}</strong> <El el={leader.el}/>
+   <strong>{leader.boss?'首领':enemyId===undefined?'精英头目':'敌军'} · {guardian?.name??form?.name??leader.name}</strong> <El el={leader.el}/>
    {guardian&&<p>第 {l.waves.length} 波镇守 · {form?.name??leader.name}</p>}
    {form?<><p>{form.phases.map(s=>s.name).join(' · ')}</p>
     <p>点选部位集火。蓄力时击破可打断技能，每破坏一处增加 15% 易伤。</p></>:<p>{battleText(leader.desc,portrait)}</p>}

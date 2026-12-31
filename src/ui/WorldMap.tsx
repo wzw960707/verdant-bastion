@@ -4,7 +4,7 @@ import {campaignModes,isCampaign,makeWorldLevel,worldKey,type WorldMode} from '.
 import {worlds,bossRush,bossRushTitle,specialChallenges,mainLevels,type WorldLevel} from '../game/worlds'
 import {bossForm,bosses} from '../game/bosses'
 import type {IconName} from '../art/items'
-import {Icon,type Actions} from './common'
+import {Icon,Pop,type Actions} from './common'
 import {ChapterBanner,MissionPanel,StageCard} from './Campaign'
 import {BossPortrait} from './BossPortrait'
 
@@ -27,6 +27,7 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
  const [index,select]=useState(next)
  const [mode,setMode]=useState<WorldMode>('story')
  const [special,setSpecial]=useState(0)
+ const [picking,setPicking]=useState(false)
  const current=mainLevels[index]
  const chapter=worlds.findIndex(w=>w.id===current.worldId),world=worlds[chapter]
  const route=routes[chapter].findIndex(list=>list.includes(current))
@@ -41,6 +42,7 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
   select((w.levels.find(s=>!p.worldStars[s.index])??w.levels[0]).index)
   setSpecial(0)
   if(mode==='rush')setMode('story')
+  setPicking(false)
  }
  function chooseRoute(i:number){
   const list=routes[chapter][i]
@@ -48,15 +50,8 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
  }
  return <div className="campaignView worldAtlas" style={{'--region':tint} as CSSProperties}>
   <section className="panel atlasList">
-   <ChapterBanner chapter={chapter} world rush={mode==='rush'} title={mode==='rush'?bossRushTitle:world.name}
-    progress={p.worldStars.filter(Boolean).length+' / '+mainLevels.length}
+   <ChapterBanner chapter={chapter} onSwitchWorld={()=>setPicking(true)} rush={mode==='rush'} title={mode==='rush'?bossRushTitle:world.name}
     after={<button className="atlasClassic" onClick={classic}>{classicTitle}<ChevronRight/></button>}/>
-   <nav className="atlasRegions" aria-label="六大世界">
-    {worlds.map((w,i)=><button key={w.id} aria-pressed={i===chapter&&mode!=='rush'} onClick={()=>chooseWorld(i)}
-     style={{'--region':regions[i][1]} as CSSProperties}>
-     <Icon name={regions[i][0]} size={46}/><span>{w.name}<small>{w.levels.filter(s=>p.worldStars[s.index]).length} / {w.levels.length}</small></span>
-    </button>)}
-   </nav>
    <div className="tabs atlasModes" role="group" aria-label="关卡难度">
     {modes.map(m=><button key={m} className={mode===m?'active':''} aria-pressed={mode===m} onClick={()=>setMode(m)}>{modesText[m]}</button>)}
    </div>
@@ -64,8 +59,8 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
     <div className="atlasRoute">
      <button className="round" disabled={!route} aria-label="上一路线" onClick={()=>chooseRoute(route-1)}><ChevronLeft/></button>
      <b>路线 {route+1} / {routes[chapter].length}</b>
-     <span className="routeRange">第 {stages[0].number} — {stages.at(-1)!.number} 关</span>
-     <span><Icon name="star"/>{world.levels.reduce((n,l)=>n+p.worldStars[l.index],0)} / {world.levels.length*3}</span>
+     <span className="routeRange">第 {stages[0].number} – {stages.at(-1)!.number} 关</span>
+     <span className="routeStars"><Icon name="star"/>{world.levels.reduce((n,l)=>n+p.worldStars[l.index],0)} / {world.levels.length*3}</span>
      <button className="round" disabled={route===routes[chapter].length-1} aria-label="下一路线" onClick={()=>chooseRoute(route+1)}><ChevronRight/></button>
     </div>
     <div className={'routeNodes'+(stages.length===9?' longRoute':'')}>
@@ -81,10 +76,20 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
      <span>{s.name}<small>{s.waves.length} 波</small></span>
      {p.cleared.includes(s.id)?<Check/>:<ChevronRight/>}
     </button>)}
-   </div>:<div className="thrones">
+   </div>:<div className="thrones" tabIndex={0} role="region" aria-label="连战首领一览">
     {bossRush.objective.bosses.map((id,i)=><div key={id}><BossPortrait id={id} size={110}/><small>{i+1} · {bosses[bossForm(id)].name}</small></div>)}
    </div>}
   </section>
   <MissionPanel level={level} portrait={portrait} p={p} play={play} lockReason={locked?'先通关前一关':undefined}/>
+  {picking&&<Pop title="切换世界" close={()=>setPicking(false)} wide>
+   <div className="atlasProgress">远征总进度 <strong>已通关 {p.worldStars.filter(Boolean).length} / {mainLevels.length}</strong></div>
+   <nav className="atlasRegions" aria-label="六大世界">
+    {worlds.map((w,i)=><button key={w.id} aria-pressed={i===chapter&&mode!=='rush'} onClick={()=>chooseWorld(i)}
+     style={{'--region':regions[i][1]} as CSSProperties}>
+     <Icon name={regions[i][0]} size={64}/>
+     <span>{w.name}<small>已通关 {w.levels.filter(s=>p.worldStars[s.index]).length} / {w.levels.length}</small></span>
+    </button>)}
+   </nav>
+  </Pop>}
  </div>
 }

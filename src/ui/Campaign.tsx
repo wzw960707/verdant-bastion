@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {BookOpen,Check,Cog,Gem,Lock,Skull,Waves} from 'lucide-react'
+import {BookOpen,Check,ChevronDown,Cog,Gem,Lock,Skull,Waves} from 'lucide-react'
 import {chapterScenes,drawChapter,drawStage,type ChapterScene,type Landscape} from '../art/chapter'
 import {advancementDrops,partIds,partNames} from '../game/advancement'
 import {bossForm,bosses} from '../game/bosses'
@@ -13,20 +13,25 @@ import {ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} fro
 const worldScenes:Landscape[]=['forest','lava','frost','storm','ruins','rift']
 const guardians:Record<Landscape,number>={forest:0,tide:6,lava:3,frost:4,storm:5,citadel:2,ruins:10,rift:11}
 
-export function ChapterBanner({chapter,world=false,rush=false,title,progress,before,after}:{
- chapter:number;world?:boolean;rush?:boolean;title:string;progress?:string;before?:ReactNode;after:ReactNode
+export function ChapterBanner({chapter,onSwitchWorld,rush=false,title,before,after}:{
+ chapter:number;onSwitchWorld?:()=>void;rush?:boolean;title:string;before?:ReactNode;after:ReactNode
 }){
- const scene=rush?'rift':(world?worldScenes:chapterScenes)[chapter]
+ const scene=rush?'rift':(onSwitchWorld?worldScenes:chapterScenes)[chapter]
  const canvas=useRef<HTMLCanvasElement>(null)
  useLayoutEffect(()=>drawChapter(canvas.current!.getContext('2d')!,scene),[scene])
  return <header className="chapterBanner">
   <canvas ref={canvas} width={1600} height={360} aria-hidden="true"/>
   <Portrait id={guardians[scene]} size={190}/>
   {before}
-  <div className="chapterTitle">
-   <span>{rush?'首领连战':world?'世界 '+(chapter+1):'第 '+(chapter+1)+' 章'}{progress&&!rush&&<em>已通关 {progress}</em>}</span>
+  {onSwitchWorld?<h2 className="chapterTitle">
+   <button className="worldPicker" aria-haspopup="dialog" onClick={onSwitchWorld}>
+    <span>{rush?'首领连战':'世界 '+(chapter+1)} · 切换世界</span>
+    {title}<ChevronDown/>
+   </button>
+  </h2>:<div className="chapterTitle">
+   <span>第 {chapter+1} 章</span>
    <h2>{title}</h2>
-  </div>
+  </div>}
   {after}
  </header>
 }
@@ -53,13 +58,13 @@ export function StageCard({number,name,selected,locked,kind='normal',stars,best,
   <b className="nodeName">{name}</b>
   <span className="nodeMeta">
    {locked?<Lock/>:stars!==undefined?[0,1,2].map(n=><Icon key={n} name="star" size={26} className={n<stars?'':'spent'}/>):
-    best!==undefined?best+' 分':'未通关'}
+    best!==undefined?<><span>{best} 分</span>{world&&<Check/>}</>:<span>未通关</span>}
   </span>
   {kind!=='normal'&&<small>{kind==='boss'?'首领':'精英'}</small>}
  </button>
 }
 
-function EnemyPreview({level}:{level:Level}){
+function EnemyPreview({level,enemyId,inspect}:{level:Level;enemyId?:number;inspect?:(id?:number)=>void}){
  const guardian=level.world&&'guardian' in level.world?level.world.guardian:undefined
  const leader=monsters[guardian?.enemyId??level.boss]
  const form=level.world&&leader?.boss?bosses[bossForm(leader.id)]:undefined
@@ -71,15 +76,26 @@ function EnemyPreview({level}:{level:Level}){
   if(!boss&&family!==leader?.family&&!types.has(family))types.set(family,id)
  }
  const ids=[...types.values()].slice(0,leader?3:4)
+ if(leader)ids.push(leader.id)
  return <div className="enemyPreview">
   <span>敌军预览</span>
-  {ids.map(id=><span key={id} className="foe" title={monsters[id].name} role="img" aria-label={monsters[id].name}>
-   <Portrait id={id} enemy size={82}/>
-  </span>)}
-  {leader&&<span className="foe leader" role="img" aria-label={title} title={title}>
-   {form?<BossPortrait id={leader.id} size={82}/>:<Portrait id={leader.id} enemy size={82}/>}
-  </span>}
+  {ids.map(id=>{
+   const isLeader=id===leader?.id
+   const name=isLeader?title:monsters[id].name
+   const props={className:isLeader?'foe leader':'foe',title:name,'aria-label':name}
+   const art=isLeader&&form?<BossPortrait id={id} size={82}/>:<Portrait id={id} enemy size={82}/>
+   return inspect?<button key={id} {...props} aria-pressed={id===(enemyId??leader?.id)}
+    onClick={()=>inspect(isLeader?undefined:id)}>{art}</button>:<span key={id} {...props} role="img">{art}</span>
+  })}
  </div>
+}
+
+function WorldIntel({level,portrait}:{level:Level;portrait:boolean}){
+ const [enemyId,inspect]=useState<number>()
+ return <>
+  <EnemyPreview level={level} enemyId={enemyId} inspect={inspect}/>
+  <LevelInfo level={level} portrait={portrait} enemyId={enemyId}/>
+ </>
 }
 
 function Rewards({level,cleared}:{level:Level;cleared:boolean}){
@@ -90,10 +106,10 @@ function Rewards({level,cleared}:{level:Level;cleared:boolean}){
  return <section className="lootPreview" aria-label="掉落预览">
   <div className="lootTitle"><strong><Icon name="chest" size={42}/>{cleared?'再战':'首通'}奖励</strong><small>基础掉落 · 击杀与加成另计</small></div>
   <div className="lootItems">
-   <span><Icon name="coin" size={50}/>金币<b>+{victoryCoins.base+(cleared?0:victoryCoins.firstBonus)}</b></span>
-   {!cleared&&<span><Icon name="crystal" size={50}/>晶石<b>+{victoryGems.first}</b></span>}
-   <span><Gem/>彩石<b>+{prismStones}</b></span>
-   <span title={breakdown} aria-label={breakdown}><Cog/>零件<b>+{partIds.reduce((sum,id)=>sum+parts[id],0)}</b></span>
+   <span><Icon name="coin" size={50}/><span>金币</span><b>+{victoryCoins.base+(cleared?0:victoryCoins.firstBonus)}</b></span>
+   {!cleared&&<span><Icon name="crystal" size={50}/><span>晶石</span><b>+{victoryGems.first}</b></span>}
+   <span>{level.world?<Icon name="prism" size={50}/>:<Gem/>}<span>彩石</span><b>+{prismStones}</b></span>
+   <span title={breakdown} aria-label={breakdown}>{level.world?<Icon name="ruins/gear" size={50}/>:<Cog/>}<span>零件</span><b>+{partIds.reduce((sum,id)=>sum+parts[id],0)}</b></span>
   </div>
   {isChallenge(mode)?<div className="challengePayout"><ChallengePayout mode={mode} cleared={cleared}/></div>:
    cleared&&chance>0&&<div className="challengePayout"><Icon name="crystal"/>{chance*100}% 概率获得 {victoryGems.repeat} 颗晶石</div>}
@@ -115,15 +131,15 @@ export function MissionPanel({level,p,play,portrait,lockReason}:Pick<Actions,'p'
      {cleared&&<strong>最高 {p.records[level.key]} 分</strong>}
     </div>
    </header>
-   <div className="missionIntel" key={level.key} tabIndex={0} aria-label="战场与敌军详情" role="region">
+   {!level.world&&<div className="missionIntel" key={level.key} tabIndex={0} aria-label="战场与敌军详情" role="region">
     <EnemyPreview level={level}/>
     <LevelInfo level={level} portrait={portrait}/>
-   </div>
+   </div>}
    <Rewards level={level} cleared={cleared}/>
    <LevelStart level={level} play={play} lockReason={lockReason}/>
   </section>
   {reading&&<Pop title={'关卡情报 · '+name} close={()=>open(false)} wide>
-   <LevelInfo level={level} portrait={portrait}/>
+   {level.world?<WorldIntel level={level} portrait={portrait}/>:<LevelInfo level={level} portrait={portrait}/>}
   </Pop>}
  </>
 }
