@@ -51,14 +51,14 @@ function act(b: Battle, modifiers: BattleModifiers, auraSources: Unit[], u: Unit
     )
   const f = b.festival
   let aura = 1,
-    warm = false
+    warm = 0
   for (const a of auraSources)
     if (alive(a) && a !== u && near(a, u)) {
       if (a.id === 10) aura = Math.max(aura, 1 + magnetBoost(a.evolution?.id) / 100)
-      if (a.id === 18) aura = Math.max(aura, 1.2)
-      if (a.id === 12) warm = true
+      if (a.id === 18) aura = Math.max(aura, a.evolution?.id === 'timefly' ? 1.35 : 1.2)
+      if (a.id === 12) warm = Math.max(warm, a.evolution?.id === 'hearth' ? 8 : 4)
     }
-  if (warm) b.heal(u, 4 * dt)
+  if (warm) b.heal(u, warm * dt)
   if (u.frozen > 1e-9) {
     u.frozen = Math.max(0, u.frozen - dt)
     return

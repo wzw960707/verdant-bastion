@@ -1,55 +1,279 @@
-/* Guard names and portraits share a card without disabling vertical touch scrolling. */
-.rosterGrid { margin:0; padding:3px 0 }
-.rosterGrid .gcard,.swaps .gcard {
+/* Keep the catalogue and the focused guard in one flow on narrow screens. */
+.page-team { container:hall / inline-size }
+.roster>section {
+  --hall-gap:10px;
+  gap:var(--hall-gap);
+  padding:12px;
+  border-color:#ccbb81ac;
+  background:radial-gradient(ellipse at 8% 0%,#517d4b52,transparent 44%),linear-gradient(165deg,#204f42,#0c3432 75%);
+}
+@container hall (width >= 631px) {
+  .page>.roster {
+    height:100%;
+    grid-template-rows:minmax(0,1fr);
+    align-items:stretch;
+  }
+  .roster>section {
+    overflow-y:auto;
+    scrollbar-width:thin;
+    overscroll-behavior:contain;
+  }
+}
+.rosterGrid {
+  --card-height:clamp(68px,min(26cqi,(var(--usable-height) - 336px) / 6),100px);
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:7px;
+  padding:1px 0;
+}
+.roster .gcard {
+  --label-height:21px;
   width:100%;
-  height:auto;
-  min-width:0;
-  aspect-ratio:.9;
-  max-height:112px;
-  border-width:var(--stroke);
+  height:var(--card-height,100px);
+  border:1px solid color-mix(in srgb,var(--theme),#fff0be 50%);
   border-radius:var(--radius);
   box-shadow:var(--raised);
   touch-action:pan-y;
   flex-direction:column;
   justify-content:flex-end;
   gap:0;
-  padding-top:5px;
+  padding-top:7px;
+  background:
+    radial-gradient(ellipse at 50% 51%,#fff4ad99,transparent 64%),
+    linear-gradient(155deg,color-mix(in srgb,var(--theme),#fffbd8 16%),color-mix(in srgb,var(--theme),#0c2f37 62%));
 }
-.rosterGrid .gcard:before,.swaps .gcard:before { border-radius:10px }
-.rosterGrid .gcard.active { transform:none; border-color:#fff8b2; box-shadow:0 0 0 1px #ffcb55,0 0 7px #ffdc7270 }
-.rosterGrid .gcard .portrait,.swaps .gcard .portrait {
+.roster .gcard:before { inset:1px 1px var(--label-height); border-radius:10px 10px 0 0 }
+.rosterGrid .gcard[data-locked] {
+  border-color:color-mix(in srgb,var(--theme),#b3d2be 46%);
+  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--theme),#bdd2a7 28%),#183e3d 86%);
+}
+.rosterGrid .gcard[data-locked]:not(.active) .portrait { filter:saturate(.78) drop-shadow(0 2px 2px #03192055) }
+.roster .gcard:is(:hover,.active) { transform:none }
+.rosterGrid .gcard.active {
+  border-color:#fff5bc;
+  box-shadow:0 0 0 2px #ffc956,0 0 12px #fbd26362;
+}
+.roster .gcard .portrait {
   --art:auto;
   position:static;
-  max-width:100%;
-  max-height:calc(100% - 21px);
   aspect-ratio:1;
-  min-height:0;
+  max-width:100%;
+  height:calc(100% - var(--label-height));
   object-fit:contain;
+  filter:drop-shadow(0 2px 2px #09272f59);
 }
-.rosterGrid .gcard b,.swaps .gcard b {
+.roster .gcard b {
   position:static;
-  height:21px;
+  height:var(--label-height);
   flex:none;
   width:100%;
   font-size:var(--caption-size);
-  line-height:1.4;
+  line-height:1.35;
   letter-spacing:0;
-  border-radius:0 0 10px 10px;
-  border-top-width:1px;
+  border-radius:0 0 11px 11px;
+  background:linear-gradient(#143b35ef,#0e302e);
+  border-top:1px solid #ffeab85c;
 }
-.rosterGrid .cost { height:18px; font-size:11px; border-width:1px; border-radius:10px 0 8px; padding:1px 4px }
+.rosterGrid .active b {
+  background:linear-gradient(#ffeba0,#ffc958);
+  color:#503112;
+  text-shadow:0 1px #fff6c1;
+}
+.rosterGrid .cost {
+  height:16px;
+  font-size:11px;
+  border-width:1px;
+  border-color:#efd7998c;
+  border-radius:10px 2px 7px 0;
+  padding:0 4px;
+  color:#ffe4a1;
+  background:#10332eef;
+}
+.rosterGrid .cost.eventLock { background:#3e2e56; color:#ead6ff; border-color:#dbbbff99 }
 .cost svg,.checked svg { width:12px; height:12px }
 .checked { width:18px; height:18px; top:1px; right:1px; border-width:1px }
-.heroHead { gap:9px }
-.heroHead strong { align-items:center; gap:4px; font-size:var(--caption-size); margin:4px 0 }
+.roster .checked { background:#218150; border-color:#dcffad }
+.recruitGuide {
+  grid-column:span 2;
+  display:grid;
+  width:100%;
+  grid-template-columns:auto auto;
+  gap:5px;
+  align-content:center;
+  justify-content:space-evenly;
+  font-size:var(--caption-size);
+  color:#c3dfd2;
+  background:#09292580;
+  border-radius:var(--radius);
+  border:1px dashed #98c5a04d;
+}
+.recruitGuide span { display:flex; align-items:center; gap:3px }
+.recruitGuide b { text-align:right; color:#ffe4a1 }
+.recruitGuide svg { width:13px; height:13px; color:#ffe4a1 }
+.recruitGuide span:last-of-type svg,.recruitGuide b:last-child { color:#e3c9ff }
+
+/* The portrait picks up the guard's theme while text stays on the dark panel. */
+.roster .heroInfo {
+  background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--theme) 34%,transparent),transparent 48%),var(--panel);
+}
+.heroHead { gap:11px }
+.heroArt {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:clamp(66px,25cqi,106px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,#fff2b17a,color-mix(in srgb,var(--theme) 56%,transparent) 55%,#041e2333 69%);
+  box-shadow:inset 0 0 0 1px #ffe6a080,inset 0 0 0 4px #fffeca16,0 2px 8px #021c2438;
+}
+.heroArt .portrait { --art:96%; min-width:0; min-height:0; background:none; filter:drop-shadow(0 3px 2px #02212973) }
+.heroBio { flex:1; min-width:0; display:grid; gap:4px }
+.heroTitle,.heroTitle h2,.heroHead strong,.heroHead strong span,.skillText h3,.skillGear {
+  display:flex;
+  gap:6px;
+  align-items:center;
+}
+.heroTitle { justify-content:space-between }
+.heroTitle h2 { font-size:var(--title-size); flex-wrap:wrap; gap:4px 7px }
+.heroTitle .el {
+  padding:2px 6px;
+  font-size:var(--caption-size);
+  border-radius:7px;
+  line-height:1.4;
+  background:#072e2dea;
+  box-shadow:inset 0 0 0 1px #eefeb51a;
+}
+.toCatalog {
+  display:none;
+  min-height:36px;
+  gap:2px;
+  color:#c2ead4;
+  font-size:var(--caption-size);
+  padding-inline:6px;
+  border-radius:9px;
+  background:#0c332f8c;
+  border:1px solid #d4f7bd38;
+}
+.toCatalog svg { width:14px; height:14px }
+@container hall (width < 631px) {
+  .toCatalog { display:flex }
+}
+.heroHead strong { flex-wrap:wrap; font-size:var(--body-size); gap:3px 9px }
+.heroHead strong span { gap:3px; color:#bcf6f8; font-size:var(--caption-size) }
 .heroHead strong .icon { --art:17px }
-.heroHead .portrait { --art:min(23cqi,88px) }
-.heroInfo .listItem span { white-space:nowrap }
-.heroInfo .listItem>svg { width:17px; height:17px }
-.heroInfo>.row:last-child button { flex:1 1 auto; padding-inline:6px; min-height:var(--action-height) }
-.heroInfo>.row:last-child .gold { font-size:14px }
-.heroInfo>.row:last-child .icon { --art:18px }
-.skillInfo h3 { margin-bottom:6px }
+.heroBio p { color:#d9ecda; text-wrap:pretty }
+.heroInfo .attributes {
+  display:grid;
+  grid-template-columns:1fr 1fr 1.28fr;
+  gap:0;
+  padding:9px 0;
+  background:#082b2bbd;
+  border:1px solid #aad29e30;
+}
+.heroInfo .attributes span { justify-content:center; white-space:nowrap; font-weight:700 }
+.heroInfo .attributes span+span { border-left:1px solid #99cdaf47 }
+.heroInfo .attributes small,.skillInfo small { color:#bddaca }
+.heroInfo .attributes span:first-child svg { color:#ffab99 }
+.heroInfo .attributes span:last-child svg { color:#97e3ef }
+.heroInfo .tabs {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:3px;
+  background:#082a29e0;
+  scroll-margin-top:6px;
+}
+.heroInfo .tabs button { padding-inline:2px }
+.heroInfo .tabs .active {
+  color:#fff0b2;
+  border-color:#e4c573;
+  background:linear-gradient(#487550,#265542);
+  box-shadow:inset 0 1px #eefdba33,0 1px 4px #071f21a1;
+}
+.heroInfo .heroActions {
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:9px;
+}
+.heroActions button { padding-inline:4px; min-height:var(--action-height) }
+.heroActions .icon { --art:19px; margin-left:3px }
+.heroActions .btn:disabled,.heroInfo .gold:disabled {
+  filter:none;
+  background:#163b36;
+  color:#b6cfc1;
+  border-color:#9fbca360;
+  box-shadow:inset 0 1px #ecffe912;
+  text-shadow:0 1px #082924;
+}
+.heroInfo .gold:disabled { color:#ebd7a0; background:#444635; border-color:#cdb77973 }
+
+.skillInfo,.talents { display:grid; gap:10px }
+.skillText h3 { margin-bottom:5px; color:var(--gold) }
+.skillText svg { width:17px; height:17px }
+.skillPaths { display:grid; gap:6px }
+.skillPaths strong { font-size:var(--caption-size); color:#b4ebc4 }
+.skillPaths>div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.skillPaths span {
+  background:#0d302f9c;
+  border:1px solid #92c4934d;
+  border-radius:8px;
+  padding:5px 2px;
+  color:#dbf5d7;
+  font-size:var(--caption-size);
+  text-align:center;
+}
+.skillGear { border-top:1px solid #aed69d40; padding-top:8px; gap:10px }
+.heroInfo .listItem { gap:7px; padding:10px 9px }
+.heroInfo .listItem:disabled { filter:none; background:#0e302d96 }
+.heroInfo .listItem:disabled:not(.highlight) :is(strong,small) { color:#bfdbce }
+.heroInfo .listItem small { margin-top:2px }
+.heroInfo .listItem>span {
+  display:flex;
+  align-items:center;
+  gap:3px;
+  white-space:nowrap;
+  padding:5px 7px;
+  border-radius:7px;
+  background:#0c2b2a8c;
+  color:#c3dbcd;
+  font-size:var(--caption-size);
+}
+.heroInfo .listItem:enabled>span { color:#ffe191; background:#64562f9c }
+.heroInfo .listItem.highlight>span { color:#b5ffc7 }
+.heroInfo .listItem svg { width:14px; height:14px }
+.heroInfo .talents .listItem { margin:0 }
+
+@media (max-height:740px) and (orientation:portrait) {
+  .roster>section { --hall-gap:7px; padding:9px }
+  .rosterGrid { gap:6px }
+}
+@media (max-height:620px) {
+  .heroInfo .heroHead { order:-3 }
+  .heroInfo .attributes { order:-2; padding-block:6px }
+  .heroInfo .heroActions { order:-1 }
+}
+@container (max-width:310px) {
+  .rosterGrid { gap:6px }
+  .rosterGrid .gcard b,.recruitGuide { font-size:11px }
+  .heroHead { gap:7px }
+  .heroTitle h2 { font-size:16px }
+  .heroInfo .attributes span { gap:2px }
+  .heroInfo .attributes svg { width:14px; height:14px }
+  .heroInfo .attributes small { font-size:11px }
+  .heroInfo .listItem { padding:8px 6px; gap:5px }
+  .heroInfo .listItem>span { padding-inline:4px }
+  .heroInfo .listItem>.icon { --art:27px }
+  .heroActions .gold { font-size:14px }
+}
+@media (orientation:portrait) and (max-height:620px) {
+  .rosterGrid { --card-height:clamp(68px,27cqi,80px) }
+}
+@container (max-width:270px) {
+  .rosterGrid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .heroInfo .attributes { font-size:12px }
+  .heroInfo .attributes svg { display:none }
+  .heroInfo .heroActions { gap:6px }
+  .heroActions .btn,.heroActions .gold { font-size:13px }
+}
 
 /* Keep all filters in reach even when the panel is narrower than the phone. */
 .filters,.ranking .tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
@@ -148,14 +372,11 @@
   .mobGrid .stage .longName { letter-spacing:-1px }
 }
 @container (max-width:300px) {
-  .rosterGrid .gcard b,.mobGrid .stage b { font-size:11px }
+  .mobGrid .stage b { font-size:11px }
   .chapter h2 { font-size:15px }
-  .heroHead { gap:6px }
   .ranking .tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 @container (max-width:270px) {
-  .stages,.rosterGrid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .stages { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .mobGrid .stage { white-space:normal; text-wrap:balance }
-  .heroHead { flex-direction:column; text-align:center }
-  .heroHead strong { justify-content:center }
 }

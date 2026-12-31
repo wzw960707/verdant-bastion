@@ -30,12 +30,12 @@ export function isFoam(id:string):id is FoamId{
  return Object.hasOwn(foamPaths,id)
 }
 
-function woundedNearby(source:Unit,a:Unit){
+export function woundedNearby(source:Unit,a:Unit){
  return a.hp>0&&a.hp<a.max&&Math.hypot(a.x-source.x,a.y-source.y)<=remedyRadius+source.bonusRange
 }
 
-// Both healers can heal and shoot in the same action. Only an explicit
-// evolution of guard 6 adds a charge, a passive and an impact snapshot.
+// Both healers can heal and shoot in the same action. The evolved
+// festival singer uses the same treatment radius in actFestival.
 export function actHealer(b:Battle,u:Unit,blind:boolean,id?:FoamId,burst=false){
  let patient:Unit|undefined
  for(const a of b.units){

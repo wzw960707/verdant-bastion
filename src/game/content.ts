@@ -1,5 +1,5 @@
 import {rushExpansion} from './rushExpansion'
-import {bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
+import {remedyHeal,remedyRadius,bellText,fireText,iceText,bladeText,boltText,bowText,healText,irisText,lionText,lotusText,magnetText,mineText,rabbitText,wallText,type SkillText} from './skills'
 export {elements,react} from './reactions'
 export const colors = ['#a3ef58','#52ead8','#ff9350','#7bdcff','#d3a3ff']
 export const matchup = {strong:1.8,weak:.3,adapted:1.2} as const
@@ -31,7 +31,7 @@ guard('青刃客',0,'blade',100,430,53,.83,'回旋斩',bladeText,'曾在群岛�
 ]
 export const eventGuards:Guard[]=[
  guard('灯火灵',2,'aura',65,175,14,1.42,'暖灯结界','点亮相邻格，范围内守卫每秒回复 4 生命，活动中每 8 秒额外生成 8 灵露。','她把第一盏年灯挂在了迷路的星舟上。','#ed5941','spring-festival'),
- guard('舟歌巫女',1,'heal',105,260,15,1.42,'逆潮和声','治疗附近最虚弱的守卫，水弹在龙舟水路将敌人推回半格。','她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
+ guard('舟歌巫女',1,'heal',105,260,15,1.42,'逆潮和声',(_,s)=>`治疗 ${remedyRadius} 格内最虚弱的伤员 ${remedyHeal(s)}，水弹在龙舟水路将敌人推回半格。`,'她的歌声能让逆流也记得回家的方向。','#2faec0','dragon-boat'),
  guard('桂月弦师',4,'bolt',145,190,35,1.58,'月弦回响','弦音可跨行弹射，满月时额外增伤 35%。','她在桂树影子里调弦，等月亮重新圆满。','#d6b1ff','moon-tide'),
  guard('糖果术士',2,'fire',120,185,32,1.75,'伪装糖衣','免疫首次袭击，反击并定身攻击者。','她把最甜的陷阱藏进最苦的南瓜里。','#c46be8','halloween'),
  guard('暖炉邮差',3,'wall',125,1040,14,1.5,'霜信护盾','开战或战中入场时为邻格套盾，自己不滑行。','每一封寄往春天的信都在他的炉火边解冻。','#e7a85c','ice-festival'),

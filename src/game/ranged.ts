@@ -1,3 +1,4 @@
+import {festivalImpact,isFestivalEvolution,type FestivalId} from './festivalEvolution'
 import {isRabbit,type RabbitId} from './rabbit'
 import {foamImpact,isFoam,type FoamId} from './foam'
 import type {Battle,Enemy,Unit} from './battle'
@@ -62,7 +63,7 @@ export const rangedPaths={
  }
 } as const
 type RangedId=keyof typeof rangedPaths
-type FlightId=FoamId|RabbitId|'blaze'|'sunfall'|'twins'|'mist'|'aurora'
+type FlightId=FestivalId|FoamId|RabbitId|'blaze'|'sunfall'|'twins'|'mist'|'aurora'
 // Snapshot the spell when fired. Evolution, recycling and later salvos
 // cannot retroactively alter a projectile already travelling down a lane.
 export type Flight={id:FlightId;burst:boolean}
@@ -159,6 +160,7 @@ export function actRanged(b:Battle,u:Unit,id:RangedId,blind:boolean,burst:boolea
 // Each main hit still passes through Battle.strike, preserving the normal
 // terrain cooldown, marks, reactions, modifiers and defensive rules.
 export function rangedImpact(b:Battle,u:Unit,e:Enemy,atk:number,{id,burst}:Flight){
+ if(isFestivalEvolution(id))return festivalImpact(b,u,e,atk,id,burst)
  if(isRabbit(id))return b.strike(u,e,atk,false,{wind:{id,burst}})
  if(isFoam(id))return foamImpact(b,u,e,atk,id,burst)
  const burning=e.burn>0

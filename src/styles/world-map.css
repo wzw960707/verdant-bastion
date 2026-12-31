@@ -306,19 +306,12 @@
  .lootItems>span{font-size:11px;padding:3px 1px;gap:1px}
  .lootPreview .challengePayout{grid-column:1/-1;font-size:11px}
 }
-.advancement{font-size:var(--body-size);gap:.63em}
-.rankAction .gold{min-height:40px}
-.heroInfo .tabs{gap:2px}
 @media (orientation:landscape) and (min-width:600px) and (max-height:620px){
  .page-relics .rc-frame{padding:6px;gap:5px}
  .page-relics .rc-head{padding-bottom:5px}
  .page-relics .rc-browser{overflow:auto}
  .page-relics .rc-list{flex-shrink:0;overflow:visible}
 }
-@media(max-width:359px){
- .rankHeader,.rankMaterials,.rankChanges{font-size:12px}
-}
-
 /* Classic campaign. The picture fills the space left after the two caption
    lines, so a long score or a lock never overlaps the focal point. */
 .storyPage .chapterBanner{

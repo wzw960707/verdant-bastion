@@ -126,6 +126,7 @@ export class Festival {
  get drumming(){return this.sprint>0}
  frozenFor(e:Enemy){return this.frozen.get(e)??0}
  isSoaked(e:Enemy){return this.soaked.has(e)}
+ soak(e:Enemy){if(this.kind==='waterpark')this.soaked.add(e)}
  guardSpeed(row:number){
   if(this.kind==='moonphase'&&this.phase===1)return 1.25
   if(!this.lane(row))return 1
@@ -232,7 +233,7 @@ export class Festival {
      if(!next)break
      b.fx('ray',i?x:0,y,1,undefined,next)
      hits.push(next);next.hidden=false;b.push(next,.42)
-     this.soaked.add(next)
+     this.soak(next)
      x=next.x;y=next.y
      b.hurt(next,118-i*18,1)
     }

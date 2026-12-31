@@ -3,14 +3,16 @@ import {BossPortrait} from './BossPortrait'
 import {SkinPanel} from './SkinPanel'
 import {relicById} from '../game/relics'
 import {evolutions,pathsFor} from '../game/evolution'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {trainingGoal} from '../game/training'
 import './training.css'
-import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Cog,Leaf,ChevronsUp} from 'lucide-react'
+import {ArrowLeftRight,ArrowUp,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Cog,Leaf,ChevronsUp,Ticket,Users,Sparkles,Shield} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
 import {buyTeamSlot,equip,maxTeamSlots,previewTeamSlot,replaceTeamGuard,teamSlotCosts,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
+
+const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
 
 // Measure after selection. A short entry can already be fully in view.
 function useDetailPanel(autoReveal=false){
@@ -26,7 +28,7 @@ function useDetailPanel(autoReveal=false){
    if(entry.bottom<=bounds.bottom-8&&entry.top>=bounds.top)return
    panel.scrollIntoView({
     block:entry.height>bounds.height?'start':'nearest',
-    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+    behavior:scrollBehavior()
    })
   })
  }
@@ -45,7 +47,7 @@ const talentOptions=[
  {value:2,name:'坚毅',effect:'最大生命 +40%',icon:'shield'},
 ] as const
 function Talents({p,id,update}:GuardPanelProps){
- return <>
+ return <div className="talents">
   <p>守卫达到 2 级后可选一项天赋。首次解锁 {talentCosts.unlock} 晶石，每次切换 {talentCosts.switch} 晶石。</p>
   {talentOptions.map(({value,name,effect,icon})=>{
    const {current,active,cost,reason,canActivate}=previewTalent(p,id,value)!
@@ -56,12 +58,11 @@ function Talents({p,id,update}:GuardPanelProps){
    return <button className={'listItem '+(active?'highlight':'')} key={value} aria-pressed={active}
     disabled={!canActivate} onClick={activate}>
     <Icon name={icon} size={45}/><div className="grow"><strong>{name}</strong><small>{effect}</small></div>
-    {active?<Check/>:!canActivate?<Lock/>:null}
-    <span>{reason||`${action} ${cost} 晶石`}</span>
+    <span>{active?<Check/>:!canActivate?<Lock/>:null}{reason||`${action} ${cost} 晶石`}</span>
    </button>
   })}
   {p.levels[id]>=2&&<GemShortage missing={(p.talents[id]?talentCosts.switch:talentCosts.unlock)-p.gems}/>}
- </>
+ </div>
 }
 
 const partArt={sproutCore:Leaf,elementCore:()=><Icon name="elementCore" size={25}/>,mithrilGear:Cog}
@@ -70,6 +71,12 @@ function Advancement({p,id,update}:GuardPanelProps){
  const part=specialties[id].part,Part=partArt[part]
  const now=stats(p,id),after=next&&stats(p,id,undefined,rank+1)
  const passive=current.passive
+ const materials=[
+  {name:'金币',art:<Icon name="coin"/>,stock:p.coins,need:cost?.coins},
+  {name:'晶石',art:<Icon name="crystal"/>,stock:p.gems,need:cost?.gems},
+  {name:'彩石',art:<Icon name="prismStones"/>,stock:p.prismStones,need:cost?.prismStones},
+  {name:partNames[part],art:<Part/>,stock:p.parts[part],need:cost?.parts},
+ ]
  function advance(){
   if(!cost)return
   const unlock=rank+1===PASSIVE_RANK?' · 解锁「'+passive.name+'」':rank+1===MAX_ADVANCEMENT?' · 强化「'+passive.name+'」':''
@@ -80,20 +87,22 @@ function Advancement({p,id,update}:GuardPanelProps){
    <span className="rankMarks" aria-hidden="true">{Array.from({length:MAX_ADVANCEMENT},(_,i)=><i key={i} className={i<rank?'lit':''}/>)}</span>
    <span>{cost?'库存 / 所需':'当前库存'}</span>
   </div>
-  <div className="rankMaterials">
-   <span className={cost&&p.coins<cost.coins?'short':''}><Icon name="coin" size={25}/>金币<b>{p.coins}{cost&&' / '+cost.coins}</b></span>
-   <span className={cost&&p.gems<cost.gems?'short':''}><Icon name="crystal" size={25}/>晶石<b>{p.gems}{cost&&' / '+cost.gems}</b></span>
-   <span className={cost&&p.prismStones<cost.prismStones?'short':''}><Icon name="prismStones" size={25}/>彩石<b>{p.prismStones}{cost&&' / '+cost.prismStones}</b></span>
-   <span className={cost&&p.parts[part]<cost.parts?'short':''}><Part/>{partNames[part]}<b>{p.parts[part]}{cost&&' / '+cost.parts}</b></span>
+  <div className={materials.some(m=>m.stock>=10000)?'rankMaterials largeStock':'rankMaterials'}>
+   {materials.map(({name,art,stock,need})=>
+    <span key={name} className={need&&stock<need?'short':''}>
+     <span>{art}{name}</span>
+     <b>{stock}{need!==undefined&&<small> / {need}</small>}</b>
+    </span>
+   )}
   </div>
-  {after&&<div className="rankChanges"><span>生命 {now.hp} → {after.hp}</span>
-   {now.atk>0&&<span>攻击 {now.atk} → {after.atk}</span>}
-   <span>间隔 {now.cd.toFixed(2)} → {after.cd.toFixed(2)} 秒</span>
+  {after&&<div className="rankChanges"><span>生命 <b>{now.hp} → <em>{after.hp}</em></b></span>
+   {now.atk>0&&<span>攻击 <b>{now.atk} → <em>{after.atk}</em></b></span>}
+   <span>间隔（秒）<b>{now.cd.toFixed(2)} → <em>{after.cd.toFixed(2)}</em></b></span>
   </div>}
-  <div className="rankPassive"><strong>{passive.name}</strong> · {passive.unlocked?rank===MAX_ADVANCEMENT?'已强化':'已解锁，五阶强化':'二阶解锁'}　{passive.description}
-   {next&&rank+1===MAX_ADVANCEMENT&&<span> → {next.passive.description}</span>}
+  <div className="rankPassive"><strong>{passive.name}</strong><small>{passive.unlocked?rank===MAX_ADVANCEMENT?'已强化':'已解锁，五阶强化':'二阶解锁'}</small>
+   <p>{passive.description}{next&&rank+1===MAX_ADVANCEMENT&&<span> → {next.passive.description}</span>}</p>
   </div>
-  <div className="rankAction"><small>{reason||'材料齐备'}</small>
+  <div className="rankAction"><small>{cost?reason||'材料齐备':'进阶完成'}</small>
    <button className="gold" disabled={!canAdvance} onClick={advance}><ChevronsUp/>{cost?'一键进阶至 '+(rank+1)+' 阶':'已达最高阶'}</button>
   </div>
   {cost&&p.levels[id]>0&&<GemShortage missing={cost.gems-p.gems}/>}
@@ -116,14 +125,14 @@ function TeamSlots({p,update,id,select}:GuardPanelProps&{select:(id:number)=>voi
   }
  }
  return <div className="teamSlots" role="group" aria-label="出战编队">
-  <div className="row between">
-   <strong>出战位 {p.team.length} / {maxTeamSlots}</strong>
-   <small>{offer?offer.missing?`解锁第 ${offer.index+1} 位还差 ${offer.missing} 晶石`:'点击金色锁位解锁':'出战位已全部解锁'}</small>
+  <div className="rosterTitle">
+   <h2><Users/>出战编队</h2><b>{p.team.length} / {maxTeamSlots}</b>
+   <small>{offer?offer.missing?`第 ${offer.index+1} 位还差 ${offer.missing} 晶石`:'点击金色锁位解锁':'已全部解锁'}</small>
   </div>
   <div className="teamLine">
    {teamSlotCosts.map((cost,index)=>{
     const member=p.team[index],next=offer?.index===index
-    if(member!==undefined)return <button key={index} aria-label={`第 ${index+1} 出战位 · ${guards[member].name}`}
+    if(member!==undefined)return <button key={index} aria-label={`第 ${index+1} 出战位 · ${guards[member].name}`} aria-pressed={member===id}
      onClick={()=>select(member)}><Portrait id={member} profile={p} size={66}/><span>{index+1}</span></button>
     return <button key={index} className={next?'nextSlot':''} disabled={!next||!bench.length}
      aria-label={`解锁第 ${index+1} 出战位，${cost} 晶石`} aria-haspopup="dialog"
@@ -147,8 +156,37 @@ function TeamSlots({p,update,id,select}:GuardPanelProps&{select:(id:number)=>voi
  </div>
 }
 
+function TrainingSources(){
+ return <aside className="trainingSources" aria-label="材料来源">
+  <h3>材料来源</h3>
+  <span><b><Icon name="coin"/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
+  <span><b><Icon name="crystal"/>晶石</b>主线首通、节日活动<br/>任务、成就、幻晶蕨</span>
+  <span><b><Icon name="prismStones"/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
+  <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
+ </aside>
+}
+
+function Skills({id,s,worn}:{id:number;s:ReturnType<typeof stats>;worn?:string}){
+ const g=guards[id],paths=pathsFor(id)
+ return <div className="skillInfo">
+  <div className="skillText">
+   <h3><Sparkles/>{g.skill}</h3>
+   <p>{g.describe(s.cd)}</p>
+  </div>
+  {s.passive.unlocked&&<div className="rankPassive"><strong>{s.passive.name}</strong><p>{s.passive.description}</p></div>}
+  {paths.length>0&&<div className="skillPaths">
+   <strong>局内进化三选一</strong>
+   <div>{paths.map(path=><span key={path}>{evolutions[path].name}</span>)}</div>
+   {id===2&&<small>护送古树不能进化。</small>}
+  </div>}
+  <div className="skillGear"><small>已装备</small>{worn??'无'}</div>
+  <small>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</small>
+ </div>
+}
+
 export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  const goal=trainingGoal(p),info=useDetailPanel(training)
+ const catalog=useRef<HTMLElement>(null)
  const [skins,showSkins]=useState(false)
  const [id,set]=useState(training&&goal?goal.id:0),[swap,show]=useState(false)
  const [selectedTab,choose]=useState(training&&goal?goal.tab:0),[follow,guide]=useState(training)
@@ -157,44 +195,78 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  const worn=relicById(p.relicState.equipment[id]??'')
  const requiresClear=!owned&&!!g.event
  function enhance(){
- if(update(d=>upgrade(d,id),g.name+(lv?'升级成功':'已加入守卫殿堂')))audio.play('claim')
+  if(update(d=>upgrade(d,id),g.name+(lv?'升级成功':'已加入守卫殿堂')))audio.play('claim')
  }
  function select(i:number){set(i);guide(false);choose(tab);info.reveal()}
+ function returnToCatalog(){
+  const card=catalog.current?.querySelector<HTMLButtonElement>('.rosterGrid .active')
+  card?.focus({preventScroll:true})
+  card?.scrollIntoView({block:'center',behavior:scrollBehavior()})
+ }
+ function openTab(index:number){
+  guide(false)
+  choose(index)
+  // A taller tab can push the new action below the fold, especially in landscape.
+  requestAnimationFrame(()=>info.ref.current?.querySelector('.tabs')?.scrollIntoView({
+   block:'start',behavior:scrollBehavior()
+  }))
+ }
  return <div className="split roster">
- <section className="panel">
- <div className="row between"><h2>守卫名册</h2><strong>{p.levels.filter(Boolean).length} / {guards.length}</strong></div>
- <TeamSlots p={p} id={id} update={update} select={select}/>
- <aside className="training" aria-label="培养指引">
-  {goal?<button className="trainingFocus" aria-live="polite" onClick={()=>{
-   set(goal.id);choose(goal.tab);guide(true);info.reveal()
-  }}>
-   <Portrait id={goal.id} profile={p} size={62}/>
-   <span><small>{goal.label}</small><b>{goal.title}</b><span>{goal.detail}</span></span><ChevronRight/>
-  </button>:<strong>出战守卫已全部满级、满阶</strong>}
-  <div className="trainingSources">
-   <span><b><Icon name="coin" size={24}/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
-   <span><b><Icon name="crystal" size={24}/>晶石</b>主线首通、节日活动<br/>任务、成就、幻晶蕨</span>
-   <span><b><Icon name="prismStones" size={24}/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
-   <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
+ <section ref={catalog} className="panel rosterCatalog" aria-label="守卫名册">
+  <TeamSlots p={p} id={id} update={update} select={select}/>
+  <aside className="training" aria-label="培养指引">
+   {goal?<button className="trainingFocus" aria-live="polite" onClick={()=>{
+    set(goal.id);choose(goal.tab);guide(true);info.reveal()
+   }}>
+    <Portrait id={goal.id} profile={p} size={62}/>
+    <span><small>{goal.label}</small><b>{goal.title}</b><span>{goal.detail}</span></span><ChevronRight/>
+   </button>:<strong><Check/>出战守卫已全部满级、满阶</strong>}
+  </aside>
+  <div className="rosterTitle">
+   <h2><Shield/>守卫名册</h2><b>{p.levels.filter(Boolean).length} / {guards.length}</b>
+   <small><Checked/>已出战</small>
   </div>
- </aside>
- <div className="rosterGrid">{rosterOrder.map(i=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>select(i)}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}</div>
- <p>勾选表示正在出战。常规守卫可用 {upgradeCost(0)} 金币招募，活动守卫需首通对应主题。</p>
+  <div className="rosterGrid">
+   {rosterOrder.map(i=><GuardCard profile={p} key={i} id={i} level={p.levels[i]} active={i===id} onClick={()=>select(i)}>{p.team.includes(i)&&<Checked/>}</GuardCard>)}
+   <div className="recruitGuide">
+    <span><Lock/>常规招募</span><b>{upgradeCost(0)} 金币</b>
+    <span><Ticket/>活动守卫</span><b>主题首通</b>
+   </div>
+  </div>
+  <TrainingSources/>
  </section>
- <section ref={info.ref} className="panel heroInfo">
- <div className="heroHead"><Portrait id={id} profile={p} size={201}/><div><h2>{g.name} <El el={g.el}/></h2><strong>{owned?'Lv. '+lv+' · '+p.advancementRanks[id]+' 阶':'尚未招募'}　<Icon name="dew" size={27}/>{s.cost} 灵露</strong><p>{g.story}</p></div></div>
- <div className="attributes"><span><Heart/>{s.hp}</span><span><Swords/>{s.atk}</span><span><Hourglass/>{s.cd.toFixed(2)} 秒</span></div>
- <div className="tabs">{['技能','天赋','秘宝','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>{guide(false);choose(i)}}>{t}</button>)}
- <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button></div>
- <div key={id+'-'+tab} className="grow scroll">
- {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<div className="skillInfo"><h3>{g.skill}</h3><p>{g.describe(s.cd)}</p>{pathsFor(id).length>0&&<p>局内进化三选一　{pathsFor(id).map(path=>evolutions[path].name).join('、')}。{id===2&&'护送古树不能进化。'}</p>}<p>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</p><p>已装备　{worn?.name??'无'}</p>{s.passive.unlocked&&<p><strong>{s.passive.name}</strong> · {s.passive.description}</p>}</div>:tab===1?<Talents p={p} id={id} update={update}/>:<>
- {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下秘宝')}>
- <Icon name={worn.icon} size={47}/><div className="grow"><strong>{worn.name}</strong><small>{worn.desc}</small></div>卸下</button>}
- {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下秘宝':'秘宝已装备')}>
- <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}</>}
- </div>
- <div className="row between"><button className="btn" disabled={!owned||team} onClick={()=>show(true)}><ArrowLeftRight/>{team?'已出战':'替换出战'}</button>
- <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button></div>
+ <section ref={info.ref} className="panel heroInfo" aria-label="守卫详情" style={{'--theme':g.theme} as CSSProperties}>
+  <div className="heroHead">
+   <div className="heroArt"><Portrait id={id} profile={p} size={201}/></div>
+   <div className="heroBio">
+    <div className="heroTitle"><h2>{g.name} <El el={g.el}/></h2>
+     <button className="toCatalog" onClick={returnToCatalog} aria-label="返回守卫名册"><ArrowUp/>名册</button>
+    </div>
+    <strong>{owned?'Lv. '+lv+' · '+p.advancementRanks[id]+' 阶':'尚未招募'}<span><Icon name="dew" size={27}/>{s.cost} 灵露</span></strong>
+    <p>{g.story}</p>
+   </div>
+  </div>
+  <div className="attributes">
+   <span><Heart/><small>生命</small>{s.hp}</span>
+   <span><Swords/><small>攻击</small>{s.atk}</span>
+   <span><Hourglass/><small>间隔</small>{s.cd.toFixed(2)} 秒</span>
+  </div>
+  <div className="tabs" role="group" aria-label="守卫养成">
+   {['技能','天赋','秘宝','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>openTab(i)}>{t}</button>)}
+   <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button>
+  </div>
+  <div key={id+'-'+tab} className="grow scroll">
+   {tab===3?<Advancement p={p} id={id} update={update}/>:tab===0?<Skills id={id} s={s} worn={worn?.name}/>:tab===1?<Talents p={p} id={id} update={update}/>:<>
+    {worn&&slot<0&&<button className="listItem highlight" onClick={()=>update(d=>equip(d,id,-1),'已卸下秘宝')}>
+     <Icon name={worn.icon} size={47}/><div className="grow"><strong>{worn.name}</strong><small>{worn.desc}</small></div><span>卸下</span></button>}
+    {relics.map((r,i)=><button className={'listItem '+(slot===i?'highlight':'')} key={i} disabled={!owned||slot!==i&&!p.relics[i]} onClick={()=>update(d=>equip(d,id,slot===i?-1:i),slot===i?'已卸下秘宝':'秘宝已装备')}>
+     <Icon name={r.icon} size={47}/><div className="grow"><strong>{r.name} × {p.relics[i]}</strong><small>{r.desc}</small></div><span>{slot===i?'卸下':p.relics[i]?'装备':'未持有'}</span></button>)}
+   </>}
+  </div>
+  <div className="row heroActions">
+   <button className="btn" disabled={!owned||team} onClick={()=>show(true)}>{team?<Check/>:<ArrowLeftRight/>}{team?'已出战':'替换出战'}</button>
+   <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button>
+  </div>
  </section>
  {skins&&<SkinPanel key={id} id={id} p={p} update={update} close={()=>showSkins(false)}/>}
  {swap&&<Pop title="选择要替换的守卫" wide close={()=>show(false)}><div className="row center swaps">{p.team.map((k,i)=><GuardCard profile={p} key={k} id={k} onClick={()=>{if(update(d=>replaceTeamGuard(d,i,id),'阵容更新成功'))show(false)}}/>)}</div></Pop>}

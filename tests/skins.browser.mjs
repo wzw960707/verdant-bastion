@@ -238,7 +238,6 @@ async function exercise(width,height){
   else await page.mouse.click(x,y)
   const branch=page.locator('.branch').first()
   await click(branch)
-  await click(page.locator('.confirmEvolution'))
   await page.locator('.evolution').waitFor({state:'detached'})
   await drawn('wind')
   assert.equal((await saved()).guardSkins.equipped[0],id)

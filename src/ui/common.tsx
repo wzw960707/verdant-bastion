@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,type ReactNode,type KeyboardEventHandler, type CSSProperties} from 'react'
-import {Pause,X,ChevronLeft,Check,Lock} from 'lucide-react'
+import {Pause,X,ChevronLeft,Check,Lock,Ticket} from 'lucide-react'
 import {festivalIcons} from '../art/festival'
 import {type IconName,elementIcons} from '../art/items'
 import {Icon,Portrait} from './Picture'
@@ -19,9 +19,12 @@ export function El({el}:{el:number}){
 }
 export function GuardCard({id,active,onClick,level,children,profile}:{profile?:Profile;id:number;active?:boolean;onClick?:()=>void;level?:number;children?:ReactNode}){
  const g=guards[id]
- return <button className={'gcard '+(active?'active':'')} style={{'--theme':g.theme} as CSSProperties} onClick={onClick}>
+ const locked=level===0
+ const status=locked?(g.event?'活动首通解锁':'尚未招募'):`${level} 级${profile?.team.includes(id)?'，已出战':''}`
+ return <button className={'gcard '+(active?'active':'')} style={{'--theme':g.theme} as CSSProperties} onClick={onClick}
+  aria-pressed={active} aria-label={level===undefined?g.name:g.name+'，'+status} data-locked={locked||undefined}>
  <Portrait id={id} profile={profile}/><b>{g.name}</b>
- {level!==undefined&&<span className="cost">{level?'Lv.'+level:<Lock size={21}/>}</span>}{children}</button>
+ {level!==undefined&&<span className={'cost'+(locked&&g.event?' eventLock':'')}>{level?'Lv.'+level:g.event?<Ticket/>:<Lock/>}</span>}{children}</button>
 }
 export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{title:string;close:()=>void;children:ReactNode;wide?:boolean;pause?:boolean;onKeyDown?:KeyboardEventHandler<HTMLElement>}){
  const panel=useRef<HTMLElement>(null)

@@ -41,11 +41,13 @@
   .eventArchive .eventCards { margin-top:7px; gap:4px 6px }
   .eventCard { min-height:42px; padding-block:2px }
   .eventActions { margin:9px 0 2px }
-  .rosterGrid .gcard { max-height:90px }
-  .heroInfo .heroHead { order:-2 }
-  .heroInfo>.row:last-child { order:-1 }
-  .heroHead .portrait { --art:min(19cqi,72px) }
-  .heroInfo .listItem small { font-size:11px }
+  .roster>section { --hall-gap:6px; gap:var(--hall-gap); padding:8px }
+  .rosterGrid { --card-height:clamp(68px,(var(--usable-height) - 244px) / 2,90px); gap:6px }
+  .heroInfo .attributes { padding-block:5px }
+  .heroArt { width:clamp(60px,19cqi,80px) }
+  .heroBio { gap:2px }
+  .heroBio p { font-size:13px }
+  .toCatalog { display:none }
   .bestiary .mobGrid {
     flex:1 1 0;
     max-height:265px;

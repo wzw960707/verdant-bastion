@@ -4,9 +4,14 @@ import type {Build} from './boons'
 // The roster has no run. Battle previews and actions read the same live stacks.
 // Keep conditional speed and incoming healing modifiers out of base skill values.
 type Stacks=Build['stacks']
-export type SkillText=(cd:number,stacks?:Stacks,dewFactor?:number)=>string
+export type SkillText=(cd:number,stacks?:Stacks,dewFactor?:number,battleLevel?:number)=>string
 export const volleySize=(s?:Stacks)=>2+(s?.volley??0)
-export const bellDew=(s?:Stacks,id?:EvolutionId)=>24+12*(s?.pollen??0)+(id==='nectar'?10:id==='tide'?-8:0)
+export const bellDewPerLevel=4
+export function bellDew(s?:Stacks,id?:EvolutionId,{battleLevel=1,dewFactor=1,bonus=0}={}){
+ const base=24+bellDewPerLevel*(battleLevel-1)+12*(s?.pollen??0)+(id==='nectar'?10:id==='tide'?-8:0)
+ // Apply advancement and festival percentages once, including conditional nectar drops.
+ return +((base+bonus)*dewFactor).toFixed(4)
+}
 export const bellHeal=(s?:Stacks,id?:EvolutionId)=>16+20*(s?.bell??0)-(id==='nectar'?8:0)
 export const remedyRadius=2.4,coralPenalty=20
 export const remedyHeal=(s?:Stacks,id?:EvolutionId,burst=false)=>52+45*(s?.remedy??0)-(id==='coral'&&!burst?coralPenalty:0)
@@ -44,7 +49,7 @@ export const markSeconds=(s?:Stacks)=>3+2*(s?.memory??0)
 export const relayMultiplier=(s?:Stacks)=>s?.relay?1.7:1.28
 
 export const bowText:SkillText=(_,s)=>`沿本行射击，每第三轮连射${volleySize(s)===3?'三':'两'}箭。`
-export const bellText:SkillText=(cd,s,dewFactor=1)=>`每次产露 ${bellDew(s)*dewFactor}、邻格基础治疗 ${bellHeal(s)}，附潮或接续森、雷印。基础间隔 ${+cd.toFixed(2)} 秒。`
+export const bellText:SkillText=(cd,s,dewFactor,battleLevel)=>`每次产露 ${bellDew(s,undefined,{battleLevel,dewFactor})}、邻格基础治疗 ${bellHeal(s)}，附潮或接续森、雷印。基础间隔 ${+cd.toFixed(2)} 秒。`
 export const wallText:SkillText=(_,s)=>'近战阻拦本行敌军，'+wallDefense(s)
 export const fireText:SkillText=(_,s)=>`火球溅射半径 ${fireRadius(s)} 格，点燃主目标 3 秒，每秒伤害 ${10+12*(s?.burn??0)}。`
 export const iceText:SkillText=(_,s)=>`霜息减速 48%，持续 ${frostDuration(s)} 秒。每第三轮击中已减速者时冻结 1 秒。`

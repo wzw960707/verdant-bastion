@@ -1,4 +1,5 @@
 import { guards } from '../content'
+import { bellDew } from '../skills'
 import type { Battle } from './engine'
 import { alive, type Unit } from './model'
 import type { BattleModifiers } from './modifiers'
@@ -20,6 +21,11 @@ export function guardUpgradeQuote(b: Battle, u: Unit) {
   else if (b.swallowed(u)) reason = '被吞噬的守卫暂时无法升级'
   else if (goal?.kind === 'resources' && b.world!.spent + cost > goal.limit) reason = '超过本关累计灵露上限'
   else if (b.energy < cost) reason = '灵露不足，还需 ' + Math.ceil(cost - b.energy)
+  if (guards[u.id]?.role === 'sun') {
+    const dewFactor = b.dewFactor(u.id)
+    const yieldAt = (battleLevel: number) => bellDew(b.build.stacks, u.evolution?.id, { battleLevel, dewFactor })
+    return { cost, reason, dew: yieldAt(u.battleLevel), nextDew: yieldAt(u.battleLevel + 1) }
+  }
   return { cost, reason }
 }
 

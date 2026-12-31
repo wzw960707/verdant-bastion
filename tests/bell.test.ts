@@ -2,7 +2,8 @@ import {expect,test} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {canEvolve,evolutionAttack,evolutionIds,evolutions,evolutionText,pathsFor,ultimateReady,type EvolutionId} from '../src/game/evolution'
 import {guards} from '../src/game/content'
-import {campaign} from '../src/game/levels'
+import {campaign,makeLevel} from '../src/game/levels'
+import {PASSIVE_RANK} from '../src/game/advancement'
 import {fresh,stats} from '../src/game/profile'
 import {fullSquad,pickBoon} from './battleActions'
 
@@ -38,14 +39,61 @@ function setup(id?:EvolutionId){
  return {b,bell,deploy,enemy,ring}
 }
 
+test('battle levels increase only the upgraded bell’s next and subsequent drops',()=>{
+ const {b,bell,deploy,ring}=setup()
+ const sibling=deploy(1,0,1)
+ expect(ring()).toBeCloseTo(24)
+ const {timer,cd,max}=bell
+ for(const amount of [28,32,36]){
+  const before=b.energy
+  const {cost,nextDew}=b.guardUpgradeQuote(bell)
+  expect(nextDew).toBe(amount)
+  expect(b.upgradeGuard(bell)).toBe('')
+  expect(b.energy).toBeCloseTo(before-cost)
+  expect(bell).toMatchObject({timer,cd,atk:0})
+  expect(bell.max).toBeGreaterThan(max)
+  expect(b.skillText(1,bell.evolution,bell.battleLevel)).toContain('每次产露 '+amount+'、')
+  expect(ring()).toBeCloseTo(amount)
+  expect(b.effects.some(f=>f.kind==='gain'&&f.text==='+'+amount)).toBe(true)
+ }
+ expect(b.skillText(1)).toContain('每次产露 24、')
+ sibling.timer=0
+ const before=b.energy
+ b.advance(STEP)
+ expect(b.energy-before-b.rate*STEP).toBeCloseTo(24)
+ expect(b.recycle(1,2)).toBe('')
+ expect(b.deploy(1,1,2)).toBe('')
+ expect(b.at(1,2)!.battleLevel).toBe(1)
+})
+
+test('upgrade preview and payout apply the festival and advancement multipliers once',()=>{
+ const p=fresh()
+ p.advancementRanks[1]=PASSIVE_RANK
+ const b=new Battle(makeLevel('event',0),p)
+ expect(b.deploy(1,0,0)).toBe('')
+ const bell=b.at(0,0)!
+ b.start()
+ expect(b.evolve(bell,'nectar')).toBe('')
+ b.build.stacks.pollen=1
+ expect(b.guardUpgradeQuote(bell).nextDew).toBe(14.375) // (34 + 12 + 4) × 1.15 × 0.25
+ expect(b.upgradeGuard(bell)).toBe('')
+ expect(b.skillText(1,bell.evolution,bell.battleLevel)).toContain('产露 14.375、治疗 8')
+ bell.evolution!.rounds=3
+ bell.timer=0
+ const before=b.energy
+ b.advance(STEP)
+ expect(b.energy-before-b.rate*STEP).toBeCloseTo((34+12+4+30)*1.15*.25)
+ expect(b.effects.some(f=>f.text==='琥珀蜜雨 +23')).toBe(true)
+})
+
 test('the registry and purchase boundary agree for starters and recruited guards and reject foreign routes',()=>{
  expect(pathsFor(0)).toEqual(['wind','thorn','moon'])
  expect(pathsFor(1)).toEqual(routes.map(r=>r.id))
- expect(evolutionIds).toHaveLength(42)
+ expect(evolutionIds).toHaveLength(guards.length*3)
  const b=new Battle(campaign[0],fresh())
- for(const [id,guard] of guards.entries()){
-  expect(canEvolve(id)).toBe(!guard.event)
-  expect(pathsFor(id)).toHaveLength(guard.event?0:3)
+ for(const id of guards.keys()){
+  expect(canEvolve(id)).toBe(true)
+  expect(pathsFor(id)).toHaveLength(3)
  }
  const before=structuredClone([b.units,b.energy,b.effects,b.evolved,b.message])
  for(const u of b.units)for(const id of evolutionIds){
@@ -56,6 +104,16 @@ test('the registry and purchase boundary agree for starters and recruited guards
 })
 
 for(const {id,price,dew,heal,period} of routes){
+ test(id+' keeps per-level drops across evolution and adds pollen once',()=>{
+  const {b,bell,ring}=setup()
+  expect(b.upgradeGuard(bell)).toBe('')
+  expect(b.evolve(bell,id)).toBe('')
+  b.build.stacks.pollen=1
+  expect(ring()).toBeCloseTo(dew+4+12)
+  expect(b.upgradeGuard(bell)).toBe('')
+  expect(ring()).toBeCloseTo(dew+8+12)
+  expect(b.skillText(1,bell.evolution,bell.battleLevel)).toContain('产露 '+(dew+8+12)+'、治疗 '+heal)
+ })
  test(id+' keeps the original timer and stats, never grants dew on evolution or ready recycling',()=>{
   const p=fresh()
   p.equipment[1]=1;p.levels[1]=6;p.talents[1]=1

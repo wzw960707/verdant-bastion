@@ -1,41 +1,128 @@
-.trainingFocus {
-  padding:.3em .6em;
-  border:1px solid var(--gold);
-  border-radius:var(--radius,18px);
-  background:var(--deep);
-  text-align:left;
-  white-space:normal;
+/* The next objective stays next to the squad. Resource hints follow the cards. */
+.rosterTitle,.rosterTitle h2,.rosterTitle small,.training>strong {
+  display:flex;
+  align-items:center;
+  gap:6px;
 }
-.trainingFocus small { display:block; color:var(--mint); letter-spacing:normal }
-.training { display:grid; flex:none; gap:.5em; margin-top:.5em; font-size:var(--body-size,19px) }
-.trainingFocus>span { display:grid; flex:1 }
-.trainingFocus b,.trainingSources b { color:var(--gold) }
-.trainingSources { display:grid; grid-template-columns:repeat(4,1fr); row-gap:.5em; text-align:center; font-size:var(--caption-size,18px) }
-@container (max-width:410px) {
-  .trainingSources { grid-template-columns:repeat(2,1fr) }
+.rosterTitle h2 { font-size:16px; white-space:nowrap }
+.rosterTitle h2 svg { width:17px; height:17px; color:var(--gold) }
+.rosterTitle>b,.trainingFocus small {
+  padding:2px 7px;
+  border-radius:6px;
+  background:#0a302dc4;
+  color:#bbf5ce;
+  font-size:var(--caption-size);
+  line-height:1.35;
+  white-space:nowrap;
 }
-.trainingSources b { display:flex; align-items:center; justify-content:center; gap:.25em }
-.trainingSources svg,.trainingSources .icon { width:1.25em; height:1.25em }
-
-.teamSlots { display:grid; flex:none; gap:.35em; margin-top:.4em; font-size:var(--body-size,20px) }
-.teamSlots small { font-size:var(--caption-size,18px); color:var(--mint) }
-.teamLine { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(4px,1cqw,10px) }
-@container (max-width:244px) {
-  .teamLine { gap:2px }
+.rosterTitle small { margin-left:auto; color:#c4e3d3; gap:4px }
+.rosterTitle .checked { position:static; width:16px; height:16px }
+.teamSlots { display:grid; gap:6px }
+.teamLine {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:clamp(3px,1.45cqi,8px);
 }
 .teamLine button,.slotCandidates button {
-  border:1px solid #a5d8af77; border-radius:var(--radius,14px);
-  color:var(--mint); background:#092d29ad; min-width:0;
+  border:1px solid #a5d8af66;
+  border-radius:10px;
+  color:#c2e6cf;
+  background:#092d29ad;
 }
-.teamLine button { height:3.6em; flex-direction:column; gap:0; font-size:inherit }
-.teamLine .portrait { --art:3.25em; max-width:100%; object-fit:contain }
-.teamLine span { position:absolute; top:0; left:.3em; color:var(--gold); font-size:.8em }
-.teamLine b { display:flex; align-items:center; gap:.14em; font-size:var(--caption-size,18px) }
-.teamLine .icon { --art:1em }
-.teamLine svg { width:1.15em; height:1.15em }
+.teamLine button {
+  height:clamp(44px,15cqi,60px);
+  flex-direction:column;
+  gap:2px;
+  box-shadow:inset 0 2px 5px #041e2545;
+}
+.teamLine button[aria-pressed] {
+  background:radial-gradient(ellipse at 50% 66%,#619758,#1b5145 80%);
+  border-color:#a4dba883;
+}
+.teamLine button[aria-pressed=true] { border-color:#fff0aa }
+.teamLine .portrait { --art:100%; object-fit:contain }
+.teamLine span {
+  position:absolute;
+  top:1px;
+  left:1px;
+  border-radius:8px 2px 7px 2px;
+  background:#0a332ded;
+  color:#ffe6a2;
+  font:700 11px/14px sans-serif;
+  width:14px;
+}
+.teamLine b { display:flex; align-items:center; gap:2px; font-size:12px; line-height:1.2 }
+.teamLine .icon { --art:14px }
+.teamLine svg { width:15px; height:15px }
+.teamLine button:disabled { filter:none; color:#a6c5bc; border-style:dashed; border-color:#aac5b850 }
 .teamLine .nextSlot,.slotCandidates [aria-pressed=true] {
-  border-color:var(--gold); color:var(--gold); background:linear-gradient(#78612e,#443c20);
-  box-shadow:inset 0 0 0 1px var(--gold);
+  border:1px solid var(--gold);
+  color:#ffeb9c;
+  background:linear-gradient(145deg,#85632b,#4e421e);
+  box-shadow:inset 0 1px #fff0af5c,0 0 8px #ffcf5726;
+}
+.trainingFocus,.training>strong {
+  width:100%;
+  gap:8px;
+  padding:6px 9px;
+  border:1px solid #aed4996b;
+  border-radius:var(--radius);
+  background:linear-gradient(105deg,#29614b,#123e36 76%);
+  text-align:left;
+  white-space:normal;
+  box-shadow:inset 0 1px #e2ffd611;
+}
+.training>strong { justify-content:center; min-height:48px }
+.trainingFocus .portrait { --art:40px; background:radial-gradient(#fff1954d,transparent 70%) }
+.trainingFocus>span {
+  display:flex;
+  align-items:center;
+  flex:1;
+  flex-wrap:wrap;
+  gap:2px 6px;
+  min-width:0;
+}
+.trainingFocus>span>span { flex-basis:100%; color:#d3e9d6; font-size:var(--caption-size) }
+.trainingFocus b { color:#ffeaac; font-size:var(--body-size) }
+.trainingFocus svg,.training>strong svg { width:17px; height:17px; color:var(--gold) }
+
+.trainingSources {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:3px;
+  padding:12px 4px 0;
+  border-top:1px solid #adcfad47;
+  color:#c1dcd0;
+  font-size:var(--caption-size);
+  line-height:1.55;
+}
+.trainingSources h3 { grid-column:1/-1 }
+.trainingSources b { display:flex; align-items:center; gap:4px; margin-bottom:2px; color:var(--gold); font-size:var(--body-size) }
+.trainingSources svg,.trainingSources .icon { width:18px; height:18px }
+@container (min-width:448px) {
+  .trainingSources { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+}
+@container (max-width:310px) {
+  .trainingFocus { padding:6px; gap:5px }
+  .trainingFocus .portrait { --art:34px }
+  .trainingFocus small { font-size:11px; padding-inline:5px }
+  .teamLine b { font-size:11px; gap:1px }
+  .teamLine .icon { --art:12px }
+}
+@container (max-width:265px) {
+  .rosterTitle,.rosterTitle h2 { gap:3px }
+  .rosterTitle h2 { font-size:15px }
+  .rosterTitle small { font-size:11px }
+  .teamLine { gap:2px }
+  .trainingFocus .portrait { display:none }
+  .trainingSources { padding-inline:0; gap:6px; font-size:11px }
+}
+@media (orientation:landscape) and (max-height:620px), (max-height:740px) and (orientation:portrait) {
+  .teamSlots { gap:4px }
+  .teamLine button { height:44px }
+  .trainingFocus { padding-block:4px }
+  .trainingFocus .portrait { --art:36px }
 }
 .slotCandidates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr)); gap:.5em }
 .slotCandidates button { padding:.25em .4em; gap:.3em }

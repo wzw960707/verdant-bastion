@@ -74,7 +74,7 @@ function simulate(level:ReturnType<typeof makeLevel>,profile=fresh(),{deployInte
  const openingColumns=chargeEarly?columns?.slice(0,3):columns
  // A two-sided melee attack needs contact. Deploy closer to the
  // entrance than a ranged recruit, keeping the same central lane.
- const extraColumns=guard===10||guard===11?[8,7,6]:[6,5,4,3]
+ const extraColumns=guard!==undefined&&['aura','blade','wall'].includes(guards[guard].role)?[8,7,6]:[6,5,4,3]
  // Hold enough for one replacement fox after the upgrade.
  // Preserve all earlier formations' budgets.
  const budget=chargeEarly&&evolution?125+evolutions[evolution].cost:260

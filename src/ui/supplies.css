@@ -1,9 +1,17 @@
 .store .supplies h3 span,.relicCaption span {
+  display:inline-flex;
+  align-items:center;
+  min-height:1.45em;
+  padding:.08em .42em;
+  border:1px solid #96d8aa52;
+  border-radius:999px;
+  background:#082b2b9c;
   color: var(--mint);
   font: 700 .88em/1.3 sans-serif;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.store .supplies h3 span { white-space:nowrap }
 .battleSupplies .listItem .btn {
   min-width: 5.5em;
   font-variant-numeric: tabular-nums;
@@ -41,3 +49,4 @@
 }
 .relicWares .relicBuy small { color: #ffdf9c }
 .relicCaption { min-width: 0 }
+.relicWares .relicCaption span { color:#d4e7bf; border-color:#d7c57a55; background:#463f2778 }

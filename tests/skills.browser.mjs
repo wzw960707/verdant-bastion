@@ -25,7 +25,7 @@ export async function exerciseSkillText(browser,url,touch){
    await click(button('回收'))
    assert((await hint.innerText()).includes(percent))
    await click(button('回收'))
-   await click(page.locator(touch?'.battleHelp':'.guideLink'))
+   await click(button('战斗指南'))
    assert((await page.locator('.guideBody').innerText()).includes('战斗返还 '+percent))
    await click(button('关闭'))
    return
@@ -46,7 +46,6 @@ export async function exerciseSkillText(browser,url,touch){
     assert((await panel.locator('.branch').nth(i).innerText()).includes('产露 '+dew+'、治疗 '+heal))
    }
    await click(panel.locator('.branch').first())
-   await click(panel.locator('.confirmEvolution'))
    if(await page.locator('.evolutionSkill[aria-pressed=true]').count())await click(button('进化'))
    await point(0,1)
    assert.match(await page.locator('.toast').innerText(),warm?/蜜穗金铃.*产露 34、治疗 28/:/蜜穗金铃.*产露 46、治疗 8/)
@@ -83,7 +82,7 @@ export async function exerciseSkillText(browser,url,touch){
    await click(offer)
    await page.locator('.draft').waitFor({state:'detached'})
    await check(id,true,name==='暖铃')
-   if(id!==2)await click(button('暂停'))
+   await click(button('暂停'))
    await click(button('重新挑战'))
    await deploy()
    await check(id,false,name==='暖铃')

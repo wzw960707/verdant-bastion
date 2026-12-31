@@ -492,7 +492,11 @@ export class Renderer{
   const {id,burst}=s.flight
   move(x,y,angle,()=>{
    if(rich)glow(0,0,burst?32:22,color+'b0')
-   if(isRabbit(id))rabbitShot(brush,id,color)
+   const path=evolutions[id]
+   if('icon' in path){
+    line('M-27 0H0',color,5)
+    c.drawImage(iconCanvas(path.icon),-16,-16,32,32)
+   }else if(isRabbit(id))rabbitShot(brush,id,color)
    else if(isFoam(id))foamShot(brush,id,color)
    else if(id==='aurora'||id==='mist'){
     line('M-24 -5L-8 -2M-24 5L-8 2',color,3)

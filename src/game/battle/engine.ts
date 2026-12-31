@@ -173,11 +173,11 @@ export class Battle {
       affinity + ' · ' + (this.festival ? '合计' : '') + '攻击' + (match ? ' ' : '仅 ') + this.attackPercent(id) + '%'
     )
   }
-  skillText(id: number, evolution?: Unit['evolution']) {
+  skillText(id: number, evolution?: Unit['evolution'], battleLevel = 1) {
     const dew = this.dewFactor(id)
     const text = evolution
-      ? evolutionText(evolution, this.build.stacks, dew)
-      : guards[id].describe(this.modifiers.guardStats[id].cd, this.build.stacks, dew)
+      ? evolutionText(evolution, this.build.stacks, dew, battleLevel)
+      : guards[id].describe(this.modifiers.guardStats[id].cd, this.build.stacks, dew, battleLevel)
     return this.elementHint(id) + ' · ' + (this.festival ? this.festival.guardHint(id) + ' · ' : '') + text
   }
   get rate() {

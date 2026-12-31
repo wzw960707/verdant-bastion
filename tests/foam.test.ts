@@ -69,11 +69,11 @@ test('a real river clear unlocks a second healer whose projectile alone pushes i
  const b=new Battle({...makeLevel('event',1),tiles:[],weather:0,mod:0,
   waves:[[{id:0,row:0,at:500}]]},decode(JSON.stringify(p)))
  expect(guards[6].role).toBe(guards[13].role)
- expect(pathsFor(13)).toEqual([])
+ expect(pathsFor(13)).toEqual(['mugwort','drum','ferry'])
  expect(b.deploy(6,1,2)).toBe('')
  expect(b.deploy(13,0,2)).toBe('')
  const foam=b.at(1,2)!,singer=b.at(0,2)!
- expect(canEvolveUnit(singer)).toBe(false)
+ expect(canEvolveUnit(singer)).toBe(true)
  const before=b.energy
  for(const {id} of routes)expect(b.evolve(singer,id)).toContain('不属于')
  expect(b.energy).toBe(before)

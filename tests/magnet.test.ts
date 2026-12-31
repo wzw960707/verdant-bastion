@@ -372,7 +372,7 @@ for(const festival of [0,6,7])test('the real event aura keeps its native attack 
   waves:[[{row:0,id:0,at:500}]]},decode(JSON.stringify(p)))
  expect(b.deploy(id,2,2)).toBe('')
  const u=b.at(2,2)!
- expect(pathsForUnit(u)).toEqual([])
+ expect(pathsForUnit(u)).toHaveLength(3)
  for(const route of routes)expect(b.evolve(u,route.id)).toContain('不属于')
  const target=b.spawn(mobId(0,guards[id].el),4,4.5)
  target.hp=target.max=1000;target.speed=0

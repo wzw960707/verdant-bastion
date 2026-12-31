@@ -1,5 +1,5 @@
 import type {Battle,Enemy} from '../src/game/battle'
-import {BOARD_COLS,clamp} from '../src/game/content'
+import {BOARD_COLS,clamp,guards} from '../src/game/content'
 import {decode,fresh,replaceTeamGuard,upgrade} from '../src/game/profile'
 
 // Six-slot mechanics and historical saves use the original full formation.
@@ -10,7 +10,11 @@ export function fullSquad(){
 export function squadFor(guard:number){
  const p=fullSquad()
  if(p.team.includes(guard))return p
- if(!upgrade(p,guard))throw Error('Cannot recruit guard '+guard)
+ if(guards[guard].event){
+  // A first-clear reward is required for these slots. They cannot be bought.
+  p.eventGuards.push(guard)
+  p.levels[guard]=1
+ }else if(!upgrade(p,guard))throw Error('Cannot recruit guard '+guard)
  if(!replaceTeamGuard(p,5,guard))throw Error('Cannot deploy guard '+guard)
  return decode(JSON.stringify(p))
 }

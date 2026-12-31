@@ -1,3 +1,4 @@
+import {actFestival,festivalPaths,isFestivalEvolution} from './festivalEvolution'
 import {actBlade,bladePaths} from './blade'
 import {actBloom,bloomPaths} from './blooms'
 import {actAura,magnetPaths} from './magnet'
@@ -87,6 +88,7 @@ export const evolutions={
  ...magnetPaths,
  ...bladePaths,
  ...bloomPaths,
+ ...festivalPaths,
 } as const
 export type EvolutionId=keyof typeof evolutions
 export const evolutionIds=Object.keys(evolutions) as EvolutionId[]
@@ -101,7 +103,7 @@ for(const id of evolutionIds){
  routes.get(guard)!.push(id)
 }
 export const escortHint='护送古树是保护目标，不能进化或回收'
-export const evolutionHint=`请点高亮守卫，${routes.size} 位常规守卫均可进化`
+export const evolutionHint=`请点高亮守卫，${routes.size} 位守卫均可进化`
 type Candidate=Pick<Unit,'id'|'tree'> & Partial<Pick<Unit,'hp'>>
 export function canEvolve(value:number|Candidate){
  return typeof value==='number'?routes.has(value):canEvolveUnit(value)
@@ -120,6 +122,7 @@ export function pathsForUnit(unit:Candidate|undefined|null):readonly EvolutionId
 // its own action here instead of falling through to the archer implementation.
 export function actEvolution(b:Battle,u:Unit,form:Evolution,blind:boolean){
  const id=form.id
+ if(isFestivalEvolution(id))return actFestival(b,u,id,blind,ultimateReady(form))
  switch(id){
  case 'wind':case 'thorn':case 'moon':return actArcher(b,u,form,blind)
  case 'nectar':case 'lotus':case 'tide':return actBell(b,u)
@@ -150,9 +153,9 @@ function isRanged(id:EvolutionId):id is keyof typeof rangedPaths{
 export function evolutionDetails(id:EvolutionId,dewFactor=1){
  return id==='nectar'?{passive:nectarPassive(dewFactor),burst:nectarBurst(dewFactor)}:evolutions[id]
 }
-export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1){
+export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1,battleLevel=1){
  const path=evolutions[id]
- if(path.guard===1)return `产露 ${bellDew(s,id)*dewFactor}、治疗 ${bellHeal(s,id)}。${path.attack}`
+ if(path.guard===1)return `产露 ${bellDew(s,id,{battleLevel,dewFactor})}、治疗 ${bellHeal(s,id)}。${path.attack}`
  if(path.guard===6)return `主疗 ${remedyHeal(s,id)}。${path.attack}`
  if(path.guard===7)return `${path.attack}定身 ${mineRoot(s)} 秒。`
  if(path.guard===8)return path.attack+lanceText(s)
@@ -166,10 +169,10 @@ export function evolutionAttack(id:EvolutionId,s:Build['stacks'],dewFactor=1){
 export function ultimateReady({id,rounds}:Evolution){
  return (rounds+1)%evolutions[id].period===0
 }
-export function evolutionText({id,rounds}:Evolution,s:Build['stacks'],dewFactor=1){
+export function evolutionText({id,rounds}:Evolution,s:Build['stacks'],dewFactor=1,battleLevel=1){
  const path=evolutions[id]
  if(path.guard===7)return `${path.name} · ${evolutionAttack(id,s)}${path.passive}引爆即施放${path.ultimate}。`
- return `${path.name} · ${path.guard===2?wallDefense(s):''}${evolutionAttack(id,s,dewFactor)}${evolutionDetails(id,dewFactor).passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
+ return `${path.name} · ${path.guard===2?wallDefense(s):''}${evolutionAttack(id,s,dewFactor,battleLevel)}${evolutionDetails(id,dewFactor).passive} ${path.ultimate} ${rounds%path.period}/${path.period}`
 }
 
 // Only evolved archers enter this path. Skip the per-lane array and sorting
@@ -270,19 +273,18 @@ export function actBell(b:Battle,u:Unit){
    if(!other||e.x<other.x)lanes[e.y]=e
   }
  }
- let dew=bellDew(s,id)
- if(id==='nectar'&&burst)dew+=honeyBurst
+ let bonus=id==='nectar'&&burst?honeyBurst:0
  if(front){
   const consumed=b.bellMark(u,front)
   // The trio is tied to the bell's own lane, once per production cycle.
   chime(b,u,front)
   if(id==='nectar'){
-   if(consumed)dew+=honeyBonus
+   if(consumed)bonus+=honeyBonus
    front.slow=Math.max(front.slow,honeySeconds)
    if(burst)front.root=Math.max(front.root,honeySeconds)
   }
  }
- dew*=b.dewFactor(u.id)
+ const dew=bellDew(s,id,{battleLevel:u.battleLevel,dewFactor:b.dewFactor(u.id),bonus})
  b.energy+=dew
  if(lanes){
   const damage=burst?tideBurst*(1+(b.bonuses.ultimate??0)/100):tideHit

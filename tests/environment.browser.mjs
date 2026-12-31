@@ -113,8 +113,8 @@ export async function exerciseEnvironment(page){
  for(const name of ['熔岩地带','烈焰风暴']){
   assert.match(await rows.filter({hasText:name}).innerText(),/已触发/)
  }
- await page.waitForTimeout(300)
- assert.equal(await page.locator('.energy strong').innerText(),energy)
+ await page.waitForFunction(before=>Number(document.querySelector('.energy strong').innerText)>before,Number(energy))
+ assert.equal(await page.locator('.fieldGuide').count(),1)
  await page.keyboard.press('Escape')
  assert.equal(await page.locator('.weather:focus').count(),1)
  await page.reload({waitUntil:'networkidle'})

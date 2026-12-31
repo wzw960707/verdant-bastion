@@ -14,7 +14,7 @@ import { type Unit, type Enemy, type StrikeImpact, STEP, distance, alive } from 
 import type { Battle } from './engine'
 import type { BattleModifiers } from './modifiers'
 
-function arc(b: Battle, origin: Enemy, damage: number, el: number, limit: number, boundary?: number) {
+function arc(b: Battle, origin: Enemy, damage: number, el: number, limit: number, boundary?: number, decay = 0.82) {
   const visited = [origin]
   for (let i = 0; i < limit; i++) {
     const from = visited[i]
@@ -32,7 +32,7 @@ function arc(b: Battle, origin: Enemy, damage: number, el: number, limit: number
     if (!target) break
     visited.push(target)
     b.fx('ray', from.x, from.y, el, undefined, target)
-    b.hurt(target, damage * Math.pow(0.82, i), el)
+    b.hurt(target, damage * Math.pow(decay, i), el)
   }
 }
 
@@ -109,8 +109,18 @@ export function resolveStrike(
   }
   if (u.id === 13 && f?.kind === 'river' && f.lane(u.y)) e.x = Math.min(9.6, e.x + 0.5)
   if (b.canPursue(u)) damage *= pursuitMultiplier(b.level)
-  if (u.id === 17) arc(b, e, damage * 0.65, el, 1)
-  if (b.units.some(a => a.id === 19 && a !== u && alive(a) && near(a, u))) damage *= f?.ripe ? 1.2 : 1.1
+  if (u.id === 17) {
+    const prism = impact?.wind?.id === 'prismJet'
+    const burst = prism && impact.wind?.burst
+    arc(b, e, damage * 0.65, el, burst ? 4 : prism ? 2 : 1, impactCount, burst ? 1 : 0.82)
+  }
+  let harvest = 0
+  for (const a of b.units) {
+    if (a.id === 19 && a !== u && alive(a) && near(a, u)) {
+      harvest = Math.max(harvest, a.evolution?.id === 'granary' ? 0.15 : 0.1)
+    }
+  }
+  damage *= 1 + harvest * (f?.ripe ? 2 : 1)
   if (combo === 'relay') damage *= relayMultiplier(s)
   if (s.thunder && el === 4) arc(b, e, damage * 0.45, el, 2, splashLimit)
   if (s.winter && el === 3 && e.slow > 0) e.root = Math.max(e.root, 1.5)

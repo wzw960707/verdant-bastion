@@ -54,15 +54,58 @@
 .store>.row>.btn { margin-left:auto; padding-inline:8px }
 .wares {
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));
   margin-top:12px;
   gap:9px;
 }
-.ware { height:auto; justify-content:flex-start; padding:9px 8px; gap:6px }
-.ware h3 { letter-spacing:0 }
-.ware>.icon { --art:56px }
+.ware {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  height:auto;
+  justify-content:flex-start;
+  padding:11px 9px 10px;
+  gap:7px;
+  border-color:#a8d08d72;
+  background:
+    radial-gradient(ellipse at 50% 0,#7ebd7040,transparent 54%),
+    linear-gradient(155deg,#214e43,#0b2e2d 84%);
+  box-shadow:var(--raised),inset 0 1px #eaffc51f;
+}
+.ware::after {
+  position:absolute;
+  inset:auto 10% 0;
+  height:2px;
+  content:"";
+  background:linear-gradient(90deg,transparent,#e6d1846b,transparent);
+  opacity:.72;
+  pointer-events:none;
+  z-index:-1;
+}
+.ware h3 {
+  letter-spacing:0;
+  line-height:1.3;
+  min-width:0;
+}
+.ware>.icon {
+  --art:56px;
+  padding:4px;
+  box-sizing:border-box;
+  border:1px solid #d9e99d47;
+  border-radius:14px;
+  background:radial-gradient(circle at 50% 38%,#dff29c32,transparent 68%),#092a2a66;
+  filter:drop-shadow(0 2px 2px #041a1a66);
+}
 .ware .portrait { --art:72px }
-.ware p { min-height:0 }
+.ware p {
+  min-height:3lh;
+  margin:0;
+  color:#d6e8d5;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:3;
+  overflow:hidden;
+}
 .ware button {
   width:100%;
   min-height:var(--control-height);
@@ -72,20 +115,69 @@
 }
 .ware button .icon { --art:18px }
 
+/* Supplies and relics are catalogues. Four equal columns keep the last row
+   balanced on landscape phones and on the desktop panel. */
+.supplies,.relicWares { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.supplies .ware,.relicWares .ware {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(2.6em,auto) minmax(3lh,1fr) auto;
+  align-items:start;
+  text-align:center;
+  min-height:228px;
+}
+.supplies .ware>.icon,.relicWares .ware>.icon { justify-self:center }
+.supplies .ware h3 {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:3px 5px;
+  min-height:2.6em;
+}
+.relicWares .relicCaption {
+  display:grid;
+  justify-items:center;
+  align-content:start;
+  gap:4px;
+  min-height:2.6em;
+}
+.relicWares .relicCaption h3 { line-height:1.3 }
+
+@container (min-width:471px) {
+  .supplies .ware>.icon,.relicWares .ware>.icon { --art:clamp(52px,7cqi,68px) }
+}
+
 @container (max-width:470px) {
   .supplies { grid-template-columns:minmax(0,1fr) }
   .supplies .ware {
     display:grid;
     grid-template-columns:auto minmax(0,1fr) auto;
-    gap:3px 7px;
-    padding:9px;
+    grid-template-rows:minmax(1.4em,auto) minmax(2lh,auto);
+    gap:4px 10px;
+    padding:10px 11px;
     text-align:left;
+    min-height:calc(2lh + 42px);
+    background:
+      radial-gradient(ellipse at 0 50%,#7ebd7040,transparent 48%),
+      linear-gradient(105deg,#214e43,#0b2e2d 84%);
   }
-  .supplies .ware>.icon { grid-row:1/3 }
-  .supplies .ware>.icon { --art:clamp(36px,12cqi,48px) }
-  .supplies .ware h3 { align-self:end }
-  .supplies .ware p { grid-row:2; align-self:start }
+  .supplies .ware>.icon { grid-row:1/3; align-self:center; --art:clamp(40px,12cqi,50px) }
+  .supplies .ware h3 {
+    grid-row:1;
+    align-self:end;
+    justify-content:flex-start;
+    min-height:0;
+  }
+  .supplies .ware p {
+    grid-row:2;
+    align-self:start;
+    min-height:2lh;
+    -webkit-line-clamp:2;
+  }
   .supplies .ware button { grid-row:1/3; grid-column:3; margin:0; min-width:86px; padding:5px 7px }
+  .relicWares { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .relicWares .ware { min-height:228px }
 }
 @container (max-width:330px) {
   .store .tabs { flex-basis:100% }
@@ -94,8 +186,14 @@
   .season .listItem { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
   .season .listItem>.row { grid-row:1; justify-content:flex-end }
   .season .listItem>.btn:first-of-type,.season .listItem>.btn:last-of-type { grid-area:auto }
-  .supplies .ware { grid-template-columns:auto minmax(0,1fr) }
-  .supplies .ware button { grid-column:1/-1; grid-row:auto; max-width:none }
+  .supplies .ware {
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    min-height:0;
+  }
+  .supplies .ware h3 { min-height:0 }
+  .supplies .ware button { grid-column:1/-1; grid-row:3; max-width:none; margin-top:2px }
+  .relicWares { grid-template-columns:minmax(0,1fr) }
   .eventEnemies { justify-content:center }
   .eventEnemies>b { flex-basis:100% }
 }

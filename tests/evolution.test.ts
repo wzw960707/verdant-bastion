@@ -94,8 +94,11 @@ test('only living unevolved guards with routes count, even outside the current t
  expect(b.canEvolveAgain()).toBe(false)
  expect(b.deploy(0,0,0)).toBe('')
  const u=b.at(0,0)!
- b.units.push({...u,id:12,uid:++b.nextId,x:1.5})
+ const lantern={...u,id:12,uid:++b.nextId,x:1.5}
+ b.units.push(lantern)
  u.hp=0
+ expect(b.canEvolveAgain()).toBe(true)
+ expect(b.evolve(lantern,'hearth')).toBe('')
  expect(b.canEvolveAgain()).toBe(false)
  u.hp=u.max
  b.profile.team=b.profile.team.filter(id=>id!==u.id)

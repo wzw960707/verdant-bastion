@@ -84,8 +84,8 @@ async function evolutionHarness(browser,touch){
  const button=name=>page.getByRole('button',{name,exact:true})
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('verdant-bastion.v2')))
  const energy=()=>page.locator('.energy strong').innerText()
- const panel=page.getByRole('dialog',{name:/^(芽弓手|日铃灵|岩木卫|焰尾狐|霜翼龙|星咒鸮|泡沫使|赤伞菇|曦鬃狮|雪耳兔|磁甲兽|青刃客)进化$/})
- const cards=panel.locator('.branch'),confirm=panel.locator('.confirmEvolution')
+ const panel=page.getByRole('dialog',{name:/进化$/})
+ const cards=panel.locator('.branch')
  const tip=page.locator('.fieldTip')
  const keys=async(...list)=>{for(const key of list)await page.keyboard.press(key)}
  async function point(col,row){
@@ -105,16 +105,29 @@ async function evolutionHarness(browser,touch){
   await panel.waitFor()
   assert.equal(await panel.getAttribute('aria-label'),guard+'进化')
   assert.equal(await cards.count(),3)
+  assert.equal(await panel.locator('.confirmEvolution').count(),0)
   if(await cards.first().isEnabled()){
    assert.equal(await panel.locator('.branch[aria-pressed=true]').count(),0,'opening tap selected a route')
   }
   assert.equal(await page.locator('.arena[inert]').count(),1)
  }
- return {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open,inspect}
+ return {viewport,page,errors,click,button,save,energy,panel,cards,tip,keys,point,open,inspect}
+}
+
+// This suite exercises the six-guard tutorial layout, including the owl
+// and wall. The default new profile only fields the bow and bell.
+async function openingTeam(page){
+ await page.evaluate(()=>{
+  const key='verdant-bastion.v2',p=JSON.parse(localStorage.getItem(key))
+  p.teamSlots=6
+  p.team=[0,1,2,3,4,5]
+  localStorage.setItem(key,JSON.stringify(p))
+ })
+ await page.reload({waitUntil:'networkidle'})
 }
 
 export async function exerciseContinuousEvolution(browser,url,touch=false){
- const {viewport,page,errors,click,button,energy,panel,cards,confirm,tip,keys,point}=await evolutionHarness(browser,touch)
+ const {viewport,page,errors,click,button,energy,panel,cards,tip,keys,point}=await evolutionHarness(browser,touch)
  const tool=button('进化')
  async function targeting(active){
   await panel.waitFor({state:'detached'})
@@ -130,6 +143,10 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
  }
  try{
   await page.goto(url,{waitUntil:'networkidle'})
+  await click(button('设置'))
+  await click(page.locator('.switch').first())
+  await click(button('关闭'))
+  await openingTeam(page)
   await click(page.locator('.welcome button'))
   await click(page.locator('.storyPage .levelStart'))
   for(const size of touch?[viewport,{width:375,height:667}]:[viewport]){
@@ -137,7 +154,7 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
    const portrait=size.height>size.width
    await page.locator(portrait?'.portraitBattle':'.arena:not(.portraitBattle)').waitFor()
    await click(tool);await point(1,0)
-   await click(cards.nth(1));await click(confirm)
+   await click(cards.nth(1))
    await targeting(true)
    assert.equal(await energy(),'90')
    assert.match(await tip.innerText(),/进化成功.*棘矛猎卫.*继续/)
@@ -148,13 +165,13 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
    assert.equal(await panel.getAttribute('aria-label'),'日铃灵进化')
    assert.match(await panel.locator('.draftLead').innerText(),portrait?/第 9 行第 2 列/:/第 2 行第 1 列/)
    assert.equal(await panel.locator('.branch[aria-pressed=true]').count(),0)
-   assert(await confirm.isDisabled())
-   await click(cards.nth(1))
-   assert(await confirm.isDisabled())
-   assert.match(await confirm.innerText(),/还差 10 灵露/)
-   await click(cards.first())
+   assert(await cards.nth(1).isDisabled())
+   assert.match(await cards.nth(1).innerText(),/灵露不足，还需 10/)
+   await keys('2')
+   assert.equal(await energy(),'90')
+   assert(await panel.isVisible())
    await checkPanel(panel)
-   await click(confirm)
+   await click(cards.first())
    await targeting(false)
    assert.equal(await energy(),'0')
    await point(0,1)
@@ -169,8 +186,8 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
   else await keys('u','Enter')
   await panel.waitFor()
   assert.equal(await panel.getAttribute('aria-label'),'岩木卫进化')
-  if(touch){await click(cards.first());await click(confirm)}
-  else await keys('1','Enter')
+  if(touch){await click(cards.first())}
+  else await keys('1')
   await targeting(true)
   if(touch){
    await page.setViewportSize({width:568,height:320})
@@ -183,26 +200,25 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
    await keys('ArrowLeft','ArrowLeft','ArrowLeft','Enter')
   }
   assert.equal(await panel.getAttribute('aria-label'),'星咒鸮进化')
-  assert(await confirm.isDisabled())
-  await click(cards.last())
+  assert(await cards.last().isEnabled())
   const frozen=Number(await energy())
   await checkPanel(panel)
   await page.waitForTimeout(300)
   assert.equal(Number(await energy()),frozen)
-  await click(confirm)
+  await click(cards.last())
   await targeting(false)
   await page.waitForFunction(n=>Number(document.querySelector('.energy strong').innerText)>n,frozen-95)
   await restart()
 
   for(const cancel of touch?['toggle','close']:['escape','right','panel-right']){
-   await click(tool);await point(1,0);await click(cards.first());await click(confirm)
+   await click(tool);await point(1,0);await click(cards.first())
    await targeting(true)
    if(cancel==='toggle')await click(tool)
    if(cancel==='escape')await keys('Escape')
    if(cancel==='right')await page.locator('.world').click({button:'right'})
    if(cancel==='close'||cancel==='panel-right'){
     await point(0,1)
-    await click(cards.first())
+    await cards.first().focus()
     if(cancel==='close')await click(button('关闭'))
     else await panel.click({button:'right'})
    }
@@ -219,7 +235,7 @@ export async function exerciseContinuousEvolution(browser,url,touch=false){
 
 export async function exerciseEvolution(browser,url,touch=false,finish=false){
  await exerciseContinuousEvolution(browser,url,touch)
- const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open,inspect}=await evolutionHarness(browser,touch)
+ const {viewport,page,errors,click,button,save,energy,panel,cards,tip,keys,point,open,inspect}=await evolutionHarness(browser,touch)
  try{
   await page.goto(url,{waitUntil:'networkidle'})
   // Saving preferences initializes local storage on a brand-new desktop
@@ -228,6 +244,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(page.locator('.switch').first())
   if(!touch)await click(page.locator('.switch').first())
   await click(button('关闭'))
+  await openingTeam(page)
   await click(page.locator('.welcome button'))
   await click(page.locator('.storyPage .levelStart'))
   if(touch){await click(button('进化'));await point(2,2)}
@@ -240,7 +257,6 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   assert.equal(await panel.count(),0)
   await point(1,0)
   await click(cards.first())
-  await click(confirm)
   await panel.waitFor({state:'detached'})
   const feedback=page.locator('.toast')
   assert.equal(await feedback.count(),0,'invalid target returned after evolution')
@@ -255,21 +271,18 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await click(button('部署芽弓手'));await point(3,0)
    assert.equal(await energy(),'125')
    await open()
-   assert(await confirm.isDisabled())
    if(i===0){
-    if(touch){await click(cards.nth(2));await click(button('关闭'))}
-    else await keys('3','Escape')
+    if(touch)await click(button('关闭'))
+    else await keys('ArrowLeft','Escape')
     assert.equal(await energy(),'125')
     await open()
-    assert(await confirm.isDisabled())
    }
    if(touch){
-    await click(cards.nth(i))
     if(i===0){
      await page.setViewportSize({width:375,height:667})
      await page.locator('.portraitBattle[inert]').waitFor()
      assert(await panel.isVisible())
-     assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
+     assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'false')
      await checkPanel(panel)
      await page.setViewportSize({width:568,height:320})
      await page.locator('.arena:not(.portraitBattle)').waitFor()
@@ -279,13 +292,14 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
      await panel.waitFor()
     }
    }else{
-    await keys('1',...Array(i).fill('ArrowRight'),'f','q')
+    await keys(...Array(i+1).fill('ArrowRight'),'f','q')
+    assert(await cards.nth(i).evaluate(el=>el===document.activeElement))
     assert.equal(await page.locator('.speed').innerText(),'1×')
    }
-   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
-   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+   assert.equal(await energy(),'125')
+   assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
    await checkPanel(panel)
-   if(touch)await click(confirm)
+   if(touch)await click(cards.nth(i))
    else await keys('Enter')
    await panel.waitFor({state:'detached'})
    assert.equal(await energy(),String(125-cost))
@@ -295,13 +309,11 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await checkReadout(page)
    await open()
    assert.equal(await panel.locator('.branch:disabled').count(),3)
-   assert.equal(await confirm.count(),0)
    await checkPanel(panel)
    await click(button('返回战场'))
    await open(1)
-   await click(cards.first())
-   assert(await confirm.isDisabled())
-   assert((await confirm.innerText()).includes('还差'))
+   assert(await cards.first().isDisabled())
+   assert.match(await cards.first().innerText(),/灵露不足/)
    await click(button('关闭'))
    if(!touch){
     await keys('r','ArrowLeft','ArrowUp','ArrowUp')
@@ -314,20 +326,16 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await click(button('部署日铃灵'));await point(3,0)
    assert.equal(await energy(),'150')
    await open(3,0,'日铃灵')
-   assert(await confirm.isDisabled())
    assert.match(await panel.innerText(),/原产露 24、周围治疗 16/)
-   if(touch)await click(cards.nth(i))
-   else await keys(String(i+1))
-   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
    const text=await cards.nth(i).innerText()
    for(const value of [name,'产露 '+dew+'、治疗 '+heal,ultimate,'每 '+period+' 次产露'])assert(text.includes(value),text)
-   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+   assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
    await checkPanel(panel)
    if(touch){
     await page.setViewportSize({width:568,height:320})
     await checkPanel(panel)
-    await click(confirm)
-   }else await keys('Enter')
+    await click(cards.nth(i))
+   }else await keys(String(i+1))
    await panel.waitFor({state:'detached'})
    assert.equal(await energy(),String(150-cost))
    await point(3,0)
@@ -337,13 +345,11 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    if(touch)await page.setViewportSize(viewport)
    await open(3,0,'日铃灵')
    assert.equal(await panel.locator('.branch:disabled').count(),3)
-   assert.equal(await confirm.count(),0)
    assert.match(await panel.innerText(),new RegExp('蓄力 0 / '+period))
    await checkPanel(panel)
    await click(button('返回战场'))
    await open(0,1,'日铃灵')
-   await click(cards.nth(i))
-   assert(await confirm.isDisabled())
+   assert(await cards.nth(i).isDisabled())
    await click(button('关闭'))
    if(touch){await click(button('回收'));await point(3,0)}
    else{
@@ -358,32 +364,26 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await click(button('部署岩木卫'));await point(3,0)
    assert.equal(await energy(),'100')
    await open(3,0,'岩木卫')
-   assert(await confirm.isDisabled())
    assert.match(await panel.innerText(),/反弹敌方攻击力的 35%/)
-   if(touch)await click(cards.nth(i))
-   else await keys(String(i+1))
-   assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
    const text=await cards.nth(i).innerText()
    for(const word of [name,ultimate,passive,'每 '+period+' 轮'])assert(text.includes(word),text)
    if(touch)await page.setViewportSize({width:568,height:320})
    await checkPanel(panel)
-   // Two dew prices total 205. Check a rejected keyboard confirmation,
+   // Two dew prices total 205. Check a disabled digit shortcut,
    // then buy this branch on the free centre guard instead.
    const free=cost>100,col=free?4:3,row=free?2:0
    if(free){
-    assert(await confirm.isDisabled())
-    assert.match(await confirm.innerText(),/还差 5 灵露/)
-    await keys('Enter')
+    assert(await cards.nth(i).isDisabled())
+    assert.match(await cards.nth(i).innerText(),/灵露不足，还需 5/)
+    await keys(String(i+1))
     assert.equal(await energy(),'100')
     await click(button('关闭'))
     await click(button('回收'));await point(3,0)
     await open(col,row,'岩木卫')
-    if(touch)await click(cards.nth(i))
-    else await keys(String(i+1))
    }
-   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
-   if(touch)await click(confirm)
-   else await keys('Enter')
+   assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
+   if(touch)await click(cards.nth(i))
+   else await keys(String(i+1))
    await panel.waitFor({state:'detached'})
    assert.equal(await energy(),String((free?200:100)-cost))
    await inspect(col,row)
@@ -392,7 +392,6 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await checkReadout(page)
    await open(col,row,'岩木卫')
    assert.equal(await panel.locator('.branch:disabled').count(),3)
-   assert.equal(await confirm.count(),0)
    assert.match(await panel.innerText(),new RegExp('蓄力 0 / '+period))
    await checkPanel(panel)
    await click(button('返回战场'))
@@ -409,15 +408,13 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   for(const [guard,col,row,forms] of ranged){
    for(const [i,[name,cost,ultimate,passive]] of forms.entries()){
     await open(col,row,guard)
-    if(touch)await click(cards.nth(i))
-    else await keys(String(i+1))
     const text=await cards.nth(i).innerText()
     for(const word of [name,ultimate,passive])assert(text.includes(word),text)
-    assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+    assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
     if(touch)await page.setViewportSize({width:568,height:320})
     await checkPanel(panel)
-    if(touch)await click(confirm)
-    else await keys('Enter')
+    if(touch)await click(cards.nth(i))
+    else await keys(String(i+1))
     await panel.waitFor({state:'detached'})
     assert.equal(await energy(),String(200-cost))
     await inspect(col,row)
@@ -436,12 +433,13 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(button('部署芽弓手'));await point(3,0)
   assert.equal(await button('部署芽弓手').getAttribute('aria-pressed'),'true')
   await point(2,4)
-  assert.equal(await button('部署芽弓手').getAttribute('aria-pressed'),'false')
+  assert.equal(await button('部署芽弓手').getAttribute('aria-pressed'),'true')
   assert.equal(await energy(),'50')
   await click(page.locator('.start'))
   await click(button('部署焰尾狐'));await point(4,0)
   const shortage=await feedback.innerText()
   assert.match(shortage,/灵露不足，还需 [0-9]+/)
+  assert.equal(await button('部署焰尾狐').getAttribute('aria-pressed'),'true')
   await page.waitForFunction(text=>{
    const el=document.querySelector('.fieldReadout .toast')
    return el&&el.innerText!==text&&el.innerText.includes('灵露不足')
@@ -452,7 +450,6 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(button('暂停'));await click(button('重新挑战'))
   await open(1)
   await click(cards.first())
-  await click(confirm)
   // Leave a lane undefended so the first draft cannot interrupt the
   // live inspection across three viewport changes.
   await click(button('回收'));await point(1,2)
@@ -479,11 +476,10 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(button('暂停'));await click(button('重新挑战'))
   await click(page.locator('.start'))
   await open(1)
-  await click(cards.first())
   const frozen=await energy()
   await page.waitForTimeout(450)
   assert.equal(await energy(),frozen)
-  await click(confirm)
+  await click(cards.first())
   await panel.waitFor({state:'detached'})
   await page.waitForFunction(n=>Number(document.querySelector('.energy strong').innerText)>n,Number(frozen)-90)
   if(finish){
@@ -505,7 +501,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   await click(button('关闭'))
   if(finish){
    await open(0,1,'日铃灵')
-   await click(cards.last());await click(confirm)
+   await click(cards.last())
    await click(button('部署芽弓手'));await point(3,0)
    assert.equal(await energy(),'15')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
@@ -523,7 +519,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   }
   if(finish){
    await open(4,2,'岩木卫')
-   await click(cards.first());await click(confirm)
+   await click(cards.first())
    await click(button('部署芽弓手'));await point(3,0)
    assert.equal(await energy(),'25')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
@@ -542,7 +538,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    for(const [guard,col,row] of ranged.slice(0,2)){
     if(guard===ranged[0][0])await open(col,row,guard)
     else await point(col,row)
-    await click(cards.first());await click(confirm)
+    await click(cards.first())
    }
    assert.equal(await energy(),'20')
    await click(page.locator('.speed'));await click(page.locator('.speed'))
@@ -552,7 +548,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
     if(i===0){
      await page.waitForFunction(()=>Number(document.querySelector('.energy strong').innerText)>=95)
      await open(1,2,'星咒鸮')
-     await click(cards.last());await click(confirm)
+     await click(cards.last())
     }
    }
    const report=page.getByRole('dialog',{name:'守护成功'})
@@ -597,15 +593,13 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    await deployFoam()
    assert.match(await panel.innerText(),/2.4 格.*同轮只蓄力一次/)
    assert(!/加射/.test(await panel.innerText()))
-   if(touch)await click(cards.nth(i))
-   else await keys(String(i+1))
    const text=await cards.nth(i).innerText()
    for(const part of [name,'主疗 '+heal,ultimate,passive,'每 '+period+' 轮'])assert(text.includes(part),text)
-   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
+   assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
    if(touch)await page.setViewportSize({width:568,height:320})
    await checkPanel(panel)
-   if(touch)await click(confirm)
-   else await keys('Enter')
+   if(touch)await click(cards.nth(i))
+   else await keys(String(i+1))
    await panel.waitFor({state:'detached'})
    assert.equal(await energy(),String(100-cost))
    await point(2,2)
@@ -627,7 +621,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
    if(touch)await page.setViewportSize(viewport)
   }
   await deployFoam()
-  await click(cards.nth(1));await click(confirm)
+  await click(cards.nth(1))
   assert.equal(await energy(),'5')
   await click(page.locator('.speed'));await click(page.locator('.speed'))
   await click(page.locator('.start'))
@@ -670,7 +664,7 @@ export async function exerciseEvolution(browser,url,touch=false,finish=false){
   assert.equal(await energy(),initial)
   await click(button('部署岩木卫'));await point(1,2)
   await open(1,2,'岩木卫')
-  await click(cards.first());await click(confirm)
+  await click(cards.first())
   assert.equal(await energy(),String(Number(initial)-200))
   await point(2,2)
   assert.match(await feedback.innerText(),/护送古树.*不能进化或回收/)
@@ -692,6 +686,7 @@ async function recruit(h,url,touch,id,guard,routes,skill){
  await click(page.locator('.switch').first())
  if(!touch)await click(page.locator('.switch').first())
  await click(button('关闭'))
+ await openingTeam(page)
  // The mushroom fixture still checks a past profile's third clear. The
  // other recruits use a first-ever playthrough, from zero lifetime kills.
  if(id===7){
@@ -788,7 +783,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
  const {guard,price,col,boon,skill,footer,offer:description,portrait,routes}=incomeRecruits[id]
  const moves=Array(Math.abs(col-4)).fill(col>4?'ArrowRight':'ArrowLeft')
  const h=await evolutionHarness(browser,touch)
- const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open,inspect}=h
+ const {viewport,page,errors,click,button,save,energy,panel,cards,tip,keys,point,open,inspect}=h
  const hand=button('部署'+guard),feedback=page.locator('.toast')
  function checkSkill(text,boosted,route){
   if(id===11){
@@ -833,7 +828,6 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
  }
  async function preview(boosted){
   await open(col,2,guard)
-  assert(await confirm.isDisabled())
   assert.match(await panel.innerText(),footer)
   for(const [i,[name,cost,ultimate,period,attack,passive,burst]] of routes.entries()){
    const text=await cards.nth(i).innerText()
@@ -842,21 +836,15 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
   checkSkill(await panel.locator('.draftFooter').innerText(),boosted)
   await checkPanel(panel)
  }
- async function select(i){
-  if(touch)await click(cards.nth(i))
-  else await keys(String(i+1))
-  assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
- }
  try{
   const paid=await recruit(h,url,touch,id,guard,routes,skill)
   await deploy()
   await preview(false)
   for(const [i,[,cost]] of routes.entries()){
-   await select(i)
    const short=price+cost-200
-   assert.equal(await confirm.innerText(),short>0?'还差 '+short+' 灵露':'进化 · '+cost+' 灵露')
-   assert.equal(await confirm.isDisabled(),short>0)
-   if(!touch&&short>0)await keys('Enter')
+   if(short>0)assert((await cards.nth(i).innerText()).includes('灵露不足，还需 '+short))
+   assert.equal(await cards.nth(i).isDisabled(),short>0)
+   if(!touch&&short>0)await keys(String(i+1))
    assert.equal(await energy(),String(200-price))
   }
   await click(button('关闭'))
@@ -898,12 +886,10 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
    // The lion may still need a bell payout after the first draft.
    await page.waitForFunction(cost=>Number(document.querySelector('.energy strong').textContent)>=cost,cost,{timeout:20000})
    await preview(boosted)
-   await select(i)
-   checkSkill(await panel.locator('.draftFooter').innerText(),boosted,i)
    const budget=Number(await panel.locator('.draftLead span').last().innerText())
    assert(budget>=cost)
-   assert.match(await confirm.innerText(),new RegExp(cost+' 灵露'))
-   assert(await confirm.isEnabled())
+   assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(cost))
+   assert(await cards.nth(i).isEnabled())
    if(touch){
     await page.setViewportSize({width:375,height:667})
     await page.locator('.portraitBattle[inert]').waitFor()
@@ -914,7 +900,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     await page.setViewportSize({width:568,height:320})
     await page.locator('.arena:not(.portraitBattle)').waitFor()
     await checkPanel(panel)
-    assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'true')
+    assert.equal(await cards.nth(i).getAttribute('aria-pressed'),'false')
    }
    assert.equal(Number(await panel.locator('.draftLead span').last().innerText()),budget)
    // Capture the first HUD change made by the purchase itself. By the
@@ -928,8 +914,8 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
     observer.observe(el,{childList:true,characterData:true,subtree:true})
     return result
    })
-   if(touch)await click(confirm)
-   else await keys('Enter')
+   if(touch)await click(cards.nth(i))
+   else await keys(String(i+1))
    await panel.waitFor({state:'detached'})
    const {balance}=await receipt.jsonValue()
    await receipt.dispose()
@@ -961,7 +947,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
   }
   await deploy()
   await preview(false)
-  assert.equal(await panel.locator('.branch:enabled').count(),3)
+  assert.equal(await panel.locator('.branch:enabled').count(),routes.filter(([,cost])=>price+cost<=200).length)
   const saved=await save()
   assert.deepEqual(saved.team,paid.team)
   assert.equal(saved.wins,3)
@@ -973,7 +959,7 @@ async function exerciseIncomeRecruit(browser,url,touch,id){
 // Use a separate new profile so the same starting coins cannot buy both
 // recruits. Two genuine clears yield the draft stream for the third game.
 export async function exerciseMine(browser,url,touch=false){
- const {viewport,page,errors,click,button,save,energy,panel,cards,confirm,tip,keys,point,open,inspect}=await evolutionHarness(browser,touch)
+ const {viewport,page,errors,click,button,save,energy,panel,cards,tip,keys,point,open,inspect}=await evolutionHarness(browser,touch)
  const feedback=page.locator('.toast'),hand=button('部署赤伞菇')
  const routes=[
   ['熔核伞菇',85,'裂甲喷发','直击无视护盾与甲壳','180%'],
@@ -1001,7 +987,6 @@ export async function exerciseMine(browser,url,touch=false){
  }
  async function preview(col,seconds){
   await open(col,2,'赤伞菇')
-  assert(await confirm.isDisabled())
   const all=await panel.innerText()
   assert.match(all,/引爆后退场.*1\.48 格.*62%/)
   assert.doesNotMatch(all,/加射|蓄力|每 1 轮/)
@@ -1012,11 +997,9 @@ export async function exerciseMine(browser,url,touch=false){
   await checkPanel(panel)
  }
  async function buy(i){
+  assert.equal(await cards.nth(i).locator('.branchCost').innerText(),String(routes[i][1]))
   if(touch)await click(cards.nth(i))
   else await keys(String(i+1))
-  assert.match(await confirm.innerText(),new RegExp(routes[i][1]+' 灵露'))
-  if(touch)await click(confirm)
-  else await keys('Enter')
   await panel.waitFor({state:'detached'})
  }
  async function detail(col,i,seconds){
@@ -1132,7 +1115,7 @@ export async function exerciseEvolutionFrames(page){
    }
    return n
   }
-  const recruitPrices=new Map([[6,100],[7,50],[8,175],[9,125],[10,125],[11,100],[20,125],[21,150]])
+  const {guards}=await import('/src/game/content.ts')
   const groups=new Map(),shapes=[],poses=[],motion=[],foamShots=[],detonations=[]
   const rabbitShots=[],clipped=[]
   function checkEdges(guard,id){
@@ -1163,7 +1146,7 @@ export async function exerciseEvolutionFrames(page){
     difference(attack,cast),difference(cast,raster(id,8)),difference(raster(id,9),raster(id,10))])
    // 1-2 also covers both expensive recruits without altering the budget.
    const b=new Battle(campaign[guard>=8?1:0],squadFor(guard))
-   const price=recruitPrices.get(guard),initial=b.energy
+   const price=guard>=6?guards[guard].cost:0,initial=b.energy
    if(price&&(b.at(2,2)||b.deploy(guard,2,2)||b.energy!==initial-price))throw Error('paid deployment failed '+id)
    const r=new Renderer(document.createElement('canvas'),b)
    const u=price?b.at(2,2):b.units.find(unit=>unit.id===guard&&!unit.tree)
@@ -1381,7 +1364,7 @@ export async function exerciseEvolutionFrames(page){
   r.canvas.width=0;r.bg.width=0
   return {shapes,poses,motion,foamShots,rabbitShots,detonations,lances,pulses,slashes,clipped,escort,eligible,armour:[difference(none,one),difference(one,two)]}
  })
- assert.equal(data.poses.length,42)
+ assert.equal(data.poses.length,66)
  assert.equal(data.slashes.length,14)
  for(const slash of data.slashes)assert(slash[3]>100&&slash[4]>80,'invisible or static slash '+slash)
  assert.equal(data.lances.length,8)

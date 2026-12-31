@@ -32,15 +32,19 @@ export function isMagnet(id:string):id is MagnetId{
 
 // All four aura users share a rectangular, two-sided reach.
 // Support always uses the original eight cells.
-export function actAura(b:Battle,u:Unit,id?:MagnetId,burst=false){
- const s=b.build.stacks,depth=b.closeReach(u,pulseDepth(s)),lanes=pulseLanes(s)
+export function pulseTargets(b:Battle,u:Unit,extraDepth=0){
+ const s=b.build.stacks,depth=b.closeReach(u,pulseDepth(s)+extraDepth),lanes=pulseLanes(s)
  let targets:Enemy[]|undefined
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55||e.x<u.x-depth||e.x>u.x+depth||Math.abs(e.y-u.y)>lanes)continue
   ;(targets??=[]).push(e)
  }
+ return targets?.sort((a,z)=>a.x-z.x)
+}
+
+export function actAura(b:Battle,u:Unit,id?:MagnetId,burst=false){
+ let targets=pulseTargets(b,u)
  if(!targets)return
- targets.sort((a,z)=>a.x-z.x)
  if(id==='lodestar'&&!burst){
   // Stable front-to-back order breaks ties even when nobody has a shield.
   targets=[targets.reduce((best,e)=>e.shield>best.shield?e:best)]

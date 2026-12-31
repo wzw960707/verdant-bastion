@@ -7,6 +7,9 @@
  box-shadow:0 5px 0 #071d1d,inset 0 0 0 4px #173932;
 }
 .branch[aria-pressed=true]{filter:none}
+.branch:disabled:has(.branchIssue){filter:none;border-style:dashed;background:#142e2b}
+.branchIssue{color:#ffb8a5;font-weight:750}
+.branch:enabled:is(:hover,:focus-visible){box-shadow:0 0 0 2px var(--accent),inset 0 0 22px color-mix(in srgb,var(--accent) 20%,transparent)}
 .branch b{color:var(--accent)}
 .branchHeading,.branchCost{display:flex;align-items:center}
 .branchHeading b{color:#fff0c0}

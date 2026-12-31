@@ -326,7 +326,7 @@ test('the pool-party guard keeps her own chain and doubled lane push without inh
   waves:[[{row:0,id:0,at:500}]]},decode(JSON.stringify(p)))
  expect(b.deploy(17,2,2)).toBe('')
  const u=b.at(2,2)!
- expect(pathsForUnit(u)).toEqual([])
+ expect(pathsForUnit(u)).toHaveLength(3)
  for(const {id} of routes)expect(b.evolve(u,id)).toContain('不属于')
  b.start()
  const main=b.spawn(mobId(0,1),2,4),side=b.spawn(mobId(0,1),1,4)
