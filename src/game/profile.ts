@@ -149,9 +149,14 @@ export function rollover(p:Profile,date=new Date()){
  return p
 }
 function validInt(x:unknown,max=100000000,min=0){return typeof x==='number'&&Number.isSafeInteger(x)&&x>=min&&x<=max}
+// Levels are independent of the inventory limit. Zero denotes an unrecruited guard.
+function validGuardLevel(level:number){return Number.isSafeInteger(level)&&level>=0}
+function recruited(p:Profile,id:number){
+ return validInt(id,guards.length-1)&&validGuardLevel(p.levels[id])&&p.levels[id]>0
+}
 function validTeam(p:Profile){
  return validInt(p.teamSlots,maxTeamSlots,startingTeam.length)&&p.team.length===p.teamSlots&&
-  new Set(p.team).size===p.teamSlots&&p.team.every(id=>validInt(id,guards.length-1)&&validInt(p.levels[id],10,1))
+  new Set(p.team).size===p.teamSlots&&p.team.every(id=>recruited(p,id))
 }
 export function decode(raw:string){
  const x=JSON.parse(raw)
@@ -205,7 +210,8 @@ export function decode(raw:string){
  const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/
  if(p.season&&!monthKey.test(p.season)||p.xp>passXpCap)invalid()
  if(Array.isArray(p.seasonAlbum)||Object.entries(p.seasonAlbum).some(([month,points])=>!monthKey.test(month)||!validInt(points,badgeXpCap)))invalid()
- const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.levels,10],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
+ if(!p.levels.every(validGuardLevel))invalid()
+ const arrays:[number[],number,number?][]=[[p.advancementRanks,MAX_ADVANCEMENT],[p.talents,2],[p.equipment,3,-1],[p.seen,allMonsters.length-1],[p.stars,3],[p.worldStars,3],[p.daily,1e8],[p.weekly,1e8],[p.relics,1e8],[p.bag,itemLimit]]
  for(const [a,max,min] of arrays)if(a.some(v=>!validInt(v,max,min)))invalid()
  p.parts=readParts(p.parts)
  if(p.advancementRanks.some((rank,id)=>rank>0&&!p.levels[id]))invalid()
@@ -442,15 +448,37 @@ export function equip(p:Profile,g:number,i:number){
  setRelicState(p,state)
  return true
 }
-export function upgradeCost(lv:number){return lv===0?300:70*lv}
-export function upgrade(p:Profile,g:number){
- const lv=p.levels[g],cost=upgradeCost(lv)
- if(!validInt(lv,9)||!lv&&guards[g].event||p.coins<cost)return false
- p.coins-=cost;p.levels[g]++;unlockGuardSkins(p,g);return true
+export const GEM_UPGRADE_LEVEL=15
+export function upgradeCost(level:number){
+ if(level===0)return 300
+ if(level<GEM_UPGRADE_LEVEL)return 70*level
+ // Start at 5, 6, 7… gems. Taper the slope so even very late upgrades
+ // stay within the wallet's capacity without capping the level.
+ return 5+Math.round(10_000*Math.log1p((level-GEM_UPGRADE_LEVEL)/10_000))
+}
+export function previewUpgrade(p:Profile,id:number){
+ if(!validInt(id,guards.length-1))return null
+ const level=p.levels[id]
+ if(!validGuardLevel(level)||!Number.isSafeInteger(level+1))return null
+ const currency:'coins'|'gems'=level<GEM_UPGRADE_LEVEL?'coins':'gems'
+ const cost=upgradeCost(level),stock=p[currency]
+ const requiresClear=!level&&!!guards[id].event
+ const missing=Math.max(0,cost-stock)
+ return {level,nextLevel:level+1,currency,cost,missing,requiresClear,
+  canUpgrade:!requiresClear&&validInt(stock)&&missing===0}
+}
+export function upgrade(p:Profile,id:number,expectedLevel?:number){
+ const offer=previewUpgrade(p,id)
+ // A stale coin offer must never spend gems after crossing level 15.
+ if(!offer?.canUpgrade||expectedLevel!==undefined&&offer.level!==expectedLevel)return false
+ p[offer.currency]-=offer.cost
+ p.levels[id]=offer.nextLevel
+ unlockGuardSkins(p,id)
+ return true
 }
 
 function canJoinTeam(p:Profile,id:number){
- return validInt(id,guards.length-1)&&validInt(p.levels[id],10,1)&&!p.team.includes(id)
+ return recruited(p,id)&&!p.team.includes(id)
 }
 
 export function replaceTeamGuard(p:Profile,index:number,id:number){
@@ -480,7 +508,7 @@ export const talentCosts={unlock:8,switch:2} as const
 export function previewTalent(p:Profile,id:number,talent:number){
  if(!validInt(id,guards.length-1)||!validInt(talent,2,1))return null
  const current=p.talents[id],level=p.levels[id]
- if(!validInt(current,2)||!validInt(level,10))return null
+ if(!validInt(current,2)||!validGuardLevel(level))return null
  const active=current===talent
  const cost=active?0:current?talentCosts.switch:talentCosts.unlock
  const reason=!level?'请先招募守卫':level<2?'需达到 2 级':active?'已激活':
@@ -631,15 +659,19 @@ export function guardBonuses(p:Profile,i:number,squad=squadBonuses(p)):Bonuses{
  const item=legacy??(worn?relicById(worn):undefined)
  return item?.scope==='wearer'?combineBonuses(squad.team,item.effects):squad.team
 }
-export function stats(p:Profile,i:number,bonuses=guardBonuses(p,i),rank=p.advancementRanks[i]){
- const g=guards[i],t=p.talents[i],lv=clamp(p.levels[i]-1,0,9)
+export function stats(p:Profile,i:number,bonuses=guardBonuses(p,i),rank=p.advancementRanks[i],level=p.levels[i]){
+ const g=guards[i],t=p.talents[i],lv=clamp(level-1,0,GEM_UPGRADE_LEVEL-1)
  const growth=advancementEffects(i,rank)
  const result=applyGuardBonuses({
   hp:g.hp*(1+lv*.085)*(t===2?1.4:1)*(1+growth.health/100),
   atk:g.atk*(1+lv*.075)*(t===1?1.15:1)*(1+growth.attack/100),
   cd:g.cd/(t===1?1.08:1)/(1+growth.haste/100),cost:g.cost
  },combineBonuses(bonuses,{discount:growth.discount,armor:growth.armor,entryHeal:growth.entryHeal}))
- return {...result,passive:growth.passive,dew:growth.dew}
+ // Scale the fully equipped level-15 stats once, retaining fractional gains
+ // in combat. At 40 extra levels the bonus is 7.5%, tending to 15% in total.
+ const extra=Math.max(0,level-GEM_UPGRADE_LEVEL)
+ const scale=1+.15*(extra/(extra+40))
+ return {...result,hp:result.hp*scale,atk:result.atk*scale,passive:growth.passive,dew:growth.dew}
 }
 
 export function claimBonus(p:Profile,tier:number){

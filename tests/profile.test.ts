@@ -197,8 +197,39 @@ describe('progression and persistence',()=>{
  expect(equip(p,1,1)).toBe(false);expect(equip(p,0,-1)).toBe(true)
  expect(upgrade(p,6)).toBe(false);expect(p.coins).toBe(130)
  expect(buy(p,'item',1)).toBe(true);expect(buy(p,'item',1)).toBe(false)
- p.coins=10000;for(let i=0;i<11;i++)upgrade(p,7)
- expect(p.levels[7]).toBe(10);expect(upgrade(p,7)).toBe(false)
+ p.coins=4150 // recruit, then pay 70 × (1 + … + 10)
+ for(let i=0;i<11;i++)expect(upgrade(p,7)).toBe(true)
+ expect(p.levels[7]).toBe(11);expect(p.coins).toBe(0)
+ expect(upgrade(p,7)).toBe(false)
+ })
+ test('高等级守卫可编队、换位、选择天赋并从存档和备份恢复',()=>{
+  const p=rollover(fresh()),storage=memory()
+  p.levels[0]=15
+  p.levels[3]=120
+  p.levels[4]=itemLimit+1
+  p.gems=1_000_000
+  expect(upgrade(p,0)).toBe(true)
+  expect(replaceTeamGuard(p,1,3)).toBe(true)
+  expect(buyTeamSlot(p,2,4)).toBe(true)
+  expect(setTalent(p,4,1)).toBe(true)
+  expect(upgrade(p,4)).toBe(true)
+  save(p,storage)
+  const {profile:q,warning}=load(storage)
+  expect(warning).toBe('')
+  expect(q.team).toEqual([0,3,4])
+  expect(q.team.map(id=>q.levels[id])).toEqual([16,120,itemLimit+2])
+  expect(q.gems).toBe(p.gems)
+  expect(q.talents[4]).toBe(1)
+  expect(upgrade(q,0)).toBe(true)
+  save(q,storage)
+  for(const bad of [-1,2.5,null,'16',Number.MAX_SAFE_INTEGER+1]){
+   const raw=JSON.stringify({...q,levels:q.levels.map((lv,i)=>i===5?bad:lv)})
+   expect(()=>decode(raw)).toThrow()
+   storage.setItem(KEY,raw)
+   const restored=load(storage)
+   expect(restored.warning).toContain('备份')
+   expect(restored.profile.levels).toEqual(p.levels)
+  }
  })
  test('offline crops mature exactly once, fertilizer cannot be reused',()=>{
  const p=fresh()

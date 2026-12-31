@@ -8,7 +8,7 @@ import {trainingGoal} from '../game/training'
 import './training.css'
 import {ArrowLeftRight,ArrowUp,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Cog,Leaf,ChevronsUp,Ticket,Users,Sparkles,Shield} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
-import {buyTeamSlot,equip,maxTeamSlots,previewTeamSlot,replaceTeamGuard,teamSlotCosts,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
+import {buyTeamSlot,cropResources,equip,GEM_UPGRADE_LEVEL,guardBonuses,maxTeamSlots,previewTeamSlot,replaceTeamGuard,teamSlotCosts,previewTalent,previewUpgrade,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
 import {audio} from '../audio/sound'
 import {El,Icon,GuardCard,Portrait,Checked,Pop,type Actions} from './common'
 
@@ -37,6 +37,30 @@ function useDetailPanel(autoReveal=false){
 }
 
 type GuardPanelProps=Pick<Actions,'p'|'update'>&{id:number}
+type GuardStats=ReturnType<typeof stats>
+const statValue=(value:number)=>Number(value.toFixed(2))
+
+function GuardAttributes({current,next,owned}:{current:GuardStats;next?:GuardStats;owned:boolean}){
+ function value(before:number,after:number){
+  if(before===after)return statValue(after)
+  // A small gain can be real even if both totals display the same hundredth.
+  return <em>{statValue(after)}{statValue(before)===statValue(after)&&' ↑'}</em>
+ }
+ return <table className="guardStats" aria-label="守卫属性与升级预览">
+  <thead><tr><th scope="col">属性</th>
+   <th scope="col"><Heart/>生命</th><th scope="col"><Swords/>攻击</th><th scope="col"><Hourglass/>间隔</th>
+  </tr></thead>
+  <tbody>
+   <tr><th scope="row">{owned?'当前':'招募后'}</th>
+    <td>{statValue(current.hp)}</td><td>{statValue(current.atk)}</td><td>{current.cd.toFixed(2)} 秒</td>
+   </tr>
+   {next&&<tr><th scope="row">升级后</th>
+    <td>{value(current.hp,next.hp)}</td><td>{value(current.atk,next.atk)}</td><td>{next.cd.toFixed(2)} 秒</td>
+   </tr>}
+  </tbody>
+ </table>
+}
+
 function GemShortage({missing}:{missing:number}){
  if(missing<=0)return null
  return <small className="gemShortage">还差 {missing} 晶石。普通关仅首通奖励晶石，至少 {victoryGems.first} 颗。重复挑战推荐节日活动。日常和周常任务、成就及温室幻晶蕨也可获得晶石。</small>
@@ -95,8 +119,8 @@ function Advancement({p,id,update}:GuardPanelProps){
     </span>
    )}
   </div>
-  {after&&<div className="rankChanges"><span>生命 <b>{now.hp} → <em>{after.hp}</em></b></span>
-   {now.atk>0&&<span>攻击 <b>{now.atk} → <em>{after.atk}</em></b></span>}
+  {after&&<div className="rankChanges"><span>生命 <b>{statValue(now.hp)} → <em>{statValue(after.hp)}</em></b></span>
+   {now.atk>0&&<span>攻击 <b>{statValue(now.atk)} → <em>{statValue(after.atk)}</em></b></span>}
    <span>间隔（秒）<b>{now.cd.toFixed(2)} → <em>{after.cd.toFixed(2)}</em></b></span>
   </div>}
   <div className="rankPassive"><strong>{passive.name}</strong><small>{passive.unlocked?rank===MAX_ADVANCEMENT?'已强化':'已解锁，五阶强化':'二阶解锁'}</small>
@@ -166,7 +190,7 @@ function TrainingSources(){
  </aside>
 }
 
-function Skills({id,s,worn}:{id:number;s:ReturnType<typeof stats>;worn?:string}){
+function Skills({id,s,worn}:{id:number;s:GuardStats;worn?:string}){
  const g=guards[id],paths=pathsFor(id)
  return <div className="skillInfo">
   <div className="skillText">
@@ -180,7 +204,7 @@ function Skills({id,s,worn}:{id:number;s:ReturnType<typeof stats>;worn?:string})
    {id===2&&<small>护送古树不能进化。</small>}
   </div>}
   <div className="skillGear"><small>已装备</small>{worn??'无'}</div>
-  <small>升级可提高基础属性，最高 10 级。进阶可解锁专属被动。</small>
+  <small>用金币升至 {GEM_UPGRADE_LEVEL} 级，之后用晶石继续升级，等级不限。每级增幅逐渐减小，↑ 表示增幅小于 0.01。进阶可解锁专属被动。</small>
  </div>
 }
 
@@ -191,11 +215,15 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  const [id,set]=useState(training&&goal?goal.id:0),[swap,show]=useState(false)
  const [selectedTab,choose]=useState(training&&goal?goal.tab:0),[follow,guide]=useState(training)
  const tab=follow&&goal?.beginner&&id===goal.id?goal.tab:selectedTab
- const g=guards[id],s=stats(p,id),lv=p.levels[id],owned=lv>0,team=p.team.includes(id),cost=upgradeCost(lv),slot=p.equipment[id]
+ const g=guards[id],lv=p.levels[id],owned=lv>0,team=p.team.includes(id),slot=p.equipment[id]
+ const offer=previewUpgrade(p,id),bonuses=guardBonuses(p,id)
+ const s=stats(p,id,bonuses),next=owned&&offer?stats(p,id,bonuses,p.advancementRanks[id],offer.nextLevel):undefined
+ const resource=offer&&cropResources[offer.currency]
  const worn=relicById(p.relicState.equipment[id]??'')
- const requiresClear=!owned&&!!g.event
  function enhance(){
-  if(update(d=>upgrade(d,id),g.name+(lv?'升级成功':'已加入守卫殿堂')))audio.play('claim')
+  if(!offer?.canUpgrade||!resource)return
+  const result=owned?`已升至 ${offer.nextLevel} 级`:'已加入守卫殿堂'
+  if(update(d=>upgrade(d,id,lv),`${g.name}${result} · 消耗 ${offer.cost} ${resource.name}`))audio.play('claim')
  }
  function select(i:number){set(i);guide(false);choose(tab);info.reveal()}
  function returnToCatalog(){
@@ -220,7 +248,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
    }}>
     <Portrait id={goal.id} profile={p} size={62}/>
     <span><small>{goal.label}</small><b>{goal.title}</b><span>{goal.detail}</span></span><ChevronRight/>
-   </button>:<strong><Check/>出战守卫已全部满级、满阶</strong>}
+   </button>:<strong><Check/>队伍培养目标已完成</strong>}
   </aside>
   <div className="rosterTitle">
    <h2><Shield/>守卫名册</h2><b>{p.levels.filter(Boolean).length} / {guards.length}</b>
@@ -246,11 +274,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
     <p>{g.story}</p>
    </div>
   </div>
-  <div className="attributes">
-   <span><Heart/><small>生命</small>{s.hp}</span>
-   <span><Swords/><small>攻击</small>{s.atk}</span>
-   <span><Hourglass/><small>间隔</small>{s.cd.toFixed(2)} 秒</span>
-  </div>
+  <GuardAttributes current={s} next={next} owned={owned}/>
   <div className="tabs" role="group" aria-label="守卫养成">
    {['技能','天赋','秘宝','进阶'].map((t,i)=><button className={tab===i?'active':''} key={i} aria-pressed={tab===i} onClick={()=>openTab(i)}>{t}</button>)}
    <button aria-haspopup="dialog" onClick={()=>showSkins(true)}>皮肤</button>
@@ -265,7 +289,13 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
   </div>
   <div className="row heroActions">
    <button className="btn" disabled={!owned||team} onClick={()=>show(true)}>{team?<Check/>:<ArrowLeftRight/>}{team?'已出战':'替换出战'}</button>
-   <button className="gold" onClick={enhance} disabled={requiresClear||lv===10||p.coins<cost}>{requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:lv>=10?'已满级':<>{owned?'守卫升级':'招募'}<Icon name="coin"/>{cost}</>}</button>
+   <button className="gold levelUp" onClick={enhance} disabled={!offer?.canUpgrade}>
+    {!offer||!resource?'等级超出计算范围':offer.requiresClear?<><Lock/>{eventById(g.event!)?.season}首通</>:<>
+     <span>{owned?`升至 ${offer.nextLevel} 级`:'招募'}</span>
+     <span><Icon name={resource.icon}/>{offer.cost} {resource.name}</span>
+     {offer.missing>0&&<small>还差 {offer.missing} {resource.name}</small>}
+    </>}
+   </button>
   </div>
  </section>
  {skins&&<SkinPanel key={id} id={id} p={p} update={update} close={()=>showSkins(false)}/>}

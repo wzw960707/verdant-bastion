@@ -43,7 +43,7 @@
   .eventActions { margin:9px 0 2px }
   .roster>section { --hall-gap:6px; gap:var(--hall-gap); padding:8px }
   .rosterGrid { --card-height:clamp(68px,(var(--usable-height) - 244px) / 2,90px); gap:6px }
-  .heroInfo .attributes { padding-block:5px }
+  .guardStats { padding-block:2px; line-height:1.3 }
   .heroArt { width:clamp(60px,19cqi,80px) }
   .heroBio { gap:2px }
   .heroBio p { font-size:13px }

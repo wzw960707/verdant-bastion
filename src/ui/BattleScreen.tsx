@@ -53,7 +53,7 @@ function dewBalance(amount:number){
 function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
  if(actor){
   if(actor.hp<=0)return ''
-  const health=Math.ceil(actor.hp)+'/'+actor.max
+  const health=Math.ceil(actor.hp)+'/'+Math.ceil(actor.max)
   if('stage' in actor){
    const m=monsterFor(actor.id)
    if(actor.encounter)return actor.encounter.definition.name+' · '+health+' · 阶段 '+actor.encounter.phase+' · 点击发光部位集火'

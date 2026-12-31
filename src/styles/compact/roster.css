@@ -80,6 +80,10 @@
 }
 .rosterGrid .cost {
   height:16px;
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
   font-size:11px;
   border-width:1px;
   border-color:#efd7998c;
@@ -88,6 +92,7 @@
   color:#ffe4a1;
   background:#10332eef;
 }
+.rosterGrid .gcard:has(.checked) .cost { max-width:calc(100% - 18px) }
 .rosterGrid .cost.eventLock { background:#3e2e56; color:#ead6ff; border-color:#dbbbff99 }
 .cost svg,.checked svg { width:12px; height:12px }
 .checked { width:18px; height:18px; top:1px; right:1px; border-width:1px }
@@ -115,7 +120,7 @@
 .roster .heroInfo {
   background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--theme) 34%,transparent),transparent 48%),var(--panel);
 }
-.heroHead { gap:11px }
+.heroHead { gap:11px; order:-3 }
 .heroArt {
   flex:none;
   display:grid;
@@ -158,23 +163,30 @@
 @container hall (width < 631px) {
   .toCatalog { display:flex }
 }
-.heroHead strong { flex-wrap:wrap; font-size:var(--body-size); gap:3px 9px }
+.heroHead strong { flex-wrap:wrap; font-size:var(--body-size); gap:3px 9px; overflow-wrap:anywhere }
 .heroHead strong span { gap:3px; color:#bcf6f8; font-size:var(--caption-size) }
 .heroHead strong .icon { --art:17px }
 .heroBio p { color:#d9ecda; text-wrap:pretty }
-.heroInfo .attributes {
-  display:grid;
-  grid-template-columns:1fr 1fr 1.28fr;
-  gap:0;
-  padding:9px 0;
+.guardStats {
+  order:-2;
+  width:100%;
+  border-spacing:0;
+  padding:5px 0;
   background:#082b2bbd;
   border:1px solid #aad29e30;
+  border-radius:10px;
+  font-size:var(--body-size);
+  text-align:center;
+  white-space:nowrap;
+  line-height:1.4;
 }
-.heroInfo .attributes span { justify-content:center; white-space:nowrap; font-weight:700 }
-.heroInfo .attributes span+span { border-left:1px solid #99cdaf47 }
-.heroInfo .attributes small,.skillInfo small { color:#bddaca }
-.heroInfo .attributes span:first-child svg { color:#ffab99 }
-.heroInfo .attributes span:last-child svg { color:#97e3ef }
+.guardStats th,.guardStats td { padding:1px 3px }
+.guardStats th,.skillInfo small { color:#bddaca; font-size:var(--caption-size) }
+.guardStats th+th,.guardStats td { border-left:1px solid #99cdaf47 }
+.guardStats svg { display:inline-block; width:15px; height:15px; vertical-align:middle; margin-right:4px; color:#ffdd8b }
+.guardStats th:nth-child(2) svg { color:#ffab99 }
+.guardStats th:last-child svg { color:#97e3ef }
+.guardStats tr+tr th,.guardStats em { font-weight:700; font-style:normal; color:var(--mint) }
 .heroInfo .tabs {
   display:grid;
   grid-template-columns:repeat(5,minmax(0,1fr));
@@ -190,11 +202,15 @@
   box-shadow:inset 0 1px #eefdba33,0 1px 4px #071f21a1;
 }
 .heroInfo .heroActions {
+  order:-1;
   display:grid;
   grid-template-columns:minmax(0,2fr) minmax(0,3fr);
   gap:9px;
 }
 .heroActions button { padding-inline:4px; min-height:var(--action-height) }
+.heroActions .levelUp { flex-wrap:wrap; row-gap:0; line-height:1.35; white-space:normal; overflow-wrap:anywhere }
+.levelUp span+span { display:flex; gap:3px; align-items:center }
+.levelUp small { flex-basis:100%; color:#ffbea2 }
 .heroActions .icon { --art:19px; margin-left:3px }
 .heroActions .btn:disabled,.heroInfo .gold:disabled {
   filter:none;
@@ -246,19 +262,12 @@
   .roster>section { --hall-gap:7px; padding:9px }
   .rosterGrid { gap:6px }
 }
-@media (max-height:620px) {
-  .heroInfo .heroHead { order:-3 }
-  .heroInfo .attributes { order:-2; padding-block:6px }
-  .heroInfo .heroActions { order:-1 }
-}
 @container (max-width:310px) {
   .rosterGrid { gap:6px }
   .rosterGrid .gcard b,.recruitGuide { font-size:11px }
   .heroHead { gap:7px }
   .heroTitle h2 { font-size:16px }
-  .heroInfo .attributes span { gap:2px }
-  .heroInfo .attributes svg { width:14px; height:14px }
-  .heroInfo .attributes small { font-size:11px }
+  .guardStats svg { width:14px; height:14px; margin-right:2px }
   .heroInfo .listItem { padding:8px 6px; gap:5px }
   .heroInfo .listItem>span { padding-inline:4px }
   .heroInfo .listItem>.icon { --art:27px }
@@ -269,8 +278,8 @@
 }
 @container (max-width:270px) {
   .rosterGrid { grid-template-columns:repeat(3,minmax(0,1fr)) }
-  .heroInfo .attributes { font-size:12px }
-  .heroInfo .attributes svg { display:none }
+  .guardStats { font-size:12px }
+  .guardStats svg { display:none }
   .heroInfo .heroActions { gap:6px }
   .heroActions .btn,.heroActions .gold { font-size:13px }
 }
