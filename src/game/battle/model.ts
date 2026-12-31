@@ -23,6 +23,9 @@ export type Actor = {
 }
 export type Unit = Actor & {
   evolution?: Evolution
+  battleLevel: number
+  upgradePaid: number
+  bonusRange: number
   atk: number
   cd: number
   casts: number
@@ -108,7 +111,6 @@ export const DRAFT_SECONDS = 3
 export const BREAK_SECONDS = 4
 export const MAX_EFFECTS = 250
 export const MAX_SHOTS = 256
-export const maxEnergy = 9999
 
 export const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 export const alive = (a: Actor) => a.hp > 0

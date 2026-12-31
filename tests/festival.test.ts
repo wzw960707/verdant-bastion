@@ -471,8 +471,7 @@ describe('festival endless battles',()=>{
   for(const n of [0,1,4,5,9,18,19,20,24,99,9999,10000]){
    const wave=waveFor(level,n)
    expect(wave).toEqual(waveFor(replay,n))
-   expect(wave.length).toBeGreaterThan(0)
-   expect(wave.length).toBeLessThanOrEqual(23)
+   expect(wave.filter(s=>s.id!==event.boss)).toHaveLength(7+n*3)
    expect(wave.every((s,j)=>monsterFor(s.id).event===id&&s.row>=0&&s.row<5&&
     Number.isFinite(s.at)&&s.at>=0&&(!j||s.at>=wave[j-1].at))).toBe(true)
    expect(wave.filter(s=>s.id===event.boss)).toHaveLength((n+1)%5===0?1:0)

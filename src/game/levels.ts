@@ -1,5 +1,5 @@
 import {worlds,mainLevels,specialChallenges,bossRush,describeObjective,type WorldLevel,type SpecialChallenge,type BossRush} from './worlds'
-import {goals,monsters} from './content'
+import {BOARD_ROWS,goals,monsters} from './content'
 import {bossForm,bosses} from './bosses'
 import {bossId,chapters,clamp,mobId,rng,seasons,terrains,weathers,eventDefinitions,eventById,type EventId,type EventMechanic} from './content'
 export const campaignModes=['story','elite','abyss'] as const
@@ -98,14 +98,30 @@ export function waveScale(level:Level,wave:number){
  const depth=campaignDepth(level)
  return 1+progress*progress*(.2+9*depth*depth)+(isChallenge(level.mode)?wave*.045:0)
 }
-export function waveFor(level:Level,n:number){
+// Standalone generation is seeded. A live battle supplies its own boss lane roll.
+export function waveFor(level:Level,n:number,bossRandom?:()=>number){
  if(level.world)return level.waves[n]??[]
  const {mode,seed,index,boss}=level, rand=rng(seed+n*131),int=(cap:number)=>Math.floor(rand()*cap),event=level.event&&eventById(level.event)
  const main=isCampaign(mode), first=mode==='story'&&index===0, endless=mode==='endless'
  const challenge=isChallenge(mode)?challengeRules[mode]:undefined
  const isBoss=endless?(n+1)%endlessBossInterval===0:n===level.waves.length-1
+ const wave:Spawn[]=[]
+ function finish(id:number,scriptedRow:number,at:number){
+  if(endless&&n>0){
+   // Spread four seconds across all gaps, including the boss, so the mean
+   // gap keeps shrinking. Scale packs together to preserve festival timing.
+   const gaps=wave.length-1+(isBoss?1:0)
+   const duration=Math.min(16,4+gaps*.5),last=wave[wave.length-1].at
+   if(last>duration)for(const s of wave)s.at=s.at/last*duration
+  }
+  if(isBoss){
+   const row=endless?Math.floor((bossRandom??rand)()*BOARD_ROWS):scriptedRow
+   wave.push({id,row,at})
+  }
+  return wave.sort((a,b)=>a.at-b.at)
+ }
  if(event){
-  const count=Math.min(22,7+n*3), wave:Spawn[]=[]
+  const size=7+n*3,count=endless?size:Math.min(22,size)
   const {rows,gap,opening}=formations[event.mechanic],group=opening.length
   const rotate=event.mechanic==='harvest'?0:(n+index)%5
   // Even at peak density the next pack must start after the scripted opener.
@@ -116,14 +132,12 @@ export function waveFor(level:Level,n:number){
    const slot=opening[i]??(i%group===0?(n<2?0:2):int(3))
    wave.push({id:event.enemyIds[slot],row,at})
   }
-  if(isBoss)wave.push({id:event.boss,row:rows[0],at:4+group*.5})
-  return wave.sort((a,b)=>a.at-b.at)
+  return finish(event.boss,rows[0],4+group*.5)
  }
  const cap=main?Math.min(16,2+index+(challenge?.extra??0)):16
  const count=first?5+n:main?
   5+Math.floor(index/5)+Math.floor(n*(index<5&&!challenge?1.3:1.9))+(challenge?.extra??0):
-  Math.min(30,(endless?6:9)+n*2)
- const wave:Spawn[]=[]
+  endless?6+n*2:Math.min(30,9+n*2)
  if(first&&n===0)return [
  {id:mobId(0,4),row:0,at:0,x:7.5},{id:mobId(1,4),row:1,at:0,x:8.55},
  {id:mobId(2,4),row:2,at:0,x:7.15},{id:mobId(0,4),row:3,at:0,x:8.05},
@@ -148,8 +162,8 @@ export function waveFor(level:Level,n:number){
   wave.push({id,row,at:(i-within+within*pattern.pace)*pace})
  }else wave.push({id,row:(i+offset+Math.floor(i/5))%5,at:i*pace})
  }
- if(isBoss)wave.push({id:endless&&n>=endlessBossInterval?bossId(Math.floor(n/endlessBossInterval)%12,int(5)):boss,row:2,at:Math.min(6,count*.65)})
- return wave.sort((a,b)=>a.at-b.at)
+ const leader=isBoss&&endless&&n>=endlessBossInterval?bossId(Math.floor(n/endlessBossInterval)%12,int(5)):boss
+ return finish(leader,2,Math.min(6,count*.65))
 }
 // Numeric endless selections still open the original abyss. An event ID
 // selects that festival's map and roster with an independent endless record.

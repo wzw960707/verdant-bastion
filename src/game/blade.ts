@@ -28,11 +28,10 @@ export const bladePaths={
 export type BladeId=keyof typeof bladePaths
 export function isBlade(id:string):id is BladeId{return Object.hasOwn(bladePaths,id)}
 
-// All strikes are close enough to remain visible during a festival eclipse.
 // Snapshot before any direct hit or core can split the original group.
 export function actBlade(b:Battle,u:Unit,id?:BladeId,burst=false){
  const sword=id==='cleave',flowers=id==='blossom'
- const reach=sword?cleaveReach:bladeReach
+ const reach=b.closeReach(u,sword?cleaveReach:bladeReach)
  let targets:Enemy[]|undefined,contact=false
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55||e.x<u.x-reach||e.x>u.x+reach)continue

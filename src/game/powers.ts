@@ -2,7 +2,7 @@ import type {Battle,Enemy,Unit} from './battle'
 import {guards,matchup,monsterFor} from './content'
 
 type Point={x:number;y:number}
-export const near=(a:Point,b:Point)=>Math.abs(a.y-b.y)<=1&&Math.abs(a.x-b.x)<=1.1
+export const near=(a:Point,b:Point,bonus=0)=>Math.abs(a.y-b.y)<=1+bonus&&Math.abs(a.x-b.x)<=1.1+bonus
 function neighbour(b:Battle,u:Unit){
  return b.units.some(a=>a!==u&&a.hp>0&&near(a,u))
 }
@@ -80,7 +80,7 @@ export function startWave(b:Battle){
  if(s.rescueWard&&b.ward.includes(false))b.ward[b.ward.indexOf(false)]=true
  const dew=65*s.bag+95*s.rain+40*s.spiritGift*b.build.spirits.length+s.interest*Math.min(150,Math.floor(b.energy*.2))
  if(dew){
-  b.energy=Math.min(9999,b.energy+dew)
+  b.energy=Math.min(b.maxEnergy,b.energy+dew)
   b.fx('gain',1,2,1,'+'+dew)
  }
 }

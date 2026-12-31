@@ -30,6 +30,9 @@ export function addUnit(
     y: row,
     hp: max,
     max,
+    battleLevel: 1,
+    upgradePaid: 0,
+    bonusRange: 0,
     cd,
     atk,
     casts: 0,
@@ -132,7 +135,7 @@ export function evolve(b: Battle, u: Unit, id: EvolutionId) {
 
 export function refund(b: Battle, u: Unit) {
   if (u.tree) return 0
-  const paid = u.paid + (u.evolution ? b.evolutionCost(u.evolution.id) : 0)
+  const paid = u.paid + u.upgradePaid + (u.evolution ? b.evolutionCost(u.evolution.id) : 0)
   return Math.floor(paid * (b.phase === 'ready' ? 1 : b.combatRefund / 100))
 }
 

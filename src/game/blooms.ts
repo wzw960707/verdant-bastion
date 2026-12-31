@@ -42,6 +42,7 @@ type IrisId = 'razor' | 'sleet' | 'equinox'
 export type Crescent = {
   id?: IrisId
   burst: boolean
+  lanes: number
   origin: number
   turn: number
   returning: boolean
@@ -79,7 +80,7 @@ function bindLotus(b: Battle, u: Unit, target: Enemy, id: BloomId | undefined, b
 export function actBloom(b: Battle, u: Unit, blind: boolean, id?: BloomId, burst = false) {
   const iris = u.id === irisId
   if (iris && !b.canShoot) return
-  const lanes = iris ? 0 : 1 + b.rangeBonus(u)
+  const lanes = iris ? u.bonusRange : 1 + b.rangeBonus(u)
   let target: Enemy | undefined
   for (const e of b.enemies) {
     const dx = e.x - u.x
@@ -105,7 +106,8 @@ export function actBloom(b: Battle, u: Unit, blind: boolean, id?: BloomId, burst
   if (!shot) return
   shot.x = u.x
   shot.crescent = {
-    id: id as IrisId | undefined, burst, origin: u.x, turn: Math.max(u.x + .5, target.x),
+    id: id as IrisId | undefined, burst, lanes: lanes + (id === 'equinox' && burst ? 1 : 0),
+    origin: u.x, turn: Math.max(u.x + .5, target.x),
     returning: false, hit: new Set(),
   }
 }
@@ -113,11 +115,10 @@ export function actBloom(b: Battle, u: Unit, blind: boolean, id?: BloomId, burst
 // Sweep the full distance travelled this tick, even under river and speed
 // bonuses. A moving or dead target never steers the blade off its path.
 export function advanceCrescent(b: Battle, s: Shot, flight: Crescent, travel: number) {
-  const { returning, id, burst, hit } = flight
+  const { returning, id, burst, hit, lanes } = flight
   const end = returning ? flight.origin : flight.turn
   const next = returning ? Math.max(s.x - travel, end) : Math.min(s.x + travel, end)
   const left = Math.min(s.x, next) - .4, right = Math.max(s.x, next)
-  const lanes = id === 'equinox' && burst ? 1 : 0
   const power = !returning || id === 'equinox' ? 1 : id === 'razor' && burst ? razorPower : irisReturn
   const count = b.enemies.length
   for (let i = 0; i < count; i++) {

@@ -34,11 +34,12 @@ export function isMine(id:string):id is MineId{
 }
 
 export function actMine(b:Battle,u:Unit,id?:MineId){
+ const reach=b.closeReach(u,id==='comet'?cometReach:contact)
  let target:Enemy|undefined
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55||Math.abs(e.y-u.y)>(id==='silk'?1:0))continue
   const dx=e.x-u.x
-  if(id==='comet'?dx<0||e.x>u.x+cometReach:Math.abs(dx)>=contact)continue
+  if(id==='comet'?dx<0||e.x>u.x+reach:Math.abs(dx)>=reach)continue
   if(target){
    if(id==='magma'&&(e.shield>0)!==(target.shield>0)){
     if(e.shield<=0)continue

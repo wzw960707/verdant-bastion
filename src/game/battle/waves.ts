@@ -120,7 +120,8 @@ export class WaveSchedule {
     b.terrain.nextWave(b.wave)
     startWave(b)
     b.fields.active.length = 0
-    this.schedule = b.level.waves[b.wave] ?? waveFor(b.level, b.wave)
+    // Roll the endless boss lane per encounter, before preview and spawn share the schedule.
+    this.schedule = b.level.waves[b.wave] ?? waveFor(b.level, b.wave, Math.random)
     const resistance = b.repeatResistance
     const tip =
       resistance && (b.wave === 1 || b.wave === Math.floor(b.total / 2))

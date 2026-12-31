@@ -1,10 +1,10 @@
 import {castMeteor,fullSquad,pickBoon} from './battleActions'
-import {describe,expect,test} from 'vitest'
+import {describe,expect,test,vi} from 'vitest'
 import {Battle,STEP} from '../src/game/battle'
 import {boons,boonEvolution} from '../src/game/boons'
 import {campaign,makeLevel,pursuitMultiplier,worldCampaign} from '../src/game/levels'
 import {buy,buyTeamSlot,decode,fresh,replaceTeamGuard,settle} from '../src/game/profile'
-import {BOARD_COLS,BOARD_ROWS,mobId,bossId,goods,guards} from '../src/game/content'
+import {BOARD_COLS,BOARD_ROWS,eventDefinitions,mobId,bossId,goods,guards} from '../src/game/content'
 function empty(i=0){
  const b=new Battle(campaign[i],fullSquad())
  b.enemies=[];b.units=[];b.energy=1500
@@ -817,6 +817,24 @@ describe('fixed-step engine',()=>{
  const fly=f.spawn(3,1,3)
  f.advance(3);expect(fly.x).toBeLessThan(2.5)
  const noStar=new Battle({...campaign[2],goal:3},fresh());noStar.start();expect(noStar.meteor(2,1)).toContain('禁用')
+ })
+ test.each([makeLevel('endless'),makeLevel('endless',eventDefinitions[0].id)])('$key rolls once per boss and spawns in the previewed lane',level=>{
+  for(const row of [0,BOARD_ROWS-1]){
+   const b=new Battle(level,fresh())
+   b.start()
+   b.enemies=[]
+   b.wave=3
+   b.breakTime=1
+   const roll=vi.spyOn(Math,'random').mockReturnValue((row+.5)/BOARD_ROWS)
+   try{
+    b.nextWave()
+    for(let step=0;step<7/STEP&&b.upcoming[0]?.id!==level.boss;step++)b.advance(STEP)
+    expect(b.upcoming[0]).toMatchObject({id:level.boss,row})
+    b.advance(b.upcoming[0].at-b.waveTime+STEP)
+    expect(b.boss?.y).toBe(row)
+    expect(roll).toHaveBeenCalledTimes(1)
+   }finally{roll.mockRestore()}
+  }
  })
  test('endless retreat and no battle after settlement',()=>{
  const b=new Battle(makeLevel('endless'),fresh());b.start();b.advance(1);b.pause();b.retreat()

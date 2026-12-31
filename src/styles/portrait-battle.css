@@ -69,6 +69,9 @@
   overflow-wrap:anywhere;
 }
 .portraitBattle .fieldTip svg { display:none }
+.portraitBattle .fieldMessages .guardUpgrade { min-height:44px; gap:3px }
+.portraitBattle .inspectingGuard .toast>span { padding-inline:1px; text-align:left }
+.portraitBattle .energy:has(.largeBalance) .icon { --art:13px }
 .portraitBattle .fieldMessages:has(.partTargets) {
   flex-direction:column;
   justify-content:flex-start;

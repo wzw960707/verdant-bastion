@@ -177,6 +177,7 @@ export function evolutionText({id,rounds}:Evolution,s:Build['stacks'],dewFactor=
 export function actArcher(b:Battle,u:Unit,form:Evolution,blind:boolean){
  const id=form.id,burst=ultimateReady(form)
  const wind=id==='wind'
+ const reach=(wind?1:0)+u.bonusRange
  let lanes:(Enemy|undefined)[]|undefined,line:Enemy[]|undefined
  let first:Enemy|undefined
  for(const e of b.enemies){
@@ -184,17 +185,17 @@ export function actArcher(b:Battle,u:Unit,form:Evolution,blind:boolean){
   if(e.hp<=0||e.hidden||e.x>=9.55||dx<-.4||blind&&dx>3.5)continue
   const dy=Math.abs(e.y-u.y)
   if(wind){
-   if(dy>1&&!burst)continue
+   if(dy>reach&&!burst)continue
    lanes??=new Array(BOARD_ROWS)
    const target=lanes[e.y]
    if(!target||target.x>e.x)lanes[e.y]=e
    // A charged shot can reach all lanes, but needs a normal target to start.
-   if(dy>1)continue
+   if(dy>reach)continue
    if(first){
     const prev=Math.abs(first.y-u.y)
     if(dy>prev||dy===prev&&e.x>=first.x)continue
    }
-  }else if(dy)continue
+  }else if(dy>reach)continue
   else if(id==='thorn'){
    ;(line??=[]).push(e)
    if(first&&first.x<=e.x)continue
@@ -251,7 +252,7 @@ export function actBell(b:Battle,u:Unit){
  const heal=bellHeal(s,id)
  let patient:Unit|undefined
  for(const ally of b.units){
-  if(near(ally,u))b.heal(ally,heal)
+  if(near(ally,u,u.bonusRange))b.heal(ally,heal)
   if(id!=='lotus'||ally.hp<=0)continue
   if(burst)restore(b,u,ally)
   else if(ally.hp<ally.max&&(!patient||ally.hp/ally.max<patient.hp/patient.max))patient=ally
@@ -264,7 +265,7 @@ export function actBell(b:Battle,u:Unit){
   if(e.hp<=0||e.hidden||e.x<u.x||e.x>=9.55)continue
   if(e.y===u.y){
    if(!front||e.x<front.x)front=e
-  }else if(lanes&&(burst||Math.abs(e.y-u.y)===1)){
+  }else if(lanes&&(burst||Math.abs(e.y-u.y)<=1+u.bonusRange)){
    const other=lanes[e.y]
    if(!other||e.x<other.x)lanes[e.y]=e
   }
@@ -298,11 +299,12 @@ export function actBell(b:Battle,u:Unit){
 // for a melee target cannot arm or spend the bramble counter.
 function actWall(b:Battle,u:Unit,form:Evolution){
  const id=form.id,burst=ultimateReady(form)
+ const reach=b.closeReach(u,id==='root'?rootReach:.95)
  let first:Enemy|undefined,sweep:Enemy[]|undefined
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55)continue
   const dx=e.x-u.x,dy=Math.abs(e.y-u.y)
-  if(dx<-.4||(id==='root'?dx>rootReach||dy>1:dx>.95||dy!==0))continue
+  if(dx<-.4||dx>reach||dy>(id==='root'?1:0))continue
   if(!first||first.x>e.x)first=e
   if(id==='root'&&burst)(sweep??=[]).push(e)
  }

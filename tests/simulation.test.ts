@@ -7,7 +7,7 @@ import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel,makeWorldLevel,repeatResistance,waveScale,worldCampaign} from '../src/game/levels'
 import {badgeProgress,buy,claim,equip,fresh,grow,harvestXp,rollover,settle,setTalent,tasks,upgrade,type Profile} from '../src/game/profile'
-import {pickBoon,castMeteor,squadFor} from './battleActions'
+import {pickBoon,castMeteor,fullSquad,squadFor} from './battleActions'
 
 // Each case simulates hundreds of thousands of fixed steps synchronously.
 // Let the worker process pending result acknowledgements between cases.
@@ -396,7 +396,7 @@ describe('measured campaign and event balance',()=>{
   expect(failures).toEqual([])
  },30000)
 
- test('weekly, seasonal and endless modes remain bounded under stress',()=>{
+ test('weekly and seasonal modes remain bounded under stress',()=>{
   const upgraded=fresh();upgraded.levels=upgraded.levels.map(()=>10)
   for(let week=0;week<53;week++){
    const date=new Date(2028,0,1+week*7)
@@ -406,6 +406,12 @@ describe('measured campaign and event balance',()=>{
    const date=new Date(2028,month,1)
    expect(simulate(makeLevel('season',0,date),structuredClone(upgraded)).phase).toBe('won')
   }
+ })
+
+ test('endless mode remains bounded under stress across multiple boss waves',()=>{
+  // The rift deployment plan uses fire and bolt, both outside the two starter slots.
+  const upgraded=fullSquad()
+  upgraded.levels=upgraded.levels.map(()=>10)
   const b=new Battle(makeLevel('endless',0,new Date(2028,0,1)),upgraded)
   let nextDeploy=0,nextMeteor=0
   b.start()
@@ -420,6 +426,7 @@ describe('measured campaign and event balance',()=>{
   }
   expect(b.time).toBeGreaterThan(250)
   expect(b.phase).toBe('playing')
+  expect(b.bossKills).toBeGreaterThanOrEqual(2)
   console.info('endless pressure',{frames:9000,seconds:Math.round(b.time),wave:b.wave+1,enemies:b.enemies.length,shots:b.shots.length,effects:b.effects.length,units:b.units.length})
   expect(b.seen.size).toBeLessThanOrEqual(300)
  })

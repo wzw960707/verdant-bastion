@@ -109,7 +109,8 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <p>运送记忆的星舟坠毁了。失去方向的潮群正朝最后一颗树心涌来。初始可带两位守卫出战，在守卫殿堂可免费换人，或用晶石逐个解锁至六个出战位。</p>
  <p><strong>先布阵，再开战。</strong> 选中守卫后可连续点击不同格子部署，也可以拖动卡牌。再次轻点选中的卡牌即可取消。敌人不阻挡部署，岩石、断层、浮岛间隙和已有守卫的格子不能放。日铃灵持续产出灵露，芽弓手守住一条战线，岩木卫挡在前方。</p>
  <p><strong>留意灾害预警。</strong> 红框标记的格子将在 {warningSeconds} 秒后受袭，可提前回收守卫。点击天气查看灾害范围和效果。</p>
- <p>点击已部署的守卫或敌人可以查看技能。常规守卫均可进化。点进化再选高亮守卫，预览三条路线。护送古树是保护目标，不能进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收时部署费和进化费合计，备战全额返还，战斗返还 {refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
+ <p><strong>点场上守卫升级。</strong> 先取消手牌或技能选择，再点守卫查看战斗等级与下次费用。备战和波次中都能连续升级，费用逐级增加。等级随守卫保留到离场，换波或进化不会重置。</p>
+ <p>点击守卫或敌人可以查看技能。点进化再选高亮守卫，预览三条路线。护送古树不能升级、进化或回收。日铃灵每次产露蓄力一次。赤伞菇引爆后退场，定身 {mineRoot(s)} 秒，进化后引爆即施放终技。回收按部署、升级和进化的实付总额计算，备战全额返还，战斗返还 {battle?.combatRefund??refundPercent(s)}%。</p></>:i===1?<><div className="row center cycle">{elements.map((e,j)=><span className="row" key={e}><El el={j}/><ArrowRight/></span>)}<El el={0}/></div>
  <p><strong>根据关卡情报选卡。</strong> 每关契合两种元素，其他元素仅保留 {affinity.offThemePercent}% 攻击力。卡面显示计入节日规则后的攻击比例，战场上的红色数字标出不契合的攻击守卫。可在家园的守卫殿堂替换出战阵容。</p>
  <p>沿箭头攻击造成 {matchup.strong*100}% 伤害，逆向为 {Math.round((s?.adapt?matchup.adapted:affinity.weak)*100)}%。{s?.cycle&&'顺向再增伤 25%。'}不同元素在 {markSeconds(s)} 秒内接力命中会引发共鸣。日铃灵给同线无印前敌附潮，遇森印造成 24 点伤害并开启生命领域，遇雷印触发大范围导电。</p>
  <p>主线及其挑战从第 6 关起，同印减伤随波次提高{battle?.repeatResistance?'，本波为 '+Math.round(battle.repeatResistance*100)+'%':''}。有减伤时，同元素连续命中同一敌人，从第三击起剩余伤害再减半，换人或穿透都不能绕过。换元素触发反应可清除连击并额外增伤。敌人对自身元素也有抗性，建议用岩木卫挡在前排。</p>

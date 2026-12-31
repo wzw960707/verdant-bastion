@@ -36,7 +36,16 @@ const directions:Record<string,[number,number]>={
 // Keep a live reference while inspecting an actor. A later occupant of the
 // same square must never inherit the previous unit's details.
 type Inspection={cell:Aim;actor?:Unit|Enemy}
-type Feedback={error:string|(()=>string)}|{upgraded:Unit}|Inspection
+type Feedback={error:string|(()=>string)}|{evolved:Unit}|Inspection
+// Only the narrow balance slot abbreviates large values. The upgrade price
+// and the accessible balance always show the full number of whole drops.
+function dewBalance(amount:number){
+ if(amount<1_000_000)return String(amount)
+ const units=['万','亿','万亿']
+ let i=0
+ while(i<units.length-1&&amount>=10**(8+4*i))i++
+ return Math.floor(amount/10**(4+4*i))+units[i]
+}
 function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
  if(actor){
   if(actor.hp<=0)return ''
@@ -50,7 +59,7 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
    return [m.name,health,stats,state].filter(Boolean).join(' · ')+'　'+m.desc
   }
   if(b.at(col,row)!==actor)return ''
-  if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能进化或回收。'
+  if(actor.tree)return '护送古树 · '+health+'　守住这棵古树，倒下即失败。不能升级、进化或回收。'
   const trait=b.build.traits.get(actor.id)
   const name=guards[actor.id].name+(trait?' · '+boons[trait].name:'')+wallStatus(actor)
   const detail=b.skillText(actor.id,actor.evolution)
@@ -58,6 +67,10 @@ function inspect(b:Battle,{cell:{col,row},actor}:Inspection){
   const status=effects.filter(([,t])=>t>1e-9).map(([name,t])=>name+' '+Math.ceil(t-1e-9)+' 秒')
   if(b.disaster.targets(col,row))status.unshift(b.disaster.theme.name+'预警')
   const site=b.terrain.describe(col,row,b.waveTime,actor.id)
+  if(actor.battleLevel>1){
+   if(actor.atk)status.push('攻击 '+Number(actor.atk.toFixed(2)))
+   status.push('护甲 +'+2*(actor.battleLevel-1),'射程 +'+actor.bonusRange+' 格')
+  }
   return [name,health,...status].join(' · ')+'　'+detail+(site?'　'+site:'')
  }
  return b.terrain.describe(col,row,b.waveTime)||'先在下方选择一名守卫'
@@ -76,7 +89,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  const [cursor,setCursor]=useState<Aim|null>(null)
  const selected=useRef<Selection>(null), hover=useRef<Aim|null>(null)
  const [speed,setSpeed]=useState(1),fast=useRef(1)
- const [upgrade,setUpgrade]=useState<{unit:Unit;selection?:EvolutionId}>()
+ const [evolution,setEvolution]=useState<{unit:Unit;selection?:EvolutionId}>()
  const continuingEvolution=useRef(false)
  const [dialog,setDialog]=useState<Dialog>(null)
  const [,redraw]=useState(0)
@@ -118,7 +131,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  setDialog(d)
  }
  function dismissEvolution(){
-  setUpgrade(undefined)
+  setEvolution(undefined)
   modal(null)
  }
  function cancelEvolution(){
@@ -126,16 +139,24 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
   select(null)
  }
  function evolve(id:EvolutionId){
-  if(!upgrade)return
+  if(!evolution)return
   // Resuming and spending happen in the same event, before the next frame.
   dismissEvolution()
-  const error=b.evolve(upgrade.unit,id)
+  const error=b.evolve(evolution.unit,id)
   if(error){select(null);warn(error);return}
   if(b.canEvolveAgain()){
    continuingEvolution.current=true
    returnFocus.current=canvas.current
   }else select(null)
-  inform({upgraded:upgrade.unit});audio.play('claim')
+  inform({evolved:evolution.unit});audio.play('claim')
+ }
+ function upgrade(u:Unit,cell:Aim){
+  if(docRef.current.covered||docRef.current.dialog||b.at(cell.col,cell.row)!==u)return
+  const issue=b.upgradeGuard(u)
+  if(!issue)audio.play('claim')
+  // Keep the same guard selected for the next purchase and restart the
+  // inspection timeout. The quote updates on every HUD frame.
+  inform({cell,actor:u})
  }
  const finishDraft=useCallback(()=>{
   select(null)
@@ -196,7 +217,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
   if(!canEvolveUnit(u)){warn(u?.tree?escortHint:evolutionHint);return}
   if(b.swallowed(u)){warn('被吞噬的守卫暂时无法进化');return}
   hover.current=null
-  setUpgrade({unit:u})
+  setEvolution({unit:u})
   modal('evolve')
   return
  }
@@ -360,7 +381,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
   if(dialog==='evolve')cancelEvolution()
   else if(dialog)modal(null)
   else if(dragging.current)dragging.current()
-  else if(sel!==null||feedback&&'error' in feedback)select(null)
+  else if(sel!==null||feedback&&('error' in feedback||'cell' in feedback))select(null)
   else pause()
   return
  }
@@ -430,14 +451,19 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
   continuingEvolution.current?'选择下一位守卫 · 再点进化取消':'选择高亮守卫 · 预览三条路线'):''
  const targetHint=target?.tree&&(sel==='evolve'||sel==='recycle')?escortHint:evolveHint||refund
  const error=feedback&&'error' in feedback?feedback.error:''
- const detail=feedback&&'cell' in feedback?inspect(b,feedback):typeof error==='function'?error():error
- const upgraded=feedback&&'upgraded' in feedback&&feedback.upgraded
- const success=upgraded&&upgraded.hp>0&&upgraded.evolution?'进化成功 · '+evolutions[upgraded.evolution.id].name+
+ const inspection=feedback&&'cell' in feedback?feedback:undefined
+ const detail=inspection?inspect(b,inspection):typeof error==='function'?error():error
+ const actor=inspection?.actor
+ const guard=detail&&actor&&'battleLevel' in actor&&!actor.tree?actor:undefined
+ const quote=guard&&b.guardUpgradeQuote(guard)
+ const balance=Math.floor(b.energy)
+ const evolved=feedback&&'evolved' in feedback&&feedback.evolved
+ const success=evolved&&evolved.hp>0&&evolved.evolution?'进化成功 · '+evolutions[evolved.evolution.id].name+
   (sel==='evolve'?' · 继续选择守卫':''):''
  const last=b.fields.last
  const reaction=last&&last.until>b.time?recipes[last.id]:null
  const screenCell=cursor&&view.grid(cursor.col,cursor.row)
- const cursorPoint=aim&&(cursor||obstacle)&&view.point(aim.col+.5,aim.row)
+ const cursorPoint=guard?view.point(guard.x,guard.y):aim&&(cursor||obstacle)&&view.point(aim.col+.5,aim.row)
  const contextHint=screenCell?`${action} · 第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`:
  targetHint?targetHint:sel==='event'&&festival?festival.action.aim:sel==='recycle'?'选择守卫回收 · 备战全额返还，开战后返还 '+b.combatRefund+'%':sel==='rain'?'选择星雨中心 · 轰击 3 × 3 区域':
  site?action+' · '+site:info>=0?guards[info].name+' · '+b.skillText(info):
@@ -450,7 +476,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  b.pursuing?'追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l):
  ready&&b.challenge?modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制':
  ready&&l.mode==='story'&&l.index>=5&&p.settings.guide?'后段敌军更强 · 进阶守卫、装备秘宝，善用局内进化与赐福':
- ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 选守卫布阵，保护下方树心':p.tutorial?'点下方守卫，再点草地部署 · 点天气查看地形与反应':'自由布阵 · '+levelObjective(l,portrait)+' · 点天气查看地形'):''
+ ready&&p.settings.guide?(portrait?'敌人从上方来袭 · 点场上守卫升级':p.tutorial?'点下方守卫，再点草地部署 · 点场上守卫升级':'自由布阵 · '+levelObjective(l,portrait)+' · 点场上守卫升级'):''
  // The portrait strip fits the festival briefing on its own. The stage panel keeps the full affinity rules.
  const showTheme=ready&&!encounter&&!(portrait&&festival)&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
@@ -509,7 +535,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  </div>
  <div className="fieldReadout">
   {portrait&&weatherButton}
-  <div id="fieldTip" className="fieldMessages" aria-live={cursor||detail?'polite':'off'}>
+  <div id="fieldTip" className={'fieldMessages'+(guard?' inspectingGuard':'')} aria-live={cursor||detail?'polite':'off'}>
   {encounter&&!detail&&sel===null&&<div className="partTargets" role="group" aria-label="首领部位">
   {encounter.parts.map(part=><button key={part.id} aria-pressed={leader?.focus===part.id} disabled={!part.hp}
    title={part===encounter.parts[0]&&encounter.tactic?'击破可解除 · '+encounter.tactic.tip:undefined}
@@ -518,13 +544,21 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
    {part.name}<span>{part.hp?Math.ceil(part.hp/part.max*100)+'%':'已破'}</span></button>)}
  </div>}
  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
-  {detail&&<div className="toast" role="status">{battleText(detail,portrait)}</div>}
+  {detail&&<div className="toast" role="status" key={actor?.uid}>
+   {guard?<span>{quote?.reason&&<strong>{quote.reason}　</strong>}{battleText(detail,portrait)}</span>:battleText(detail,portrait)}
+  </div>}
+  {guard&&quote&&inspection&&<button className="gold guardUpgrade" disabled={!!quote.reason}
+   aria-label={'升级'+guards[guard.id].name+'，当前战斗等级 '+guard.battleLevel+'，下次需要 '+quote.cost+' 灵露'}
+   title={quote.reason||'提升攻击、生命、护甲和射程'} onClick={()=>upgrade(guard,inspection.cell)}>
+   <span>战斗 {guard.battleLevel} 级</span>
+   <b>升级 <Icon name="dew" size={16}/>{quote.cost}</b>
+  </button>}
   </div>
   {portrait&&guideButton}
  </div>
  <div className="dock">
- <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包" aria-description={boosts||undefined} title={boosts||'使用背包补给'}>
- <Icon name="dew" size={94}/><strong>{Math.floor(b.energy)}</strong>
+ <button className="energy" onClick={()=>modal('bag')} aria-label="战斗背包" aria-description={balance+' 灵露 '+boosts} title={balance+' 灵露 · '+(boosts||'使用背包补给')}>
+ <Icon name="dew" size={94}/><strong className={balance>=10000?'largeBalance':undefined}>{dewBalance(balance)}</strong>
  <small>+{+b.rate.toFixed(1)} / 秒</small><span><Backpack size={20}/></span></button>
  <div className="hand">
  {team.map(id=>{
@@ -572,8 +606,8 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  </div></Pop>}
  {dialog==='exit'&&<Pop title="离开战场" close={()=>modal(null)}><p>离开将放弃本场进度与收益，已使用的道具不会返还。</p><div className="row center"><button className="btn" onClick={home}>放弃对局</button><button className="gold" onClick={()=>modal(null)}>继续守护</button></div></Pop>}
  {dialog==='level'&&<Pop title={label(l)+'　'+l.name} close={()=>modal(null)} wide><LevelInfo level={l} portrait={portrait}/><button className="gold centerBtn" onClick={()=>modal(null)}><Shield/>返回战线</button></Pop>}
- {dialog==='evolve'&&upgrade&&<EvolutionPanel battle={b} view={view} {...upgrade}
-  select={selection=>setUpgrade({...upgrade,selection})} close={cancelEvolution} confirm={evolve}/>}
+ {dialog==='evolve'&&evolution&&<EvolutionPanel battle={b} view={view} {...evolution}
+  select={selection=>setEvolution({...evolution,selection})} close={cancelEvolution} confirm={evolve}/>}
  {dialog==='weather'&&<Environment battle={b} view={view} close={()=>modal(null)} rules={()=>modal('level')}/>}
  {dialog==='bag'&&<Pop title="战斗背包" close={()=>modal(null)} wide>
  <div className="battleSupplies">

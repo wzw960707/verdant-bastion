@@ -280,7 +280,7 @@ export class Festival {
     break
    }
   }
-  b.energy=Math.min(9999,b.energy+gain)
+  b.energy=Math.min(b.maxEnergy,b.energy+gain)
   const text=(this.kind==='starpath'?'星雨已充能':this.action.name)+(gain?' +'+gain:'')
   b.fx('gain',col+.5,row,monsterFor(b.level.boss).el,text)
   b.notify(text)

@@ -31,7 +31,7 @@ export function isFoam(id:string):id is FoamId{
 }
 
 function woundedNearby(source:Unit,a:Unit){
- return a.hp>0&&a.hp<a.max&&Math.hypot(a.x-source.x,a.y-source.y)<=remedyRadius
+ return a.hp>0&&a.hp<a.max&&Math.hypot(a.x-source.x,a.y-source.y)<=remedyRadius+source.bonusRange
 }
 
 // Both healers can heal and shoot in the same action. Only an explicit
@@ -44,7 +44,7 @@ export function actHealer(b:Battle,u:Unit,blind:boolean,id?:FoamId,burst=false){
  }
  let target:Enemy|undefined
  if(b.canShoot)for(const e of b.enemies){
-  if(e.hp<=0||e.hidden||e.x>=9.55||Math.abs(e.y-u.y)>(id==='conch'?1:0))continue
+  if(e.hp<=0||e.hidden||e.x>=9.55||Math.abs(e.y-u.y)>(id==='conch'?1:0)+u.bonusRange)continue
   const dx=e.x-u.x
   if(dx<-.4||blind&&dx>3.5)continue
   if(target){
@@ -68,7 +68,7 @@ export function actHealer(b:Battle,u:Unit,blind:boolean,id?:FoamId,burst=false){
  }
  const amount=remedyHeal(b.build.stacks,id,burst)
  if(burst&&id==='conch'){
-  for(const a of b.units)if(a.hp>0&&a.poison>0&&Math.hypot(a.x-u.x,a.y-u.y)<=remedyRadius){
+  for(const a of b.units)if(a.hp>0&&a.poison>0&&Math.hypot(a.x-u.x,a.y-u.y)<=remedyRadius+u.bonusRange){
    a.poison=0
    b.fx('heal',a.x,a.y,el)
   }

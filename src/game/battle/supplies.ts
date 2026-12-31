@@ -1,6 +1,6 @@
 import { goods, supplyBoosts } from '../content'
 import type { Profile } from '../profile'
-import { type Unit, STEP, maxEnergy, alive } from './model'
+import { type Unit, STEP, alive } from './model'
 import type { Battle } from './engine'
 
 type Boost = keyof typeof supplyBoosts
@@ -36,7 +36,7 @@ export class Supplies {
     if ((id === 'spring' || id === 'rage' || id === 'element') && this.ticks[id])
       return '剩余 ' + Math.ceil(this.ticks[id] * STEP) + ' 秒'
     if (!Number.isSafeInteger(bag[i]) || bag[i] <= 0) return '暂无库存'
-    if ((id === 'bottle' || id === 'spring') && b.energy >= maxEnergy) return '灵露已满'
+    if ((id === 'bottle' || id === 'spring') && b.energy >= b.maxEnergy) return '灵露已满'
     if (id === 'heart' && b.hp >= 5) return '树心已满'
     if (id === 'shield' && !b.units.some(u => this.canShield(b, u))) return '无需护盾'
     if (id === 'freeze' && !b.enemies.some(e => alive(e) && e.root < item.seconds)) return '无可冻目标'
@@ -50,7 +50,7 @@ export class Supplies {
     switch (item.effect) {
       case 'bottle': {
         const before = Math.floor(b.energy)
-        b.energy = Math.min(maxEnergy, b.energy + b.bottleDew)
+        b.energy = Math.min(b.maxEnergy, b.energy + b.bottleDew)
         b.notify('灵露 +' + (Math.floor(b.energy) - before))
         break
       }

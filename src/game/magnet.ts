@@ -30,11 +30,10 @@ export function isMagnet(id:string):id is MagnetId{
  return Object.hasOwn(magnetPaths,id)
 }
 
-// All four aura users share a rectangular, two-sided reach. Even with halo
-// its depth is below the festival's 3.5-cell visibility limit. Only the
-// recruited magnet can evolve. Support always uses the original eight cells.
+// All four aura users share a rectangular, two-sided reach.
+// Support always uses the original eight cells.
 export function actAura(b:Battle,u:Unit,id?:MagnetId,burst=false){
- const s=b.build.stacks,depth=pulseDepth(s),lanes=pulseLanes(s)
+ const s=b.build.stacks,depth=b.closeReach(u,pulseDepth(s)),lanes=pulseLanes(s)
  let targets:Enemy[]|undefined
  for(const e of b.enemies){
   if(e.hp<=0||e.hidden||e.x>=9.55||e.x<u.x-depth||e.x>u.x+depth||Math.abs(e.y-u.y)>lanes)continue

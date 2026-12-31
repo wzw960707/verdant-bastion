@@ -103,7 +103,8 @@ export function damageUnit(
     }
     return false
   }
-  if (!u.tree) value *= modifiers.guardStats[u.id].damageTaken
+  // Two points of armour per battle upgrade, with diminishing mitigation.
+  if (!u.tree) value *= modifiers.guardStats[u.id].damageTaken / (1 + 0.02 * (u.battleLevel - 1))
   if (b.build.total) value *= defenseFactor(b, u)
   u.hp -= value
   if (value >= 1) u.hit = 0.16

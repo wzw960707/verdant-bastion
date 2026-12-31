@@ -1,6 +1,6 @@
 import {describe,test,expect} from 'vitest'
 import {makeLevel,calendar,campaign,waveFor} from '../src/game/levels'
-import {behaviors,guards,monsters,counters,react,goals,terrains,weathers,mods} from '../src/game/content'
+import {BOARD_ROWS,behaviors,eventDefinitions,guards,monsterFor,monsters,counters,react,goals,terrains,weathers,mods} from '../src/game/content'
 import {cellAt} from '../src/art/render'
 import {L,T,CW,CH,worldX,worldY} from '../src/art/scene'
 describe('procedural world',()=>{
@@ -75,14 +75,34 @@ describe('procedural world',()=>{
  expect(makeLevel('weekly',0,d(27)).key).not.toBe(makeLevel('weekly',0,d(28)).key)
  expect(makeLevel('season',0,d(31)).key).not.toBe(makeLevel('season',0,d(32)).key)
  })
- test('infinite mode lazily generates bounded waves and a boss every fifth wave',()=>{
- const l=makeLevel('endless')
- expect(waveFor(l,4).some(s=>s.id===l.boss)).toBe(true)
- for(let i=0;i<300;i++){
- const w=waveFor(l,i)
- expect(w.length).toBeLessThanOrEqual(31)
- expect(w.some(s=>monsters[s.id].boss)).toBe((i+1)%5===0)
- }
+ const endlessLevels=[makeLevel('endless'),...eventDefinitions.map(e=>makeLevel('endless',e.id))]
+ test.each(endlessLevels)('$key rolls a legal boss lane every fifth wave',level=>{
+  const lanes=new Set<number>()
+  for(let n=0;n<300;n++){
+   const bosses=waveFor(level,n).filter(s=>monsterFor(s.id).boss)
+   expect(bosses).toHaveLength((n+1)%5===0?1:0)
+   if(!bosses.length)continue
+   const [boss]=bosses
+   if(n===4)expect(boss.id).toBe(level.boss)
+   lanes.add(boss.row)
+  }
+  expect(lanes).toEqual(new Set(Array.from({length:BOARD_ROWS},(_,i)=>i)))
+ })
+ test.each(endlessLevels)('$key increases headcount and density even after boss waves',level=>{
+  let count=0,meanGap=Infinity
+  for(let n=0;n<300;n++){
+   const wave=waveFor(level,n),last=wave.at(-1)!.at
+   expect(wave.length).toBeGreaterThan(count)
+   expect(wave[0].at).toBe(0)
+   expect(last).toBeLessThanOrEqual(16)
+   expect(wave.every((s,i)=>Number.isFinite(s.at)&&s.at>=0&&(!i||s.at>=wave[i-1].at))).toBe(true)
+   const gap=last/(wave.length-1)
+   expect(gap).toBeGreaterThan(0)
+   expect(gap).toBeLessThan(meanGap)
+   count=wave.length
+   meanGap=gap
+  }
+  expect(level.waves).toHaveLength(1)
  })
  test('canvas targeting includes the top and left edges and excludes the bottom and right edges',()=>{
   const right=L+9*CW,bottom=T+5*CH

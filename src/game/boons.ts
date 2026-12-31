@@ -50,7 +50,7 @@ function reserve(icon:IconName,name:string,desc:string){
 export const boons={
  sunlight:card('单位',0,'swords','丰收之光','守卫攻击伤害提高 8%。',{max:3}),
  drill:card('单位',0,'flag','合拍操练','守卫行动速度提高 8%。',{max:3}),
- fountain:card('经济',0,'dew','灵露喷泉','立即获得 85 灵露。',{max:3,available:b=>b.energy<=9914,take:b=>{b.energy+=85}}),
+ fountain:card('经济',0,'dew','灵露喷泉','立即获得 85 灵露。',{max:3,available:b=>b.energy+85<=b.maxEnergy,take:b=>{b.energy+=85}}),
  renew:card('单位',0,'heart','古树疗愈','立即为全体友军恢复 40% 生命。',{max:3,available:b=>b.units.some(u=>u.hp<u.max),take:b=>{for(const u of b.units)b.heal(u,u.max*.4)}}),
  recharge:card('元素',1,'meteor','星雨充能','立即结束星雨冷却。',{max:3,available:b=>meteor(b)&&b.starCD>0,take:b=>{b.starCD=0}}),
  tithe:card('风险',2,'crystal','铸星契约','支付 120 灵露，守卫攻击伤害提高 24%。',{group:'contract',available:b=>b.energy>=120,take:b=>b.spend(120)}),
@@ -147,7 +147,7 @@ export const boons={
  tax:card('风险',2,'coin','佣兵契约','守卫行动加快 22%，部署费提高 30%。',{group:'contract'}),
  lunar:card('风险',2,'meteor','残月契约','星雨多造成 400 点伤害，后续冷却增加 6 秒。',{group:'contract',available:meteor}),
  rush:card('风险',2,'wind','疾行契约','守卫攻击增伤 38%，新敌人移速提高 18%。',{group:'contract'}),
- loan:card('风险',1,'chest','借贷契约','立即获得 350 灵露，此后每次击退少得 4 点。',{group:'contract',available:b=>b.energy<=9649,take:b=>{b.energy+=350}}),
+ loan:card('风险',1,'chest','借贷契约','立即获得 350 灵露，此后每次击退少得 4 点。',{group:'contract',available:b=>b.energy+350<=b.maxEnergy,take:b=>{b.energy+=350}}),
  hunger:card('风险',2,'heart','饥渴契约','守卫攻击增伤 30%，友军受到的治疗减半。',{group:'contract'}),
  oath:card('风险',2,'shield','断盾契约','消耗最上方一面守誓盾，守卫行动加快 25%。',{group:'contract',available:b=>b.ward.includes(true),take:b=>{b.ward[b.ward.indexOf(true)]=false}}),
  cinder:summon('cinder'),glint:summon('glint'),spark:summon('spark'),petal:summon('petal'),

@@ -85,6 +85,61 @@
   border-radius:12px;
 }
 .fieldTip svg { width:15px; height:15px }
+/* Keep the upgrade control in the reserved strip, independent of the
+   length of the guard's live effects, terrain and evolution description. */
+.arena .fieldMessages.inspectingGuard {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  max-width:100%;
+  max-height:100%;
+  gap:5px;
+  overflow:visible;
+}
+.arena .inspectingGuard .toast {
+  flex:0 1 auto;
+  min-width:0;
+  padding:0;
+  overflow-wrap:anywhere;
+}
+.inspectingGuard .toast>span {
+  display:block;
+  padding:1px 5px;
+  max-height:calc(var(--tip-height) - 2px);
+  overflow-y:auto;
+  scrollbar-width:thin;
+  touch-action:pan-y;
+  pointer-events:auto;
+}
+.inspectingGuard .toast strong { color:#ffb299 }
+.fieldMessages .guardUpgrade {
+  flex:none;
+  pointer-events:auto;
+  min-width:82px;
+  min-height:36px;
+  height:36px;
+  gap:8px;
+  padding:1px 9px;
+  font:700 13px/1.15 Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  border-radius:10px;
+}
+.guardUpgrade b { display:flex; align-items:center; gap:2px }
+.guardUpgrade .icon { --art:16px }
+.guardUpgrade:disabled {
+  background:#133d35;
+  border-color:#bfa678;
+  color:#fff1c6;
+  filter:none;
+  text-shadow:none;
+  box-shadow:none;
+}
+.guardUpgrade:disabled b { color:#ffb299 }
+@container (max-width:760px) {
+  .fieldMessages .guardUpgrade { flex-direction:column; gap:0; padding-inline:5px; font-size:12px; border-width:1px }
+  .guardUpgrade .icon { --art:14px }
+}
 .partTargets { gap:3px }
 .partTargets button { width:9em; min-height:36px; font-size:12px; gap:2px; border-radius:9px; padding:2px 5px }
 .partTargets button span { font-size:11px }
@@ -111,6 +166,7 @@
 .energy,.hand,.tools,.begin { width:100%; min-width:0; height:100%; margin:0; padding:0 }
 .energy .icon { --art:clamp(23px,6.5cqh,32px); margin:0 }
 .energy strong { line-height:1.32; font-size:clamp(16px,4.3cqh,18px) }
+.arena .energy .largeBalance { font:700 12px/1.4 Arial,sans-serif; font-variant-numeric:tabular-nums }
 .energy small { font-size:11px; line-height:1.4 }
 .energy span { top:3px; right:0 }
 .energy svg { width:14px; height:14px }

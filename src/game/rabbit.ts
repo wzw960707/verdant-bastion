@@ -38,7 +38,7 @@ export function actRabbit(b:Battle,u:Unit,blind:boolean,id?:RabbitId,burst=false
  for(const e of b.enemies){
   const dx=e.x-u.x
   if(e.hp<=0||e.hidden||e.x>=9.55||dx<-.4||blind&&dx>3.5)continue
-  if(e.y!==u.y&&(id!=='kite'||!burst&&Math.abs(e.y-u.y)>1))continue
+  if(!(id==='kite'&&burst)&&Math.abs(e.y-u.y)>(id==='kite'?1:0)+u.bonusRange)continue
   if(target){
    if(id==='rime'&&target.hp!==e.hp){
     if(target.hp>e.hp)continue

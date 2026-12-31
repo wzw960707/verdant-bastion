@@ -26,11 +26,11 @@ import {
   BREAK_SECONDS,
   MAX_EFFECTS,
   MAX_SHOTS,
-  maxEnergy,
   alive,
 } from './model'
 import { BattleModifiers } from './modifiers'
 import * as deployment from './deployment'
+import { guardUpgradeQuote, upgradeGuard } from './upgrades'
 import { advanceEnemy, spawnEnemy } from './enemies'
 import { focusPart } from './encounters'
 import * as damage from './damage'
@@ -56,6 +56,7 @@ export class Battle {
   seen = new Set<number>()
   ward = [true, true, true, true, true]
   energy = 175
+  maxEnergy = 9999
   hp = 5
   bossKills = 0
   time = 0
@@ -142,7 +143,12 @@ export class Battle {
     this.modifiers.invalidateNetwork()
   }
   rangeBonus(u: Unit) {
-    return this.world?.tile(u.x, u.y)?.height ?? 0
+    return u.bonusRange + (this.world?.tile(u.x, u.y)?.height ?? 0)
+  }
+  // Short attacks can now grow past the moon festival's visibility limit.
+  closeReach(u: Unit, base: number) {
+    const reach = base + u.bonusRange
+    return this.festival?.eclipse && !this.festival.lane(u.y) ? Math.min(3.5, reach) : reach
   }
 
   powered(u: Unit) {
@@ -309,6 +315,12 @@ export class Battle {
   deploy(id: number, col: number, row: number) {
     return deployment.deploy(this, this.modifiers, id, col, row)
   }
+  guardUpgradeQuote(u: Unit) {
+    return guardUpgradeQuote(this, u)
+  }
+  upgradeGuard(u: Unit) {
+    return upgradeGuard(this, this.modifiers, u)
+  }
   evolutionQuote(u: Unit, id: EvolutionId) {
     return deployment.evolutionQuote(this, u, id)
   }
@@ -401,7 +413,7 @@ export class Battle {
     if (this.world?.stage.objective.kind === 'timed' && this.checkDefeat()) return
     this.messageTime -= STEP
     this.starCD = Math.max(0, this.starCD - STEP)
-    this.energy = Math.min(maxEnergy, this.energy + this.rate * STEP)
+    this.energy = Math.min(this.maxEnergy, this.energy + this.rate * STEP)
     this.festival?.tick(this, STEP)
     this.waves.advance(this)
 
