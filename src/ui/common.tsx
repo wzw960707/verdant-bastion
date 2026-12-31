@@ -58,7 +58,7 @@ export function Currencies({p,home=false}:{p:Profile;home?:boolean}){
  return <div className="currencies" role="status" aria-label="当前余额">
   <span role="group" aria-label="金币余额" title={'金币 '+p.coins}><Icon name="coin"/>{home?balance(p.coins):p.coins}</span>
   <span role="group" aria-label="晶石余额" title={'晶石 '+p.gems}><Icon name="crystal"/>{home?balance(p.gems):p.gems}</span>
-  {home&&<span role="group" aria-label="彩石余额" title={'彩石 '+p.prismStones}><Icon name="prism"/>{balance(p.prismStones)}</span>}
+  {home&&<span role="group" aria-label="彩石余额" title={'彩石 '+p.prismStones}><Icon name="prismStones"/>{balance(p.prismStones)}</span>}
  </div>
 }
 export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boolean}){

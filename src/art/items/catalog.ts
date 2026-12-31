@@ -55,6 +55,8 @@ export const icons = [
   'dew',
   'coin',
   'crystal',
+  'prismStones',
+  'elementCore',
   'heart',
   'tower',
   'shield',

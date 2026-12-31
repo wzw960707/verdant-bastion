@@ -11,7 +11,7 @@ import {reactionIds} from '../game/reactions'
 import {Icon,Pop,Portrait,type Actions} from './common'
 
 type Props=Pick<Actions,'p'|'play'>&{battle:Battle;reward:Reward;home:()=>void}
-const partIcons={sproutCore:'forest/seed',elementCore:'elementSeal',mithrilGear:'isles/gear'} satisfies Record<PartId,IconName>
+const partIcons={sproutCore:'forest/seed',elementCore:'elementCore',mithrilGear:'isles/gear'} satisfies Record<PartId,IconName>
 
 function VictoryStars({stars,effects}:{stars:number;effects:boolean}){
  return <div className="victoryStars" role="img" aria-label={`通关星级 ${stars} / 3 星`} data-effects={effects}>
@@ -56,7 +56,7 @@ function VictoryLoot({reward:r,event}:{reward:Reward;event:Battle['event']}){
   <ul className="lootGrid">
    <li data-loot="gold"><Icon name="coin" size={70}/><span><strong>+{r.coins}</strong> 金币</span></li>
    {r.gems>0&&<li data-loot="violet"><Icon name="crystal" size={70}/><span><strong>+{r.gems}</strong> 晶石</span></li>}
-   {r.prismStones>0&&<li data-loot="aqua"><Icon name="prism" size={70}/><span><strong>+{r.prismStones}</strong> 彩石</span></li>}
+   {r.prismStones>0&&<li data-loot="aqua"><Icon name="prismStones" size={70}/><span><strong>+{r.prismStones}</strong> 彩石</span></li>}
    {xp>0&&<li data-loot="blue"><Icon name={r.xp?'book':'star'} size={70}/><span><strong>+{xp}</strong> {r.xp?'赛季经验':'徽章经验'}</span></li>}
    {partIds.map(id=>r.parts[id]>0&&<li key={id} data-loot="part">
     <Icon name={partIcons[id]} size={70}/><span><strong>+{r.parts[id]}</strong> {partNames[id]}</span>
@@ -120,8 +120,8 @@ export function BattleResult({battle:b,reward:r,p,home,play}:Props){
     {r.badgeXp>0&&!r.xp&&<><Icon name="star"/>+{r.badgeXp} 徽章经验</>}
    </div>
    {(r.prismStones>0||partIds.some(id=>r.parts[id]))&&<div className="materialDrops">
-    {r.prismStones>0&&<strong>彩石 +{r.prismStones}</strong>}
-    {partIds.map(id=>r.parts[id]>0&&<span key={id}>{partNames[id]} +{r.parts[id]}</span>)}
+    {r.prismStones>0&&<strong><Icon name="prismStones"/>彩石 +{r.prismStones}</strong>}
+    {partIds.map(id=>r.parts[id]>0&&<span key={id}><Icon name={partIcons[id]}/>{partNames[id]} +{r.parts[id]}</span>)}
    </div>}
    {honors}
    {actions}

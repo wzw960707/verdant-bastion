@@ -27,9 +27,9 @@ function supply(slot:0|1|3|4|5|6|7){
 export const cropResources={
  coins:{name:'金币',icon:'coin',group:'金币',currency:'coins'},
  gems:{name:'晶石',icon:'crystal',group:'晶石',currency:'gems'},
- prismStones:{name:'彩石',icon:'prism',group:'彩石',currency:'prismStones'},
+ prismStones:{name:'彩石',icon:'prismStones',group:'彩石',currency:'prismStones'},
  sproutCore:{name:partNames.sproutCore,icon:'seed',group:'零件',part:'sproutCore'},
- elementCore:{name:partNames.elementCore,icon:'quartz',group:'零件',part:'elementCore'},
+ elementCore:{name:partNames.elementCore,icon:'elementCore',group:'零件',part:'elementCore'},
  mithrilGear:{name:partNames.mithrilGear,icon:'brassCharm',group:'零件',part:'mithrilGear'},
  bottle:supply(0),heart:supply(1),spring:supply(3),rage:supply(4),
  shield:supply(5),freeze:supply(6),element:supply(7)

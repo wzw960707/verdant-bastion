@@ -89,7 +89,7 @@
   .seedRewards { font-size:11px }
   .gardenTools button { gap:3px }
   .plotInfo .plotYield { gap:2px; font-size:11px }
-  .plotYield .icon { --art:1.15em }
+  .plotYield .icon { --art:14px }
   .gardenHead>span { font-size:11px }
   .gardenHead .icon { --art:15px }
   .plot { grid-template-columns:35% minmax(0,1fr) auto; gap:5px }

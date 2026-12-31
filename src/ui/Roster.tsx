@@ -6,7 +6,7 @@ import {evolutions,pathsFor} from '../game/evolution'
 import {useEffect,useRef,useState} from 'react'
 import {trainingGoal} from '../game/training'
 import './training.css'
-import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Gem,Cog,Leaf,Hexagon,ChevronsUp} from 'lucide-react'
+import {ArrowLeftRight,Check,ChevronLeft,ChevronRight,Heart,Hourglass,Lock,Swords,Cog,Leaf,ChevronsUp} from 'lucide-react'
 import {elements,guards,relics,allMonsters,behaviors,eventById,ranks} from '../game/content'
 import {buyTeamSlot,equip,maxTeamSlots,previewTeamSlot,replaceTeamGuard,teamSlotCosts,previewTalent,setTalent,stats,talentCosts,upgrade,upgradeCost,victoryGems} from '../game/profile'
 import {audio} from '../audio/sound'
@@ -64,7 +64,7 @@ function Talents({p,id,update}:GuardPanelProps){
  </>
 }
 
-const partArt={sproutCore:Leaf,elementCore:Hexagon,mithrilGear:Cog}
+const partArt={sproutCore:Leaf,elementCore:()=><Icon name="elementCore" size={25}/>,mithrilGear:Cog}
 function Advancement({p,id,update}:GuardPanelProps){
  const {rank,cost,reason,canAdvance,current,next}=previewAdvancement(p,id)!
  const part=specialties[id].part,Part=partArt[part]
@@ -83,7 +83,7 @@ function Advancement({p,id,update}:GuardPanelProps){
   <div className="rankMaterials">
    <span className={cost&&p.coins<cost.coins?'short':''}><Icon name="coin" size={25}/>金币<b>{p.coins}{cost&&' / '+cost.coins}</b></span>
    <span className={cost&&p.gems<cost.gems?'short':''}><Icon name="crystal" size={25}/>晶石<b>{p.gems}{cost&&' / '+cost.gems}</b></span>
-   <span className={cost&&p.prismStones<cost.prismStones?'short':''}><Gem/>彩石<b>{p.prismStones}{cost&&' / '+cost.prismStones}</b></span>
+   <span className={cost&&p.prismStones<cost.prismStones?'short':''}><Icon name="prismStones" size={25}/>彩石<b>{p.prismStones}{cost&&' / '+cost.prismStones}</b></span>
    <span className={cost&&p.parts[part]<cost.parts?'short':''}><Part/>{partNames[part]}<b>{p.parts[part]}{cost&&' / '+cost.parts}</b></span>
   </div>
   {after&&<div className="rankChanges"><span>生命 {now.hp} → {after.hp}</span>
@@ -174,7 +174,7 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
   <div className="trainingSources">
    <span><b><Icon name="coin" size={24}/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
    <span><b><Icon name="crystal" size={24}/>晶石</b>主线首通、节日活动<br/>任务、成就、幻晶蕨</span>
-   <span><b><Gem/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
+   <span><b><Icon name="prismStones" size={24}/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
    <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
   </div>
  </aside>

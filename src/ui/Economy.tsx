@@ -320,7 +320,7 @@ export function Garden({p,update}:Actions){
     {sowing.empty>0&&sowing.missing>0?<small className="short">金币不足，还差 {sowing.missing}</small>:
      sowing.count<sowing.empty?<small>可种 {sowing.count} / {sowing.empty} 块空地</small>:
      selected.resource==='coins'?<small>每株净赚 {selected.amount-selected.seedCost} 金币</small>:
-     <small>{cropResources[selected.resource].name}库存 {cropStock(p,selected.resource)}</small>}
+     <small><Icon name={selected.icon}/>{cropResources[selected.resource].name}库存 {cropStock(p,selected.resource)}</small>}
    </div>
    <button className="btn" disabled={!sowing.count} onClick={()=>act({type:'sow',crop:seed})}
     aria-label={'一键播种 '+sowing.count+' 株，共 '+sowing.cost+' 金币'}>

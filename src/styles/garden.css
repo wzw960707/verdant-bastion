@@ -66,6 +66,7 @@
 .seedCheck{position:absolute;background:#ffe490;color:#24503b;border-radius:50%;padding:2px;stroke-width:4}
 .seedSummary,.garden>p,.plotInfo>span{color:#cce5cc}
 .seedSummary{display:flex;flex-direction:column;line-height:1.4}
+.seedSummary small{display:flex;align-items:center;gap:.2em}
 .garden .short{color:#ffbb9c}
 .gardenTools button{gap:.36em}
 .gardenTools button small{border-radius:2em;min-width:1.5em;line-height:1.5;text-align:center;background:#10342642;font-weight:750}

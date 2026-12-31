@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {BookOpen,Check,ChevronDown,Cog,Gem,Lock,Skull,Waves} from 'lucide-react'
+import {BookOpen,Check,ChevronDown,Cog,Lock,Skull,Waves} from 'lucide-react'
 import {chapterScenes,drawChapter,drawStage,type ChapterScene,type Landscape} from '../art/chapter'
 import {advancementDrops,partIds,partNames} from '../game/advancement'
 import {bossForm,bosses} from '../game/bosses'
@@ -108,7 +108,7 @@ function Rewards({level,cleared}:{level:Level;cleared:boolean}){
   <div className="lootItems">
    <span><Icon name="coin" size={50}/><span>金币</span><b>+{victoryCoins.base+(cleared?0:victoryCoins.firstBonus)}</b></span>
    {!cleared&&<span><Icon name="crystal" size={50}/><span>晶石</span><b>+{victoryGems.first}</b></span>}
-   <span>{level.world?<Icon name="prism" size={50}/>:<Gem/>}<span>彩石</span><b>+{prismStones}</b></span>
+   <span><Icon name="prismStones" size={50}/><span>彩石</span><b>+{prismStones}</b></span>
    <span title={breakdown} aria-label={breakdown}>{level.world?<Icon name="ruins/gear" size={50}/>:<Cog/>}<span>零件</span><b>+{partIds.reduce((sum,id)=>sum+parts[id],0)}</b></span>
   </div>
   {isChallenge(mode)?<div className="challengePayout"><ChallengePayout mode={mode} cleared={cleared}/></div>:

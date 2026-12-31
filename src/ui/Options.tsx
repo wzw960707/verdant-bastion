@@ -44,7 +44,7 @@ function BalanceDialog({snapshot,back}:{snapshot:Snapshot;back:()=>void}){
   </div>
   <div className="balanceMetrics">
    {battle?<><span>树心 {battle.hp}</span><span>灵露 {Math.floor(battle.energy)}</span><span>击退 {battle.kills}</span><span>漏怪 {battle.escaped}</span></>:
-    <><span>金币 {resources.coins}</span><span>幻晶 {resources.gems}</span><span>彩石 {resources.prismStones}</span></>}
+    <><span><Icon name="coin"/>金币 {resources.coins}</span><span><Icon name="crystal"/>幻晶 {resources.gems}</span><span><Icon name="prismStones"/>彩石 {resources.prismStones}</span></>}
   </div>
   <textarea ref={preview} className="balanceJson" readOnly spellCheck={false} aria-label="平衡快照 JSON" value={text}/>
   <div className="balanceStatus" role="status">

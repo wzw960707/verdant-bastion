@@ -276,8 +276,13 @@
  .atlasClassic svg,.intelButton svg{display:none}
  .storyPage .stage .nodeName{letter-spacing:0}
 }
+/* Keep the resource and amount together even when the label only fits
+   in the accessible name, as in the expedition's compact briefing. */
+@container mission (width < 276px) or (height < 188px){
+ .lootItems>span>span{position:absolute;clip-path:inset(50%)}
+ .lootItems .icon{--art:16px}
+}
 @container mission (width < 276px){
- .lootItems .icon,.lootItems svg{display:none}
  .lootPreview .challengePayout{font-size:11px;gap:3px}
  .missionStats{flex-wrap:wrap;gap:2px 5px}
 }
@@ -299,7 +304,6 @@
  .lootTitle strong{font-size:11px}
  .lootItems{gap:2px}
  .lootItems>span{font-size:11px;padding:3px 1px;gap:1px}
- .lootItems .icon,.lootItems svg{display:none}
  .lootPreview .challengePayout{grid-column:1/-1;font-size:11px}
 }
 .advancement{font-size:var(--body-size);gap:.63em}

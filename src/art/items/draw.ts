@@ -2,11 +2,14 @@ import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas
 import {drawFestivalIcon,isFestivalAction} from './festival'
 import {drawExpeditionIcon,isExpeditionIcon} from './expedition'
 import {meteor,evolution} from './skills'
+import {prismStones,elementCore} from './materials'
 import {battleHome,battleSpeed,battlePause,battleSettings} from './controls'
 import type {IconName} from './catalog'
 
 export function item(c:Ink,key:IconName){
  if(isExpeditionIcon(key))return drawExpeditionIcon(c,key,item)
+ if(key==='prismStones')return prismStones(c)
+ if(key==='elementCore')return elementCore(c)
  if(key==='meteor')return meteor(c)
  if(key==='evolution')return evolution(c)
  if(key==='battleHome')return battleHome(c)

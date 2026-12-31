@@ -28,6 +28,8 @@
  color:#e3efdc;
  font-variant-numeric:tabular-nums;
 }
+.balanceMetrics span { display:flex; align-items:center; gap:.25em }
+.balanceMetrics .icon { --art:1.3em }
 .balanceJson {
  flex:1 1 0;
  width:100%;
