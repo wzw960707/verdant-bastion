@@ -22,5 +22,5 @@ p{color:#e2efd9}
 .world:focus-visible{outline:4px solid #fff48a;outline-offset:-4px}
 .aimCursor{position:absolute;transform:translate(-50%,-50%);pointer-events:none;border-radius:14%;border:4px solid #fff6a3;box-shadow:0 0 0 2px #0b352d,inset 0 0 0 2px #0b352d}
 .icon,.portrait{pointer-events:none;width:var(--art,var(--original-size));height:var(--art,var(--original-size))}
-.hud,.round,.btn,.gold,.panel,.menu,.dock{border:3px solid #f3c877;background:var(--deep);text-shadow:0 2px 2px #082425;font-weight:850}
+.hud,.round,.btn,.gold,.panel,.dock{border:3px solid #f3c877;background:var(--deep);text-shadow:0 2px 2px #082425;font-weight:850}
 .round{flex-shrink:0;border-radius:50%;color:#fff1bc;background:linear-gradient(#487e63,#185044 60%,#133d39);border-color:#e9c878}

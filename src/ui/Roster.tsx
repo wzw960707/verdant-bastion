@@ -201,15 +201,16 @@ export function Roster({p,update,training=false}:Actions&{training?:boolean}){
  </div>
 }
 
+const speciesPerPage=12 // Three rows of four, including partial pages.
 export function Bestiary({p}:Actions){
  const info=useDetailPanel()
  const [filter,change]=useState(0),[page,turn]=useState(0),[selected,select]=useState(0)
  const list=allMonsters.filter(m=>filter===0||filter===1&&p.seen.includes(m.id)||filter===2&&m.boss||filter>2&&m.el===filter-3)
- const pages=Math.max(1,Math.ceil(list.length/12))
- const slice=list.slice(page*12,page*12+12)
+ const pages=Math.max(1,Math.ceil(list.length/speciesPerPage))
+ const slice=list.slice(page*speciesPerPage,(page+1)*speciesPerPage)
  const m=list.find(m=>m.id===selected)??list[0]
  function jump(i:number){
- turn(i);select(list[i*12]?.id??0)
+ turn(i);select(list[i*speciesPerPage]?.id??0)
  }
  return <div className="split bestiary">
  <section className="panel">
@@ -226,7 +227,14 @@ export function Bestiary({p}:Actions){
  })}
  {!slice.length&&<p>完成一次战斗后，遇见的物种将在这里记录。</p>}
  </div>
- <div className="row between"><strong>已遇见 {p.seen.length} / {allMonsters.length}</strong><div className="row"><button aria-label="上一页" className="round" disabled={!page} onClick={()=>jump(page-1)}><ChevronLeft/></button>{page+1} / {pages}<button aria-label="下一页" className="round" disabled={page===pages-1} onClick={()=>jump(page+1)}> <ChevronRight/></button></div></div>
+ <div className="row between">
+  <strong>已遇见 {p.seen.length} / {allMonsters.length}</strong>
+  <div className="row bookPager">
+   <button aria-label="上一页" className="round" disabled={!page} onClick={()=>jump(page-1)}><ChevronLeft/></button>
+   <span>{page+1} / {pages}</span>
+   <button aria-label="下一页" className="round" disabled={page===pages-1} onClick={()=>jump(page+1)}><ChevronRight/></button>
+  </div>
+ </div>
  </section>
  <section ref={info.ref} className="panel challenge" aria-live="polite" aria-atomic="true">
  {m?<>{m.rush?<BossPortrait id={m.id} size={266}/>:<Portrait id={m.id} size={266} enemy/>}<h2>{m.name} <El el={m.el}/></h2>

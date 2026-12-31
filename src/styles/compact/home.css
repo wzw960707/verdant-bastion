@@ -15,130 +15,374 @@
 }
 .currencies .icon { --art:20px; margin:0; transform:none }
 
+/* Home is sized from the safe rectangle, including when the visual viewport
+   changes before the browser's orientation media query does. */
+.hub:not(.inside) { background:#092833 }
+.hub:not(.inside) .haven { object-fit:fill; height:78% }
 .homeView {
-  --home-gap:clamp(4px,(var(--usable-height) - 420px) * .035,18px);
-  --menu-height:min(var(--usable-height) * .32 + 66px,416px);
-  --rim:1px;
-  --lift:var(--raised);
-  --button-height:clamp(44px,var(--usable-height) * .065,62px);
-  --label-height:clamp(23px,var(--usable-height) * .032,30px);
-  --welcome-gap:clamp(7px,var(--usable-height) * .012,12px);
-  --party-gap:clamp(8px,var(--usable-height) * .014,16px);
-  container-type:size;
-  grid-template-columns:minmax(0,550px);
-  grid-template-rows:max-content minmax(168px,1fr) minmax(206px,var(--menu-height));
-  justify-content:center;
-  gap:var(--home-gap);
-  padding:calc(var(--home-gap) + var(--safe-top)) calc(var(--gutter) + var(--safe-right))
-          calc(var(--home-gap) + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
+  container:home / size;
+  padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background:linear-gradient(0deg,#051c28bb,transparent 41%),
+    radial-gradient(ellipse at 50% 34%,transparent 32%,#04242c54 90%);
 }
-.homeView>.top { gap:clamp(4px,1.7vw,10px) }
-.homeBrand,.homeTools { gap:clamp(4px,1.5vw,8px) }
-.homeBrand>.icon { --art:clamp(31px,9.8vw,46px) }
-.homeBrand h1 { font-size:var(--title-size); letter-spacing:2px; text-shadow:0 1px #4e3820,0 0 8px #073223 }
-.homeBrand small { font-size:11px; line-height:1.4; letter-spacing:.3px }
-.homeView .currencies { flex:1; justify-content:center; gap:4px }
-.homeView .currencies span { gap:3px; padding:3px 6px 3px 3px }
-.homeView .homeTraining {
-  order:1;
-  justify-content:center;
-  width:100%;min-height:38px;
-  padding:2px 6px;gap:6px;
-  font-size:13px;border-radius:12px;
-  background:linear-gradient(95deg,#123c36cc,#194d40ed,#123c36cc);
+.homeBoard {
+  --gap:clamp(5px,1.25cqh,14px);
+  --edge:clamp(7px,2.8cqw,22px);
+  --side:clamp(46px,15cqw,76px);
+  --touch:clamp(38px,5.3cqh,46px);
+  --rim:1px solid #f4d58e;
+  --glass:linear-gradient(165deg,#3f8173fa,#144943f5 52%,#0a3435f7);
+  --bevel:inset 0 2px #ffffde33,inset 0 -3px #021d2f45,0 0 0 1px #12312e,0 3px 6px #021b2466;
+  --columns:var(--side) minmax(0,1fr) var(--side);
+  display:grid;
+  grid-template-columns:var(--columns);
+  grid-template-rows:var(--touch) minmax(0,1fr) auto clamp(68px,11cqh,108px) clamp(109px,17.8cqh,184px);
+  row-gap:var(--gap);
+  height:100%;
+  max-width:660px;
+  margin:auto;
+  padding:var(--gap) var(--edge);
+  font-size:12px;
+  color:#fff8de;
+  text-shadow:0 1px 2px #041b25;
 }
-.homeView .homeTraining small { display:inline; font-size:12px; margin-right:.7em }
-.homeTraining svg { width:16px; height:16px }
-.homeTraining .icon { --art:24px }
-@media (max-width:375px) {
-  .homeBrand .icon { display:none }
-  .homeBrand h1 { letter-spacing:3px }
-  .homeBrand small { letter-spacing:0 }
-  .homeTools .round { width:36px; height:36px }
-  .homeView .currencies span { font-size:13px; padding-inline:3px 5px }
-  .homeView .currencies .icon { --art:17px }
+.homeBoard>* { min-width:0; min-height:0 }
+.homeBoard .top {
+  grid-area:1/1/2/-1;
+  flex-wrap:nowrap;
+  justify-content:space-between;
+  gap:var(--gap);
 }
+.homeTools,.homeView .currencies { display:flex; gap:clamp(4px,1.5cqw,9px) }
+.homeView .round {
+  width:var(--touch); height:var(--touch);
+  border:var(--rim); background:var(--glass); box-shadow:var(--bevel);
+}
+.homeTools svg { width:49%; height:49%; stroke-width:2.25 }
+.homeView .currencies {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  flex:1; margin:0; max-width:350px;
+}
+.homeView .currencies span {
+  gap:0; padding:0 6px 0 1px;
+  height:clamp(28px,3.95cqh,37px);
+  background:linear-gradient(#082533ed,#11453df7);
+  border-color:#f8d584; box-shadow:inset 0 2px 4px #002530bb,0 1px #fff6c662,0 2px 5px #03202d80;
+  color:#fff5c3; font:bold clamp(12px,3.54cqw,16px)/1.25 Arial,sans-serif;
+  font-variant-numeric:tabular-nums; letter-spacing:-.25px;
+}
+.homeView .currencies span:nth-child(2) { border-color:#edc0ff; color:#ffdeff }
+.homeView .currencies span:nth-child(3) { border-color:#99effd; color:#dcfffb }
+.homeView .currencies .icon { --art:clamp(21px,7.2cqw,32px); margin-right:auto }
 
-.adventure { container:adventure / size }
-.party::after { box-shadow:0 2px #255d48,0 4px #103c38,0 6px 10px #0a282864 }
-.party .portrait { filter:drop-shadow(0 3px 2px #16342a99) }
+/* The title, party and action share an axis. The two rails only occupy
+   the outer shoulders of the stage, leaving the entire crown clear. */
+.adventureHero {
+  grid-area:2/1/3/-1;
+  display:grid; justify-items:center;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:min(30%,31cqw,157px) minmax(0,1fr) auto;
+  container:hero / size;
+}
+.homeBrand {
+  width:min(100%,83cqw,80cqh);
+  max-width:420px; aspect-ratio:600/220;
+  position:relative; align-self:center;
+  container-type:inline-size;
+  text-align:center; white-space:nowrap;
+  background:url('../../art/title.svg') center / contain no-repeat;
+  filter:drop-shadow(0 4px 2px #16353872);
+}
+.homeBrand h1,.homeBrand span {
+  position:absolute; width:100%; left:0; transform:translateY(-50%);
+}
+.homeBrand h1 {
+  top:46%; letter-spacing:.035em; padding-left:.035em;
+  font:bold 13.3cqw/1.52 "Noto Serif CJK SC","Songti SC","STSong",serif;
+  color:#fff5af;
+  text-shadow:0 .045em #ec9632,0 .095em #763413,0 .12em .025em #341721;
+  -webkit-text-stroke:.012em #fffbc5;
+}
+.homeBrand span {
+  top:77%; color:#fff2ad;
+  font:900 3.72cqw/1.6 Georgia,serif;
+  letter-spacing:.097em; text-shadow:0 1px #142a28;
+}
+.clearing {
+  display:grid; place-items:center;
+  width:68%; height:100%; min-height:0;
+  position:relative; pointer-events:none;
+  container:stage / size;
+}
+.party {
+  position:relative; isolation:isolate;
+  width:min(100%,175cqh,410px); aspect-ratio:1.75;
+  display:flex; align-items:end; justify-content:center;
+  container-type:inline-size;
+  background:radial-gradient(ellipse,#fffdb0d6,#effe984d 46%,transparent 72%);
+}
+.island {
+  position:absolute; width:100%; height:auto; bottom:0;
+  filter:drop-shadow(0 5px 4px #0e3833a6);
+}
+.party .portrait {
+  --art:43cqw;
+  z-index:1; margin-bottom:13cqw;
+  filter:drop-shadow(0 3px 1px #18343791);
+}
+.party .portrait:nth-of-type(3) { --art:46cqw; z-index:2; margin:0 -6cqw 10.5cqw }
+.party .portrait:only-of-type { margin-inline:0 }
+.party:has(.portrait:nth-of-type(4)) .portrait:not(:nth-of-type(3)) { --art:35cqw }
+.party:has(.portrait:nth-of-type(4)) .portrait:nth-of-type(3) { margin-inline:-9cqw }
+.fireflies { position:absolute; inset:0 }
+.fireflies i {
+  position:absolute; width:5px; aspect-ratio:1; border-radius:50%;
+  background:#fffad1; box-shadow:0 0 4px 2px #ffff97,0 0 13px 4px #fff875a8;
+}
+.fireflies i:nth-child(1) { left:8%; top:39% }
+.fireflies i:nth-child(2) { left:31%; top:19%; animation-delay:-2s }
+.fireflies i:nth-child(3) { left:92%; top:29%; animation-delay:-4s }
+.fireflies i:nth-child(4) { left:83%; top:67%; animation-delay:-1s }
+.fireflies i:nth-child(5) { left:61%; top:28%; animation-delay:-3s }
+.fireflies i:nth-child(6) { left:14%; top:74%; animation-delay:-5s }
+.welcome {
+  width:100%; display:grid; justify-items:center; align-content:end;
+  gap:clamp(7px,2.5cqh,12px); padding-top:clamp(1px,1.6cqh,10px);
+}
 .welcome .gold {
-  width:min(100%,300px);
-  padding:0 5px 2px;gap:3px;
-  border-radius:20px;
-  font-size:clamp(18px,5vw,19px);
-  box-shadow:inset 0 2px #ffffde,inset 0 -3px #de8021,0 0 0 1px #744320,0 3px 0 1px #633919,0 6px 11px #0b211d66;
+  width:min(64%,198px + 14cqh,310px);
+  height:clamp(42px,14cqh,64px); min-height:0;
+  padding:0 4px 2px;
+  gap:.35em; border-radius:100px;
+  border:1px solid #fffaab;
+  color:#5b270a;
+  font-size:clamp(17px,6cqw,19px); font-weight:900;
+  letter-spacing:.11em; text-shadow:0 1px 0 #fff7aa;
+  background:
+    radial-gradient(ellipse 68% 47% at 50% 4%,#fffcc2,transparent),
+    linear-gradient(#ffe67c,#ffd53c 42%,#ffb222 55%,#ff9717);
+  box-shadow:inset 0 2px #fffee0,inset 0 -4px #e3720c,inset 0 -7px #ffb82e,
+    0 0 0 2px #994615,0 0 0 3px #ffe585,0 4px 0 3px #66301d,0 8px 12px #05292db0,0 0 21px #fff57e9c;
 }
-.welcome .gold .icon { --art:min(clamp(30px,9.5vw,42px),var(--button-height) - 9px) }
-.welcome p { font-size:13px; padding:0 8px }
-@container (max-width:210px) {
-  .welcome p { padding-inline:4px; word-spacing:-1px }
+.welcome .gold::before,.welcome .gold::after {
+  content:""; position:absolute; top:44%; left:6%;
+  width:6px; height:6px; transform:rotate(45deg);
+  background:#ffed8a; box-shadow:0 1px 1px #bf6315;
 }
-.campaigns { gap:clamp(4px,1cqh,9px) clamp(8px,3.4cqw,16px) }
-#campaignNote { font-size:12px;letter-spacing:.75px;gap:12px }
+.welcome .gold::after { left:auto; right:6% }
+.welcome .gold .icon { --art:clamp(30px,10.7cqh,46px) }
+.welcome .gold svg { width:1.08em; height:1.08em; stroke-width:3.2; margin-right:.25em }
+.welcome p {
+  font-size:13px; font-weight:650; line-height:1.48;
+  white-space:nowrap; color:#fffada; padding:2px 15px;
+  background:linear-gradient(90deg,transparent,#052b30db 11% 89%,transparent);
+}
+.homeTraining {
+  grid-area:3/1/4/-1;
+  width:100%; justify-self:center; height:clamp(36px,5.3cqh,46px);
+  gap:7px; border-radius:13px;
+  border:1px solid #9edfa98c; background:linear-gradient(95deg,#143e39ec,#236554ed,#143e39ec);
+  color:#fff7da; box-shadow:inset 0 1px #e4ffd12b,0 2px 5px #032c3280;
+  font-size:13px;
+}
+.homeTraining small { color:#b5ffd0; font-weight:700; margin-right:1em; font-size:12px }
+.homeTraining svg { width:16px; height:16px; color:#a8f1bf }
+.homeTraining .icon { --art:25px }
+
+/* Enamel medallions and a single short caption per action. */
+.homeRail {
+  display:grid; grid-template-rows:repeat(3,minmax(0,1fr));
+  place-self:center stretch;
+  height:min(67%,292px); margin-top:min(6cqh,54px);
+}
+.activities { grid-area:2/1/3/2 }
+.community { grid-area:2/3/3/4 }
+.homeShortcut {
+  flex-direction:column; gap:1px; container-type:size;
+  font-size:12px; font-weight:700; line-height:1.4;
+}
+.homeShortcut .icon { filter:drop-shadow(0 2px 1px #02172496) }
+.homeRail .icon {
+  --art:min(84cqw,100cqh - 19px,56px);
+  padding:4.5%; border:1px solid #ffe69e; border-radius:38%;
+  background:radial-gradient(ellipse at 50% 16%,#c2f3b3a3,transparent 65%),var(--glass);
+  box-shadow:var(--bevel);
+}
+.homeRail .events .icon { background:linear-gradient(160deg,#ffc15e,#b34331 64%,#762e36) }
+.homeRail span {
+  padding-inline:9px; margin-top:-3px; position:relative;
+  background:linear-gradient(90deg,transparent,#0a312eea 15% 85%,transparent);
+  text-shadow:0 1px 1px #001e18; color:#fff7ce;
+}
+.homeShortcut i {
+  position:absolute; top:10%; right:11%; width:11px; height:11px;
+  background:radial-gradient(circle at 36% 26%,#fff6bf,#ff6340 30%,#f02715 68%);
+  border:1px solid #ffed87; border-radius:50%; box-shadow:0 1px 3px #550b08;
+}
+
+/* Campaign identity and the current chapter stay visible independently. */
+.campaigns {
+  grid-area:4/1/5/-1;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:max(8px,var(--gap));
+}
 .campaignLink {
-  padding:clamp(6px,2.7cqh,14px) clamp(6px,3.2cqw,18px);
-  gap:clamp(3px,1.4cqh,7px) 4px;
-  border-radius:15px;text-shadow:0 1px 2px #082425;
-  font-size:var(--caption-size);
+  --accent:#ffdf83;
+  display:grid; container-type:size;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-rows:minmax(0,1fr) auto auto;
+  grid-template-areas:"icon title title" "chapter chapter chapter" "bar bar count";
+  padding:4px 9px 6px;
+  gap:1px 6px; text-align:left;
+  border:1px solid var(--accent); border-radius:15px;
+  background:radial-gradient(ellipse at 5% 5%,#afd5598f,transparent 64%),linear-gradient(145deg,#347448,#123f36 70%);
+  box-shadow:var(--bevel);
 }
-.campaignLink>.icon { --art:clamp(24px,9cqw,40px) }
-.campaignLink>svg { width:16px;height:16px }
-.campaignLink b { font-size:clamp(14px,4.5cqw,18px) }
-.campaignLink>span:first-of-type { font-size:clamp(12px,4.3cqw,13px) }
-.campaignBar { height:5px }
+.campaignLink.worlds {
+  --accent:#a0edff;
+  background:radial-gradient(ellipse at 0% 7%,#4ec8e584,transparent 64%),linear-gradient(145deg,#285c88,#202f55 78%);
+}
+.campaignLink>.icon { grid-area:icon; --art:clamp(22px,100cqh - 39px,46px) }
+.campaignLink>svg { grid-area:title; justify-self:end; width:17px; height:17px; color:var(--accent); stroke-width:3 }
+.campaignLink b { grid-area:title; color:#fff8d9; font-size:clamp(14px,9.6cqw,18px); letter-spacing:.04em }
+.campaignLink>span:first-of-type { grid-area:chapter; font-size:12px; line-height:1.45; color:#edffed }
+.chapterCount { grid-area:count; color:var(--accent); font-size:11px; font-variant-numeric:tabular-nums }
+.campaignBar { grid-area:bar; height:6px; border-radius:10px; background:#021421a8; box-shadow:0 1px #f1ffe238,inset 0 2px 2px #07102980 }
+.campaignBar i { display:block; height:100%; background:var(--accent); box-shadow:inset 0 1px #fff9e5; border-radius:inherit }
+
 .menu {
-  --tile-gap:clamp(3px,var(--usable-height) * .007,7px);
-  gap:var(--tile-gap);padding:var(--tile-gap);
-  border-radius:16px;
+  grid-area:5/1/6/-1; display:grid;
+  grid-template-rows:minmax(0,.85fr) minmax(0,1fr); gap:var(--gap);
 }
-.menu button { container-type:size;gap:1px;border-radius:11px;font-size:12px }
-.menu button .icon { --art:clamp(16px,100cqh - 21px,52px) }
-.menu i { width:10px;top:4px;right:6px }
+.homeChallenges,.homeDock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap); min-height:0 }
+.homeChallenges button {
+  --tint:#ffd775;
+  --light:#b07832; --base:#673b26;
+  flex-direction:row; gap:3px;
+  border:1px solid var(--tint); border-radius:13px;
+  background:linear-gradient(120deg,#ffffff1a 2% 24%,transparent 24% 75%,#ffffff09 75%),
+    radial-gradient(ellipse at 0 10%,var(--light),transparent 88%),var(--base);
+  box-shadow:var(--bevel);
+}
+.homeChallenges .weekly { --tint:#b2d1ff; --light:#4079be; --base:#29386c }
+.homeChallenges .endless { --tint:#deb8ff; --light:#9958ad; --base:#4a265e }
+.homeChallenges .icon { --art:min(37cqw,100cqh - 5px,46px) }
+.homeDock {
+  grid-template-columns:repeat(6,minmax(0,1fr)); gap:0;
+  position:relative;
+  border:1px solid #ccab67; border-radius:17px;
+  background:linear-gradient(#478270,#295a50 12%,#103b39 80%,#103330);
+  box-shadow:inset 0 2px #fffce651,inset 0 -4px #0b232e88,0 2px 0 1px #51361c,0 4px 6px #061d28a8;
+}
+.homeDock button+button::before {
+  content:""; position:absolute; left:0; width:1px; height:68%;
+  background:linear-gradient(transparent,#fff4ae50,transparent);
+}
+.homeDock .icon { --art:min(83cqw,100cqh - 23px,51px) }
+.homeDock span { color:#fff3c6; letter-spacing:.07em }
 
-/* In short panels the party and the action share one row. */
-@container adventure (max-height:320px) {
-  .adventureHero { flex-direction:row }
-  .party { width:min(42%,100% - 190px - var(--party-gap),100cqh * 4 / 3) }
-  .welcome { flex:1 }
+/* Landscape brings the two campaigns to the wings of the same stage.
+   The centre column also uses the space between the two ends of the HUD. */
+@media (orientation:landscape) {
+  .hub:not(.inside) .haven { height:100% }
 }
-@container adventure (max-height:250px) {
-  .campaignLink { padding-block:5px;row-gap:2px }
-  .campaignLink>.icon { --art:24px }
-}
-@container adventure (max-height:200px) {
-  .campaignLink { padding-block:3px }
-  .campaignLink>.icon { --art:20px }
-  .adventureHero { --button-height:40px;--label-height:21px;--welcome-gap:6px }
-}
-
-/* A narrow half-screen still needs the full chapter name. */
-@container adventure (max-width:273px) {
-  .campaignLink { padding-inline:4px; column-gap:3px }
-  .campaignLink>svg { display:none }
-  .campaignLink b { grid-column:2/-1 }
-  .campaignLink>span:first-of-type { white-space:normal; text-wrap:balance }
-}
-
-/* In landscape, keep all fifteen shortcuts within thumb reach. */
-@media (orientation:landscape) and (min-width:540px) {
-  .homeView {
-    --home-gap:clamp(6px,(var(--usable-height) - 290px) * .09,20px);
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:auto minmax(0,1fr);
-    column-gap:clamp(10px,2.5vw,28px);
+@container home (min-width:490px) and (orientation:landscape) {
+  .homeBoard {
+    --gap:clamp(6px,2.3cqh,15px);
+    --edge:clamp(9px,2cqw,28px);
+    --side:30%;
+    --touch:clamp(38px,10.8cqh,46px);
+    grid-template-rows:var(--touch) minmax(0,1fr) clamp(70px,24cqh,120px) clamp(59px,18cqh,98px);
+    max-width:1300px;
   }
-  .homeView>.top { gap:6px }
-  .homeView .currencies { justify-content:end }
-  .homeView .homeTraining { order:0;width:auto;padding:3px 9px }
-  .homeView .homeTraining small { display:block;margin:0 }
-  .welcome .gold { border-radius:17px }
-  .menu { --tile-gap:clamp(4px,var(--usable-height) * .014,10px) }
+  .homeView .currencies { flex:0 1 var(--side); gap:5px }
+  .homeView .currencies span { font-size:13px; height:clamp(29px,8cqh,36px) }
+  .homeView .currencies .icon { --art:clamp(22px,3.1cqw,30px) }
+  .homeTraining {
+    grid-area:1/3/2/4; justify-self:start; align-self:center;
+    width:calc(100% - 2 * var(--touch) - 22px);
+    height:var(--touch); gap:3px; font-size:12px;
+    text-align:left; line-height:1.35; border-radius:11px;
+  }
+  .homeTraining small { display:block; margin:0 }
+  .homeTraining .icon { --art:22px }
+  .homeTraining svg { width:13px }
+  .adventureHero {
+    grid-area:1/2/4/3;
+    grid-template-rows:min(32%,156px) minmax(0,1fr) auto;
+  }
+  .homeBrand { width:min(96cqw,86cqh,420px) }
+  .clearing { width:97% }
+  .welcome .gold { width:min(82%,220px + 10cqh,290px) }
+  .homeRail {
+    grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:100%;
+    margin:0; height:min(90%,110px);
+  }
+  .homeRail .icon { --art:min(81cqw,100cqh - 20px,62px) }
+  .homeRail span { font-size:13px; padding-inline:8px }
+  .campaigns {
+    grid-area:3/1/4/-1; grid-template-columns:var(--columns);
+    gap:0; pointer-events:none;
+  }
+  .campaignLink { pointer-events:auto; padding:5px 12px 7px }
+  .campaignLink.worlds { grid-column:3 }
+  .menu { grid-area:4/1/5/-1; grid-template-columns:minmax(0,1fr) minmax(0,1.85fr); grid-template-rows:100% }
+  .homeChallenges { gap:clamp(4px,1cqw,10px) }
+  .homeChallenges button { flex-direction:column; gap:1px }
+  .homeChallenges .icon { --art:min(82cqw,100cqh - 23px,49px) }
 }
-@media (orientation:landscape) and (min-width:540px) and (max-width:639px) {
-  .homeBrand .icon { display:none }
-  .homeView .currencies span { padding-inline:3px 5px;font-size:13px }
-  .homeView .currencies .icon { --art:17px }
-  .homeView .homeTraining { padding-inline:5px;font-size:12px }
-  .homeView { column-gap:10px; padding-inline:calc(8px + var(--safe-left)) calc(8px + var(--safe-right)) }
+@container home (min-width:490px) and (max-width:779px) and (orientation:landscape) {
+  .homeBoard { --touch:38px }
+  .homeView .currencies { flex-basis:min(40%,250px) }
+  .homeTraining {
+    grid-column:1/-1;
+    justify-self:end; margin-inline-end:96px;
+    width:min(39%,222px);
+  }
+  .homeTraining small { display:inline; margin-right:.45em; font-size:11px }
+  .adventureHero { grid-row-start:2; grid-template-rows:32% minmax(0,1fr) auto }
+  .welcome .gold { height:41px }
+  .welcome p { padding-inline:4px }
+  .campaignLink { padding-inline:8px }
 }
+@container home (max-width:599px) and (orientation:landscape) {
+  .homeView .currencies span { font-size:12px }
+  .homeView .currencies .icon { --art:20px }
+  .homeTraining { margin-inline-end:87px; gap:2px }
+  .homeTraining small { display:block; font-size:12px }
+  .homeRail span { font-size:12px }
+}
+@container home (max-width:359px) {
+  .homeView .currencies span { font-size:11.5px; padding-right:4px }
+  .homeView .currencies .icon { --art:20px }
+  .homeTraining { font-size:12px }
+  .homeTraining small { margin-right:.5em }
+  .homeChallenges .icon { --art:min(33cqw,100cqh - 5px) }
+  .homeRail span { padding-inline:7px }
+  .campaignLink { padding-inline:7px }
+}
+@container home (max-height:600px) and (orientation:portrait) {
+  .homeBoard { --gap:5px; --touch:38px }
+  .homeRail { margin-top:9cqh; height:65% }
+  .welcome .gold { width:61%; height:42px }
+  .campaignLink { padding-block:3px 4px }
+}
+@container home (max-height:500px) and (orientation:portrait) {
+  .homeBoard { --gap:4px }
+  .adventureHero { grid-template-rows:28% minmax(0,1fr) auto }
+  .homeRail { margin-top:8cqh; height:66% }
+}
+
+@keyframes guardBreathe { 50% { transform:translateY(-2%) } }
+@keyframes pollen { 0%,100% { opacity:.14 } 50% { opacity:1; transform:translate(6px,-18px) } }
+@keyframes readyGlow { 50% { filter:brightness(1.07) saturate(1.1) } }
+@media (prefers-reduced-motion:no-preference) {
+  .homeView:not(.still) .party .portrait { animation:guardBreathe 3s ease-in-out infinite }
+  .homeView .party .portrait:nth-of-type(3) { animation-delay:-1.3s }
+  .homeView .party .portrait:nth-of-type(4) { animation-delay:-2.1s }
+  .homeView:not(.still) .fireflies i { animation-name:pollen; animation-duration:5s; animation-iteration-count:infinite }
+  .homeView:not(.still) .welcome .gold:not(:hover,:active) { animation:readyGlow 3.8s ease-in-out infinite }
+}
+@media (hover:hover) {
+  .homeShortcut:hover .icon { transform:translateY(-1px) }
+}
+.homeBoard button:active { transform:translateY(1px); filter:brightness(1.15) }

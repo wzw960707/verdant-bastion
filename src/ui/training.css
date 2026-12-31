@@ -1,4 +1,4 @@
-.homeTraining,.trainingFocus {
+.trainingFocus {
   padding:.3em .6em;
   border:1px solid var(--gold);
   border-radius:var(--radius,18px);
@@ -6,7 +6,7 @@
   text-align:left;
   white-space:normal;
 }
-.homeTraining small,.trainingFocus small { display:block; color:var(--mint); letter-spacing:normal }
+.trainingFocus small { display:block; color:var(--mint); letter-spacing:normal }
 .training { display:grid; flex:none; gap:.5em; margin-top:.5em; font-size:var(--body-size,19px) }
 .trainingFocus>span { display:grid; flex:1 }
 .trainingFocus b,.trainingSources b { color:var(--gold) }
@@ -16,12 +16,6 @@
 }
 .trainingSources b { display:flex; align-items:center; justify-content:center; gap:.25em }
 .trainingSources svg,.trainingSources .icon { width:1.25em; height:1.25em }
-
-@media (orientation:portrait), (max-width:539px) {
-  .homeTraining { order:2; width:100%; min-height:var(--control-height); padding-block:0 }
-  .homeTraining>span>small { display:inline; margin-right:.6em }
-  .homeTraining + .round { margin-left:auto }
-}
 
 .teamSlots { display:grid; flex:none; gap:.35em; margin-top:.4em; font-size:var(--body-size,20px) }
 .teamSlots small { font-size:var(--caption-size,18px); color:var(--mint) }

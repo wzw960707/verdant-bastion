@@ -6,7 +6,7 @@ import {GuildPanel} from './GuildPanel'
 import {WorldMap} from './WorldMap'
 import {ChapterBanner,MissionPanel,StageCard,StagePicture} from './Campaign'
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
-import {Settings,BookOpen,ChevronRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
+import {Settings,BookOpen,ChevronRight,ChevronsRight,CalendarDays,Clock,Check,ArrowLeft,ArrowRight} from 'lucide-react'
 import {chapters,monsters,seasons,weathers,mods,rng,eventDefinitions,featuredEventIndex} from '../game/content'
 import {worldCampaign,campaign,campaignModes,calendar,isChallenge,makeLevel,modeNames,label,type CampaignMode,type Mode} from '../game/levels'
 import {worlds} from '../game/worlds'
@@ -14,6 +14,7 @@ import {purchaseRelic,repeatGemChance,tasks,victoryGems,type Profile} from '../g
 import {setRelicState} from '../game/loadout'
 import {equipRelic,relicById,type RelicId} from '../game/relics'
 import {havenArt} from '../art/haven'
+import {drawClearing,drawIsland} from '../art/clearing'
 import {chapterScenes,chapterTint} from '../art/chapter'
 import {type IconName} from '../art/items'
 import {Top,Icon,Currencies,LevelInfo,LevelStart,Portrait,type Actions,type Page} from './common'
@@ -50,6 +51,19 @@ function campaignProgress(page:'story'|'worlds',p:Profile){
 }
 type CampaignProgress=ReturnType<typeof campaignProgress>
 
+type Shortcut=[page:Page,icon:IconName,caption:string,detail:string]
+
+function Party({p}:{p:Profile}){
+ const ground=useRef<HTMLCanvasElement>(null)
+ useLayoutEffect(()=>drawIsland(ground.current!.getContext('2d')!),[])
+ const [lead,second,third,fourth,fifth]=p.team
+ return <div className="party" aria-hidden="true">
+  <canvas className="island" ref={ground} width={720} height={192}/>
+  {[fifth??second,lead,fourth??third].map((id,j)=>id!==undefined&&
+   <Portrait profile={p} key={id} id={id} size={j===1?240:198}/>)}
+ </div>
+}
+
 function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'help'|'settings'>&{
  go:(page:Page)=>void;train:()=>void;classic:CampaignProgress;expedition:CampaignProgress
 }){
@@ -64,65 +78,73 @@ function Home({p,help,settings,go,train,classic,expedition}:Pick<Actions,'p'|'he
  }
  const {day,month}=calendar()
  const featured=eventDefinitions[featuredEventIndex(month)]
- const shortcuts:[Page,IconName,string][]=[
-  ['team','shield','编队与养成'],['quests','flag','每日 · 每周 · 收藏'],['guild','swords','公会任务 · 首领战'],
-  ['base','tower','升级建筑'],['garden','seed','播种与收获'],['shop','chest','购买补给'],
-  ['bag','bag','查看物资'],['book','book','查看敌军情报'],['relics','brassCharm','收集与装备星辉秘宝'],
-  ['events','lantern',featured?'推荐 · '+featured.season:'全年档案'],['season','crown',seasons[month]],['rank','star','本地模拟榜'],
-  ['daily','sun',day],['weekly','moon','周一轮换'],['endless','skull','最高 '+p.best+' 波']
+ const activities:Shortcut[]=[
+  ['quests','flag','任务','每日 · 每周 · 收藏'],['events','lantern','活动',featured?'推荐 · '+featured.season:'全年档案'],
+  ['season','crown','赛季',seasons[month]]
  ]
- return <div className="homeView">
-  <header className="top">
-   <div className="homeBrand">
-    <Icon name="tower" size={92}/>
-    <div><h1>翠境守望</h1><small>{title?'「'+title.name+'」':'VERDANT BASTION'}</small></div>
-   </div>
-   <Currencies p={p}/>
-   {goal?.beginner&&<button className="homeTraining" onClick={train} title={goal.detail}>
-    <Icon name="seed" size={43}/><span><small>{goal.label}</small>{goal.title}</span><ChevronRight/>
-   </button>}
-   <div className="homeTools">
-    <button className="round" onClick={help} aria-label="战斗指南"><BookOpen/></button>
-    <button className="round" onClick={settings} aria-label="设置"><Settings/></button>
-   </div>
-  </header>
-  <div className="adventure">
+ const community:Shortcut[]=[
+  ['guild','swords','公会','公会任务 · 首领战'],['rank','star','排行','本地模拟榜'],['book','book','图鉴','查看敌军情报']
+ ]
+ const challenges:Shortcut[]=[
+  ['daily','sun',pages.daily,day],['weekly','moon',pages.weekly,'周一轮换'],['endless','skull',pages.endless,'最高 '+p.best+' 波']
+ ]
+ const facilities:Shortcut[]=[
+  ['team','shield','守卫','编队与养成'],['base','tower','基地','升级建筑'],['garden','seed','温室','播种与收获'],
+  ['bag','bag','背包','查看物资'],['relics','brassCharm','秘宝','收集与装备星辉秘宝'],['shop','chest','商店','购买补给']
+ ]
+ function shortcut([key,icon,caption,detail]:Shortcut){
+  return <button key={key} className={'homeShortcut '+key} aria-label={pages[key]} title={pages[key]}
+    aria-description={ready[key]?'有奖励可领取':detail} onClick={()=>go(key)}>
+   <Icon name={icon} size={64}/><span>{caption}</span>
+   {ready[key]&&<i aria-hidden="true"/>}
+  </button>
+ }
+ return <div className={'homeView'+(p.settings.effects?'':' still')}>
+  <div className="homeBoard">
+   <header className="top">
+    <Currencies p={p} home/>
+    <div className="homeTools">
+     <button className="round" onClick={help} aria-label="战斗指南"><BookOpen/></button>
+     <button className="round" onClick={settings} aria-label="设置"><Settings/></button>
+    </div>
+   </header>
    <section className="adventureHero" aria-label="继续冒险">
-    <div className="party" aria-hidden="true">
-     <svg className="partyHalo" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet" fill="none">
-      <path d="M39 213a161 161 0 0 1 322 0" stroke="currentColor" opacity=".65"/>
-      <path d="M62 170a145 145 0 0 1 276 0" stroke="currentColor" strokeDasharray="1 10" strokeLinecap="round"/>
-      <path d="M200 20l6 22 16 10-16 6-6 22-6-22-16-6 16-10Z" fill="currentColor"/>
-      <path d="M108 51l4 11 10 4-10 4-4 11-4-11-10-4 10-4Zm184 0 4 11 10 4-10 4-4 11-4-11-10-4 10-4Z" fill="currentColor"/>
-     </svg>
-     {[p.team[4]??p.team[1],p.team[0],p.team[3]??p.team[2]].map((id,j)=>id!==undefined&&<Portrait profile={p} key={id} id={id} size={j===1?280:198}/>)}
+    <div className="homeBrand">
+     <h1>翠境守望</h1>
+     <span>{title?'「'+title.name+'」':'VERDANT BASTION'}</span>
+    </div>
+    <div className="clearing">
+     <div className="fireflies" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
+     <Party p={p}/>
     </div>
     <div className="welcome">
-     <button className="gold" aria-describedby="destination" onClick={()=>go(resume.page)}><Icon name="swords" size={72}/><span>继续冒险</span><ChevronRight/></button>
+     <button className="gold" aria-describedby="destination" onClick={()=>go(resume.page)}>
+      <Icon name="swords" size={72}/><span>开始战斗</span><ChevronsRight aria-hidden="true"/>
+     </button>
      <p id="destination">{pages[resume.page]} · {resume.complete?'重温 ':''}{label(resume.next)} {resume.next.name}</p>
     </div>
    </section>
-   <nav className="campaigns" aria-label="选择战役" aria-describedby="campaignNote">
-    <span id="campaignNote">两条战役独立记录进度</span>
+   <nav className="homeRail activities" aria-label="任务与活动">{activities.map(shortcut)}</nav>
+   <nav className="homeRail community" aria-label="公会与情报">{community.map(shortcut)}</nav>
+   {goal?.beginner&&<button className="homeTraining" onClick={train} title={goal.detail}>
+    <Icon name="seed" size={43}/><span><small>{goal.label}</small>{goal.title}</span><ChevronRight/>
+   </button>}
+   <nav className="campaigns" aria-label="选择战役" aria-description="两条战役独立记录进度">
     {[classic,expedition].map(({page,title,chapter,chapterTitle,chapterCleared,chapterTotal})=>
      <button key={page} className={'campaignLink '+page} aria-label={title+'，查看当前进度'} aria-describedby={page+'Progress '+page+'Count'} onClick={()=>go(page)}>
       <Icon name={page==='story'?'flag':'gate'} size={96}/>
       <b>{title}</b>
       <span id={page+'Progress'}>第 {chapter} 章 · {chapterTitle}</span>
-      <span className="chapterCount" id={page+'Count'}>已完成 {chapterCleared} / {chapterTotal}</span>
       <span className="campaignBar" aria-hidden="true"><i style={{width:chapterCleared/chapterTotal*100+'%'}}/></span>
+      <span className="chapterCount" id={page+'Count'}>已完成 {chapterCleared} / {chapterTotal}</span>
       <ChevronRight aria-hidden="true"/>
      </button>)}
    </nav>
+   <div className="menu">
+    <nav className="homeChallenges" aria-label="挑战模式">{challenges.map(shortcut)}</nav>
+    <nav className="homeDock" aria-label="家园功能">{facilities.map(shortcut)}</nav>
+   </div>
   </div>
-  <nav className="menu" aria-label="家园功能">
-   {shortcuts.map(([key,icon,description])=>
-    <button key={key} className={key==='events'?'featured':undefined} aria-label={pages[key]}
-     aria-description={ready[key]?'有奖励可领取':description} onClick={()=>go(key)}>
-     <Icon name={icon} size={64}/><span>{pages[key]}</span>
-     {ready[key]&&<i aria-hidden="true"/>}
-    </button>)}
-  </nav>
  </div>
 }
 
@@ -136,10 +158,20 @@ export function Hub(a:Actions){
   if(a.update(s=>purchaseRelic(s,id),relicById(id)!.name+' 已入背包'))audio.play('claim')
  }
  useEffect(()=>{audio.setEventTheme(undefined);audio.setScene('hub',.58)},[])
- useLayoutEffect(()=>{bg.current!.getContext('2d')!.drawImage(havenArt(),0,0)},[])
+ const wide=!a.portrait
+ useLayoutEffect(()=>{
+  const c=bg.current!.getContext('2d')!
+  if(home)drawClearing(c,wide)
+  else{
+   const haven=havenArt()
+   c.canvas.width=haven.width
+   c.canvas.height=haven.height
+   c.drawImage(haven,0,0)
+  }
+ },[home,wide])
  const classic=campaignProgress('story',p),expedition=campaignProgress('worlds',p)
  return <div className={'hub '+(home?'':'inside')}>
- <canvas width={2400} height={1410} ref={bg} className="haven"/>
+ <canvas ref={bg} className="haven" aria-hidden="true"/>
  {home?<Home {...a} go={go} train={()=>{setTraining(true);go('team')}} classic={classic} expedition={expedition}/>:<>
  <Top p={p} title={page==='story'?classic.title:page==='worlds'?expedition.title:pages[page]} back={()=>{setTraining(false);selectRelic(undefined);go('home')}}/>
  <div className={'page page-'+page} key={page}>

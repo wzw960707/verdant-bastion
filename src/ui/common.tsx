@@ -50,10 +50,15 @@ export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{tit
  <div className="popBody" key={title}>{children}</div>
  </section></div>
 }
-export function Currencies({p}:{p:Profile}){
+function balance(n:number){
+ if(n<100000)return String(n)
+ return n>=100000000?'1亿':Math.floor(n/10000)+'万'
+}
+export function Currencies({p,home=false}:{p:Profile;home?:boolean}){
  return <div className="currencies" role="status" aria-label="当前余额">
-  <span role="group" aria-label="金币余额" title="金币"><Icon name="coin"/>{p.coins}</span>
-  <span role="group" aria-label="晶石余额" title="晶石"><Icon name="crystal"/>{p.gems}</span>
+  <span role="group" aria-label="金币余额" title={'金币 '+p.coins}><Icon name="coin"/>{home?balance(p.coins):p.coins}</span>
+  <span role="group" aria-label="晶石余额" title={'晶石 '+p.gems}><Icon name="crystal"/>{home?balance(p.gems):p.gems}</span>
+  {home&&<span role="group" aria-label="彩石余额" title={'彩石 '+p.prismStones}><Icon name="prism"/>{balance(p.prismStones)}</span>}
  </div>
 }
 export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boolean}){

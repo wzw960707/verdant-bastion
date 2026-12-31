@@ -94,7 +94,8 @@ export async function exerciseArtEdges(page){
 // Use the real Canvas implementation for Path2D, gradients and clipping.
 export async function exerciseBossArt(page){
  const result=await page.evaluate(async()=>{
-  const {bossIds,BossEncounter,bossPartAt}=await import('/src/game/bosses.ts')
+  const {bossIds,BossEncounter,bossPartAt,bossForm}=await import('/src/game/bosses.ts')
+  const {bossRush}=await import('/src/game/worlds.ts')
   const {drawBoss,drawBossWarning}=await import('/src/art/bosses.ts')
   const {illustrations}=await import('/src/art/bosses/bodies.ts')
   const {brush}=await import('/src/art/festival/brush.ts')
@@ -109,6 +110,14 @@ export async function exerciseBossArt(page){
   const ctx=board.getContext('2d',{willReadFrequently:true})
   const issues=[]
   let frames=0,forecasts=0
+  function checkEdges(pixels,id,phase,...pose){
+   for(let i=0;i<160;i++){
+    if(pixels[i]||pixels[159*160+i]||pixels[160*i]||pixels[160*i+159]){
+     issues.push([id,phase,'clipped',...pose])
+     return
+    }
+   }
+  }
   function draw(boss,rich=false){
    c.clearRect(0,0,160,160)
    drawBoss(c,boss,rich)
@@ -119,12 +128,7 @@ export async function exerciseBossArt(page){
     return
    }
    if(pixels.filter(Boolean).length<7000)issues.push([boss.id,'empty'])
-   for(let i=0;i<160;i++){
-    if(pixels[i]||pixels[159*160+i]||pixels[160*i]||pixels[160*i+159]){
-     issues.push([boss.id,boss.phase,'clipped'])
-     break
-    }
-   }
+   checkEdges(pixels,boss.id,boss.phase)
    return pixels
   }
   function difference(a,b,{x=80,y=80,radius=80}={}){
@@ -133,6 +137,24 @@ export async function exerciseBossArt(page){
     if(a[j*160+i]!==b[j*160+i])changed++
    }
    return changed
+  }
+  // The usual combat samples miss the widest swing of the clocktower's
+  // wings and the tidal gate's waves. Check both ends of each animation.
+  for(const [first,last,art] of [
+   [61,75,await import('/src/art/bosses/rush/expedition7.ts')],
+   [91,100,await import('/src/art/bosses/rush/expedition9.ts')],
+  ]){
+   const ids=bossRush.objective.bosses.slice(first-1,last).map(bossForm)
+   const parts=ids.flatMap(id=>new BossEncounter(id).parts)
+   if(Object.keys(art.bodies).length!==ids.length||ids.some(id=>art.bodies[id]!==illustrations[id]))
+    issues.push([first,last,'body registration'])
+   if(Object.keys(art.organs).length!==parts.length||parts.some(part=>typeof art.organs[part.id]!=='function'))
+    issues.push([first,last,'missing organ'])
+   for(const id of ids)for(const stage of [0,1,2])for(const pose of [-.5,1])for(const wing of [-1,1]){
+    c.clearRect(0,0,160,160)
+    illustrations[id](brush(c,pose,wing,false,pose<0,stage))
+    checkEdges(new Uint32Array(c.getImageData(0,0,160,160).data.buffer),id,stage+1,pose,wing)
+   }
   }
   const silhouettes=new Set()
   for(const id of bossIds){

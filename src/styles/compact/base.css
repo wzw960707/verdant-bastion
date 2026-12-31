@@ -36,7 +36,6 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
     --control-height:40px;
     --action-height:44px;
   }
-  .homeView .menu button { font-size:13px }
 }
 h1,h2,h3 { letter-spacing:.35px; text-shadow:0 1px 1px #112e24; font-weight:750 }
 h2,.challenge h2,.eventArchive h2 { font-size:var(--heading-size) }
@@ -64,7 +63,7 @@ svg { stroke-width:2 }
 .row>*,.prizes>* { max-width:100% }
 .row>button { flex-shrink:0 }
 .row svg,.btn svg,.gold svg,.options svg { width:17px; height:17px }
-.round,.btn,.hud,.menu,.panel,.gold {
+.round,.btn,.hud,.panel,.gold {
   border-width:var(--stroke);
   box-shadow:var(--raised);
   text-shadow:0 1px 1px #082425;

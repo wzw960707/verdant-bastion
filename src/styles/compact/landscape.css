@@ -46,18 +46,23 @@
   .heroInfo>.row:last-child { order:-1 }
   .heroHead .portrait { --art:min(19cqi,72px) }
   .heroInfo .listItem small { font-size:11px }
-  .mobGrid {
+  .bestiary .mobGrid {
     flex:1 1 0;
-    min-height:178px;
     max-height:265px;
-    grid-template-rows:repeat(3,minmax(0,1fr));
     gap:5px 6px;
   }
   .mobGrid .stage { padding-block:3px; gap:1px }
-  .mobGrid .stage .portrait { --art:56px; min-height:0; flex-shrink:1; object-fit:contain }
-  .mobGrid .stage b { flex:none }
-  .bestiary .challenge { gap:10px }
-  .bestiary .challenge>.portrait { --art:min(29cqi,24dvh) }
+  .bestiary .challenge { height:auto; gap:8px }
+  .bestiary .challenge>.portrait { --art:clamp(38px,min(29cqi,24dvh,100cqi - 162px),98px) }
+  @container (width < 292px) {
+    .bestiary .challenge strong { min-height:2lh }
+  }
+  @container book (height < 300px) {
+    .bestiary>section:first-child,.bestiary .challenge { padding:4px; gap:3px }
+    .bestiary .filters { padding:0 }
+    .bestiary .mobGrid { gap:3px }
+    .mobGrid .stage { padding:1px; gap:0 }
+  }
   .season .challenge .row>.icon { --art:35px }
   .badgeGrid { grid-template-columns:repeat(6,minmax(0,1fr)) }
   .wares { margin-top:8px }

@@ -61,11 +61,20 @@
 }
 .filters button,.ranking .tabs button { padding-inline:2px; font-size:var(--caption-size) }
 .filters button { border-radius:12px }
+/* Size the catalogue from the usable page, never from the current species. */
+.page-book { container:book / size }
 .bestiary>section:first-child { gap:8px }
-.mobGrid { align-content:start; flex:none; gap:6px }
-.mobGrid .stage { gap:2px; height:auto; padding:5px 4px 6px; border-radius:11px }
-.mobGrid .stage .portrait { --art:clamp(43px,min(14.5cqi,7dvh),56px) }
-.mobGrid .stage b { font-size:var(--caption-size); font-weight:600; line-height:1.35 }
+.bestiary .mobGrid {
+  flex:1 1 auto;
+  height:270px;
+  min-height:0;
+  grid-template-rows:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+.mobGrid>p { grid-row:1/-1; align-self:center; text-align:center }
+.mobGrid .stage { gap:2px; min-height:0; padding:5px 2px 6px; border-radius:11px }
+.mobGrid .stage .portrait { --art:56px; max-width:100%; min-height:0; flex-shrink:1; object-fit:contain }
+.mobGrid .stage b { flex:none; font-size:var(--caption-size); font-weight:600; line-height:16px }
 .mobGrid .stage .longName { font-size:11px }
 /* Keep the family name centered and unabridged, including seven-character species. */
 .fullSpecies { display:none }
@@ -83,12 +92,15 @@
   border-radius:9px 0 8px;
 }
 .mobGrid .active .mobRank { color:var(--gold); background:#223f29eb }
-.bestiary .row.between { font-size:var(--caption-size) }
-.bestiary .row.between>.row { gap:10px }
+.bestiary .row.between { font-size:var(--caption-size); flex-wrap:nowrap }
+.bookPager { flex:none; flex-wrap:nowrap; gap:10px }
+.bookPager span { min-width:7ch; text-align:center; white-space:nowrap }
 .bestiary .challenge {
   display:grid;
   grid-template-columns:auto minmax(0,1fr);
-  gap:7px 12px;
+  grid-template-rows:auto auto minmax(0,5lh) auto auto;
+  height:270px;
+  gap:7px 8px;
   align-content:center;
   text-align:left;
   background:radial-gradient(ellipse at 10% 10%,#86bc5633,transparent 65%),var(--panel);
@@ -101,20 +113,45 @@
 .bestiary .challenge h2 { align-self:end }
 .bestiary .challenge strong { align-self:start; font-size:var(--caption-size); font-weight:600 }
 .bestiary .challenge :is(p,.attributes,.row),.bestiary .challenge>.icon { grid-column:1/-1 }
-.bestiary .challenge>.icon { justify-self:center }
+.bestiary .challenge>.icon { grid-row:1/-1; justify-self:center }
+.bestiary .challenge>p { align-self:stretch; overflow-y:auto; scrollbar-width:thin }
 .bestiary .challenge>.row { justify-content:center; font-size:var(--caption-size) }
 .ranking .listItem strong { font-size:16px; min-width:22px }
 .ranking .listItem>.icon { --art:24px }
 
+/* The single-column split shares the available height between both panels.
+   Keep the filters and pager at their touch size, letting only the art shrink. */
+@container book (width < 631px) {
+  .bestiary {
+    height:clamp(456px,100%,680px);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) clamp(194px,39cqh,270px);
+    align-items:stretch;
+  }
+  .bestiary .challenge { height:auto }
+}
+@container book (width < 631px) and (height < 660px) {
+  .bestiary { gap:6px }
+  .bestiary>section:first-child,.bestiary .challenge { padding:7px; gap:5px }
+  .bestiary .challenge>.portrait { --art:clamp(48px,10cqh,68px) }
+  .bestiary .attributes { padding-block:4px }
+  .bestiary .mobGrid { gap:4px }
+  .mobGrid .stage { padding-block:2px; gap:1px }
+}
+@container book (width < 631px) and (height < 560px) {
+  .bestiary>section:first-child,.bestiary .challenge { padding:4px; row-gap:3px }
+  .bestiary .attributes { padding-block:2px }
+}
 @container (max-width:316px) {
   .filters { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .bookPager { gap:5px }
+  .mobGrid .stage .longName { letter-spacing:-1px }
 }
 @container (max-width:300px) {
   .rosterGrid .gcard b,.mobGrid .stage b { font-size:11px }
   .chapter h2 { font-size:15px }
   .heroHead { gap:6px }
   .ranking .tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .bestiary .row.between>.row { gap:5px }
 }
 @container (max-width:270px) {
   .stages,.rosterGrid { grid-template-columns:repeat(3,minmax(0,1fr)) }
