@@ -103,7 +103,7 @@
   padding:0;
   overflow-wrap:anywhere;
 }
-.inspectingGuard .toast>span {
+.guardInfo {
   display:block;
   padding:1px 5px;
   max-height:calc(var(--tip-height) - 2px);
@@ -112,7 +112,7 @@
   touch-action:pan-y;
   pointer-events:auto;
 }
-.inspectingGuard .toast strong { color:#ffb299 }
+.guardInfo strong { color:#ffb299; margin-inline-end:1em }
 .fieldMessages .guardUpgrade {
   flex:none;
   pointer-events:auto;

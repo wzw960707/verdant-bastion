@@ -32,6 +32,24 @@ async function checkLayout(page) {
       const a = node.getBoundingClientRect()
       if (a.right > r.left && a.left < r.right && a.top < r.bottom && a.bottom > r.top) errors.push(node.className)
     }
+    if (area.closest('.portraitBattle')) {
+      const info = area.querySelector('.guardInfo')
+      const reason = info.querySelector('strong')
+      const details = info.querySelector('.guardDetails')
+      check(info, area.querySelector('.fieldMessages'))
+      if (reason) {
+        check(reason, info)
+        if (reason.getBoundingClientRect().bottom > details.getBoundingClientRect().top)
+          errors.push('upgrade notice overlaps guard details')
+      }
+      const kills = document.querySelector('.kills')
+      if (kills) {
+        check(kills, kills.parentElement)
+        for (const child of kills.children) check(child, kills)
+        // Keep the whole count clear of a 48px floating menu inset by 12px.
+        if (kills.getBoundingClientRect().right > innerWidth - 60) errors.push('kill count under menu')
+      }
+    }
     return errors
   })
   assert.deepEqual(issues, [], JSON.stringify([page.viewportSize(), issues]))
@@ -89,6 +107,20 @@ try {
   assert.equal(await button.isDisabled(), true)
   assert.match(await page.locator('.toast').innerText(), /灵露不足/)
   await checkLayout(page)
+  for (const [width, height] of [[320,568], [390,844], [430,932]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForFunction(() => document.querySelector('.arena').clientWidth === innerWidth)
+    await page.evaluate(() => {
+      const b = window.run
+      b.kills = 333
+      b.energy = b.guardUpgradeQuote(b.at(1, 0)).cost
+    })
+    await select(1, 0)
+    await button.tap()
+    await page.locator('.guardInfo strong').filter({ hasText: '灵露不足' }).waitFor()
+    assert.match(await page.locator('.kills strong').innerText(), /^\d{3}$/)
+    await checkLayout(page)
+  }
   await page.getByRole('button', { name: '暂停', exact: true }).tap()
   await page.getByRole('button', { name: '重新挑战', exact: true }).tap()
   await page.locator('.start').waitFor()

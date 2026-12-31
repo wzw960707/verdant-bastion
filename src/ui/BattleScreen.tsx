@@ -545,7 +545,10 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  </div>}
  {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
   {detail&&<div className="toast" role="status" key={actor?.uid}>
-   {guard?<span>{quote?.reason&&<strong>{quote.reason}　</strong>}{battleText(detail,portrait)}</span>:battleText(detail,portrait)}
+   {guard?<span className="guardInfo">
+    {quote?.reason&&<strong>{quote.reason}</strong>}
+    <span className="guardDetails">{battleText(detail,portrait)}</span>
+   </span>:battleText(detail,portrait)}
   </div>}
   {guard&&quote&&inspection&&<button className="gold guardUpgrade" disabled={!!quote.reason}
    aria-label={'升级'+guards[guard.id].name+'，当前战斗等级 '+guard.battleLevel+'，下次需要 '+quote.cost+' 灵露'}
@@ -586,7 +589,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,help
  </div>
  <div className="begin">
  {ready||b.breakTime>0?<button className="gold start" onClick={begin}><Icon name={ready?'swords':'flag'} size={55}/>{ready?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:
- <div className="kills"><Icon name="skull" size={40}/>击退 <strong>{b.kills}</strong></div>}
+ <div className="kills"><Icon name="skull" size={40}/><span>击退</span> <strong>{b.kills}</strong></div>}
  </div>
  </div>
  </div>
