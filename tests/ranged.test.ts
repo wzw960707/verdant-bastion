@@ -260,14 +260,8 @@ test('orbit hits distinct fronts across the board, respects lane limit and holds
  expect(rear.hp).toBe(rear.max)
 })
 
-for(const v of [1,2])test('legacy v'+v+' starts with all six guards, settles once and saves no temporary forms',()=>{
- const freshProfile=fullSquad()
- const {stars,levels,talents,equipment}=freshProfile
- const minimal={v,stars,levels:levels.slice(0,12)}
- const legacy=v===1?minimal:{...freshProfile,...minimal,talents:talents.slice(0,12),
-  equipment:equipment.slice(0,12),seasonAlbum:undefined,eventGuards:undefined,eventTokens:undefined}
- if(v===2)expect(()=>decode(JSON.stringify(minimal))).toThrow('存档数据不完整或已损坏')
- const p=decode(JSON.stringify(legacy))
+test('a full squad settles once and saves no temporary forms',()=>{
+ const p=decode(JSON.stringify(fullSquad()))
  const b=new Battle(campaign[0],p),save=structuredClone(p)
  const ids=['wind','lotus','bastion','blaze','mist','orbit'] as const
  const starters=ids.map((_,id)=>b.units.find(u=>u.id===id)!)

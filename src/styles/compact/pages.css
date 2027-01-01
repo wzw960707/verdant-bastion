@@ -153,3 +153,18 @@
 .pop .bossInfo p { margin:3px 0 0 }
 .lvlInfo>p { margin-bottom:9px }
 .lvlInfo p:last-child { margin-bottom:0 }
+
+/* Keep all three modes accessible while reading long challenge details. */
+.page-challenges {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:8px;
+}
+.challengeTabs { width:min(100%,540px); margin-inline:auto }
+.challengeTabs button { flex:1 }
+.challengePage { min-height:0; overflow-y:auto; scrollbar-width:thin }
+@container level-page (width < 651px) {
+  .page-challenges>.challengePage>section.panel:first-child {
+    max-height:calc(100cqh - var(--control-height) - var(--action-height) - 76px);
+  }
+}

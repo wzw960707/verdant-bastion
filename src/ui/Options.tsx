@@ -76,7 +76,7 @@ export function Preferences({p,battle,update,restore,toast,close,saveError}:Acti
  link.download='翠境守望-'+p.day+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  }
  if(snapshot)return <BalanceDialog snapshot={snapshot} back={()=>setSnapshot(undefined)}/>
- if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.stars.filter(Boolean).length+next.worldStars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
+ if(next)return <Pop title="确认恢复进度" close={()=>setNext(undefined)}><p>存档日期 {next.day}　通关 {next.worldStars.filter(Boolean).length} 关　累计击退 {next.kills}</p><p>恢复将替换当前本地进度并离开本局。</p><div className="row center"><button className="btn" onClick={()=>setNext(undefined)}>取消</button><button className="gold" onClick={()=>restore(next)}>确认恢复</button></div></Pop>
  return <Pop title="游戏设置" close={close} wide>
  <div className="preferences">
  <div className="options">
@@ -119,10 +119,10 @@ export function Guide({battle,close}:{battle:Battle|null;close:()=>void}){
  <div className="fact"><Icon name="fire"/>焰尾狐站在风眼或暗影遗迹上可触发不同反应。想引发熔岩，就把它放在与岩石同一战线的相邻草地上。</div>
  <div className="fact"><Icon name="book"/>点击战场上的天气按钮，查看地块位置与八种反应。每波第 6 秒地形会变化，活动关沿用主题机关。</div></>:<>
  <div className="row center"><Icon name="shield" size={104}/><Icon name="heart" size={90}/><Icon name="meteor" size={100}/></div>
- <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。全歼终潮、保住四颗心、树心零漏怪各得一星。</p>
+ <p>每条战线的守誓盾能拦下首次突破。随后每名漏过的敌人会消耗一颗心，首领消耗三颗。通关、保住四颗心、零漏怪各得一星。主线限时关将零漏怪改为限时内通关，超时仍可获胜。</p>
  <p>点击左上关卡名查看目标与地形。星雨能震击九宫格，点击灵露可用背包道具。无尽模式可在暂停菜单撤离结算。</p>
  <p>首波后首次赐福三选一，此后每 2 波一次，末波直接结算。流派起点能解锁两种进化分支，选中任一分支后有机会出现传说终阶。进化保留原有效果，重复选择可叠层。</p>
- <p>轻点一张卡片即可领取赐福。各战斗倍速下都有 {DRAFT_SECONDS} 秒选卡时间，到时领取标有「自动」的第一张非风险卡。暂停或查看本局构筑时倒计时停止。每次波间有 4 秒整备，也可以直接迎击。</p>
+ <p>轻点一张卡片即可领取赐福。各战斗倍速下都有 {DRAFT_SECONDS} 秒选卡时间，发牌时会随机标记一张非风险卡，最后 1 秒亮起绿框，到时自动领取。暂停或查看本局构筑时倒计时停止。每次波间有 4 秒整备，也可以直接迎击。</p>
  <p>随时转动手机切换横竖屏。竖屏时敌人从上方来袭，横屏时从右侧来袭。轻点右上角的倍速按钮调整战斗速度。</p></>}
  </div>
  <div className="row between guideSteps"><button className="btn" onClick={()=>i?set(i-1):close()}>{i?'上一步':'稍后再看'}</button><span>{i+1} / 3</span><button className="gold" onClick={()=>i<2?set(i+1):close()}>{i<2?'下一步':'明白了'}<ChevronRight/></button></div>

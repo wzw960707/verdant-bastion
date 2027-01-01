@@ -201,3 +201,19 @@
   .boon{padding-block:6px}
  }
 }
+
+/* Keep the pre-rolled choice visible even while another card has focus. */
+.draft .boon[data-urgent=true] {
+ border-color:#7affae;
+ outline:2px solid #7affae;
+ outline-offset:0;
+ transform:scale(1.03);
+}
+.boon[data-urgent=true] .boonAuto { background:#7affae }
+@media (max-width:760px), (max-height:360px) {
+ .boon[data-urgent=true] .boonPath { display:none }
+ .boon[data-urgent=true] .boonAuto svg { display:none }
+}
+@media (prefers-reduced-motion:reduce) {
+ .boon { transition:none }
+}

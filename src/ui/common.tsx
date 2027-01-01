@@ -19,7 +19,7 @@ export function BossPortrait({id,size=110}:{id:number;size?:number}){
  </Suspense>
 }
 
-export type Page='base'|'relics'|'guild'|'worlds'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
+export type Page='base'|'relics'|'guild'|'worlds'|'home'|'challenges'|'season'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;portrait:boolean;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export {Icon,Portrait}
 export function El({el}:{el:number}){
@@ -92,7 +92,7 @@ export function ThemeInfo({level}:{level:Level}){
 }
 
 export function LevelStart({level,play,lockReason,children}:Pick<Actions,'play'>&{level:Level;lockReason?:string;children?:string}){
- const action=children??(level.mode==='story'?'进入战场':'开始'+modeNames[level.mode])
+ const action=children??(level.kind==='echo'?(level.mode==='elite'?'挑战深层年轮':'进入年轮回廊'):level.mode==='story'?'进入战场':'开始'+modeNames[level.mode])
  return <button className="gold levelStart" disabled={!!lockReason} onClick={()=>play(level)}>
   {lockReason?<><Lock/>{lockReason}</>:<><Icon name="swords"/>{action}</>}
  </button>

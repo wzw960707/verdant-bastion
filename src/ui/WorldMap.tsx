@@ -11,7 +11,7 @@ const regions:[IconName,string][]=[
  ['leaf','#b2f37e'],['fire','#ffaf6d'],['frost','#a6eaff'],['bolt','#ebc0ff'],['tower','#ffdc88'],['gate','#dcacfc']
 ]
 const modes:WorldMode[]=[...campaignModes,'special','rush']
-const modesText={story:'普通',elite:'精英',abyss:'深渊',special:'特殊挑战',rush:'首领连战'}
+const modesText={story:'普通',elite:'精英',special:'特殊挑战',rush:'首领连战'}
 // Split routes at their actual strongholds. Not every route is eight stages.
 const routes=worlds.map(w=>{
  const sections:WorldLevel[][]=[]
@@ -22,7 +22,7 @@ const routes=worlds.map(w=>{
  return sections
 })
 
-export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{next:number;classic:()=>void;classicTitle:string}){
+export function WorldMap({p,play,portrait,next}:Actions&{next:number}){
  const [index,select]=useState(next)
  const [mode,setMode]=useState<WorldMode>('story')
  const [special,setSpecial]=useState(0)
@@ -49,8 +49,7 @@ export function WorldMap({p,play,portrait,next,classic,classicTitle}:Actions&{ne
  }
  return <div className="campaignView worldAtlas" style={{'--region':tint} as CSSProperties}>
   <section className="panel atlasList">
-   <ChapterBanner chapter={chapter} onSwitchWorld={()=>setPicking(true)} rush={mode==='rush'} title={mode==='rush'?bossRushTitle:world.name}
-    after={<button className="atlasClassic" onClick={classic}>{classicTitle}<ChevronRight/></button>}/>
+   <ChapterBanner chapter={chapter} onSwitchWorld={()=>setPicking(true)} rush={mode==='rush'} title={mode==='rush'?bossRushTitle:world.name}/>
    <div className="tabs atlasModes" role="group" aria-label="关卡难度">
     {modes.map(m=><button key={m} className={mode===m?'active':''} aria-pressed={mode===m} onClick={()=>setMode(m)}>{modesText[m]}</button>)}
    </div>

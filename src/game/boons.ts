@@ -223,14 +223,18 @@ export class Build {
  private readonly groups=new Set<string>()
  private readonly roll:()=>number
  private readonly rollEvolution:()=>number
+ private readonly rollAutomatic:()=>number
  private hand:Choice[]=[]
+ private automatic?:Choice
  get choices():readonly Choice[]{return this.hand}
+ get automaticBoon(){return this.automatic}
  chimes=0
  total=0
 
  constructor(seed:number){
   this.roll=rng(seed^0x3497bc)
   this.rollEvolution=rng(seed^0x7a12)
+  this.rollAutomatic=rng(seed^0x4155544f)
  }
  eligible(b:Battle,id:BoonId){
   const c=boons[id]
@@ -267,12 +271,17 @@ export class Build {
    const guard=card.trait?targets[Math.floor(this.roll()*targets.length)]:undefined
    this.hand.splice(Math.floor(this.roll()*(i+1)),0,{id,card,guard})
   }
+  // Roll once, independently of future offers. A timeout must never opt
+  // the player into a risk card when a safe alternative exists.
+  const safe=this.hand.filter(choice=>choice.card.category!=='风险')
+  const options=safe.length?safe:this.hand
+  this.automatic=options[Math.floor(this.rollAutomatic()*options.length)]
  }
- discard(){this.hand=[]}
+ discard(){this.hand=[];this.automatic=undefined}
  take(b:Battle,choice:Choice){
   // Identity matters when a stackable card reappears on a later wave.
   if(!b.drafting||!this.hand.includes(choice)||!this.eligible(b,choice.id))return false
-  this.hand=[]
+  this.discard()
   const {id,card}=choice
   this.stacks[id]++
   this.total++

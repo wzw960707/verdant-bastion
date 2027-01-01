@@ -14,18 +14,20 @@ import {pickBoon,castMeteor} from './battleActions'
 describe('assembled world routes',()=>{
  test('all routes keep the original spawn data, challenge keys and the correct next world',()=>{
   expect(worldCampaign.length).toBeGreaterThanOrEqual(200)
-  expect(worldRecordKeys.size).toBe(mainLevels.length*3+specialChallenges.length+1)
+  expect(worldRecordKeys.size).toBe(mainLevels.length*2+specialChallenges.length+1)
   for(const [i,l] of worldCampaign.entries()){
    expect(l.name).toBe(mainLevels[i].name)
    expect(l.waves).toBe(mainLevels[i].waves)
    expect(nextStoryLevel(l)).toBe(worldCampaign[i+1])
    expect(l.world&&'worldId' in l.world&&l.world.worldId).toBe(worlds[l.chapter].id)
-   const elite=makeWorldLevel('elite',i),abyss=makeWorldLevel('abyss',i)
-   expect(abyss.waves[0].length).toBeGreaterThan(elite.waves[0].length)
+   const elite=makeWorldLevel('elite',i)
+   expect(elite.waves).toHaveLength(l.waves.length)
+   expect(elite.waves[0].length).toBeGreaterThan(l.waves[0].length)
    expect(elite.scale).toBeGreaterThan(l.scale)
-   expect(worldRecordKeys.has(abyss.key)).toBe(true)
+   expect(worldRecordKeys.has(l.key)).toBe(true)
+   expect(worldRecordKeys.has(elite.key)).toBe(true)
   }
-  expect(nextStoryLevel(campaign[0])).toBe(campaign[1])
+  expect(nextStoryLevel(campaign[0])).toBeUndefined()
   expect(nextStoryLevel(makeWorldLevel('special'))).toBeUndefined()
  })
  test('starter team clears a real world, advances, and restores guild, honors and materials together',()=>{
@@ -46,7 +48,7 @@ describe('assembled world routes',()=>{
   expect(prize.newAchievements).toContain('初战告捷')
   expect(prize.guildTasks).toContain('守至天明')
   expect(p.worldStars[0]).toBeGreaterThan(0)
-  expect(p.stars[0]).toBe(0)
+  expect(p).not.toHaveProperty('stars')
   expect(advanceGuard(p,0)).toBe(true)
   expect(claimAchievement(p,'dawn')).toBe(true)
   expect(claimGuildTask(p,guildState(p).tasks.find(t=>t.ready)!.id)).toBe(true)

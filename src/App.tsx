@@ -1,5 +1,6 @@
 import {Component,Fragment,lazy,Suspense,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ComponentType,type LazyExoticComponent,type ReactNode} from 'react'
 import {syncAchievements} from './game/achievements'
+import {echoChapter,echoUnlocked} from './game/echo'
 import type {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
 import {BACKUP,KEY,decode,newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
@@ -139,6 +140,11 @@ function AppContent(){
  return true
  }
  function play(l:Level){
+ if(l.kind==='echo'&&(!echoUnlocked(current.current)||l.chapter!==echoChapter())){
+  setRun(null)
+  toast('请返回活动中心查看本期年轮回廊')
+  return
+ }
  clearTimeout(timer.current);setMessage('');show(null)
  setRun(prev=>({level:l,attempt:(prev?.attempt??0)+1}))
  }

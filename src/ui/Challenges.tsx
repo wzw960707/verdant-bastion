@@ -1,13 +1,35 @@
-import {useState} from 'react'
+import {useState,type KeyboardEvent} from 'react'
 import {CalendarDays,Check,Clock} from 'lucide-react'
 import {mods,monsters,rng,weathers} from '../game/content'
 import {calendar,makeLevel,modeNames,type Mode} from '../game/levels'
 import {repeatGemChance,victoryGems} from '../game/profile'
 import {Icon,LevelInfo,LevelStart,Portrait,type Actions} from './common'
 
-export function Challenge({mode,p,play,portrait}:Actions&{mode:Mode}){
+const modes=['daily','weekly','endless'] as const
+type ChallengeTab=typeof modes[number]
+
+export function Challenges({p,play,portrait}:Actions){
+ const [mode,setMode]=useState<ChallengeTab>('daily')
+ function switchTab(e:KeyboardEvent<HTMLDivElement>){
+  const index=modes.indexOf(mode)
+  const next=e.key==='Home'?0:e.key==='End'?modes.length-1:
+   e.key==='ArrowLeft'?(index+modes.length-1)%modes.length:e.key==='ArrowRight'?(index+1)%modes.length:-1
+  if(next<0||e.altKey||e.ctrlKey||e.metaKey)return
+  e.preventDefault()
+  setMode(modes[next])
+  e.currentTarget.querySelectorAll('button')[next].focus()
+ }
  const l=makeLevel(mode),end=mode==='endless',daily=mode==='daily'
- return <div className="split equal challengePage">
+ return <>
+ <div className="tabs challengeTabs" role="tablist" aria-label="挑战模式" onKeyDown={switchTab}>
+  {modes.map(m=><button key={m} role="tab" id={'tab-'+m} aria-controls="challengePanel"
+   className={mode===m?'active':''} aria-selected={mode===m} tabIndex={mode===m?0:-1}
+   onClick={()=>setMode(m)} title={modeNames[m]}>
+   <Icon name={m==='daily'?'sun':m==='weekly'?'moon':'skull'}/>{modeNames[m].slice(0,2)}
+  </button>)}
+ </div>
+ <div key={mode} className="split equal challengePage" role="tabpanel" tabIndex={0}
+  id="challengePanel" aria-labelledby={'tab-'+mode}>
  <section className="panel challenge">
  <h2>{l.name}</h2>
  <div className="row center"><CalendarDays/>{daily?p.day+'　·　第 '+calendar().ordinal+' 天':end?'无限波次，随时撤离':'每周一更新挑战'}</div>
@@ -21,6 +43,7 @@ export function Challenge({mode,p,play,portrait}:Actions&{mode:Mode}){
  <LevelStart level={l} play={play}>开始挑战</LevelStart>
  </section>
  </div>
+ </>
 }
 export function Ranking({p}:Actions){
  const [mode,setMode]=useState<Mode>('season')

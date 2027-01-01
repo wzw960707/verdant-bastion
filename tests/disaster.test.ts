@@ -118,8 +118,7 @@ describe('theme disasters',()=>{
 
 describe('element fit',()=>{
  test('campaign difficulty shares themes, weather and seasons rotate, festival guests still obey affinity',()=>{
-  for(const l of campaign)for(const mode of ['elite','abyss'] as const)
-   expect(themeFor(makeLevel(mode,l.index))).toEqual(themeFor(l))
+  for(const l of campaign)expect(themeFor(makeLevel('elite',l.index))).toEqual(themeFor(l))
   for(const mode of ['daily','weekly'] as const){
    const kinds=Array.from({length:6},(_,weather)=>themeFor({...makeLevel(mode),weather}).kind)
    expect(kinds).toEqual(['lava','surge','fog','frost','bolt','rift'])

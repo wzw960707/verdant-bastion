@@ -3,7 +3,7 @@ import {BOARD_COLS,monsterFor} from './content'
 import type {Expedition} from './levels'
 import {recipes} from './reactions'
 import {stones} from './terrain'
-import {crossPortal,objectiveStatus,pathsForWave,tileEffects,tileElements,type WorldTile} from './worlds'
+import {crossPortal,objectiveStatus,pathsForWave,tileEffects,tileElements,withinTimeLimit,type WorldTile} from './worlds'
 
 const col=(cell:number)=>cell%BOARD_COLS
 const row=(cell:number)=>Math.floor(cell/BOARD_COLS)
@@ -12,7 +12,7 @@ type Route={path:number[];step:number;offset:number}
 const length=(a:number,b:number)=>Math.max(1,Math.abs(col(a)-col(b)))
 
 // Route cursors, spent portals and objective counters live for one attempt.
-// Map definitions are shared by previews, retries and all three difficulties.
+// Map definitions are shared by previews, retries and both difficulties.
 export class WorldRun{
  readonly cells=new Map<number,WorldTile>()
  readonly portals=new Set<number>()
@@ -148,7 +148,11 @@ export class WorldRun{
   const goal=this.stage.objective
   switch(goal.kind){
    case 'defend':return ''
-   case 'timed':return '限时生存 · 剩余 '+Math.max(0,Math.ceil(goal.seconds-b.time))+' 秒'
+   case 'timed': {
+    const left=Math.max(0,Math.ceil(goal.seconds-b.time-1e-9))
+    if(!goal.bonusStar)return '限时清敌 · 剩余 '+left+' 秒'
+    return withinTimeLimit(goal,b.time)?'限时星 · 剩余 '+left+' 秒':'限时星未达成 · 继续清敌可通关'
+   }
    case 'escort': {
     const legs=Math.min(this.clearedWaves,goal.path.length-1)
     return goal.unit+' '+Math.ceil(this.escortHp)+' / '+goal.hp+' · 路段 '+legs+' / '+(goal.path.length-1)

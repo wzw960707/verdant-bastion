@@ -6,10 +6,10 @@ import {advanceGuard,MAX_ADVANCEMENT} from '../src/game/advancement'
 import {claimAchievement} from '../src/game/achievements'
 import {trainingGoal} from '../src/game/training'
 import {SAVE_VERSION,BACKUP,KEY,badgeProgress,seasonBadges,save,load,decode,rollover,settle,claim,claimBonus,claimPass,fresh,equip,buy,grow,tasks,stats,upgrade,crops,cropSeconds,cropProgress,tendPlots,harvestXp} from '../src/game/profile'
-import {campaign,makeLevel,makeWorldLevel,worldCampaign} from '../src/game/levels'
+import {makeLevel,makeWorldLevel,worldCampaign} from '../src/game/levels'
 import {goods,guards} from '../src/game/content'
-import {buyGuardSkin,equipGuardSkin,guardColors,skinsFor} from '../src/game/skins'
-const result={run:'abc',won:true,level:campaign[0],wave:campaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
+import {buyGuardSkin,equipGuardSkin,skinsFor} from '../src/game/skins'
+const result={run:'abc',won:true,level:worldCampaign[0],wave:worldCampaign[0].waves.length,hp:5,escaped:0,time:62,kills:32,seen:[1,4,67],placed:7}
 function memory(){
  const data=new Map<string,string>()
  return {getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}} as unknown as Storage
@@ -80,17 +80,16 @@ describe('出战编队',()=>{
   expect(buyTeamSlot(p,2,4)).toBe(false)
   expect(p).toEqual(paid)
  })
- test.each([1,2,3,4,5,6,7,8])('v%i 保留既有六人编队、顺序及晶石',v=>{
+ test('只接受当前版本，完整编队按原顺序保存',()=>{
   const p=fullSquad()
   expect(upgrade(p,6)).toBe(true)
   p.team=[6,1,5,0,2,4]
-  const migrated=decode(JSON.stringify({...p,v,teamSlots:undefined}))
-  expect(migrated.v).toBe(SAVE_VERSION)
-  expect(migrated.teamSlots).toBe(6)
-  expect(migrated.team).toEqual(p.team)
-  expect(migrated.gems).toBe(p.gems)
-  expect(previewTeamSlot(migrated)).toBeNull()
-  expect(decode(JSON.stringify(migrated))).toEqual(migrated)
+  expect(p.v).toBe(10)
+  expect(p).not.toHaveProperty('stars')
+  expect(decode(JSON.stringify(p))).toEqual(p)
+  for(let v=1;v<SAVE_VERSION;v++){
+   expect(()=>decode(JSON.stringify({...p,v,stars:Array(48).fill(0)}))).toThrow('存档版本或格式不符')
+  }
  })
  test('缺失、截断、重复、越界及未招募的编队回退到已购槽位备份',()=>{
   const p=rollover(fresh()),storage=memory()
@@ -100,7 +99,7 @@ describe('出战编队',()=>{
   for(const data of [
    {teamSlots:undefined},{teamSlots:2},{teamSlots:3.5},{teamSlots:1,team:[0]},
    {teamSlots:7,team:[0,1,2,3,4,5,6]},{team:undefined},{team:[0,1]},{team:[0,1,2,3]},
-   {v:8,teamSlots:undefined},{team:[0,1,1]},{team:[0,1,6]},{team:[0,-1,2]},{team:[0,2.5,1]}
+   {team:[0,1,1]},{team:[0,1,6]},{team:[0,-1,2]},{team:[0,2.5,1]}
   ]){
    const raw=JSON.stringify({...p,...data})
    expect(()=>decode(raw)).toThrow()
@@ -119,44 +118,44 @@ describe('progression and persistence',()=>{
  expect(settle(p,result)).toBeNull()
  expect(p).toEqual(state)
  expect(settle(p,{...result,run:'second',escaped:1,hp:3})!.coins).toBeLessThan(reward.coins)
- expect(p.wins).toBe(2);expect(p.seen).toHaveLength(3);expect(p.stars[0]).toBe(3)
+ expect(p.wins).toBe(2);expect(p.seen).toHaveLength(3);expect(p.worldStars[0]).toBe(3)
  expect(p.daily).toEqual([64,2,14])
  expect(p.weekly).toEqual(p.daily)
  expect(decode(JSON.stringify(p))).toEqual(p)
  })
  test('challenge first clears, best scores and win bonuses survive saves without advancing the story or endless record',()=>{
   const p=rollover(fresh()),storage=memory()
-  const play=(mode:'story'|'elite'|'abyss',won=true,kills=32)=>{
-   const level=makeLevel(mode,47)
+  const play=(mode:'story'|'elite',won=true,kills=32)=>{
+   const level=makeWorldLevel(mode,47)
    const r={...result,level,run:mode+'-'+p.runs.length,won,kills,wave:level.waves.length}
    const reward=settle(p,r)!
    expect(settle(p,r)).toBeNull()
    return reward
   }
-  const lost=play('abyss',false)
+  const lost=play('elite',false)
   expect(lost.coins).toBe(Math.floor(32*.9))
   expect(lost.gems).toBe(0)
   expect(p.records).toEqual({})
   expect(p.cleared).toEqual([])
-  const elite=play('elite'),abyss=play('abyss')
-  expect(elite.first&&abyss.first).toBe(true)
-  expect(p.stars.every(n=>n===0)).toBe(true)
+  const elite=play('elite')
+  expect(elite.first).toBe(true)
+  expect(p.worldStars.every(n=>n===0)).toBe(true)
   expect(p.best).toBe(0)
   const normal=play('story')
   expect(normal.first).toBe(true)
   expect(elite.coins).toBeGreaterThan(normal.coins)
-  expect(abyss.coins).toBeGreaterThan(elite.coins)
   expect(elite.gems).toBeGreaterThan(normal.gems)
-  expect(abyss.gems).toBeGreaterThan(elite.gems)
-  const replay=play('elite',true,1),improved=play('abyss',true,50)
+  const replay=play('elite',true,1),improved=play('elite',true,50)
   expect(replay.first||improved.first).toBe(false)
   expect(replay.coins).toBeLessThan(elite.coins)
   save(p,storage)
   const restored=load(storage).profile
-  expect(restored.records).toEqual({'story-47':normal.score,'elite-47':elite.score,'abyss-47':improved.score})
-  expect(restored.cleared).toEqual(['elite-47','abyss-47','story-47'])
-  expect(restored.stars[47]).toBe(3)
-  for(const key of ['elite-48','abyss-best','elite--1'])expect(()=>decode(JSON.stringify({...p,records:{[key]:100}}))).toThrow()
+  const key=worldCampaign[47].key
+  expect(restored.records).toEqual({[key]:normal.score,['elite-'+key]:improved.score})
+  expect(restored.cleared).toEqual(['elite-'+key,key])
+  expect(restored.worldStars[47]).toBe(3)
+  for(const invalid of ['elite-48','abyss-47','abyss-'+key,'abyss-best','elite--1','echo-48','echo-deep--1'])
+   expect(()=>decode(JSON.stringify({...p,records:{[invalid]:100}}))).toThrow()
  })
  test('recovery uses a known-good backup and rejects malformed imports',()=>{
  const s=memory(),p=rollover(fresh())
@@ -167,7 +166,12 @@ describe('progression and persistence',()=>{
  expect(load(s).warning).toContain('备份')
  save(p,s);expect(decode(s.getItem(BACKUP)!).coins).toBe(420)
  expect(()=>decode('{}')).toThrow()
- expect(decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels})).v).toBe(SAVE_VERSION)
+ for(const key of Object.keys(p)){
+  expect(()=>decode(JSON.stringify({...p,[key]:undefined})),key).toThrow()
+ }
+ for(const worldStars of [p.worldStars.slice(1),[...p.worldStars,1],p.worldStars.map(()=>4)]){
+  expect(()=>decode(JSON.stringify({...p,worldStars}))).toThrow()
+ }
  for(const data of [{levels:[1]},{team:[0,0,0,0,0,0]},{seen:[500]},{coins:-10},{v:SAVE_VERSION+1},{settings:{}},{bag:[1,2,'3']},{records:{abc:'bad'}},{plots:[null,null,{}]}])expect(()=>decode(JSON.stringify({...p,...data}))).toThrow()
  expect(load({getItem:()=>{throw Error()}} as unknown as Storage).warning).not.toBe('')
  })
@@ -245,11 +249,11 @@ describe('progression and persistence',()=>{
 
 
 describe('battle gem drops',()=>{
- test('classic and world story stages each pay once, even after reloading and improving the score',()=>{
+ test('world story stages each pay once, even after reloading and improving the score',()=>{
   let p=fresh()
   const before=p.gems
   const roll=vi.fn(()=>0)
-  for(const level of [campaign[0],worldCampaign[0]]){
+  for(const level of worldCampaign.slice(0,2)){
    const win={...result,level,run:level.key,kills:240}
    expect(settle(p,win,roll)).toMatchObject({first:true,gems:14})
    p=decode(JSON.stringify(p))
@@ -263,10 +267,7 @@ describe('battle gem drops',()=>{
  })
 
  test.each([
-  {level:makeLevel('elite'),chance:.10,firstGems:18},
   {level:makeWorldLevel('elite'),chance:.10,firstGems:18},
-  {level:makeLevel('abyss'),chance:.15,firstGems:24},
-  {level:makeWorldLevel('abyss'),chance:.15,firstGems:24},
   {level:makeLevel('event'),chance:.60,firstGems:12},
   ...(['daily','weekly','season','special','rush'] as const).map(mode=>({level:makeLevel(mode),chance:.10,firstGems:12})),
  ])('$level.key rolls once per repeat win and excludes the threshold',({level,chance,firstGems})=>{
@@ -324,11 +325,11 @@ describe('talent and advancement gem economy',()=>{
   expect(setTalent(restored,0,1)).toBe(false)
   expect(restored).toEqual(before)
  })
- test('a legacy talent needs only the switch fee and keeps its rank, even one gem short',()=>{
+ test('a saved talent needs only the switch fee and keeps its rank, even one gem short',()=>{
   const p=fullSquad()
   upgrade(p,0)
   p.talents[0]=2;p.advancementRanks[0]=2;p.gems=talentCosts.switch-1
-  const restored=decode(JSON.stringify({...p,v:6}))
+  const restored=decode(JSON.stringify(p))
   expect(restored).toEqual(p)
   expect(setTalent(restored,0,1)).toBe(false)
   expect(restored).toEqual(p)
@@ -378,7 +379,7 @@ describe('talent and advancement gem economy',()=>{
    const date=new Date(2027,0,4+day)
    rollover(p,date)
    for(let i=0;i<5;i++){
-    const reward=settle(p,{...result,level:campaign[day],run:`free-${day}-${i}`,bossKills:1})
+    const reward=settle(p,{...result,level:worldCampaign[day],run:`free-${day}-${i}`,bossKills:1})
     expect(reward?.gems).toBe(i===0?12:0)
    }
    const before=p.gems
@@ -402,56 +403,19 @@ describe('talent and advancement gem economy',()=>{
  })
 })
 
-describe('guard appearance migration',()=>{
- const [,maple,moon,dusk]=guardColors
- test('a v5 wardrobe preserves paid designs, bench and event colours, and the original backup',()=>{
+describe('guard appearance persistence',()=>{
+ test('a paid design survives backup and recovery without importing a global colour',()=>{
   const p=rollover(fullSquad()),storage=memory()
-  const paid=skinsFor(0)[2].id,other=skinsFor(1)[2].id
+  const paid=skinsFor(0)[2].id
   p.gems=100
   expect(buyGuardSkin(p,0,paid)).toBe(true)
   expect(equipGuardSkin(p,0,paid)).toBe(true)
-  expect(buyGuardSkin(p,1,other)).toBe(true)
-  expect(upgrade(p,6)).toBe(true)
-  p.eventGuards.push(12)
-  const legacy=JSON.stringify({...p,v:5,skins:[1,2,3],skin:3})
-  storage.setItem(KEY,legacy)
-  const {profile:q,warning}=load(storage)
-  expect(warning).toBe('')
-  expect(q.v).toBe(SAVE_VERSION)
-  expect(q).not.toHaveProperty('skin')
-  expect(q).not.toHaveProperty('skins')
-  expect(q.gems).toBe(p.gems)
-  expect(q.guardSkins.unlocked).toEqual(expect.arrayContaining([...p.guardSkins.unlocked,
-   maple.id,moon.id,dusk.id,skinsFor(12)[0].id]))
-  expect(q.guardSkins.equipped).toEqual(q.levels.map((lv,i)=>i===0?paid:lv?dusk.id:null))
-  expect(equipGuardSkin(q,1,other)).toBe(true)
-  expect(equipGuardSkin(q,6,null)).toBe(true)
-  expect(equipGuardSkin(q,12,moon.id)).toBe(true)
-  save(q,storage)
-  expect(storage.getItem(BACKUP)).toBe(legacy)
-  expect(load(storage).profile).toEqual(q)
-  expect(decode(storage.getItem(BACKUP)!).guardSkins.equipped[6]).toBe(dusk.id)
- })
- test('a 12-slot v2 wardrobe keeps its paid skin and unused colour without dressing new recruits',()=>{
-  const p=fullSquad(),paid=skinsFor(0)[2].id
-  buyGuardSkin(p,0,paid)
-  equipGuardSkin(p,0,paid)
-  const legacy={...p,v:2,levels:p.levels.slice(0,12),talents:p.talents.slice(0,12),
-   equipment:p.equipment.slice(0,12),skins:[1],skin:0,
-   guardSkins:{...p.guardSkins,equipped:p.guardSkins.equipped.slice(0,12)}}
-  const q=decode(JSON.stringify(legacy))
-  expect(q.guardSkins.equipped).toHaveLength(guards.length)
-  expect(q.guardSkins.equipped).toEqual(p.guardSkins.equipped)
-  expect(q.guardSkins.unlocked).toEqual([...p.guardSkins.unlocked,maple.id])
-  expect(decode(JSON.stringify(q))).toEqual(q)
- })
- test('rejects malformed legacy colours and missing current wardrobes',()=>{
-  const p=fullSquad()
-  for(const data of [{skin:2},{skin:-1},{skin:'1'},{skin:1.5},{skin:4},{skins:null},{skins:[0]},
-   {skins:[4]},{skins:['1']},{skins:[1.5]},{skins:[1],skin:2}]){
-   expect(()=>decode(JSON.stringify({...p,v:5,skins:[1],skin:0,...data}))).toThrow()
-  }
-  expect(()=>decode(JSON.stringify({...p,guardSkins:undefined}))).toThrow()
+  const original=save(p,storage)
+  expect(equipGuardSkin(p,0,null)).toBe(true)
+  save(p,storage)
+  expect(storage.getItem(BACKUP)).toBe(original)
+  expect(decode(original).guardSkins.equipped[0]).toBe(paid)
+  expect(load(storage).profile).toEqual(p)
   expect(decode(JSON.stringify({...p,skin:2,skins:[2]}))).toEqual(p)
  })
 })
@@ -563,13 +527,13 @@ describe('greenhouse',()=>{
   }
  })
 
- test.each([1,2,3,4,5,6,7])('v%i gardens retain the original three beds, care and balance without buying a row',v=>{
+ test('the starter garden retains care and balance without buying a row',()=>{
   const p=fullSquad()
   p.plots[1]={crop:1,time:12345,care:{water:true,feed:false,spray:true}}
-  const migrated=decode(JSON.stringify({...p,v,gardenLevel:undefined}))
-  expect(migrated).toEqual(p)
-  expect(migrated.plots).toHaveLength(3)
-  expect(previewPlotExpansion(migrated)).toEqual({from:3,to:6,cost:60,missing:25})
+  const restored=decode(JSON.stringify(p))
+  expect(restored).toEqual(p)
+  expect(restored.plots).toHaveLength(3)
+  expect(previewPlotExpansion(restored)).toEqual({from:3,to:6,cost:60,missing:25})
  })
 
  test('expansions charge only gems, keep the original plants and cannot replay a stale offer',()=>{
@@ -577,8 +541,7 @@ describe('greenhouse',()=>{
   p.gems=180
   tendPlots(p,{type:'sow',crop:1},1000)
   tendPlots(p,{type:'feed',slot:2},1000+cropSeconds(p,1)*600)
-  const legacy=JSON.stringify({...p,v:7,gardenLevel:undefined})
-  storage.setItem(KEY,legacy)
+  const original=save(p,storage)
   const first=load(storage).profile
   expect(grow(first,3,0)).toBe(false)
   expect(buyPlotExpansion(first,6)).toBe(false)
@@ -586,7 +549,7 @@ describe('greenhouse',()=>{
   expect(buyPlotExpansion(first,3)).toBe(true)
   expect(first).toEqual({...p,gardenLevel:1,gems:120,plots:[...p.plots,null,null,null]})
   save(first,storage)
-  expect(storage.getItem(BACKUP)).toBe(legacy)
+  expect(storage.getItem(BACKUP)).toBe(original)
   const second=load(storage).profile
   expect(previewPlotExpansion(second)).toEqual({from:6,to:9,cost:120,missing:0})
   expect(buyPlotExpansion(second,3)).toBe(false)
@@ -652,7 +615,7 @@ describe('greenhouse',()=>{
   storage.setItem(BACKUP,raw)
   for(const data of [
    {gardenLevel:undefined},{gardenLevel:-1},{gardenLevel:1.5},{gardenLevel:3},{gardenLevel:'2'},
-   {v:7},{v:7,gardenLevel:undefined},{gardenLevel:0},{plots:undefined},
+   {gardenLevel:undefined},{gardenLevel:0},{plots:undefined},
    ...[0,3,6,8,10].map(n=>({plots:Array(n).fill(null)})),
    {plots:[...p.plots.slice(0,8),{crop:crops.length,time:0}]},
    {plots:[...p.plots.slice(0,8),{crop:0,time:0,care:{feed:true}}]}
@@ -811,18 +774,12 @@ describe('greenhouse',()=>{
 })
 
 describe('supply inventory',()=>{
- test.each([1,2,3,4])('upgrades the three-slot v%i bag without replacing its original stock',v=>{
-  const profile=decode(JSON.stringify({...fullSquad(),v,bag:[0,5,17]}))
-  expect(profile.v).toBe(SAVE_VERSION)
-  expect(profile.bag).toEqual([0,5,17,0,0,0,0,0])
-  expect(decode(JSON.stringify(profile))).toEqual(profile)
- })
  test('rejects truncated, oversized and corrupt inventories',()=>{
   const p=fullSquad()
   for(const bag of [[1,2,3],p.bag.slice(0,-1),[...p.bag,0],...[-1,1.5,'1',100000001].map(n=>[...p.bag.slice(0,-1),n])]){
    expect(()=>decode(JSON.stringify({...p,bag}))).toThrow()
   }
-  for(const bag of [[1,2],[1,2,3,4],[1,-1,2]])expect(()=>decode(JSON.stringify({...p,v:4,bag}))).toThrow()
+  for(const bag of [[1,2],[1,2,3,4],[1,-1,2]])expect(()=>decode(JSON.stringify({...p,bag}))).toThrow()
  })
  test('each listed price buys exactly one matching item and persists it, even with zero coins left',()=>{
   expect(new Set(goods.map(g=>g.icon)).size).toBe(goods.length)
@@ -853,12 +810,12 @@ describe('supply inventory',()=>{
 describe('season badge collection',()=>{
  const lastDay=new Date(2026,11,31,23,59)
  const nextMonth=new Date(2027,0,1)
- test.each([1,2])('a v%i save keeps its pass, rewards, claims and runs without retroactive badges',v=>{
+ test('a save keeps its pass, rewards, claims and runs without retroactive badges',()=>{
   const p=rollover(fullSquad(),lastDay)
   settle(p,result)
   p.xp=2000;p.pass=true
   claimPass(p,20);claimBonus(p,19)
-  const restored=decode(JSON.stringify({...p,v,seasonAlbum:undefined}))
+  const restored=decode(JSON.stringify(p))
   expect(restored).toEqual(p)
   expect(claimPass(restored,20)).toBe(false)
   expect(claimBonus(restored,19)).toBe(false)

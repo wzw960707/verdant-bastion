@@ -2,6 +2,7 @@ import {bossId,bossNames,elements,eventDefinitions} from './content'
 import {guildState,type GuildState} from './guild'
 import type {Profile} from './profile'
 import {masteryKey} from './content'
+import {echoArchive,echoComplete} from './echo'
 import {bossRush,bossRushTitle,mainLevels} from './worlds'
 
 type AchievementDefinition={
@@ -16,24 +17,23 @@ type AchievementDefinition={
  title:string
 }
 
-// Only permanent records count. This also unlocks honors for old saves, even
-// when the player didn't visit the guild at the time of the accomplishment.
+// Only permanent records count, even if the guild was never opened.
 function mostBossElements(p:Profile){
  const seen=new Set(p.seen)
  return Math.max(...bossNames.map((_,kind)=>elements.filter((_,el)=>seen.has(bossId(kind,el))).length))
 }
 
-function threeDifficulties(p:Profile){
+function bothDifficulties(p:Profile){
  const cleared=new Set(p.cleared)
- return Number(mainLevels.some(stage=>cleared.has(stage.id)&&cleared.has('elite-'+stage.id)&&cleared.has('abyss-'+stage.id))||p.stars.some((_,i)=>['story','elite','abyss'].every(mode=>cleared.has(mode+'-'+i))))
+ return Number(mainLevels.some(stage=>cleared.has(stage.id)&&cleared.has('elite-'+stage.id)))
 }
 
 export const achievementDefinitions:readonly AchievementDefinition[]=[
  {id:'dawn',name:'初战告捷',description:'赢得第一场战斗',need:1,value:p=>p.wins,
   coins:40,gems:2,title:'新芽守卫'},
- {id:'chapter',name:'一路繁星',description:'主线前八关全部获得三星',need:8,value:p=>Math.max(...[p.stars,p.worldStars].map(stars=>stars.slice(0,8).filter(n=>n===3).length)),
+ {id:'chapter',name:'一路繁星',description:'主线前八关全部获得三星',need:8,value:p=>p.worldStars.slice(0,8).filter(n=>n===3).length,
   coins:120,gems:6,title:'引星人'},
- {id:'journey',name:'翠境远征',description:'通关 48 关战役',need:48,value:p=>p.stars.filter(Boolean).length+p.worldStars.filter(Boolean).length,
+ {id:'journey',name:'翠境远征',description:'通关 48 关战役',need:48,value:p=>p.worldStars.filter(Boolean).length,
   coins:300,gems:15,title:'翠境守望者'},
  {id:'worlds',name:'长夜尽头',description:'通关六大世界全部主线',need:mainLevels.length,value:p=>p.worldStars.filter(Boolean).length,
   coins:600,gems:30,title:'星舟领航者'},
@@ -45,7 +45,7 @@ export const achievementDefinitions:readonly AchievementDefinition[]=[
   coins:65,gems:3,title:'花圃主人'},
  {id:'endless',name:'长夜灯塔',description:'无尽深渊抵达第 15 波',need:15,value:p=>p.best,
   coins:150,gems:8,title:'长夜掌灯人'},
- {id:'festival',name:'四时来信',description:'收集四种不同的节日徽章',need:4,value:p=>new Set(p.eventBadges).size,
+ {id:'festival',name:'四时来信',description:'收集四种不同的节日徽章',need:4,value:p=>eventDefinitions.filter(e=>p.eventBadges.includes(e.badge)).length,
   coins:100,gems:5,title:'节庆使者'},
  {id:'oath',name:'同袍之誓',description:'累计获得 100 点公会贡献',need:100,value:(_,g)=>g.earned,
   coins:80,gems:4,title:'森誓骑士'},
@@ -54,9 +54,9 @@ export const achievementDefinitions:readonly AchievementDefinition[]=[
  {id:'merchant',name:'满载而归',description:'在公会商店累计兑换 10 次',need:10,value:(_,g)=>g.purchases,
   coins:90,gems:4,title:'林海行商'},
  {id:'secret-1',name:'第一片星空',description:'主线第一关取得三星',hint:'回到旅途的起点，让三颗星同时亮起。',need:1,
-  value:p=>Number(p.stars[0]===3||p.worldStars[0]===3),coins:60,gems:3,title:'晨星之子'},
- {id:'secret-2',name:'三重回响',description:'同一关通关主线、精英和深渊三种难度',hint:'同一处战场，留下三种难度的足迹。',need:1,
-  value:threeDifficulties,coins:160,gems:8,title:'破境者'},
+  value:p=>Number(p.worldStars[0]===3),coins:60,gems:3,title:'晨星之子'},
+ {id:'secret-2',name:'双重回响',description:'同一关通关普通和精英两种难度',hint:'同一处战场，留下两种难度的足迹。',need:1,
+  value:bothDifficulties,coins:160,gems:8,title:'破境者'},
  {id:'secret-3',name:'五色真身',description:'图鉴发现同一首领的五种元素形态',hint:'同一张面孔，藏在五种元素之中。',need:elements.length,
   value:mostBossElements,coins:140,gems:7,title:'万象观测者'},
  {id:'secret-4',name:'灯月相映',description:'完成新春与中秋战场的技艺挑战并通关',hint:'红灯笼与桂花月，各有一门技艺。',need:2,
@@ -105,11 +105,13 @@ export function claimAchievement(p:Profile,id:string){
  return true
 }
 
-// A title shares its achievement's stable ID and is awarded with the currency.
+// Achievement titles are claimed with their rewards. The archive title unlocks directly.
 export function playerTitles(p:Profile){
  const owned=achievementDefinitions.filter(a=>p.claims.includes(rewardKey(a.id)))
+  .map(a=>({id:a.id,name:a.title,source:a.name,hidden:!!a.hint}))
+ if(echoComplete(p))owned.push({id:echoArchive.kind,name:echoArchive.title,source:echoArchive.name,hidden:false})
  const worn=owned.find(a=>p.claims.includes(wornPrefix+a.id))
- return owned.map(a=>({id:a.id,name:a.title,source:a.name,hidden:!!a.hint,equipped:a===worn}))
+ return owned.map(a=>({...a,equipped:a===worn}))
 }
 
 export function equippedTitle(p:Profile){

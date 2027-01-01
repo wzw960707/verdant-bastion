@@ -34,13 +34,7 @@ describe('festival event center content',()=>{
    expect(b.kills+b.enemies.length).toBeGreaterThan(0)
   }
  })
- test('activity migration preserves v2 progress and awards are idempotent',()=>{
-  const old={...fresh(),v:2,coins:987,wins:4,team:[0,1,2,3,4,5],teamSlots:undefined}
-  const legacy=JSON.parse(JSON.stringify(old)) as Record<string,unknown>
-  delete legacy.eventTokens;delete legacy.eventItems;delete legacy.eventBadges;delete legacy.eventGuards;delete legacy.eventProgress;delete legacy.activeEvent
-  const migrated=decode(JSON.stringify(legacy))
-  expect(migrated.coins).toBe(987)
-  expect(migrated.eventTokens['spring-festival']).toBe(0)
+ test('festival awards are idempotent and survive a save',()=>{
   const event=eventDefinitions[0],p=fresh(),level=makeLevel('event',0)
   const result={run:'event-test',level,won:true,wave:level.waves.length,hp:5,escaped:0,time:80,kills:30,seen:[],placed:4}
   expect(settle(p,result)?.event).toBe(event.id)

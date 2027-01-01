@@ -293,6 +293,47 @@ describe('battle supplies',()=>{
   expect(b.supplyStatus).toBe('')
  })
 })
+describe('timed campaign victories',()=>{
+ const level=worldCampaign.find(l=>l.world?.objective.kind==='timed')!
+ const goal=level.world!.objective
+ if(goal.kind!=='timed')throw Error('expected a timed stage')
+ const deadline=goal.seconds
+ test('overtime keeps the battle live, and replaying on the deadline improves the best stars',()=>{
+  const p=fresh()
+  function finish(time:number,escaped=0){
+   // Keep one enemy alive across the penultimate tick, then clear the wave.
+   const b=new Battle({...level,waves:[[{id:mobId(0,0),row:2,at:0}]]},p)
+   b.start()
+   b.time=time-2*STEP
+   b.escaped=escaped
+   b.hp-=escaped
+   b.advance(STEP)
+   expect(b.phase).toBe('playing')
+   if(b.time>deadline+1e-9)expect(b.world!.progress(b)).toContain('继续清敌可通关')
+   b.hurt(b.enemies[0],1e6,0,true)
+   b.advance(STEP)
+   expect(b.phase).toBe('won')
+   return settle(p,b.result())
+  }
+  expect(finish(deadline+2*STEP)).toMatchObject({stars:2,first:true})
+  expect(p.worldStars[level.index]).toBe(2)
+  expect(finish(deadline,1)).toMatchObject({stars:3,first:false})
+  expect(finish(deadline+STEP)).toMatchObject({stars:2,first:false})
+  expect(decode(JSON.stringify(p)).worldStars[level.index]).toBe(3)
+ })
+ test('overtime never saves a destroyed heart or grants a star on defeat',()=>{
+  const b=new Battle(level,fresh())
+  b.start()
+  b.time=deadline
+  b.advance(STEP)
+  expect(b.phase).toBe('playing')
+  b.hp=0
+  b.advance(STEP)
+  expect(b.phase).toBe('lost')
+  expect(settle(b.profile,b.result())).toMatchObject({stars:0,first:false})
+ })
+})
+
 describe('battle defeat',()=>{
  const atLine=-.049 // one movement step short of the -0.05 exit
  function lane(goal=0){
@@ -553,7 +594,7 @@ describe('fixed-step engine',()=>{
   }
  })
  test('late waves raise health and attack, with separate challenge mitigation before shields',()=>{
-  const probe=(mode:'story'|'elite'|'abyss',index:number,last:boolean)=>{
+  const probe=(mode:'story'|'elite',index:number,last:boolean)=>{
    const b=new Battle(makeLevel(mode,index),fresh())
    if(last)b.wave=b.total-1
    const e=b.spawn(mobId(0,0,1),0)
@@ -568,13 +609,10 @@ describe('fixed-step engine',()=>{
   expect(first.hp).toBeGreaterThan(probe('story',5,false).hp)
   expect(normal.hp).toBeGreaterThan(first.hp*2)
   expect(normal.atk).toBeGreaterThan(first.atk*2)
-  const elite=probe('elite',47,true),abyss=probe('abyss',47,true)
+  const elite=probe('elite',47,true)
   expect(normal.damage).toBeCloseTo(90)
   expect(elite.damage).toBeCloseTo(72)
-  expect(abyss.damage).toBeCloseTo(60)
   expect(elite.atk).toBeGreaterThan(normal.atk*1.5)
-  expect(abyss.atk).toBeGreaterThan(elite.atk)
-  expect(abyss.hp).toBeGreaterThan(elite.hp)
   expect(elite.hp).toBeGreaterThan(normal.hp)
  })
  test.each(['ready','playing'])('rocks block deployment in %s even with enemies, while ordinary cells allow them',phase=>{

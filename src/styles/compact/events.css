@@ -70,3 +70,46 @@
   .eventCard .icon { --art:clamp(28px,12.5cqi,38px) }
   .eventPoster h2 { font-size:15px }
 }
+
+@container (max-width:225px) {
+  .eventCard { padding-inline:3px; column-gap:2px }
+  .eventCard .icon { --art:22px }
+  .eventCard b { font-size:12px }
+}
+
+.archiveGroups {
+  display:grid; grid-template-columns:1fr 1fr; gap:4px; border-radius:13px; padding:3px;
+  background:#041f23a6; box-shadow:inset 0 1px 3px #00181896;
+}
+.eventArchive .archiveGroups { margin-bottom:8px }
+.archiveGroups button {
+  display:flex; gap:.45em; align-items:center; justify-content:center; min-height:36px;
+  padding:3px; color:#c4e2d4; font-size:clamp(12px,2vw,15px); border-radius:10px;
+}
+.archiveGroups button[aria-pressed=true] {
+  color:#fff3bd; background:linear-gradient(#477e5b,#1a563e);
+  box-shadow:inset 0 0 0 1px #f4d882,0 2px 5px #00171580;
+}
+.archiveGroups .icon { --art:1.5em }
+.archiveGroups svg { width:1.1em; height:1.1em }
+.echoMode {
+  display:grid; grid-template-columns:auto auto; align-items:center; justify-content:center; gap:1px .5em;
+  color:#fff2ca; padding:.3em .7em; border:1px solid #acccb161; background:#072a2ce6;
+  font-size:var(--body-size); border-radius:10px; line-height:1.3;
+}
+.echoMode small { grid-column:1/-1; color:#c4efdc; font-size:11px; letter-spacing:0 }
+.echoPage .campaignProgress { min-height:36px; gap:.5em; border-radius:9px; background:#04262aba; padding:0 .5em; color:#e3f4de }
+.echoPage .campaignProgress strong { color:#ffe58b; border-left:1px solid #f0ebbc44; padding-left:.5em }
+.echoPage .campaignProgress svg { width:1em; height:1em; color:#ffe58b }
+.echoMode i { width:2.25em; padding:2px; border-radius:1em; background:#537365; box-shadow:inset 0 1px 2px #00261e }
+.echoMode i:before { content:''; display:block; width:1em; height:1em; border-radius:100%; background:#e8fff5 }
+.echoMode[aria-checked=true] { border-color:#fada89; color:#ffde84 }
+.echoMode[aria-checked=true] i { background:#e9a13e }
+.echoMode[aria-checked=true] i:before { margin-left:auto; background:#fffae4 }
+.echoAlbum { display:grid; grid-template-columns:1fr 1fr; gap:.45em; margin-block:1em }
+.echoAlbum>div {
+  display:flex; gap:.25em; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  background:#062d32; padding:.55em; font-size:var(--caption-size); border-radius:.65em; color:#cae4d9;
+}
+.echoAlbum [data-owned=true] { background:#305d3e; color:#ffdf8d }
+.echoAlbum svg { width:1.2em; height:1.2em }

@@ -1,4 +1,5 @@
 import type { WorldIcon, WorldMotif } from '../art/items/expedition'
+import { BREAK_SECONDS, STEP } from './battle/model'
 import { bossForm, bossIds } from './bosses'
 import { rushSpecies } from './rushBosses'
 import { BOARD_COLS, BOARD_ROWS, bossId, isBoardCell, mobId, monsterFor, monsters, rng } from './content'
@@ -234,8 +235,8 @@ type WorldPlan = {
 
 const route = (boss: number, ...sites: [...EliteSite[], Stronghold]) => ({ boss, sites })
 
-// Each route finishes at a named stronghold. The middle and penultimate
-// encounters are elite formations. Boss and family ids use the base bestiary.
+// Each route finishes at a named stronghold. The first route introduces
+// elite formations only at the penultimate encounter.
 const worldPlans = [
   {
     id: 'forest', name: '星芽森林', theme: 'resource', element: 0,
@@ -436,7 +437,7 @@ const worldPlans = [
 export type WorldId = typeof worldPlans[number]['id']
 
 export type ChallengeObjective =
-  | { kind: 'timed'; seconds: number }
+  | { kind: 'timed'; seconds: number; bonusStar?: boolean }
   | { kind: 'escort'; unit: string; hp: number; path: number[] }
   | { kind: 'resources'; limit: number }
   | { kind: 'protect'; tiles: number[] }
@@ -504,7 +505,7 @@ const formations = [
 // The campaign has its own difficulty curve. Passing a new index through
 // makeLevel/waveScale would clamp it to 47 or scale it against only 48 levels.
 function makeWaves(plan: WorldPlan, seed: number, count: number, depth: number,
-  kind: WorldLevel['kind'] | 'challenge', objective: WorldObjective, guardian: Guardian): Spawn[][] {
+  kind: WorldLevel['kind'] | 'challenge', guardian: Guardian, objective?: WorldObjective): Spawn[][] {
   const elite = kind === 'elite'
   return Array.from({ length: count }, (_, wave) => {
     const roll = roller(seed + wave * 131)
@@ -522,11 +523,11 @@ function makeWaves(plan: WorldPlan, seed: number, count: number, depth: number,
         : roll(100) < depth * 15 ? 2 : roll(100) < 20 + depth * 25 ? 1 : 0
       spawns.push({ id: mobId(family, element, rank), row, at: i * interval })
     }
-    if (kind === 'boss' && objective.kind === 'kill' && wave === count - 1) {
+    if (kind === 'boss' && objective?.kind === 'kill' && wave === count - 1) {
       spawns.push({ id: objective.enemyId, row: 2, at: 6 })
     }
     // Designated prey must actually arrive, regardless of random family rolls.
-    if (kind === 'challenge' && objective.kind === 'kill' && wave >= count - objective.count) {
+    if (kind === 'challenge' && objective?.kind === 'kill' && wave >= count - objective.count) {
       spawns.push({ id: objective.enemyId, row: offset, at: 4 })
     }
     if (wave === count - 1) {
@@ -545,7 +546,7 @@ const mainCount = worldPlans.reduce((sum, plan) =>
   sum + plan.routes.reduce((n, section) => n + section.sites.length, 0), 0)
 const mapKinds: MapKind[] = ['hex', 'islands', 'dynamic']
 
-// Twelve non-boss stages per world use a secondary victory condition. Four
+// Twelve non-boss stages per world use a secondary objective. Four
 // modes appear three times in every world, with the gaps intentionally spread
 // across the route so the opening tutorial remains a plain defense.
 const mainSpecialSlots = [5, 7, 9, 11, 14, 16, 18, 20, 23, 25, 27, 29]
@@ -559,6 +560,7 @@ function mainObjective(
   map: WorldMap,
   depth: number,
   nonBossOrdinal: number,
+  waves: Spawn[][],
 ): MainObjective {
   const slot = mainSpecialSlots.indexOf(nonBossOrdinal)
   if (slot < 0) return { kind: 'defend' }
@@ -580,7 +582,11 @@ function mainObjective(
   if (kind === 'reaction') {
     return { kind, reaction: mainReactionByWorld[chapter], count: 2 + Math.floor(depth * 2) }
   }
-  return { kind, seconds: Math.round(175 + chapter * 12 + depth * 55) }
+  // Budget every spawn window and every full break. Drafts pause battle time.
+  // Round up to the next five seconds after allowing 60% for combat.
+  const spawnTime = waves.reduce((sum, wave) => sum + Math.ceil(wave.at(-1)!.at / STEP) * STEP, 0)
+  const minimum = spawnTime + (waves.length - 1) * BREAK_SECONDS
+  return { kind, seconds: Math.ceil(minimum * 1.6 / 5) * 5, bonusStar: true }
 }
 
 function buildWorlds(): World[] {
@@ -590,6 +596,7 @@ function buildWorlds(): World[] {
     let nonBossOrdinal = 0
     for (const section of plan.routes) {
       const last = section.sites.length - 1
+      const openingRoute = chapter === 0 && section === plan.routes[0]
       section.sites.forEach((site, i) => {
         const [name, motif] = site
         const guardian = site.length === 3
@@ -598,8 +605,9 @@ function buildWorlds(): World[] {
         const id = `world-${plan.id}-${String(number).padStart(2, '0')}`
         const seed = seedFor(id)
         const depth = index / (mainCount - 1)
-        const kind = i === last ? 'boss' : i === 3 || i === last - 1 ? 'elite' : 'normal'
-        const count = kind === 'elite' ? 20 : index < 5 ? 10 : 15
+        const elite = (i === 3 && !openingRoute) || i === last - 1
+        const kind = i === last ? 'boss' : elite ? 'elite' : 'normal'
+        const count = index < 3 ? 10 : 15
         const mapKind = mapKinds[(number - 1 + chapter) % mapKinds.length]
         const map = makeMap(mapKind, seed, count, plan.theme, accents[index % accents.length])
         if (kind !== 'boss') nonBossOrdinal++
@@ -612,10 +620,11 @@ function buildWorlds(): World[] {
         if (kind === 'boss') {
           const objective = { kind: 'kill', enemyId: section.boss, count: 1 } as const
           levels.push({ ...stage, kind, boss: section.boss, objective,
-            waves: makeWaves(plan, seed, count, depth, kind, objective, guardian) })
+            waves: makeWaves(plan, seed, count, depth, kind, guardian, objective) })
         } else {
-          const objective = mainObjective(plan, chapter, index, map, depth, nonBossOrdinal)
-          levels.push({ ...stage, kind, objective, waves: makeWaves(plan, seed, count, depth, kind, objective, guardian) })
+          const waves = makeWaves(plan, seed, count, depth, kind, guardian)
+          const objective = mainObjective(plan, chapter, index, map, depth, nonBossOrdinal, waves)
+          levels.push({ ...stage, kind, objective, waves })
         }
         index++
       })
@@ -660,7 +669,7 @@ function challenge(worldId: WorldId, key: string, site: EliteSite, kind: MapKind
   return {
     id, worldId, name, kind: 'challenge', seed, map, objective, icon: `${worldId}/${motif}`, guardian,
     weather: plan.weather[seed % plan.weather.length], mod: seed % 12, scale: 1 + chapter * 0.24,
-    waves: makeWaves(plan, seed, count, (chapter + 1) / worlds.length, 'challenge', objective, guardian),
+    waves: makeWaves(plan, seed, count, (chapter + 1) / worlds.length, 'challenge', guardian, objective),
   }
 }
 
@@ -745,7 +754,9 @@ export const bossRush = buildBossRush()
 export function describeObjective(goal: WorldObjective) {
   switch (goal.kind) {
     case 'defend': return '守住树心，清除所有波次'
-    case 'timed': return `${goal.seconds} 秒内清除所有波次`
+    case 'timed': return goal.bonusStar
+      ? `清除所有波次，${goal.seconds} 秒内通关加 1 星，超时仍可通关`
+      : `${goal.seconds} 秒内清除所有波次`
     case 'escort': return `护送${goal.unit}抵达终点，每清除一波前进一格`
     case 'resources': return `累计消耗不超过 ${goal.limit} 灵露，回收不抵扣`
     case 'protect': return '禁止敌人踏入' + goal.tiles.map(id =>
@@ -771,12 +782,16 @@ export type WorldProgress = {
   escortHp: number
 }
 
+// The fixed-step clock can land a fraction above an exact second.
+export const withinTimeLimit = (goal: Extract<WorldObjective, { kind: 'timed' }>, elapsed: number) =>
+  elapsed <= goal.seconds + 1e-9
+
 export function objectiveStatus(goal: WorldObjective, run: WorldProgress): 'pending' | 'won' | 'failed' {
   if (run.outcome === 'lost') return 'failed'
   let met = true
   switch (goal.kind) {
     case 'defend': break
-    case 'timed': if (run.seconds > goal.seconds + 1e-9) return 'failed'; break
+    case 'timed': if (!goal.bonusStar && !withinTimeLimit(goal, run.seconds)) return 'failed'; break
     case 'resources': if (run.spent > goal.limit) return 'failed'; break
     case 'guards': if (run.peakGuards > goal.limit) return 'failed'; break
     case 'protect': if (goal.tiles.some(id => run.breachedTiles.has(id))) return 'failed'; break

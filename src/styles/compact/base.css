@@ -48,7 +48,6 @@ p,.roster p,.bossInfo p,.listItem p,.eventArchive p,.eventMechanic p,.eventMaste
 small { font-size:var(--caption-size); font-weight:500 }
 strong,b { font-weight:700 }
 button { gap:5px; min-width:0; max-width:100%; font-weight:650 }
-button:focus-visible,input:focus-visible { outline-width:2px; outline-offset:1px }
 button:not(:disabled):active { transform:none; filter:brightness(1.12) }
 svg { stroke-width:2 }
 .icon { --art:21px; filter:drop-shadow(0 1px 1px #16282550) }

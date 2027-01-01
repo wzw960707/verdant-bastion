@@ -66,7 +66,7 @@ export function Store({p,update,shop,go,onBuy,openRelic}:Actions&RelicShelfProps
  {shop?<button className="gold" disabled={full||p.coins<price} aria-label={full?it.name+' 库存已满':`购买${it.name}，${price} 金币`}
   onClick={()=>{if(update(s=>buy(s,'item',i),it.name+' 已入背包'))audio.play('claim')}}>
   {full?'库存已满':<><Icon name="coin"/>{price} 购买</>}</button>:
- <button className="btn" onClick={()=>go(!count?'shop':garden?'garden':'story')}><Sparkles/>{!count?'去购买':garden?'前往温室':'前往战役'}</button>}
+ <button className="btn" onClick={()=>go(!count?'shop':garden?'garden':'worlds')}><Sparkles/>{!count?'去购买':garden?'前往温室':'前往战役'}</button>}
  </div>})}
  </div>
  </>}

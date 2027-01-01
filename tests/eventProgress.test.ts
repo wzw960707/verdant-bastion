@@ -1,8 +1,12 @@
-import {fullSquad,pickBoon} from './battleActions'
-import {describe,expect,test} from 'vitest'
+import {pickBoon} from './battleActions'
+import {describe,expect,test,vi} from 'vitest'
 import {Battle} from '../src/game/battle'
-import {allMonsters,eventDefinitions,featuredEventIndex,guards} from '../src/game/content'
-import {makeLevel} from '../src/game/levels'
+import {allMonsters,chapters,eventDefinitions,featuredEventIndex} from '../src/game/content'
+import {campaign,challengeRules,makeLevel,worldCampaign} from '../src/game/levels'
+import {achievements,playerTitles,equipTitle,equippedTitle} from '../src/game/achievements'
+import {echoArchive,echoBadges,echoChapter,echoChapters,echoUnlocked,makeEchoLevel,nextEchoLevel} from '../src/game/echo'
+import {setRelicState} from '../src/game/loadout'
+import {equipRelic} from '../src/game/relics'
 import {BACKUP,KEY,buyEvent,claimEventTask,decode,eventTasks,fresh,load,rollover,save,settle,upgrade} from '../src/game/profile'
 
 function memory(){
@@ -39,26 +43,19 @@ describe('festival save compatibility',()=>{
   expect(restored.profile.levels[e.guard]).toBe(2)
   expect(decode(s.getItem(BACKUP)!).wins).toBe(0)
  })
- test('legacy 12-guard shapes migrate once and unrelated corruption remains invalid',()=>{
-  for(const v of [1,2]){
-   const p={...fullSquad(),v};p.levels[2]=8;p.equipment[2]=3;p.talents[2]=2
-   for(const key of ['levels','equipment','talents'] as const)p[key].length=12
-   const a=decode(JSON.stringify(p))
-   expect(a.levels).toHaveLength(guards.length)
-   expect([a.levels[2],a.talents[2],a.equipment[2],a.equipment[19]]).toEqual([8,2,3,-1])
-   expect(decode(JSON.stringify(a))).toEqual(a)
-   p.talents.pop()
-   expect(()=>decode(JSON.stringify(p))).toThrow()
+ test('rejects truncated rosters and protects the current save on bad writes',()=>{
+  const s=memory(),p=fresh()
+  for(const key of ['levels','talents','equipment','advancementRanks'] as const){
+   expect(()=>decode(JSON.stringify({...p,[key]:p[key].slice(0,12)}))).toThrow()
   }
-  const s=memory(),p=fresh();p.levels[13]=2;p.team[0]=13;save(p,s)
-  expect(load(s).profile.eventGuards).toEqual([13])
+  save(p,s)
   const old=s.getItem(KEY)
   p.seen=[allMonsters.length]
   expect(()=>save(p,s)).toThrow()
   expect(s.getItem(KEY)).toBe(old)
   expect(s.getItem(BACKUP)).toBeNull()
  })
- test('a purchase never undoes collection, including old inventories with free items',()=>{
+ test('a purchase never undoes collection and missing currency totals are rejected',()=>{
   const e=eventDefinitions[0],p=fresh(),b=new Battle(makeLevel('event',0),p)
   p.xp=1999
   expect(settle(p,{...b.result(),won:true,kills:70})?.xp).toBe(1)
@@ -67,14 +64,132 @@ describe('festival save compatibility',()=>{
   expect(buyEvent(p,e,0)).toBe(true)
   expect(p.eventTokens[e.id]).toBe(52)
   expect(eventTasks(p,e)[2].value).toBe(112)
-  const old=decode(JSON.stringify({...p,eventEarned:undefined}))
-  expect(old.eventEarned[e.id]).toBe(112)
-  expect(claimEventTask(old,e,currency.id)).toBe(true)
-  expect(claimEventTask(old,e,currency.id)).toBe(false)
+  expect(()=>decode(JSON.stringify({...p,eventEarned:undefined}))).toThrow()
+  const restored=decode(JSON.stringify(p))
+  expect(restored.eventEarned[e.id]).toBe(112)
+  expect(claimEventTask(restored,e,currency.id)).toBe(true)
+  expect(claimEventTask(restored,e,currency.id)).toBe(false)
  })
  test('all twelve months have a recommendation and the eight featured dates stay fixed',()=>{
   const picks=Array.from({length:12},(_,i)=>featuredEventIndex(i))
   expect(picks.every(i=>!!eventDefinitions[i])).toBe(true)
   eventDefinitions.forEach((e,i)=>expect(picks[e.featuredMonth]).toBe(i))
+ })
+})
+
+describe('年轮回廊',()=>{
+ const win=(index:number,deep=false,run='clear-'+index+'-'+deep)=>({
+  run,level:makeEchoLevel(index,deep),won:true,kills:480,placed:7,wave:deep?20:15,
+  hp:5,escaped:0,seen:[],time:170
+ })
+ test('每年以本地 1 月 1 日为第 0 周，每两周换章，第七期回到第一章',()=>{
+  expect(echoArchive.kind).toBe('echo')
+  expect(echoChapters).toHaveLength(6)
+  for(const year of [2027,2028]){
+   for(let period=0;period<26;period++){
+    expect(echoChapter(new Date(year,0,period*14+1))).toBe(period%6)
+    expect(echoChapter(new Date(year,0,period*14+14,23,59))).toBe(period%6)
+   }
+   expect(echoChapter(new Date(year+1,0,1))).toBe(0)
+  }
+ })
+ test('只有世界 1 第 8 关解锁回廊，锁定状态不结算',()=>{
+  const p=fresh()
+  p.worldStars.fill(3,0,7)
+  p.worldStars[8]=3
+  const before=structuredClone(p)
+  expect(echoUnlocked(p)).toBe(false)
+  expect(settle(p,win(0))).toBeNull()
+  expect(p).toEqual(before)
+  settle(p,{...win(0),level:worldCampaign[7],run:'unlock',hp:2,escaped:3})
+  expect(p.worldStars[7]).toBe(1)
+  expect(echoUnlocked(p)).toBe(true)
+  expect(settle(p,win(0))?.first).toBe(true)
+ })
+ test('每章沿用 8 张原图，深层保留精英规则且只有第 20 波有首领，连战止于当章',()=>{
+  const p=fresh()
+  p.worldStars[7]=1
+  const keys=new Set<string>()
+  for(const [chapter,c] of echoChapters.entries()){
+   const date=new Date(2027,0,1+chapter*14)
+   expect(c.stages).toHaveLength(8)
+   for(const [slot,index] of c.stages.entries()){
+    const base=campaign[index],normal=makeEchoLevel(index,false,date),deep=makeEchoLevel(index,true,date)
+    expect(normal).toEqual({...makeLevel('story',index,date),kind:'echo',key:c.normal.keys[slot]})
+    expect(deep).toMatchObject({kind:'echo',key:c.deep.keys[slot],mode:'elite',name:base.name,chapter,
+     seed:base.seed,terrain:base.terrain,tiles:base.tiles,weather:base.weather,goal:base.goal,boss:base.boss})
+    expect(new Battle(deep,p).challenge).toEqual(challengeRules.elite)
+    expect(deep.waves).toHaveLength(20)
+    expect(deep.waves.flat().filter(s=>allMonsters[s.id].boss)).toHaveLength(1)
+    expect(deep.waves[19].some(s=>s.id===base.boss)).toBe(true)
+    for(const level of [normal,deep]){
+     keys.add(level.key)
+     expect(level.key).not.toBe(base.key)
+     const next=nextEchoLevel(level,date)
+     if(slot===7)expect(next).toBeUndefined()
+     else expect(next).toMatchObject({kind:'echo',mode:level.mode,index:index+1})
+     expect(nextEchoLevel(level,new Date(2027,0,15+chapter*14))).toBeUndefined()
+    }
+   }
+  }
+  expect(keys.size).toBe(96)
+ })
+ test.each([false,true])('深层开关 %s · 首通固定 6 晶石，跨期重玩只掷一次，失败与重复结算不掷',deep=>{
+  const p=fresh(),s=memory(),result=win(3,deep)
+  p.worldStars[7]=2
+  p.relicState={...p.relicState,bag:{...p.relicState.bag,'prism-map':1}}
+  setRelicState(p,equipRelic(p.relicState,0,'prism-map')!)
+  const roll=vi.fn<()=>number>().mockReturnValueOnce(.09999).mockReturnValueOnce(.1)
+  expect(settle(p,{...result,run:'lost',won:false},roll)).toMatchObject({first:false,gems:0})
+  expect(settle(p,result,roll)).toMatchObject({first:true,gems:6,tokens:0})
+  expect(roll).not.toHaveBeenCalled()
+  const replay={...result,run:'replay',level:makeEchoLevel(3,deep,new Date(2027,2,26)),kills:600}
+  save(p,s)
+  const restored=load(s).profile
+  expect(settle(restored,result,roll)).toBeNull()
+  expect(settle(restored,replay,roll)).toMatchObject({first:false,gems:2})
+  expect(settle(restored,replay,roll)).toBeNull()
+  expect(settle(restored,{...replay,run:'threshold'},roll)?.gems).toBe(0)
+  expect(roll).toHaveBeenCalledTimes(2)
+  expect(restored.gems).toBe(fresh().gems+8)
+  expect(restored.cleared).toEqual([result.level.key])
+  expect(restored.worldStars).toEqual(p.worldStars)
+  expect(restored.eventProgress).toEqual(fresh().eventProgress)
+  expect(restored.eventBadges).toEqual([])
+ })
+ test('普通与深层独立收集，乱序通关集齐 12 枚即解锁可佩戴的年轮守卫',()=>{
+  let p=fresh()
+  p.worldStars[7]=1
+  expect(equipTitle(p,'echo')).toBe(false)
+  for(const [chapter,c] of echoChapters.entries()){
+   for(const deep of [false,true]){
+    const badge=(deep?'深层·':'年轮·')+chapters[chapter][0]
+    const [first,...others]=c.stages
+    for(const i of others)expect(settle(p,win(i,deep))?.echoBadge).toBeUndefined()
+    expect(playerTitles(p)).not.toContainEqual(expect.objectContaining({name:'年轮守卫'}))
+    expect(settle(p,win(first,deep))?.echoBadge).toBe(badge)
+    expect(settle(p,win(first,deep,'repeat-'+badge))?.echoBadge).toBeUndefined()
+    p=decode(JSON.stringify(p))
+    expect(p.eventBadges.filter(b=>b===badge)).toHaveLength(1)
+   }
+  }
+  expect(p.eventBadges).toEqual(echoBadges)
+  expect(new Set(echoBadges).size).toBe(12)
+  expect(p.cleared).toHaveLength(96)
+  expect(playerTitles(p)).toContainEqual(expect.objectContaining({name:'年轮守卫'}))
+  expect(equipTitle(p,'echo')).toBe(true)
+  expect(equippedTitle(decode(JSON.stringify(p)))?.name).toBe('年轮守卫')
+  const progress=achievements(p)
+  expect(progress.find(a=>a.id==='festival')?.value).toBe(0)
+  expect(progress.find(a=>a.id==='chapter')?.value).toBe(0)
+  expect(progress.find(a=>a.id==='journey')?.value).toBe(1)
+ })
+ test('只允许 8 种节日徽章与 12 种年轮印记，拒绝伪造和重复项',()=>{
+  const p=fresh()
+  p.eventBadges=[...eventDefinitions.map(e=>e.badge),...echoBadges]
+  expect(decode(JSON.stringify(p)).eventBadges).toHaveLength(20)
+  for(const extra of ['年轮·伪造','深层·','陌生徽章',null,1,echoBadges[0]]){
+   expect(()=>decode(JSON.stringify({...p,eventBadges:[...p.eventBadges,extra]}))).toThrow()
+  }
  })
 })

@@ -3,6 +3,7 @@ import {afterEach,describe,expect,test} from 'vitest'
 import {BOARD_COLS,guards,mobId} from '../src/game/content'
 import {advanceGuard} from '../src/game/advancement'
 import {themeFor} from '../src/game/disaster'
+import {makeEchoLevel} from '../src/game/echo'
 import {Battle,MAX_EFFECTS,MAX_SHOTS,STEP} from '../src/game/battle'
 import {evolutionIds,evolutions,type EvolutionId} from '../src/game/evolution'
 import {campaign,makeLevel,makeWorldLevel,repeatResistance,waveScale,worldCampaign} from '../src/game/levels'
@@ -198,9 +199,7 @@ describe('formation and progression balance',()=>{
    expect(repeatResistance(level,final)).toBeLessThan(1)
   }
   expect(waveScale(mid,mid.waves.length-1)).toBeLessThan(waveScale(last,last.waves.length-1))
-  const pressure=(mode:'story'|'elite'|'abyss')=>repeatResistance(makeWorldLevel(mode,mid.index),5)
-  expect(pressure('story')).toBeLessThan(pressure('elite'))
-  expect(pressure('elite')).toBeLessThan(pressure('abyss'))
+  expect(repeatResistance(mid,5)).toBeLessThan(repeatResistance(makeWorldLevel('elite',mid.index),5))
  })
 
  test('switching elements clears repeat resistance while piercing only bypasses armour',()=>{
@@ -365,14 +364,15 @@ describe('measured campaign and event balance',()=>{
    expect(settle(p,b.result())?.first).toBe(true)
    expect(p.coins).toBeGreaterThanOrEqual(0)
   }
-  expect(p.stars.every(Boolean)).toBe(true)
+  expect(campaign.every(l=>p.cleared.includes(l.key))).toBe(true)
+  expect(p.worldStars.every(n=>n===0)).toBe(true)
   expect(new Set(campaign.map(l=>l.weather)).size).toBeGreaterThan(4)
   expect(new Set(campaign.map(l=>l.terrain)).size).toBeGreaterThan(4)
  },60000)
 
- test.each(['elite','abyss'] as const)('%s maps allow a developed formation to defeat wave 20',mode=>{
+ test('a developed formation can defeat wave 20 in the deep archive',()=>{
   for(const index of [0,4,5,14,23,31,39,44,46,47]){
-   const level=makeLevel(mode,index)
+   const level=makeEchoLevel(index,true)
    const b=simulate(level,routeProfile(47,0),{...timings[0],columns:[...byChapter[level.chapter],2],develop:true})
    expect(b.phase,level.key).toBe('won')
    expect(b.build.total).toBe(10)

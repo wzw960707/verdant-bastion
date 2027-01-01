@@ -18,6 +18,28 @@ function between(seed=23,mode:'story'|'event'|'endless'='story'){
 }
 
 describe('wave draft transitions',()=>{
+ test('pre-rolls one safe choice per hand and never re-rolls on review or pause',()=>{
+  const positions=new Set<number>()
+  for(let seed=0;seed<32;seed++){
+   const b=between(seed),choice=b.automaticBoon!
+   const hand=b.build.choices
+   expect(hand).toContain(choice)
+   expect(choice.card.category).not.toBe('风险')
+   positions.add(hand.indexOf(choice))
+   expect(between(seed).automaticBoon?.id).toBe(choice.id)
+   b.advanceDraft(2)
+   b.pause()
+   expect(b.advanceDraft(5)).toBe(false)
+   b.pause()
+   b.build.offer(b)
+   expect(b.automaticBoon).toBe(choice)
+   expect(b.advanceDraft(1)).toBe(true)
+   expect(b.build.stacks[choice.id]).toBe(1)
+   expect(b.automaticBoon).toBeUndefined()
+   expect(b.chooseBoon(choice)).toBe(false)
+  }
+  expect(positions).toEqual(new Set([0,1,2]))
+ })
  test('freezes everything until a real offer is accepted once, even after a huge frame',()=>{
   const b=between(10,'event')
   const hand=b.build.choices
@@ -90,6 +112,7 @@ describe('wave draft transitions',()=>{
   const b=between(2,'endless')
   const choice=b.build.choices[0]
   b.pause();b.retreat()
+  expect(b.automaticBoon).toBeUndefined()
   expect(b.finished).toBe(true)
   expect(b.result().wave).toBe(1)
   expect(b.chooseBoon(choice)).toBe(false)

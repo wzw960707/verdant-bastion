@@ -18,7 +18,7 @@
 /* Home is sized from the safe rectangle, including when the visual viewport
    changes before the browser's orientation media query does. */
 .hub:not(.inside) { background:#092833 }
-.hub:not(.inside) .haven { object-fit:fill; height:78% }
+.hub:not(.inside) .haven { object-fit:fill; height:100% }
 .homeView {
   container:home / size;
   padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -28,15 +28,13 @@
 .homeBoard {
   --gap:clamp(5px,1.25cqh,14px);
   --edge:clamp(7px,2.8cqw,22px);
-  --side:clamp(46px,15cqw,76px);
   --touch:clamp(38px,5.3cqh,46px);
   --rim:1px solid #f4d58e;
   --glass:linear-gradient(165deg,#3f8173fa,#144943f5 52%,#0a3435f7);
   --bevel:inset 0 2px #ffffde33,inset 0 -3px #021d2f45,0 0 0 1px #12312e,0 3px 6px #021b2466;
-  --columns:var(--side) minmax(0,1fr) var(--side);
   display:grid;
-  grid-template-columns:var(--columns);
-  grid-template-rows:var(--touch) minmax(0,1fr) auto clamp(68px,11cqh,108px) clamp(109px,17.8cqh,184px);
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto clamp(68px,12cqh,108px);
   row-gap:var(--gap);
   height:100%;
   max-width:660px;
@@ -50,7 +48,8 @@
 .homeBoard .top {
   grid-area:1/1/2/-1;
   flex-wrap:nowrap;
-  justify-content:space-between;
+  /* Leave the upper-right corner clear for the host's capsule. */
+  padding-right:var(--capsule-width,96px);
   gap:var(--gap);
 }
 .homeTools,.homeView .currencies { display:flex; gap:clamp(4px,1.5cqw,9px) }
@@ -75,8 +74,13 @@
 .homeView .currencies span:nth-child(3) { border-color:#99effd; color:#dcfffb }
 .homeView .currencies .icon { --art:clamp(21px,7.2cqw,32px); margin-right:auto }
 
-/* The title, party and action share an axis. The two rails only occupy
-   the outer shoulders of the stage, leaving the entire crown clear. */
+@container home (max-width:405px) {
+  .homeBoard .top { display:grid; grid-template-columns:1fr; padding-right:0 }
+  .homeTools { padding-right:var(--capsule-width,96px) }
+  .homeView .currencies { width:100%; justify-self:center }
+}
+
+/* Keep the title, party and action on the same axis as the clearing. */
 .adventureHero {
   grid-area:2/1/3/-1;
   display:grid; justify-items:center;
@@ -110,7 +114,7 @@
 }
 .clearing {
   display:grid; place-items:center;
-  width:68%; height:100%; min-height:0;
+  width:76%; height:100%; min-height:0;
   position:relative; pointer-events:none;
   container:stage / size;
 }
@@ -156,7 +160,7 @@
   gap:.35em; border-radius:100px;
   border:1px solid #fffaab;
   color:#5b270a;
-  font-size:clamp(17px,6cqw,19px); font-weight:900;
+  font-size:clamp(17px,6cqw,19px); line-height:1.48; font-weight:900;
   letter-spacing:.11em; text-shadow:0 1px 0 #fff7aa;
   background:
     radial-gradient(ellipse 68% 47% at 50% 4%,#fffcc2,transparent),
@@ -189,187 +193,69 @@
 .homeTraining svg { width:16px; height:16px; color:#a8f1bf }
 .homeTraining .icon { --art:25px }
 
-/* Enamel medallions and a single short caption per action. */
-.homeRail {
-  display:grid; grid-template-rows:repeat(3,minmax(0,1fr));
-  place-self:center stretch;
-  height:min(67%,292px); margin-top:min(6cqh,54px);
-}
-.activities { grid-area:2/1/3/2 }
-.community { grid-area:2/3/3/4 }
-.homeShortcut {
-  flex-direction:column; gap:1px; container-type:size;
-  font-size:12px; font-weight:700; line-height:1.4;
-}
-.homeShortcut .icon { filter:drop-shadow(0 2px 1px #02172496) }
-.homeRail .icon {
-  --art:min(84cqw,100cqh - 19px,56px);
-  padding:4.5%; border:1px solid #ffe69e; border-radius:38%;
-  background:radial-gradient(ellipse at 50% 16%,#c2f3b3a3,transparent 65%),var(--glass);
-  box-shadow:var(--bevel);
-}
-.homeRail .events .icon { background:linear-gradient(160deg,#ffc15e,#b34331 64%,#762e36) }
-.homeRail span {
-  padding-inline:9px; margin-top:-3px; position:relative;
-  background:linear-gradient(90deg,transparent,#0a312eea 15% 85%,transparent);
-  text-shadow:0 1px 1px #001e18; color:#fff7ce;
-}
-.homeShortcut i {
-  position:absolute; top:10%; right:11%; width:11px; height:11px;
-  background:radial-gradient(circle at 36% 26%,#fff6bf,#ff6340 30%,#f02715 68%);
-  border:1px solid #ffed87; border-radius:50%; box-shadow:0 1px 3px #550b08;
-}
-
 /* Campaign identity and the current chapter stay visible independently. */
 .campaigns {
   grid-area:4/1/5/-1;
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:max(8px,var(--gap));
+  display:grid; grid-template-columns:minmax(0,1fr);
 }
 .campaignLink {
-  --accent:#ffdf83;
+  --accent:#a0edff;
   display:grid; container-type:size;
-  grid-template-columns:auto minmax(0,1fr) auto;
-  grid-template-rows:minmax(0,1fr) auto auto;
-  grid-template-areas:"icon title title" "chapter chapter chapter" "bar bar count";
-  padding:4px 9px 6px;
-  gap:1px 6px; text-align:left;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  grid-template-rows:1fr 1fr;
+  grid-template-areas:"icon title chapter arrow" "icon bar count arrow";
+  padding:5px 10px;
+  gap:2px 8px; text-align:left;
   border:1px solid var(--accent); border-radius:15px;
-  background:radial-gradient(ellipse at 5% 5%,#afd5598f,transparent 64%),linear-gradient(145deg,#347448,#123f36 70%);
+  background:radial-gradient(ellipse at 0% 7%,#4ec8e584,transparent 64%),linear-gradient(145deg,#285c88,#202f55 78%);
   box-shadow:var(--bevel);
 }
-.campaignLink.worlds {
-  --accent:#a0edff;
-  background:radial-gradient(ellipse at 0% 7%,#4ec8e584,transparent 64%),linear-gradient(145deg,#285c88,#202f55 78%);
-}
-.campaignLink>.icon { grid-area:icon; --art:clamp(22px,100cqh - 39px,46px) }
-.campaignLink>svg { grid-area:title; justify-self:end; width:17px; height:17px; color:var(--accent); stroke-width:3 }
-.campaignLink b { grid-area:title; color:#fff8d9; font-size:clamp(14px,9.6cqw,18px); letter-spacing:.04em }
-.campaignLink>span:first-of-type { grid-area:chapter; font-size:12px; line-height:1.45; color:#edffed }
-.chapterCount { grid-area:count; color:var(--accent); font-size:11px; font-variant-numeric:tabular-nums }
+.campaignLink>.icon { grid-area:icon; --art:clamp(30px,12cqw,56px) }
+.campaignLink>svg { grid-area:arrow; width:17px; height:17px; color:var(--accent); stroke-width:3 }
+.campaignLink b { grid-area:title; color:#fff8d9; font-size:clamp(14px,5cqw,18px); letter-spacing:.04em }
+.campaignLink>span:first-of-type { grid-area:chapter; text-align:right; font-size:12px; line-height:1.45; color:#edffed }
+.chapterCount { grid-area:count; text-align:right; color:var(--accent); font-size:11px; font-variant-numeric:tabular-nums }
 .campaignBar { grid-area:bar; height:6px; border-radius:10px; background:#021421a8; box-shadow:0 1px #f1ffe238,inset 0 2px 2px #07102980 }
 .campaignBar i { display:block; height:100%; background:var(--accent); box-shadow:inset 0 1px #fff9e5; border-radius:inherit }
 
-.menu {
-  grid-area:5/1/6/-1; display:grid;
-  grid-template-rows:minmax(0,.85fr) minmax(0,1fr); gap:var(--gap);
-}
-.homeChallenges,.homeDock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap); min-height:0 }
-.homeChallenges button {
-  --tint:#ffd775;
-  --light:#b07832; --base:#673b26;
-  flex-direction:row; gap:3px;
-  border:1px solid var(--tint); border-radius:13px;
-  background:linear-gradient(120deg,#ffffff1a 2% 24%,transparent 24% 75%,#ffffff09 75%),
-    radial-gradient(ellipse at 0 10%,var(--light),transparent 88%),var(--base);
-  box-shadow:var(--bevel);
-}
-.homeChallenges .weekly { --tint:#b2d1ff; --light:#4079be; --base:#29386c }
-.homeChallenges .endless { --tint:#deb8ff; --light:#9958ad; --base:#4a265e }
-.homeChallenges .icon { --art:min(37cqw,100cqh - 5px,46px) }
-.homeDock {
-  grid-template-columns:repeat(6,minmax(0,1fr)); gap:0;
-  position:relative;
-  border:1px solid #ccab67; border-radius:17px;
-  background:linear-gradient(#478270,#295a50 12%,#103b39 80%,#103330);
-  box-shadow:inset 0 2px #fffce651,inset 0 -4px #0b232e88,0 2px 0 1px #51361c,0 4px 6px #061d28a8;
-}
-.homeDock button+button::before {
-  content:""; position:absolute; left:0; width:1px; height:68%;
-  background:linear-gradient(transparent,#fff4ae50,transparent);
-}
-.homeDock .icon { --art:min(83cqw,100cqh - 23px,51px) }
-.homeDock span { color:#fff3c6; letter-spacing:.07em }
-
-/* Landscape brings the two campaigns to the wings of the same stage.
-   The centre column also uses the space between the two ends of the HUD. */
-@media (orientation:landscape) {
-  .hub:not(.inside) .haven { height:100% }
-}
-@container home (min-width:490px) and (orientation:landscape) {
-  .homeBoard {
-    --gap:clamp(6px,2.3cqh,15px);
-    --edge:clamp(9px,2cqw,28px);
-    --side:30%;
-    --touch:clamp(38px,10.8cqh,46px);
-    grid-template-rows:var(--touch) minmax(0,1fr) clamp(70px,24cqh,120px) clamp(59px,18cqh,98px);
-    max-width:1300px;
-  }
-  .homeView .currencies { flex:0 1 var(--side); gap:5px }
-  .homeView .currencies span { font-size:13px; height:clamp(29px,8cqh,36px) }
-  .homeView .currencies .icon { --art:clamp(22px,3.1cqw,30px) }
-  .homeTraining {
-    grid-area:1/3/2/4; justify-self:start; align-self:center;
-    width:calc(100% - 2 * var(--touch) - 22px);
-    height:var(--touch); gap:3px; font-size:12px;
-    text-align:left; line-height:1.35; border-radius:11px;
-  }
-  .homeTraining small { display:block; margin:0 }
-  .homeTraining .icon { --art:22px }
-  .homeTraining svg { width:13px }
-  .adventureHero {
-    grid-area:1/2/4/3;
-    grid-template-rows:min(32%,156px) minmax(0,1fr) auto;
-  }
-  .homeBrand { width:min(96cqw,86cqh,420px) }
-  .clearing { width:97% }
-  .welcome .gold { width:min(82%,220px + 10cqh,290px) }
-  .homeRail {
-    grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:100%;
-    margin:0; height:min(90%,110px);
-  }
-  .homeRail .icon { --art:min(81cqw,100cqh - 20px,62px) }
-  .homeRail span { font-size:13px; padding-inline:8px }
-  .campaigns {
-    grid-area:3/1/4/-1; grid-template-columns:var(--columns);
-    gap:0; pointer-events:none;
-  }
-  .campaignLink { pointer-events:auto; padding:5px 12px 7px }
-  .campaignLink.worlds { grid-column:3 }
-  .menu { grid-area:4/1/5/-1; grid-template-columns:minmax(0,1fr) minmax(0,1.85fr); grid-template-rows:100% }
-  .homeChallenges { gap:clamp(4px,1cqw,10px) }
-  .homeChallenges button { flex-direction:column; gap:1px }
-  .homeChallenges .icon { --art:min(82cqw,100cqh - 23px,49px) }
-}
-@container home (min-width:490px) and (max-width:779px) and (orientation:landscape) {
-  .homeBoard { --touch:38px }
-  .homeView .currencies { flex-basis:min(40%,250px) }
-  .homeTraining {
-    grid-column:1/-1;
-    justify-self:end; margin-inline-end:96px;
-    width:min(39%,222px);
-  }
-  .homeTraining small { display:inline; margin-right:.45em; font-size:11px }
-  .adventureHero { grid-row-start:2; grid-template-rows:32% minmax(0,1fr) auto }
-  .welcome .gold { height:41px }
-  .welcome p { padding-inline:4px }
-  .campaignLink { padding-inline:8px }
-}
-@container home (max-width:599px) and (orientation:landscape) {
-  .homeView .currencies span { font-size:12px }
-  .homeView .currencies .icon { --art:20px }
-  .homeTraining { margin-inline-end:87px; gap:2px }
-  .homeTraining small { display:block; font-size:12px }
-  .homeRail span { font-size:12px }
-}
 @container home (max-width:359px) {
-  .homeView .currencies span { font-size:11.5px; padding-right:4px }
+  .homeView .currencies span { padding-right:4px }
   .homeView .currencies .icon { --art:20px }
   .homeTraining { font-size:12px }
   .homeTraining small { margin-right:.5em }
-  .homeChallenges .icon { --art:min(33cqw,100cqh - 5px) }
-  .homeRail span { padding-inline:7px }
   .campaignLink { padding-inline:7px }
 }
-@container home (max-height:600px) and (orientation:portrait) {
+@container home (max-height:600px) {
   .homeBoard { --gap:5px; --touch:38px }
-  .homeRail { margin-top:9cqh; height:65% }
-  .welcome .gold { width:61%; height:42px }
+  .welcome .gold { height:42px }
   .campaignLink { padding-block:3px 4px }
 }
-@container home (max-height:500px) and (orientation:portrait) {
-  .homeBoard { --gap:4px }
-  .adventureHero { grid-template-rows:28% minmax(0,1fr) auto }
-  .homeRail { margin-top:8cqh; height:66% }
+
+/* Keep expedition progress and the training shortcut in one row. */
+@container home (min-width:450px) and (orientation:landscape) {
+  .homeBoard {
+    --edge:clamp(8px,2cqw,24px);
+    --gap:clamp(5px,1.8cqh,14px);
+    --touch:clamp(38px,10cqh,46px);
+    grid-template-rows:auto minmax(0,1fr) clamp(68px,21cqh,108px);
+    max-width:1300px;
+  }
+  .homeView .currencies .icon { --art:clamp(20px,3.1cqw,30px) }
+  .homeView .currencies span { font-size:13px; height:clamp(28px,8cqh,36px) }
+  .homeTraining {
+    grid-row:3; width:35%; height:100%; justify-self:start;
+    gap:3px; line-height:1.4;
+  }
+  .homeTraining small { display:block; margin:0 }
+  .campaigns { grid-row:3; width:63%; justify-self:center }
+  .homeTraining + .campaigns { justify-self:end }
+  .homeBrand { width:min(86cqh,420px) }
+  .welcome .gold { width:min(54%,292px) }
+}
+@container home (max-width:659px) and (orientation:landscape) {
+  .homeTraining { font-size:12px }
+  .homeTraining .icon,.homeTraining svg { display:none }
+  .campaignLink { padding-inline:6px }
 }
 
 @keyframes guardBreathe { 50% { transform:translateY(-2%) } }
@@ -381,8 +267,5 @@
   .homeView .party .portrait:nth-of-type(4) { animation-delay:-2.1s }
   .homeView:not(.still) .fireflies i { animation-name:pollen; animation-duration:5s; animation-iteration-count:infinite }
   .homeView:not(.still) .welcome .gold:not(:hover,:active) { animation:readyGlow 3.8s ease-in-out infinite }
-}
-@media (hover:hover) {
-  .homeShortcut:hover .icon { transform:translateY(-1px) }
 }
 .homeBoard button:active { transform:translateY(1px); filter:brightness(1.15) }

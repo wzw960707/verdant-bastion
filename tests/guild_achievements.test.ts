@@ -1,6 +1,7 @@
 import {describe,expect,test} from 'vitest'
 import {fresh,rollover,settle,type Result} from '../src/game/profile'
-import {campaign} from '../src/game/levels'
+import {makeWorldLevel,worldCampaign} from '../src/game/levels'
+import {eventDefinitions} from '../src/game/content'
 import {
  attackGuildBoss,buyGuildItem,claimGuildBossReward,claimGuildTask,guildState
 } from '../src/game/guild'
@@ -10,7 +11,7 @@ import {
 
 const monday=new Date(2026,11,28,12)
 const run=(p:ReturnType<typeof fresh>,overrides:Partial<Result>={}):void=>{
- const level=campaign[0]
+ const level=worldCampaign[0]
  const result:Result={run:'guild-test-'+p.runs.length,level,won:true,wave:level.waves.length,kills:50,
   placed:8,hp:5,seen:[],time:30,escaped:0,...overrides}
  // The normal settlement updates all battle statistics used by achievements and guild tasks.
@@ -69,10 +70,21 @@ describe('guild boss and rewards',()=>{
 })
 
 describe('visible and hidden achievements',()=>{
+ test('both difficulties must be cleared on the same world stage for the secret title',()=>{
+  const p=fresh()
+  run(p,{level:worldCampaign[0]})
+  run(p,{level:makeWorldLevel('elite',1)})
+  expect(claimAchievement(p,'secret-2')).toBe(false)
+  run(p,{level:worldCampaign[1]})
+  expect(achievements(p).find(a=>a.id==='secret-2')).toMatchObject({name:'双重回响',unlocked:true})
+  expect(claimAchievement(p,'secret-2')).toBe(true)
+  expect(claimAchievement(p,'secret-2')).toBe(false)
+  expect(playerTitles(p).some(t=>t.name==='破境者')).toBe(true)
+ })
  test('hidden star achievement reveals, grants a reward once, and equips its title',()=>{
   const p=fresh()
   expect(achievements(p).find(a=>a.id==='secret-1')).toMatchObject({hidden:true,unlocked:false,value:null})
-  p.stars[0]=3
+  p.worldStars[0]=3
   const unlocked=achievements(p).find(a=>a.id==='secret-1')!
   expect(unlocked).toMatchObject({hidden:true,unlocked:true,need:1,title:'晨星之子'})
   const coins=p.coins
@@ -92,7 +104,7 @@ describe('visible and hidden achievements',()=>{
   const first=achievements(p).find(a=>a.id==='dawn')!
   expect(first.unlocked).toBe(true)
   expect(claimAchievement(p,first.id)).toBe(true)
-  p.eventBadges=['a','b','c','d']
+  p.eventBadges=eventDefinitions.slice(0,4).map(e=>e.badge)
   expect(achievements(p).find(a=>a.id==='festival')?.unlocked).toBe(true)
  })
 })

@@ -22,7 +22,7 @@
   }
   .split>section,.bestiary>section:first-child { gap:7px }
   .stages { gap:5px }
-  .storyPage .chapter { gap:5px }
+  .echoPage .chapter { gap:5px }
   .stages .stage { padding:2px; gap:2px }
   .stages .stage>.icon,.stages .stage>.portrait { --art:clamp(28px,8dvh,45px) }
   .stage>div .icon { --art:13px }

@@ -5,8 +5,23 @@
 html,body,#root{margin:0;width:100%;height:100%;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #root{background:radial-gradient(ellipse at 50% 45%,#55865a,#0b352d 70%,#071f1f)}
 button{background:none;color:inherit;border:none;outline:none;padding:0;margin:0;font:inherit;text-shadow:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;position:relative;transition:filter .15s,transform .14s,box-shadow .16s;white-space:nowrap;touch-action:manipulation}
-button:disabled{cursor:default;filter:saturate(.44) brightness(.78)}
-button:focus-visible,input:focus-visible{outline:4px solid #fff48a}
+button:disabled{
+ cursor:not-allowed;
+ filter:saturate(.5) brightness(.9);
+ outline:1px dashed #fff2ceaa;
+ outline-offset:-4px;
+}
+/* A dark inner ring stays distinct on gold buttons, a light outer ring
+   stays distinct against the forest. Keep both above active-card shadows. */
+#root :is(button,input,select,textarea,summary,a[href],[tabindex="0"]):focus-visible{
+ outline:2px solid #fff9cd;
+ outline-offset:2px;
+ box-shadow:0 0 0 2px #04151a;
+}
+@media (forced-colors:active){
+ #root .game :focus-visible{outline-color:Highlight}
+ button:disabled{outline-color:GrayText}
+}
 @media(hover:hover){button:not(:disabled):hover{filter:brightness(1.15)}}
 svg,canvas{flex-shrink:0;display:block}
 h1,h2,h3,p{margin:0}
@@ -19,7 +34,6 @@ p{color:#e2efd9}
 .arena{touch-action:none}
 .arena .world,.arena .hand .gcard{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .world.aiming{cursor:crosshair}
-.world:focus-visible{outline:4px solid #fff48a;outline-offset:-4px}
 .aimCursor{position:absolute;transform:translate(-50%,-50%);pointer-events:none;border-radius:14%;border:4px solid #fff6a3;box-shadow:0 0 0 2px #0b352d,inset 0 0 0 2px #0b352d}
 .icon,.portrait{pointer-events:none;width:var(--art,var(--original-size));height:var(--art,var(--original-size))}
 .hud,.round,.btn,.gold,.panel,.dock{border:3px solid #f3c877;background:var(--deep);text-shadow:0 2px 2px #082425;font-weight:850}

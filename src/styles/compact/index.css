@@ -1,6 +1,7 @@
 /* Safe area and touch sizes are shared by every screen. */
 @import './base.css';
 @import './home.css';
+@import './navigation.css';
 @import './dialogs.css';
 @import './pages.css';
 @import './roster.css';

@@ -1,5 +1,5 @@
 /* Shared campaign panels, cards and controls. */
-.page.page-story,.page.page-worlds{container:campaign / size;overflow:visible}
+.page.page-events:has(.echoPage),.page.page-worlds{container:campaign / size;overflow:visible}
 .campaignView{
  --region:#b2f37e;--accent:#ffdd7d;
  display:grid;grid-template-rows:minmax(0,1fr);height:100%;margin-inline:auto;font-variant-numeric:tabular-nums
@@ -37,12 +37,12 @@
 .chapterTitle>span{font-size:var(--caption);color:var(--region);font-weight:800}
 .chapterTitle>span:before{content:"";width:.48em;height:.48em;background:currentColor;transform:rotate(45deg);margin:.12em}
 .chapterTitle h2{color:#fff5c9;text-shadow:0 2px 1px #092e34,0 3px 12px #001811}
-.campaignView .round,.atlasClassic,.intelButton{
+.campaignView .round,.intelButton{
  background:linear-gradient(130deg,#26594edf,#092d32f5);color:#fff0b9;
  border:1px solid #e8cb84c9;box-shadow:inset 0 2px #ffffff22,0 2px 4px #031e2480
 }
-.atlasClassic,.intelButton{font-size:var(--caption);border-radius:.78em;gap:.24em}
-.atlasClassic svg,.intelButton svg,.nodeMeta svg,.atlasRoute svg,.missionStats svg{width:1.14em;height:1.14em}
+.intelButton{font-size:var(--caption);border-radius:.78em;gap:.24em}
+.intelButton svg,.nodeMeta svg,.atlasRoute svg,.missionStats svg{width:1.14em;height:1.14em}
 .campaignView .tabs{
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
  border-radius:var(--corner);background:#062522bc;box-shadow:0 1px #b2ffc233,inset 0 2px 4px #011d2170
@@ -186,7 +186,7 @@
 .campaignView .stages .mapCard{height:auto;gap:.14em}
 
 /* Layout follows the space inside the return bar and safe insets. */
-.page.page-story,.page.page-worlds{padding-block:8px 10px}
+.page.page-events:has(.echoPage),.page.page-worlds{padding-block:8px 10px}
 .campaignView{
  --pad:10px;--gap:8px;--card-gap:7px;--corner:11px;--caption:12px;--number:12px;--heading:16px;
  --banner:clamp(72px,17cqh,150px);--artwork:clamp(34px,7cqh,70px);
@@ -200,7 +200,7 @@
 .chapterTitle>span{letter-spacing:0}
 .chapterTitle .icon{--art:18px}
 .campaignView .round{width:36px;height:36px}
-.atlasClassic,.intelButton{min-height:36px;padding:4px 7px}
+.intelButton{min-height:36px;padding:4px 7px}
 .campaignView .tabs{gap:2px;padding:2px}
 .campaignView .tabs button{font-size:var(--body-size);border-width:1px;min-height:36px}
 .campaignView .tabs button .icon{--art:18px}
@@ -259,7 +259,7 @@
  .campaignView .stages .mapCard{padding:1em 0 .12em;gap:1px}
 }
 @container campaign (width < 360px) or (height <= 430px) or ((width < 790px) and (width >= 680px)){
- .atlasClassic,.intelButton{padding-inline:.36em}
+ .intelButton{padding-inline:.36em}
  .campaignView .tabs button{font-size:12px}
  .campaignView .mapCard .nodeName{font-size:11px}
  .missionStats{font-size:11px}
@@ -273,8 +273,8 @@
  .campaignView .mapCard .nodeName{letter-spacing:0}
  .missionHeading h2{white-space:normal;line-height:1.25}
  .chapterBanner{gap:4px;padding-inline:4px}
- .atlasClassic svg,.intelButton svg{display:none}
- .storyPage .stage .nodeName{letter-spacing:0}
+ .intelButton svg{display:none}
+ .echoPage .stage .nodeName{letter-spacing:0}
 }
 /* Keep the resource and amount together even when the label only fits
    in the accessible name, as in the expedition's compact briefing. */
@@ -312,83 +312,111 @@
  .page-relics .rc-browser{overflow:auto}
  .page-relics .rc-list{flex-shrink:0;overflow:visible}
 }
-/* Classic campaign. The picture fills the space left after the two caption
+/* Echo archive. The picture fills the space left after the two caption
    lines, so a long score or a lock never overlaps the focal point. */
-.storyPage .chapterBanner{
+.echoPage .chapterBanner{
  border-color:color-mix(in srgb,var(--region) 55%,#f6ce7d);
  box-shadow:0 2px 5px #00182091,0 0 0 2px #081f2d80
 }
-.storyPage .chapterBanner>canvas:first-child{object-fit:cover;object-position:53% 50%}
-.storyPage .chapterBanner:after{
+.echoPage .chapterBanner>canvas:first-child{object-fit:cover;object-position:53% 50%}
+.echoPage .chapterBanner:after{
  background:linear-gradient(95deg,#061f29e8,#081f30be 29%,transparent 49%,transparent 86%,#041c2c8f),
  linear-gradient(0deg,#01162987,transparent 27%);box-shadow:inset 0 1px #fffad78c,inset 0 -2px #08263085
 }
-.storyPage .chapterBanner .portrait{
- left:65%;width:23%;object-fit:contain;object-position:50% 95%;
+.echoPage .chapterBanner .portrait{
+ left:43%;width:23%;object-fit:contain;object-position:50% 95%;
  filter:drop-shadow(0 0 2px #ffffc8) drop-shadow(0 4px 4px #061e2c9e)
 }
-.storyPage .chapterTitle>span{gap:.52em;text-shadow:0 1px 3px #051622}
-.storyPage .chapterTitle>span:before{box-shadow:0 0 .55em var(--region)}
-.storyPage .chapterTitle>span:after{
+.echoPage .chapterTitle>span{gap:.52em;text-shadow:0 1px 3px #051622}
+.echoPage .chapterTitle>span:before{box-shadow:0 0 .55em var(--region)}
+.echoPage .chapterTitle>span:after{
  content:"";width:3em;height:1px;background:linear-gradient(90deg,currentColor,transparent)
 }
-.storyPage .chapterTitle h2{color:#fff9dc;text-shadow:0 2px 1px #112138,0 2px 10px #021927}
-.storyPage>section.chapter>.stages{flex:1 0 0;min-height:132px}
-.storyPage .stages .stage{
+.echoPage .chapterTitle h2{color:#fff9dc;text-shadow:0 2px 1px #112138,0 2px 10px #021927}
+.echoPage>section.chapter>.stages{flex:1 0 0;min-height:112px}
+.echoPage .stages .stage{
  --frame:var(--region);--base:#0a2c31;
  isolation:isolate;overflow:hidden;justify-content:flex-end;gap:0;padding:0 0 .3em;
  background:linear-gradient(170deg,color-mix(in srgb,var(--frame) 16%,var(--base)),var(--base));
  border-color:color-mix(in srgb,var(--frame) 52%,#34515b);
  box-shadow:0 2px 4px #02151ccc,inset 0 -3px #041d248c
 }
-.storyPage .stage.boss{--frame:#ffa365;--base:#482033}
-.storyPage .stageArt{
+.echoPage .stage.boss{--frame:#ffa365;--base:#482033}
+.echoPage .stageArt{
  position:relative;flex:1 1 0;min-height:0;width:100%;height:auto;pointer-events:none
 }
-.storyPage .stageLandscape,.storyPage .stageArt .portrait{
+.echoPage .stageLandscape,.echoPage .stageArt .portrait{
  position:absolute;inset:0;width:100%;height:100%;object-fit:cover
 }
-.storyPage .stageArt .portrait{object-fit:contain;filter:drop-shadow(0 2px 3px #451533bf)}
-.storyPage .stageArt:after{
+.echoPage .stageArt .portrait{object-fit:contain;filter:drop-shadow(0 2px 3px #451533bf)}
+.echoPage .stageArt:after{
  content:"";position:absolute;inset:0;
  background:linear-gradient(#06213247,transparent 32%,transparent 76%,var(--base)),
  radial-gradient(ellipse at center,transparent 54%,#05122852)
 }
-.storyPage .stage.locked:not(.active) .stageArt{filter:saturate(.78) brightness(.9)}
-.storyPage .stage .nodeName{line-height:1.36;letter-spacing:.05em;color:#fff4d1}
-.storyPage .stage.locked:not(.active) .nodeName{color:#deeee6}
-.storyPage .stage .nodeMeta{height:1.28em;line-height:1.28;flex:none}
-.storyPage .stage .nodeMeta svg{width:1em;height:1em;color:#b9d0ca;fill:#d0fff220}
-.storyPage .stage.locked .nodeMeta{gap:.44em}
-.storyPage .stage.locked .nodeMeta:before,.storyPage .stage.locked .nodeMeta:after{
+.echoPage .stage.locked:not(.active) .stageArt{filter:saturate(.78) brightness(.9)}
+.echoPage .stage .nodeName{line-height:1.36;letter-spacing:.05em;color:#fff4d1}
+.echoPage .stage.locked:not(.active) .nodeName{color:#deeee6}
+.echoPage .stage .nodeMeta{height:1.28em;line-height:1.28;flex:none}
+.echoPage .stage .nodeMeta svg{width:1em;height:1em;color:#b9d0ca;fill:#d0fff220}
+.echoPage .stage.locked .nodeMeta{gap:.44em}
+.echoPage .stage.locked .nodeMeta:before,.echoPage .stage.locked .nodeMeta:after{
  content:"";width:1.42em;height:1px;background:linear-gradient(90deg,transparent,#b0ccc788)
 }
-.storyPage .stage.locked .nodeMeta:after{transform:scaleX(-1)}
-.storyPage .stage>.routeNumber:first-child,.storyPage .stage small{
+.echoPage .stage.locked .nodeMeta:after{transform:scaleX(-1)}
+.echoPage .stage>.routeNumber:first-child,.echoPage .stage small{
  z-index:1;inset:0 auto auto 0;padding:.22em .58em .28em;
  border-radius:0 0 .8em;background:linear-gradient(110deg,#071f30,#163c42e3);
  border:solid #ecdc9b9c;border-width:0 1px 1px 0;box-shadow:0 1px 3px #00122659;
  color:#fff7d4;text-shadow:0 1px 2px #082535
 }
-.storyPage .stage small{
+.echoPage .stage small{
  inset:0 0 auto auto;border-radius:0 0 0 .8em;padding-inline:.38em;
  background:linear-gradient(140deg,#c84231,#792640);border-width:0 0 1px 1px;color:#fff0be
 }
-.storyPage .stage .cardCheck{z-index:1;color:#684211;background:linear-gradient(#fffdb4,#ffbf40)}
-.storyPage .stage:after{
+.echoPage .stage .cardCheck{z-index:1;color:#684211;background:linear-gradient(#fffdb4,#ffbf40)}
+.echoPage .stage:after{
  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
  box-shadow:inset 0 1px 1px #ffffe568,inset 0 -1px #d5f9e12e
 }
-.storyPage .stages .stage.active{
+.echoPage .stages .stage.active{
  --base:#254133;border-color:#fff2a6;
  box-shadow:0 0 0 1px #d99c40,0 0 .72em #ffd35c69,inset 0 0 0 .08em #ffcf52
 }
-.storyPage .stage.active:after{box-shadow:inset 0 0 0 .1em #ffda67,inset 0 0 .66em #ffcc4973}
-.storyPage .stage.active .nodeName{color:#fff5b9}
-.storyPage .stage.active>.routeNumber:first-child{
+.echoPage .stage.active:after{box-shadow:inset 0 0 0 .1em #ffda67,inset 0 0 .66em #ffcc4973}
+.echoPage .stage.active .nodeName{color:#fff5b9}
+.echoPage .stage.active>.routeNumber:first-child{
  background:linear-gradient(#fff7ae,#ffbd50);border-color:#fff8bb;color:#4c3016;text-shadow:0 1px #ffecae
 }
-.storyPage .stage:focus-visible{outline-offset:2px;outline-color:#fff}
+.echoPage .stage:focus-visible{outline-offset:2px;outline-color:#fff}
 @media(hover:hover){
- .storyPage .stage.locked:not(.active):hover .stageArt{filter:none}
+ .echoPage .stage.locked:not(.active):hover .stageArt{filter:none}
+}
+
+/* The archive shares the page with the activity navigation. Preserve a
+   minimum briefing height and keep all eight stage buttons in view. */
+@container campaign ((width < 680px) and (height > 430px)) or (width < 458px){
+ .echoPage{--list:clamp(220px,58cqh,486px);--banner:clamp(48px,11cqh,118px)}
+}
+@container campaign (height < 320px) or ((width < 680px) and (height < 555px)){
+ .echoPage{--pad:5px;--gap:4px;--card-gap:4px;--banner:48px}
+ .echoPage .archiveGroups{padding:1px}
+ .echoPage .chapterBanner{padding-inline:6px}
+ .echoPage .echoMode{font-size:12px;padding:2px 5px;gap:0 4px}
+ .echoPage .chapterTitle h2{font-size:14px}
+ .echoPage .campaignProgress{min-height:32px;font-size:11px}
+ .echoPage .stage>.routeNumber:first-child,.echoPage .stage small{padding:1px 3px;font-size:10px}
+ .echoPage>section.chapter>.stages{min-height:94px}
+}
+@container campaign (height < 244px) or ((width < 458px) and (height < 430px)){
+ .echoPage{--pad:4px;--gap:3px;--banner:42px}
+ .echoPage .archiveGroups button{min-height:34px}
+ .echoPage .campaignProgress{min-height:30px}
+ .echoPage>section.chapter>.stages{min-height:84px}
+ .echoPage .stage .nodeMeta{display:none}
+ .echoPage .stage:has(.nodeMeta>span:not(:only-child)) .nodeName{color:#ffe58b}
+}
+@container mission (height < 220px){
+ .echoPage .missionIntel{display:none}
+ .echoPage>section.missionPanel{justify-content:space-between;gap:3px}
 }

@@ -2,20 +2,19 @@ import {worlds,mainLevels,specialChallenges,bossRush,describeObjective,type Worl
 import {BOARD_ROWS,goals,monsters} from './content'
 import {bossForm,bosses} from './bosses'
 import {bossId,chapters,clamp,mobId,rng,seasons,terrains,weathers,eventDefinitions,eventById,type EventId,type EventMechanic} from './content'
-export const campaignModes=['story','elite','abyss'] as const
+export const campaignModes=['story','elite'] as const
 export type CampaignMode=typeof campaignModes[number]
 export type ChallengeMode=Exclude<CampaignMode,'story'>
 export type Mode=CampaignMode|'special'|'rush'|'daily'|'weekly'|'season'|'endless'|'event'
 export type Spawn={id:number;row:number;at:number;x?:number;guardian?:string}
 export type Expedition=WorldLevel|SpecialChallenge|BossRush
-export type Level={world?:Expedition;mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
-export const festivalWaveCount=20,endlessBossInterval=5
-export const modeNames={special:'特殊挑战',rush:'首领连战',story:'主线战役',elite:'精英挑战',abyss:'深渊挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
-export const isChallenge=(mode:Mode):mode is ChallengeMode=>mode==='elite'||mode==='abyss'
+export type Level={kind?:'echo';world?:Expedition;mode:Mode;index:number;key:string;name:string;seed:number;chapter:number;weather:number;terrain:number;tiles:number[];mod:number;goal:number;boss:number;waves:Spawn[][];scale:number;day:string;event?:EventId}
+export const festivalWaveCount=20,deepEchoWaveCount=20,endlessBossInterval=5
+export const modeNames={special:'特殊挑战',rush:'首领连战',story:'主线战役',elite:'精英挑战',daily:'每日秘境',weekly:'周常试炼',season:'赛季远征',endless:'无尽深渊',event:'特别活动'}
+export const isChallenge=(mode:Mode):mode is ChallengeMode=>mode==='elite'
 export const isCampaign=(mode:Mode):mode is CampaignMode=>mode==='story'||isChallenge(mode)
 export const challengeRules={
- elite:{extra:2,pace:.84,health:1.18,attack:1.5,reduction:.18},
- abyss:{extra:4,pace:.72,health:1.36,attack:1.85,reduction:.3}
+ elite:{extra:2,pace:.84,health:1.18,attack:1.5,reduction:.18}
 } as const
 const dayMs=86400000
 const pad=(n:number)=>String(n).padStart(2,'0')
@@ -62,19 +61,22 @@ function campaignDepth(level:Level){
 function waveProgress(level:Level,wave:number){
  return clamp(wave/Math.max(1,level.waves.length-1),0,1)
 }
-export const hasElementPressure=(level:Level)=>isCampaign(level.mode)&&level.index>=5
+// Each world gives five stages to learn its element. The archive uses its own
+// continuous 48-stage progression, with the same grace period at the start.
+export const hasElementPressure=(level:Level)=>isCampaign(level.mode)&&
+ (level.world&&'number' in level.world?level.world.number:level.index+1)>=6
 // Keep the opener free for setup. Reach 7/8 of the peak by mid-wave
-// progression, without granting immunity even on the last abyss stage.
+// progression, without granting immunity even on the last elite stage.
 export function repeatResistance(level:Level,wave:number){
  if(!hasElementPressure(level))return 0
  const progress=waveProgress(level,wave)
- const difficulty=level.mode==='abyss'?.04:level.mode==='elite'?.02:0
+ const difficulty=level.mode==='elite'?.02:0
  return (1-(1-progress)**3)*(.84+.1*campaignDepth(level)+difficulty)
 }
 // Elites and bosses hit harder as the siege progresses. Keep this separate
 // from health growth so a front line buys time without extending every fight.
 export function eliteAttackFactor(level:Level,wave:number){
- if(!isCampaign(level.mode)||level.index<5)return 1
+ if(!hasElementPressure(level))return 1
  return 1+.25*campaignDepth(level)*waveProgress(level,wave)
 }
 export function waveScale(level:Level,wave:number){
@@ -90,7 +92,7 @@ export function waveScale(level:Level,wave:number){
   if(level.index<5)return 1
   // Bring pressure forward through the middle worlds, then taper as
   // permanent upgrades reach their caps. Within a stage the ramp is
-  // quadratic, leaving the opening budget intact even in 20-wave sieges.
+  // quadratic, leaving the opening budget intact.
   const depth=campaignDepth(level)
   return 1+14*depth*(2-depth)*waveProgress(level,wave)**2
  }
@@ -195,7 +197,8 @@ export function makeLevel(mode:Mode='story',selection:number|EventId=0,date=new 
  const base=index===0?.72:.88+index*.026+1.3*(index/47)**3+(index%8===7?.08:0)
  const scale=main?base*(isChallenge(mode)?challengeRules[mode].health:1):
   eventMode?1.14:endless?.92:daily?1.06:seasonMode?1.27:1.43
- const count=mode==='story'?storyWaves(index):isChallenge(mode)?20:endless?1:eventMode?festivalWaveCount:6
+ // Deep archive stages keep their 20 waves. World stages use their own schedules.
+ const count=mode==='story'?storyWaves(index):isChallenge(mode)?deepEchoWaveCount:endless?1:eventMode?festivalWaveCount:6
  const level:Level={mode,key,day,index,chapter,seed,terrain,weather,mod,tiles,name,boss,goal,scale,
   waves:new Array(count),event:event?.id}
  level.waves=Array.from(level.waves,(_,i)=>waveFor(level,i))
@@ -205,12 +208,12 @@ export const campaign=Array.from({length:48},(_,i)=>makeLevel('story',i))
 export function label(level:Level){
  if(level.mode==='endless'&&level.event)return '节日无尽'
  const number=(level.chapter+1)+'-'+(level.world&&'number' in level.world?level.world.number:level.index%8+1)
+ if(level.kind==='echo')return (level.mode==='elite'?'深层年轮 ':'年轮回廊 ')+number
  return level.mode==='story'?number:modeNames[level.mode]+(isChallenge(level.mode)?' '+number:'')
 }
 
 
-// The original campaign keeps its keys and balance for existing saves. World
-// IDs are independent of global indices, including across difficulty modes.
+// World IDs are independent of global indices, including across difficulty modes.
 export type WorldMode=CampaignMode|'special'|'rush'
 export function worldKey(mode:WorldMode,stage:Expedition){
  return isChallenge(mode)?mode+'-'+stage.id:stage.id
@@ -242,7 +245,7 @@ export const worldRecordKeys=new Set([
  ...specialChallenges.map(stage=>stage.id),bossRush.id,
 ])
 export function nextStoryLevel(l:Level){
- if(l.mode==='story')return (l.world?worldCampaign:campaign)[l.index+1]
+ if(l.world&&l.mode==='story')return worldCampaign[l.index+1]
 }
 export function levelObjective(l:Level,portrait=false){
  const goal=l.world?.objective

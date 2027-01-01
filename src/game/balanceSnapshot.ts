@@ -96,7 +96,7 @@ export function balanceSnapshot(p:Profile,battle:Battle|null){
   },
   progress:{
    wins:p.wins,kills:p.kills,placed:p.placed,harvest:p.harvest,bestEndlessWave:p.best,
-   storyClears:p.stars.filter(Boolean).length,worldClears:p.worldStars.filter(Boolean).length,
+   worldClears:p.worldStars.filter(Boolean).length,
   },
  }
 }

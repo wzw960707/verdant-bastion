@@ -293,8 +293,7 @@ export class Battle {
   }
 
   get automaticBoon() {
-    const hand = this.build.choices
-    return hand.find(({ card }) => card.category !== '风险') ?? hand[0]
+    return this.build.automaticBoon
   }
   // Count visible reading time independently of combat speed. A late frame
   // must not spend any of the next intermission.
@@ -448,7 +447,8 @@ export class Battle {
 
   private step() {
     this.time += STEP
-    if (this.world?.stage.objective.kind === 'timed' && this.checkDefeat()) return
+    const objective = this.world?.stage.objective
+    if (objective?.kind === 'timed' && !objective.bonusStar && this.checkDefeat()) return
     this.messageTime -= STEP
     this.starCD = Math.max(0, this.starCD - STEP)
     this.energy = Math.min(this.maxEnergy, this.energy + this.rate * STEP)

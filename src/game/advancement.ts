@@ -147,7 +147,7 @@ export function advanceGuard(p:Profile,id:number,expectedRank?:number){
 // blocks progression. A boss is credited on death even if a later wave fails.
 export function advancementDrops({level,won,bossKills=0,kills}:Pick<Result,'level'|'won'|'bossKills'|'kills'>){
  const bosses=validAmount(bossKills)&&bossKills<=kills?bossKills:0
- const tier=level.mode==='abyss'?3:level.mode==='elite'||level.world?.kind==='elite'?2:1
+ const tier=level.mode==='elite'||level.world?.kind==='elite'?2:1
  const victory=won?tier:0
  const parts=emptyParts()
  for(const id of partIds)parts[id]=victory+bosses

@@ -1,10 +1,11 @@
 import { describe, expect, test, vi } from 'vitest'
 import { achievements, claimAchievement } from '../src/game/achievements'
 import { MAX_ADVANCEMENT } from '../src/game/advancement'
-import { Battle } from '../src/game/battle'
+import { Battle, STEP } from '../src/game/battle'
+import { BREAK_SECONDS } from '../src/game/battle/model'
 import { bossForm, bossIds, type BossId } from '../src/game/bosses'
 import { BOARD_COLS, BOARD_ROWS, guards, isBoardCell, mobId, mods, monsterFor, monsters, rushMonsters, weathers } from '../src/game/content'
-import { campaign, makeLevel, makeWorldLevel, repeatResistance, waveScale } from '../src/game/levels'
+import { campaign, campaignModes, eliteAttackFactor, hasElementPressure, makeLevel, makeWorldLevel, repeatResistance, waveScale } from '../src/game/levels'
 import { buy, decode, equip, fresh, settle } from '../src/game/profile'
 import { react, recipes } from '../src/game/reactions'
 import { fullSquad, pickBoon, targetColumn } from './battleActions'
@@ -22,7 +23,7 @@ const unique = <T>(items: T[]) => new Set(items).size === items.length
 describe('six-world campaign', () => {
   test('mark resistance ramps up earlier in both campaigns and stays below immunity', () => {
     for (const make of [makeLevel, makeWorldLevel]) {
-      for (const [mode, peak] of [['story', .94], ['elite', .96], ['abyss', .98]] as const) {
+      for (const [mode, peak] of [['story', .94], ['elite', .96]] as const) {
         const last = make(mode, make === makeLevel ? 47 : mainLevels.length - 1)
         const final = last.waves.length - 1
         expect(repeatResistance(make(mode, 4), final)).toBe(0)
@@ -36,7 +37,7 @@ describe('six-world campaign', () => {
 
   test('element pressure starts at stage six in both campaigns and leaves standalone modes unchanged', () => {
     for (const make of [makeLevel, makeWorldLevel]) {
-      for (const mode of ['story', 'elite', 'abyss'] as const) {
+      for (const mode of campaignModes) {
         const intro = new Battle(make(mode, 4), fresh())
         const siege = new Battle(make(mode, 5), fresh())
         expect(intro.disaster.theme).toMatchObject({ weak: .55, offThemePercent: 50 })
@@ -50,6 +51,23 @@ describe('six-world campaign', () => {
       const b = new Battle(makeLevel(mode), fresh())
       expect(b.disaster.theme).toMatchObject({ weak: .55, offThemePercent: 50 })
       expect(repeatResistance(b.level, 20)).toBe(0)
+      expect(eliteAttackFactor(b.level, 20)).toBe(1)
+    }
+  })
+
+  test('each world gives five stages of relief before element and elite attack pressure return', () => {
+    expect(campaignModes).toEqual(['story', 'elite'])
+    for (const mode of campaignModes) {
+      for (const stage of mainLevels) {
+        const level = makeWorldLevel(mode, stage.index)
+        const last = level.waves.length - 1
+        const pressure = stage.number >= 6
+        expect(hasElementPressure(level), level.key).toBe(pressure)
+        expect(repeatResistance(level, last) > 0, level.key).toBe(pressure)
+        expect(eliteAttackFactor(level, 0), level.key).toBe(1)
+        expect(eliteAttackFactor(level, last), level.key).toBeCloseTo(
+          pressure ? 1 + .25 * stage.index / (mainLevels.length - 1) : 1)
+      }
     }
   })
 
@@ -104,7 +122,14 @@ describe('six-world campaign', () => {
     }
   })
 
-  test('200 ordered stages with four boss strongholds and eight elite formations per world', () => {
+  test('the opening route builds up to its first elite at 1-7 and boss at 1-8', () => {
+    expect(worlds[0].levels.slice(0, 8).map(l => [l.kind, l.waves.length])).toEqual([
+      ['normal', 10], ['normal', 10], ['normal', 10], ['normal', 15],
+      ['normal', 15], ['normal', 15], ['elite', 15], ['boss', 15],
+    ])
+  })
+
+  test('200 ordered stages with four boss strongholds per world and one fewer elite in the tutorial', () => {
     expect(worlds.map(w => w.name)).toEqual(['星芽森林', '烈焰峡谷', '永冻群岛', '雷鸣荒原', '机械遗迹', '虚空边境'])
     expect(new Set(worlds.map(w => w.id)).size).toBe(6)
     expect(mainLevels).toHaveLength(200)
@@ -115,9 +140,10 @@ describe('six-world campaign', () => {
       expect(world.story).toBeTruthy()
       expect([33, 34]).toContain(levels.length)
       expect(levels.every((l, i) => l.worldId === world.id && l.number === i + 1)).toBe(true)
-      expect(levels.filter(l => l.kind === 'elite')).toHaveLength(8)
+      const elites = world === worlds[0] ? 7 : 8
+      expect(levels.filter(l => l.kind === 'elite')).toHaveLength(elites)
       expect(levels.filter(l => l.kind === 'boss')).toHaveLength(4)
-      expect(levels.filter(l => l.kind === 'normal')).toHaveLength(levels.length - 12)
+      expect(levels.filter(l => l.kind === 'normal')).toHaveLength(levels.length - elites - 4)
       expect(levels[0].kind).toBe('normal')
       expect(levels.at(-1)?.kind).toBe('boss')
       expect(levels.at(-1)!.scale).toBeGreaterThan(levels[0].scale)
@@ -167,10 +193,10 @@ describe('six-world campaign', () => {
     for (const level of mainLevels) {
       const { waves, kind } = level
       const leaders = waves.flat().filter(s => monsters[s.id].boss)
+      expect(waves, level.id).toHaveLength(level.index < 3 ? 10 : 15)
       if (kind === 'elite') {
-        expect(waves).toHaveLength(20)
         expect(waves.every(w => w.some(s => monsters[s.id].rank === 2)), level.id).toBe(true)
-      } else expect(waves).toHaveLength(level.index < 5 ? 10 : 15)
+      }
       if (kind === 'boss') {
         expect(leaders.map(s => s.id)).toEqual([level.boss])
         expect(waves.at(-1)).toContain(leaders[0])
@@ -354,6 +380,25 @@ function result(overrides: Partial<WorldProgress> = {}): WorldProgress {
   }
 }
 
+test('all 18 timed campaign stages allow overtime and budget combat beyond the spawn schedule', () => {
+  const timed = mainLevels.filter(stage => stage.objective.kind === 'timed')
+  expect(timed).toHaveLength(18)
+  for (const { id, index, objective } of timed) {
+    if (objective.kind !== 'timed') throw Error(id)
+    expect(describeObjective(objective)).toContain('超时仍可通关')
+    for (const mode of campaignModes) {
+      const { waves, key } = makeWorldLevel(mode, index)
+      const lastSpawns = waves.reduce((sum, wave) => sum + Math.max(...wave.map(s => s.at)), 0)
+      const minimum = lastSpawns + (waves.length - 1) * BREAK_SECONDS
+      expect(objective.seconds, key).toBeGreaterThanOrEqual(1.6 * minimum)
+    }
+    const seconds = objective.seconds + STEP
+    expect(objectiveStatus(objective, result({ seconds, outcome: 'playing' })), id).toBe('pending')
+    expect(objectiveStatus(objective, result({ seconds })), id).toBe('won')
+    expect(objectiveStatus(objective, result({ seconds, outcome: 'lost' })), id).toBe('failed')
+  }
+})
+
 describe('20 special challenges', () => {
   test('seven kinds of objectives span all worlds with actual targets and achievable prerequisites', () => {
     expect(specialChallenges).toHaveLength(20)
@@ -366,7 +411,7 @@ describe('20 special challenges', () => {
       switch (goal.kind) {
         case 'timed': {
           const lastSpawns = waves.reduce((seconds, wave) => seconds + wave.at(-1)!.at, 0)
-          expect(goal.seconds).toBeGreaterThan(lastSpawns + (waves.length - 1) * 4)
+          expect(goal.seconds).toBeGreaterThan(lastSpawns + (waves.length - 1) * BREAK_SECONDS)
           break
         }
         case 'escort':
@@ -523,7 +568,7 @@ describe('boss rush', () => {
         if (monsters[s.id].rank === 2) expect(e.shield).toBeCloseTo(.23 * e.max)
       }
     }
-    for (const mode of ['story', 'elite', 'abyss', 'special'] as const) {
+    for (const mode of [...campaignModes, 'special'] as const) {
       const normal = makeWorldLevel(mode, 0)
       const battle = new Battle(normal, fresh())
       expect(waveScale(normal, normal.waves.length - 1)).toBe(1)

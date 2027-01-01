@@ -122,23 +122,19 @@ describe('guard advancement',()=>{
  })
 })
 
-describe('advancement migration and integrity',()=>{
- test.each([1,2,3])('v%i migrates with zero balances, without resetting the squad or world',v=>{
+describe('advancement integrity',()=>{
+ test('a fresh squad has zero balances and an independent rank for every guard',()=>{
   const p=rollover(fullSquad())
   equip(p,0,0)
   p.worldStars[0]=3
-  const migrated=decode(JSON.stringify({...p,v,prismStones:undefined,parts:undefined,advancementRanks:undefined}))
-  expect(migrated.v).toBe(SAVE_VERSION)
-  // Loading also backfills the first three-star honor for old saves.
-  expect(migrated).toEqual({...p,unlockedAchievements:['secret-1']})
-  expect(migrated.parts).toEqual(emptyParts())
-  expect(migrated.advancementRanks).toHaveLength(guards.length)
- })
- test('a v1 squad without festival slots is padded, then the new data survives the next load',()=>{
-  const p=decode(JSON.stringify({v:1,levels:fresh().levels.slice(0,12),stars:fresh().stars}))
-  settle(p,win())
-  expect(advanceGuard(p,0)).toBe(true)
-  expect(decode(JSON.stringify(p))).toEqual(p)
+  const restored=decode(JSON.stringify(p))
+  expect(restored.v).toBe(SAVE_VERSION)
+  expect(restored).toEqual({...p,unlockedAchievements:['secret-1']})
+  expect(restored.parts).toEqual(emptyParts())
+  expect(restored.advancementRanks).toHaveLength(guards.length)
+  settle(restored,win())
+  expect(advanceGuard(restored,0)).toBe(true)
+  expect(decode(JSON.stringify(restored))).toEqual(restored)
  })
  test('reject corrupt balances, component keys, out-of-range ranks, and ranks on locked guards',()=>{
   const p=fresh()
@@ -172,9 +168,9 @@ describe('advancement migration and integrity',()=>{
 })
 
 describe('advancement material drops',()=>{
- test('victory supports the first rank, with increasing rewards in elite and abyss, and one credit per run',()=>{
+ test('victory supports the first rank, with extra rewards in elite and one credit per run',()=>{
   const p=fresh()
-  const rewards=(['story','elite','abyss'] as const).map(mode=>{
+  const rewards=(['story','elite'] as const).map(mode=>{
    const r=win({level:makeWorldLevel(mode),run:mode})
    const reward=settle(p,r)!
    const snapshot=structuredClone(p)
@@ -182,16 +178,14 @@ describe('advancement material drops',()=>{
    expect(p).toEqual(snapshot)
    return reward
   })
-  expect(rewards.map(r=>r.prismStones)).toEqual([3,6,9])
+  expect(rewards.map(r=>r.prismStones)).toEqual([3,6])
   for(const part of partIds){
    expect(rewards[1].parts[part]).toBeGreaterThan(rewards[0].parts[part])
-   expect(rewards[2].parts[part]).toBeGreaterThan(rewards[1].parts[part])
    expect(p.parts[part]).toBe(rewards.reduce((n,r)=>n+r.parts[part],0))
   }
-  const elite=makeWorldLevel('story',3)
-  expect(advancementDrops(win({level:elite})).prismStones).toBe(6)
-  expect(advancementDrops(win({level:makeLevel('abyss')})).prismStones).toBe(9)
-  expect(p.prismStones).toBe(18)
+  expect(advancementDrops(win({level:makeWorldLevel('story',3)})).prismStones).toBe(3)
+  expect(advancementDrops(win({level:makeWorldLevel('story',6)})).prismStones).toBe(6)
+  expect(p.prismStones).toBe(9)
   expect(decode(JSON.stringify(p))).toEqual(p)
  })
  test('a sighting or escaped boss is not a kill; losing after defeating a boss keeps only the kill drops',()=>{

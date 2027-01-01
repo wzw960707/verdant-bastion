@@ -5,15 +5,15 @@ import {advancementDrops,partIds,partNames} from '../game/advancement'
 import {bossForm,bosses} from '../game/bosses'
 import {allMonsters as monsters} from '../game/content'
 import {isCampaign,isChallenge,label,type Level} from '../game/levels'
-import {repeatGemChance,victoryCoins,victoryGems} from '../game/profile'
+import {gemPayout,victoryCoins,victoryGems} from '../game/profile'
 import {bossRushTitle} from '../game/worlds'
 import {BossPortrait,ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} from './common'
 
 const worldScenes:Landscape[]=['forest','lava','frost','storm','ruins','rift']
 const guardians:Record<Landscape,number>={forest:0,tide:6,lava:3,frost:4,storm:5,citadel:2,ruins:10,rift:11}
 
-export function ChapterBanner({chapter,onSwitchWorld,rush=false,title,before,after}:{
- chapter:number;onSwitchWorld?:()=>void;rush?:boolean;title:string;before?:ReactNode;after:ReactNode
+export function ChapterBanner({chapter,onSwitchWorld,rush=false,title,after}:{
+ chapter:number;onSwitchWorld?:()=>void;rush?:boolean;title:string;after?:ReactNode
 }){
  const scene=rush?'rift':(onSwitchWorld?worldScenes:chapterScenes)[chapter]
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -21,7 +21,6 @@ export function ChapterBanner({chapter,onSwitchWorld,rush=false,title,before,aft
  return <header className="chapterBanner">
   <canvas ref={canvas} width={1600} height={360} aria-hidden="true"/>
   <Portrait id={guardians[scene]} size={190}/>
-  {before}
   {onSwitchWorld?<h2 className="chapterTitle">
    <button className="worldPicker" aria-haspopup="dialog" onClick={onSwitchWorld}>
     <span>{rush?'首领连战':'世界 '+(chapter+1)} · 切换世界</span>
@@ -97,20 +96,20 @@ function WorldIntel({level,portrait}:{level:Level;portrait:boolean}){
  </>
 }
 
-function Rewards({level,cleared}:{level:Level;cleared:boolean}){
+export function Rewards({level,cleared}:{level:Level;cleared:boolean}){
  const {mode}=level
  const {prismStones,parts}=advancementDrops({level,won:true,kills:0})
  const breakdown=partIds.map(id=>partNames[id]+' +'+parts[id]).join('、')
- const chance=repeatGemChance[mode]
+ const {first,chance}=gemPayout(level)
  return <section className="lootPreview" aria-label="掉落预览">
-  <div className="lootTitle"><strong><Icon name="chest" size={42}/>{cleared?'再战':'首通'}奖励</strong><small>基础掉落 · 击杀与加成另计</small></div>
+  <div className="lootTitle"><strong><Icon name="chest" size={42}/>{cleared?'再战':'首通'}奖励</strong><small>{level.kind==='echo'?'晶石按回廊规则结算':'基础掉落 · 击杀与加成另计'}</small></div>
   <div className="lootItems">
    <span><Icon name="coin" size={50}/><span>金币</span><b>+{victoryCoins.base+(cleared?0:victoryCoins.firstBonus)}</b></span>
-   {!cleared&&<span><Icon name="crystal" size={50}/><span>晶石</span><b>+{victoryGems.first}</b></span>}
+   {!cleared&&<span><Icon name="crystal" size={50}/><span>晶石</span><b>+{first}</b></span>}
    <span><Icon name="prismStones" size={50}/><span>彩石</span><b>+{prismStones}</b></span>
    <span title={breakdown} aria-label={breakdown}>{level.world?<Icon name="ruins/gear" size={50}/>:<Cog/>}<span>零件</span><b>+{partIds.reduce((sum,id)=>sum+parts[id],0)}</b></span>
   </div>
-  {isChallenge(mode)?<div className="challengePayout"><ChallengePayout mode={mode} cleared={cleared}/></div>:
+  {level.kind!=='echo'&&isChallenge(mode)?<div className="challengePayout"><ChallengePayout mode={mode} cleared={cleared}/></div>:
    cleared&&chance>0&&<div className="challengePayout"><Icon name="crystal"/>{chance*100}% 概率获得 {victoryGems.repeat} 颗晶石</div>}
  </section>
 }

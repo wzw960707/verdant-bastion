@@ -4,6 +4,7 @@ import type {IconName} from '../art/items'
 import {partIds,partNames,type PartId} from '../game/advancement'
 import type {Battle} from '../game/battle'
 import {guards} from '../game/content'
+import {echoArchive,echoComplete,nextEchoLevel} from '../game/echo'
 import {isChallenge,label,modeNames,nextStoryLevel} from '../game/levels'
 import {trioName} from '../game/powers'
 import {masteryBonus,type Reward} from '../game/profile'
@@ -77,9 +78,9 @@ function VictoryLoot({reward:r,event}:{reward:Reward;event:Battle['event']}){
 export function BattleResult({battle:b,reward:r,p,home,play}:Props){
  const l=b.level,win=b.phase==='won',event=b.event
  const title=win?'守护成功':l.mode==='endless'?(event?'节日无尽战报':'深渊战报'):'防线失守'
- const next=win&&nextStoryLevel(l)
+ const next=win&&(l.kind==='echo'?nextEchoLevel(l):nextStoryLevel(l))
  const details=<div className="resultDetails">
-  {win&&isChallenge(l.mode)&&<p><Icon name="crown"/>{modeNames[l.mode]}最高分 <strong>{p.records[l.key]}</strong></p>}
+  {win&&isChallenge(l.mode)&&<p><Icon name="crown"/>{l.kind==='echo'?'深层年轮':modeNames[l.mode]}最高分 <strong>{p.records[l.key]}</strong></p>}
   {b.evolved>0&&<>
    {Array.from(b.evolutionCounts,([id,n])=><p key={id}>{win&&<Portrait id={id} profile={p} size={36}/>}{guards[id].name}进化 <strong>{n} 次</strong></p>)}
    <p>{win&&<Icon name="bolt"/>}终技发动 <strong>{b.ultimates} 次</strong></p>
@@ -89,6 +90,8 @@ export function BattleResult({battle:b,reward:r,p,home,play}:Props){
   {b.fields.counts.size>0&&<p className="reactionResult">{win&&<Icon name="elementSeal"/>}本局元素反应 <strong>{b.fields.counts.size} / {reactionIds.length}</strong>　共触发 {[...b.fields.counts.values()].reduce((sum,n)=>sum+n,0)} 次</p>}
  </div>
  const honors=<div className="resultHonors">
+  {r.echoBadge&&<p><Icon name="forest/star"/><strong>获得印记 · {r.echoBadge}</strong></p>}
+  {r.echoBadge&&echoComplete(p)&&<p><Icon name="crown"/>解锁称号「{echoArchive.title}」</p>}
   {r.mastery&&event&&<p><Icon name={festivalIcons[event.id].action}/><span>{event.currency}含技艺奖励 <strong>+{masteryBonus}</strong></span></p>}
   {r.newAchievements.length>0&&<p>{win&&<Icon name="ruins/crown"/>}<span>解锁成就 · <strong>{r.newAchievements.join('、')}</strong></span></p>}
   {r.guildTasks.length>0&&<p>{win&&<Icon name="flag"/>}<span>公会任务可领取 · {r.guildTasks.join('、')}</span></p>}
@@ -107,7 +110,7 @@ export function BattleResult({battle:b,reward:r,p,home,play}:Props){
     {details}
     <VictoryLoot reward={r} event={event}/>
     {honors}
-    {l.mode==='story'&&!next&&<p className="storyEnding">树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
+    {l.world&&l.mode==='story'&&!next&&<p className="storyEnding">树心亮起新的一圈年轮。潮群摘下面具，星舟再一次迎着春天启航。</p>}
    </div>
    {actions}
   </>:<div className="result">

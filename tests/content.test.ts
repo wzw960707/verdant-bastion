@@ -1,5 +1,6 @@
 import {describe,test,expect} from 'vitest'
 import {makeLevel,calendar,campaign,waveFor} from '../src/game/levels'
+import {makeEchoLevel} from '../src/game/echo'
 import {BOARD_ROWS,behaviors,eventDefinitions,guards,monsterFor,monsters,counters,react,goals,terrains,weathers,mods} from '../src/game/content'
 import {cellAt} from '../src/art/render'
 import {L,T,CW,CH,worldX,worldY} from '../src/art/scene'
@@ -35,26 +36,22 @@ describe('procedural world',()=>{
  expect(l.tiles.every(t=>t>=0&&t<45&&t!==20)).toBe(true)
  }
  })
- test('each campaign map has two denser 20-wave challenges on the same battlefield',()=>{
+ test('each deep archive map keeps 20 denser waves on the same battlefield',()=>{
   const keys=new Set<string>()
   for(const base of campaign){
-   let previous=base
-   for(const mode of ['elite','abyss'] as const){
-    const l=makeLevel(mode,base.index)
-    const {index,name,chapter,weather,terrain,tiles,mod,boss,goal}=base
-    expect(l).toMatchObject({mode,index,name,chapter,weather,terrain,tiles,mod,boss,goal,key:mode+'-'+index})
-    keys.add(l.key)
-    expect(l.waves).toHaveLength(20)
-    expect(l.waves.flat().filter(s=>monsters[s.id].boss)).toEqual([expect.objectContaining({id:boss})])
-    expect(l.waves[19].some(s=>s.id===boss)).toBe(true)
-    expect(l.waves.every(w=>w.every((s,i)=>s.row>=0&&s.row<5&&s.at>=0&&(!i||s.at>=w[i-1].at)))).toBe(true)
-    expect(l.waves[19]).toEqual(waveFor(l,19))
-    expect(l.waves.flat().length).toBeGreaterThan(previous.waves.flat().length)
-    expect(l.scale).toBeGreaterThan(previous.scale)
-    previous=l
-   }
+   const l=makeEchoLevel(base.index,true)
+   const {index,name,chapter,weather,terrain,tiles,mod,boss,goal}=base
+   expect(l).toMatchObject({mode:'elite',index,name,chapter,weather,terrain,tiles,mod,boss,goal,key:'echo-deep-'+index})
+   keys.add(l.key)
+   expect(l.waves).toHaveLength(20)
+   expect(l.waves.flat().filter(s=>monsters[s.id].boss)).toEqual([expect.objectContaining({id:boss})])
+   expect(l.waves[19].some(s=>s.id===boss)).toBe(true)
+   expect(l.waves.every(w=>w.every((s,i)=>s.row>=0&&s.row<5&&s.at>=0&&(!i||s.at>=w[i-1].at)))).toBe(true)
+   expect(l.waves[19]).toEqual(waveFor(l,19))
+   expect(l.waves.flat().length).toBeGreaterThan(base.waves.flat().length)
+   expect(l.scale).toBeGreaterThan(base.scale)
   }
-  expect(keys.size).toBe(96)
+  expect(keys.size).toBe(48)
  })
  test.each([2027,2028])('generates an entire year including leap days (%i)',y=>{
  const levels=Array.from({length:calendar(new Date(y,11,31)).ordinal},(_,i)=>makeLevel('daily',0,new Date(y,0,i+1)))

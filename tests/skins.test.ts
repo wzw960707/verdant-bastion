@@ -243,6 +243,7 @@ describe('guard wardrobe',()=>{
  test('a full wardrobe can retain every design, colour and dye at once',()=>{
   const p=fresh()
   p.levels.fill(10)
+  p.eventGuards=eventDefinitions.map(e=>e.guard)
   p.gems=balanceSnapshot(p,null).wardrobe.totalGems
   const q=reload(p)
   for(const skin of guardSkins.filter(s=>s.price))expect(buyGuardSkin(q,skin.guard,skin.id)).toBe(true)
@@ -254,25 +255,13 @@ describe('guard wardrobe',()=>{
   expect(balanceSnapshot(q,null).wardrobe).toMatchObject({remainingGems:0,availableGems:0,affordableCount:0})
   expect(reload(q).guardSkins).toEqual(q.guardSkins)
  })
- test.each([1,2,3,4,5])('a v%i save without the wardrobe retains purchased colours and earned rewards',v=>{
+ test('a missing wardrobe or truncated roster cannot replace earned rewards',()=>{
   const p=fullSquad()
   p.levels[0]=3
-  const raw=JSON.stringify({...p,v,skins:[2,3],skin:2,guardSkins:undefined})
-  const q=decode(raw)
-  expect(q.guardSkins.equipped).toEqual(q.levels.map(lv=>lv?moon.id:null))
-  expect(q.guardSkins.unlocked).toEqual(expect.arrayContaining([moon.id,dusk.id]))
-  expect(q.guardSkins.unlocked).not.toContain(maple.id)
-  expect(q.guardSkins.unlocked).toContain(veteran.id)
-  expect(q.guardSkins.unlocked).not.toContain(legend.id)
-  expect(equipGuardSkin(q,0,veteran.id)).toBe(true)
-  expect(equipGuardSkin(q,0,null)).toBe(true)
-  expect(reload(q).guardSkins.equipped.slice(0,2)).toEqual([null,moon.id])
-  expect(q.gems).toBe(p.gems)
- })
- test('legacy 12-guard saves receive slots for all festival guards',()=>{
-  const p=fresh()
-  const q=decode(JSON.stringify({v:1,stars:p.stars,levels:p.levels.slice(0,12)}))
-  expect(q.guardSkins).toEqual(p.guardSkins)
+  const restored=reload(p)
+  expect(restored.guardSkins.unlocked).toContain(veteran.id)
+  expect(()=>decode(JSON.stringify({...p,guardSkins:undefined}))).toThrow()
+  expect(()=>decode(JSON.stringify({...p,levels:p.levels.slice(0,12)}))).toThrow()
  })
  test('import rejects invalid ownership, duplicate IDs, wrong slots and truncated inventories',()=>{
   const p=fresh()
@@ -331,11 +320,11 @@ describe('wardrobe gem economy',()=>{
   }
  })
 
- test.each(['story','elite','abyss','event'] as const)('%s grants kill, relic and difficulty gems only on the first clear',mode=>{
+ test.each(['story','elite','event'] as const)('%s grants kill, relic and difficulty gems only on the first clear',mode=>{
   const p=fresh(),level=makeLevel(mode,0)
   const state={...p.relicState,bag:{...p.relicState.bag,'prism-map':1}}
   setRelicState(p,equipRelic(state,0,'prism-map')!)
-  const bonus={story:0,elite:6,abyss:12,event:0}[mode]
+  const bonus={story:0,elite:6,event:0}[mode]
   const result=new Battle(level,p).result()
   for(const [run,won,kills,roll,expected] of [
    ['loss',false,240,0,0],

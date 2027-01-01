@@ -14,8 +14,9 @@ type Props={
 
 const emblems=[Diamond,Gem,Sparkles,Crown] as const
 
-function DraftTimer({battle:b,onChosen}:Pick<Props,'battle'|'onChosen'>){
- const [seconds,setSeconds]=useState(()=>Math.ceil(b.draftRemaining))
+function DraftTimer({battle:b,onChosen,seconds,setSeconds}:Pick<Props,'battle'|'onChosen'>&{
+ seconds:number;setSeconds:(value:number)=>void
+}){
  const bar=useRef<HTMLElement>(null)
  useLayoutEffect(()=>{
   // A remount after pause or review resumes the same hand without billing
@@ -27,7 +28,8 @@ function DraftTimer({battle:b,onChosen}:Pick<Props,'battle'|'onChosen'>){
   }
   function tick(){
    const now=performance.now()
-   if(b.advanceDraft((now-previous)/1000)){onChosen();return}
+   const dt=(now-previous)/1000
+   if(b.advanceDraft(Math.min(dt, 0.25))){onChosen();return}
    if(!b.drafting)return
    previous=now
    paint()
@@ -36,9 +38,9 @@ function DraftTimer({battle:b,onChosen}:Pick<Props,'battle'|'onChosen'>){
   paint()
   frame=requestAnimationFrame(tick)
   return ()=>cancelAnimationFrame(frame)
- },[b,onChosen])
- return <div className="draftTimer" role="timer" aria-atomic="true" data-urgent={seconds<=1}>
-  <Timer aria-hidden="true"/><strong>{seconds} 秒</strong>后自动选择「{b.automaticBoon.card.name}」
+ },[b,onChosen,setSeconds])
+ return <div className="draftTimer" role="timer" aria-atomic="true" aria-live={seconds<=1?'polite':'off'} data-urgent={seconds<=1}>
+  <Timer aria-hidden="true"/><strong>{seconds} 秒</strong>后自动选择「{b.automaticBoon?.card.name}」
   <div className="draftTrack" aria-hidden="true"><i ref={bar}/></div>
  </div>
 }
@@ -70,6 +72,7 @@ function nextBranches(id:BoonId){
 }
 
 export function Draft({battle:b,open,onChosen,pause,review}:Props){
+ const [seconds,setSeconds]=useState(()=>Math.ceil(b.draftRemaining))
  const {choices,stacks,total}=b.build
  if(!open||!choices.length)return null
  const automatic=b.automaticBoon
@@ -78,16 +81,16 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
    <div className="draftLead">
     <span>第 {b.wave+1} 波已守住</span>
     <div className="draftStatus">
-     <DraftTimer battle={b} onChosen={onChosen}/>
+     <DraftTimer battle={b} onChosen={onChosen} seconds={seconds} setSeconds={setSeconds}/>
     </div>
     <span><Icon name="dew"/>{Math.floor(b.energy)}</span>
    </div>
    <div className="boonGrid">
     {choices.map((choice,i)=>{
      const {id,card,guard}=choice
-     const Emblem=emblems[card.tier]
+     const Emblem=emblems[card.tier],urgent=choice===automatic&&seconds<=1
      return <button key={id} className="boon" data-tier={card.tier} data-category={card.category}
-      data-automatic={choice===automatic} aria-keyshortcuts={String(i+1)} aria-description={nextBranches(id)}
+      data-automatic={choice===automatic} data-urgent={urgent} aria-keyshortcuts={String(i+1)} aria-description={nextBranches(id)}
       onClick={()=>{if(b.chooseBoon(choice))onChosen()}}>
       <small className="boonTier"><Emblem aria-hidden="true"/>{rarities[card.tier]}</small>
       <span className="boonKey" aria-hidden="true"><span>{i+1}</span><Check/></span>
@@ -101,7 +104,7 @@ export function Draft({battle:b,open,onChosen,pause,review}:Props){
        {description(b,id).split(/(\d+(?:\.\d+)?%?)/g).map((part,j)=>j%2?<strong key={j}>{part}</strong>:part)}
       </span>
       <span className="boonFoot">
-       {choice===automatic&&<small className="boonAuto"><Timer aria-hidden="true"/>自动</small>}
+       {choice===automatic&&<small className="boonAuto"><Timer aria-hidden="true"/>{urgent?'1 秒后自动选择':'自动'}</small>}
        <PathLabel id={id}/>
        {limit(card,stacks[id])}
       </span>

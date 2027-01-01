@@ -2,7 +2,7 @@ import {BattleResult} from './BattleResult'
 import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
 import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
-import {Ban,Play,Settings,Info,BookOpen,RotateCcw,LogOut,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock} from 'lucide-react'
+import {Ban,Play,Settings,Info,BookOpen,RotateCcw,LogOut,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock,ChevronUp} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
 import {Guide} from './Options'
@@ -118,7 +118,7 @@ const BattleTop=memo(function BattleTop({battle:b,portrait,speed,onLevel,onWeath
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={onHelp}><BookOpen/></button>
  return <div className="battleTop">
   <button className="round homeButton battleControl" aria-label="返回家园" title="返回家园" onClick={onLeave}><Icon name="battleHome" size={52}/></button>
-  <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+hp+'/5'} onClick={onLevel}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&b.event?b.event.name.split(' · ').at(-1):l.mode==='rush'?bossRushTitle:l.name}<Info size={21}/></div>
+  <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+hp+'/5'} onClick={onLevel}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{l.kind==='echo'?(b.challenge?'深层':'年轮'):b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&b.event?b.event.name.split(' · ').at(-1):l.mode==='rush'?bossRushTitle:l.name}<Info size={21}/></div>
   <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=hp?'spent':''}/>)}</div></button>
   <button className={'wave hud'+(warning?' danger':'')} onClick={onLevel}>
    <div className="waveText" aria-live="polite" aria-atomic="true">{warning?<>{theme.name} <strong>{remaining}s</strong></>:<>第 <strong>{wave+1}</strong> <i>/</i> {endless?'∞':b.total} 波</>}</div>
@@ -182,6 +182,36 @@ const BattleBegin=memo(function BattleBegin({battle:b,onBegin}:BattleBeginProps)
  useBattleSelector(b,x=>x.hudSignature('begin'))
  return <div className="begin">{(b.phase==='ready'||b.breakTime>0)?<button className="gold start" onClick={onBegin}><Icon name={b.phase==='ready'?'swords':'flag'} size={55}/>{b.phase==='ready'?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:<div className="kills"><Icon name="skull" size={40}/><span>击退</span> <strong>{b.kills}</strong></div>}</div>
 })
+
+function PortraitTip({text}:{text:string}){
+ const [expanded,setExpanded]=useState(false)
+ const toggle=useRef<HTMLButtonElement>(null)
+ useEffect(()=>{
+  if(!expanded)return
+  function dismiss(e:PointerEvent){
+   if(e.target instanceof Element&&!e.target.closest('.tipToggle,.tipDetails'))setExpanded(false)
+  }
+  function escape(e:KeyboardEvent){
+   if(e.key!=='Escape')return
+   e.preventDefault()
+   setExpanded(false)
+   toggle.current?.focus({preventScroll:true})
+  }
+  document.addEventListener('pointerdown',dismiss,true)
+  document.addEventListener('keydown',escape)
+  return ()=>{
+   document.removeEventListener('pointerdown',dismiss,true)
+   document.removeEventListener('keydown',escape)
+  }
+ },[expanded])
+ return <>
+  <button ref={toggle} className="tipToggle" aria-controls="tipDetails" aria-expanded={expanded}
+   aria-label={expanded?'收起战场提示':'展开战场提示'} onClick={()=>setExpanded(value=>!value)}>
+   <ChevronUp aria-hidden="true"/>
+  </button>
+  <div className="tipDetails" id="tipDetails" hidden={!expanded}>{text}</div>
+ </>
+}
 
 type BattleFieldReadoutProps={
  battle:Battle;portrait:boolean;view:BoardView;profile:Props['p'];sel:Selection;cursor:Aim|null
@@ -249,10 +279,27 @@ const BattleFieldReadout=memo(function BattleFieldReadout({
  else if(b.pursuing)contextHint='追击 · 相邻的不同属性守卫伤害 ×'+pursuitMultiplier(l)
  else if(ready&&b.challenge)contextHint=modeNames[l.mode]+' · 敌军非穿透减伤 '+Math.round(b.challenge.reduction*100)+'% · 建议搭配穿透与控制'
  else if(ready&&l.mode==='story'&&l.index>=5&&p.settings.guide)contextHint='后段敌军更强 · 进阶守卫、装备秘宝，善用局内进化与赐福'
- else if(ready&&p.settings.guide)contextHint=portrait?'敌人从上方来袭 · 点场上守卫升级':p.tutorial?'点下方守卫，再点草地部署 · 点场上守卫升级':'自由布阵 · '+levelObjective(l,portrait)+' · 点场上守卫升级'
- // The portrait strip fits the festival briefing on its own. The stage panel keeps the full affinity rules.
+ else if(ready&&p.settings.guide)contextHint=portrait?'上方来敌 · 点守卫升级':p.tutorial?'点下方守卫，再点草地部署 · 点场上守卫升级':'自由布阵 · '+levelObjective(l,portrait)+' · 点场上守卫升级'
  const showTheme=ready&&!encounter&&!(portrait&&festival)&&sel===null&&info===-1&&!success
  const hint=detail&&(portrait||sel===null||detail===obstacle)?'':success||(showTheme?theme.name+' · '+affinity+(contextHint?'　'+contextHint:''):contextHint)
+ // Keep the current action or warning first. The full rule and live numbers
+ // remain available without resizing the board or changing its hit targets.
+ let summary=hint
+ if(portrait&&!success){
+  if(screenCell)summary=obstacle||targetHint||`第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列 · Enter 确认`
+  else if(targetHint)summary=targetHint.split(' · ')[0]
+  else if(sel==='recycle')summary='点选守卫回收 · 返还 '+(ready?100:b.combatRefund)+'%'
+  else if(sel==='rain')summary='选择星雨中心 · 3 × 3'
+  else if(site)summary=site
+  else if(info>=0){
+   const guard=guards[info]
+   summary=guard.name+' · '+(guard.atk?'攻击'+(b.disaster.matches(info)?' ':'仅 ')+b.attackPercent(info)+'%':'辅助')
+  }
+  else if(warning)summary=theme.name+' · '+remaining+' 秒后命中标记格'
+  else if(showTheme&&contextHint)summary=contextHint
+ }
+ const fullTip=detail?[quote?.reason,dewPreview,detail].filter(Boolean).join(' · '):hint
+ const guardSummary=guard&&guards[guard.id].name+' '+Math.ceil(guard.hp)+'/'+Math.ceil(guard.max)
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={onWeather}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>} {!portrait&&<span>{weathers[l.weather]}</span>}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={onHelp}><BookOpen/></button>
@@ -260,10 +307,14 @@ const BattleFieldReadout=memo(function BattleFieldReadout({
   {portrait&&weatherButton}
   <div id="fieldTip" className={'fieldMessages'+(guard?' inspectingGuard':'')} aria-live={cursor||detail?'polite':'off'}>
    {encounter&&!detail&&sel===null&&<div className="partTargets" role="group" aria-label="首领部位">{encounter.parts.map(part=><button key={part.id} aria-pressed={leader?.focus===part.id} disabled={!part.hp} title={part===encounter.parts[0]&&encounter.tactic?'击破可解除 · '+encounter.tactic.tip:undefined} className={bossWarning?.partId===part.id?'charging':''} onClick={()=>{b.focusPart(part.id);b.publish()}}>{part.name}<span>{part.hp?Math.ceil(part.hp/part.max*100)+'%':'已破'}</span></button>)}</div>}
-   {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(hint,portrait)}</div>}
-   {detail&&<div className="toast" role="status" key={actor?.uid}>{guard?<span className="guardInfo">{quote?.reason&&<strong>{quote.reason}</strong>}<span className="guardDetails">{dewPreview&&<b>{dewPreview} · </b>}{battleText(detail,portrait)}</span></span>:battleText(detail,portrait)}</div>}
+   {hint&&<div className={'fieldTip '+(sel!==null?'notice':'')}>{ready&&info===-1&&!cursor&&!success&&<Hand size={23}/>}{battleText(summary,portrait)}</div>}
+   {detail&&<div className="toast" role="status" key={actor?.uid}>{guard?<span className="guardInfo">
+    {quote?.reason&&<strong>{quote.reason}</strong>}
+    <span className="guardDetails">{portrait?(quote?.reason?'':guardSummary):<>{dewPreview&&<b>{dewPreview} · </b>}{detail}</>}</span>
+   </span>:battleText(detail,portrait)}</div>}
    {guard&&quote&&inspection&&<button className="gold guardUpgrade" disabled={!!quote.reason} aria-label={'升级'+guards[guard.id].name+'，当前战斗等级 '+guard.battleLevel+'，下次需要 '+quote.cost+' 灵露'} aria-description={dewPreview||undefined} title={quote.reason||(dewPreview?'提升生命、护甲和射程，'+dewPreview:'提升攻击、生命、护甲和射程')} onClick={()=>onUpgrade(guard,inspection.cell)}><span>战斗 {guard.battleLevel} 级</span><b>升级 <Icon name="dew" size={16}/>{quote.cost}</b></button>}
   </div>
+  {portrait&&fullTip&&<PortraitTip text={battleText(fullTip,true)}/>}
   {portrait&&guideButton}
  </div>
 })
@@ -287,6 +338,12 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  const [dialog,setDialog]=useState<Dialog>(null)
  const [reward,setReward]=useState<Reward|null>(null)
  const [hoverCard,setHoverCard]=useState(-1)
+ const [draftCooldown,setDraftCooldown]=useState(false)
+ useLayoutEffect(()=>{
+  if(!draftCooldown)return
+  const timer=window.setTimeout(()=>setDraftCooldown(false),250)
+  return ()=>clearTimeout(timer)
+ },[draftCooldown])
  const settled=useRef(false),wasActive=useRef(false)
  const [vertical,setVertical]=useState<BoardView>()
  const view=portrait?(vertical??portraitView):landscapeView
@@ -359,6 +416,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
   inform({cell,actor:u})
  }
  const finishDraft=useCallback(()=>{
+  setDraftCooldown(true)
   select(null)
   returnFocus.current=canvas.current
   b.publish()
@@ -512,7 +570,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  target.addEventListener('lostpointercapture',end)
  }
  useLayoutEffect(()=>{
-  if(covered||dialog||drafting||b.finished){
+  if(covered||dialog||drafting||draftCooldown||b.finished){
    dragging.current?.()
    inform(undefined)
    return
@@ -522,7 +580,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
   // last dialog (including settings or help) has released the battlefield.
   returnFocus.current?.focus({preventScroll:true})
   returnFocus.current=null
- },[portrait,covered,dialog,b,drafting,b.finished])
+ },[portrait,covered,dialog,b,drafting,draftCooldown,b.finished])
  finish.current=()=>{
  if(b.finished&&!settled.current){
  settled.current=true
@@ -575,7 +633,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  },[b,view])
  // Keyboard and HUD handlers share the latest committed actions. Keep the
  // callbacks passed to memoized controls stable across unrelated renders.
- const actions={covered,dialog,sel,cursor,ready,team,view,feedback,
+ const actions={covered,dialog,sel,cursor,ready,team,view,feedback,draftCooldown,
   cancelEvolution,modal,select,pause,begin,place,choose,cycle,aimAt,leave,openSettings,upgrade,drag}
  const actionsRef=useRef(actions)
  useLayoutEffect(()=>{actionsRef.current=actions})
@@ -603,7 +661,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  const state=actionsRef.current
  if(state.covered||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.matches('input,textarea,select')))return
- if(b.drafting)return
+ if(b.drafting||state.draftCooldown)return
  lastTap.current=null
  if(e.key==='Escape'&&!e.repeat){
   if(state.dialog==='evolve')state.cancelEvolution()
@@ -658,7 +716,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  return <div className="field" onClickCapture={filterRepeat} onContextMenu={e=>{
   if(dialog==='evolve'){e.preventDefault();lastTap.current=null;cancelEvolution()}
  }}>
- <div className={'arena'+(portrait?' portraitBattle':'')+(hasBossParts?' withBossParts':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||!!dialog||!!reward}
+ <div className={'arena'+(portrait?' portraitBattle':'')+(hasBossParts?' withBossParts':'')+(event?' festivalArena':'')+(hasEvolution?' withEvolution':'')} inert={covered||drafting||draftCooldown||!!dialog||!!reward}
  onDoubleClick={e=>{e.preventDefault();e.stopPropagation()}}
  onContextMenu={e=>{e.preventDefault();lastTap.current=null;dragging.current?.();select(null)}}
  style={event?{'--theme-light':event.colors[0],'--theme-base':event.colors[2]} as CSSProperties:undefined}>

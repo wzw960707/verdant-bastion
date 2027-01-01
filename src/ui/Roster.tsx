@@ -106,7 +106,7 @@ function Advancement({p,id,update}:GuardPanelProps){
    <button className="gold" disabled={!canAdvance} onClick={advance}><ChevronsUp/>{cost?'一键进阶至 '+(rank+1)+' 阶':'已达最高阶'}</button>
   </div>
   {cost&&p.levels[id]>0&&<GemShortage missing={cost.gems-p.gems}/>}
-  <small>通关可得彩石与三种零件，精英、深渊及击败首领可获得更多。</small>
+  <small>通关可得彩石与三种零件，挑战精英关或击败首领可获得更多。</small>
  </div>
 }
 
@@ -162,7 +162,7 @@ function TrainingSources(){
   <span><b><Icon name="coin"/>金币</b>通关、首通奖励<br/>每日与每周任务</span>
   <span><b><Icon name="crystal"/>晶石</b>主线首通、节日活动<br/>任务、成就、幻晶蕨</span>
   <span><b><Icon name="prismStones"/>彩石</b>普通通关 +3<br/>每击败首领 +2</span>
-  <span><b><Cog/>零件</b>通关掉落三种<br/>精英、深渊更多</span>
+  <span><b><Cog/>零件</b>通关掉落三种<br/>精英关更多</span>
  </aside>
 }
 
