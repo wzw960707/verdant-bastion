@@ -1,13 +1,16 @@
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {syncAchievements} from './game/achievements'
-import {Battle} from './game/battle'
+import type {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
 import {newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
-import {BattleScreen} from './ui/BattleScreen'
 import {Hub} from './ui/Hub'
-import {Guide,Preferences} from './ui/Options'
 import type {Actions} from './ui/common'
 import {audio} from './audio/sound'
+
+const BattleSession=lazy(()=>import('./ui/BattleSession'))
+const Guide=lazy(()=>import('./ui/Options').then(m=>({default:m.Guide})))
+const Preferences=lazy(()=>import('./ui/Options').then(m=>({default:m.Preferences})))
+
 function viewportSize(){
  const viewport=window.visualViewport
  return {w:viewport?.width||window.innerWidth,h:viewport?.height||window.innerHeight}
@@ -21,7 +24,7 @@ export default function App(){
  const [initial]=useState(()=>openProfile())
  const [p,setP]=useState(initial.profile)
  const current=useRef(p)
- const [battle,setBattle]=useState<Battle|null>(null)
+ const [run,setRun]=useState<{level:Level;attempt:number}|null>(null)
  const [popup,show]=useState<'help'|'settings'|null>(null)
  const [{w,h},resize]=useState(viewportSize)
  const portrait=viewportSupport(w,h)==='portrait'
@@ -65,7 +68,7 @@ export default function App(){
  }
  function play(l:Level){
  clearTimeout(timer.current);setMessage('');show(null)
- setBattle(new Battle(l,current.current))
+ setRun(prev=>({level:l,attempt:(prev?.attempt??0)+1}))
  }
  const actions:Actions={p,portrait,update,toast,play,help:()=>show('help'),settings:()=>show('settings')}
  useLayoutEffect(()=>{
@@ -108,13 +111,20 @@ export default function App(){
  window.addEventListener('keydown',esc)
  return ()=>window.removeEventListener('keydown',esc)
  },[popup])
- return <>
- <main style={size} className={'game '+(battle?'battleMode':'hubMode')}>
- {battle?<BattleScreen key={battle.run} {...actions} battle={battle} home={()=>setBattle(null)} covered={!!popup}/>:<Hub {...actions}/>}
- {popup==='help'&&<Guide battle={battle} close={()=>show(null)}/>}
- {popup==='settings'&&<Preferences {...actions} battle={battle} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setBattle(null)}}}/>}
+ function options(battle:Battle|null){
+  if(!popup)return null
+  return <Suspense fallback={<div className="scrim" role="status">正在加载…</div>}>
+   {popup==='help'?<Guide battle={battle} close={()=>show(null)}/>:
+    <Preferences {...actions} battle={battle} saveError={saveError} close={()=>show(null)} restore={s=>{if(commit(rollover(s),'存档已恢复',true)){show(null);setRun(null)}}}/>}
+  </Suspense>
+ }
+ return <main style={size} className={'game '+(run?'battleMode':'hubMode')}>
+ {run?<Suspense fallback={<div className="scrim" role="status">正在加载战场…</div>}>
+  <BattleSession key={run.attempt} {...actions} level={run.level} home={()=>setRun(null)} covered={!!popup}>
+   {options}
+  </BattleSession>
+ </Suspense>:<><Hub {...actions}/>{options(null)}</>}
  {message&&<div role="status" className="toast" key={message}>{message}</div>}
  </main>
- </>
 }
 

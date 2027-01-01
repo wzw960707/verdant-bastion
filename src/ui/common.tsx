@@ -1,6 +1,6 @@
-import {useLayoutEffect,useRef,type ReactNode,type KeyboardEventHandler, type CSSProperties} from 'react'
-import {Pause,X,ChevronLeft,Check,Lock,Ticket} from 'lucide-react'
-import {festivalIcons} from '../art/festival'
+import {lazy,Suspense,useLayoutEffect,useRef,type ReactNode,type KeyboardEventHandler, type CSSProperties} from 'react'
+import {Pause,X,Check,Lock,Ticket} from 'lucide-react'
+import {festivalIcons} from '../art/items/catalog'
 import {type IconName,elementIcons} from '../art/items'
 import {Icon,Portrait} from './Picture'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,monsterFor,chapters,eventById} from '../game/content'
@@ -8,9 +8,17 @@ import {festivalAdvice,festivalEndlessRules,masteryGoal} from '../game/festival'
 import {disasterInterval,firstWarning,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'
 import {challengeBonus,repeatGemChance,victoryGems,type Profile} from '../game/profile'
 import {bossForm,bosses} from '../game/bosses'
-import {BossPortrait} from './BossPortrait'
 import {worlds} from '../game/worlds'
 import {mapNames,modeNames,levelObjective,campaignPattern,challengeRules,isChallenge,pursuitMultiplier,type ChallengeMode,type Level} from '../game/levels'
+
+const BossArt=lazy(()=>import('./BossPortrait').then(m=>({default:m.BossPortrait})))
+// Browsing to the first rush boss should keep the current page and its controls mounted.
+export function BossPortrait({id,size=110}:{id:number;size?:number}){
+ return <Suspense fallback={<canvas className="portrait bossPortrait" aria-hidden="true" style={{'--original-size':size+'px'} as CSSProperties}/>}>
+  <BossArt id={id} size={size}/>
+ </Suspense>
+}
+
 export type Page='base'|'relics'|'guild'|'worlds'|'home'|'story'|'daily'|'weekly'|'season'|'endless'|'events'|'team'|'book'|'quests'|'bag'|'garden'|'shop'|'rank'
 export type Actions={p:Profile;portrait:boolean;update:(fn:(p:Profile)=>void|boolean,msg?:string)=>boolean;toast:(s:string)=>void;play:(l:Level)=>void;settings:()=>void;help:()=>void}
 export {Icon,Portrait}
@@ -53,17 +61,6 @@ export function Pop({title,close,children,wide=false,pause=false,onKeyDown}:{tit
  <div className="popBody" key={title}>{children}</div>
  </section></div>
 }
-function balance(n:number){
- if(n<100000)return String(n)
- return n>=100000000?'1亿':Math.floor(n/10000)+'万'
-}
-export function Currencies({p,home=false}:{p:Profile;home?:boolean}){
- return <div className="currencies" role="status" aria-label="当前余额">
-  <span role="group" aria-label="金币余额" title={'金币 '+p.coins}><Icon name="coin"/>{home?balance(p.coins):p.coins}</span>
-  <span role="group" aria-label="晶石余额" title={'晶石 '+p.gems}><Icon name="crystal"/>{home?balance(p.gems):p.gems}</span>
-  {home&&<span role="group" aria-label="彩石余额" title={'彩石 '+p.prismStones}><Icon name="prismStones"/>{balance(p.prismStones)}</span>}
- </div>
-}
 export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boolean}){
  const bonus=challengeBonus[mode]
  return <>
@@ -71,7 +68,6 @@ export function ChallengePayout({mode,cleared}:{mode:ChallengeMode;cleared:boole
   <Icon name="crystal"/>{cleared?`${repeatGemChance[mode]*100}% 概率 +${victoryGems.repeat}`:`+${bonus.gems}`}
  </>
 }
-export function Top({title,back,p}:{title:string;back:()=>void;p:Profile}){return <div className="top"><button className="round" aria-label="返回" onClick={back}><ChevronLeft/></button><h2>{title}</h2><Currencies p={p}/></div>}
 export function Progress({value,max}:{value:number;max:number}){return <div className="progress"><i style={{width:Math.min(100,value/max*100)+'%'}}/></div>}
 export function Checked(){return <span className="checked"><Check size={20} strokeWidth={4}/></span>}
 // Only convert lane terms in world-space descriptions. Screen positions

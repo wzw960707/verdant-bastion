@@ -41,6 +41,8 @@ import { WaveSchedule } from './waves'
 // Public battle state and fixed-step orchestration. Subsystems use Battle as
 // a type only, so no subsystem needs to load the engine or the public entry.
 export class Battle {
+  private readonly subscribers = new Set<() => void>()
+  private revision = 0
   readonly level: Level
   readonly profile: Profile
   readonly world?: WorldRun
@@ -106,6 +108,27 @@ export class Battle {
     this.waves = new WaveSchedule(level)
     this.waves.prepare(this, this.modifiers, this.random)
     this.effects = []
+  }
+
+  /**
+   * Subscribe to mutable battle state changes.
+   *
+   * The renderer publishes at its HUD cadence. Consumers should select the
+   * smallest value they need so an unchanged number remains referentially
+   * stable and does not cause a React update.
+   */
+  subscribe(listener: () => void) {
+    this.subscribers.add(listener)
+    return () => this.subscribers.delete(listener)
+  }
+
+  publish() {
+    this.revision++
+    for (const listener of this.subscribers) listener()
+  }
+
+  get revisionToken() {
+    return this.revision
   }
 
   get total() {

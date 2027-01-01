@@ -4,9 +4,8 @@ import {campaignModes,isCampaign,makeWorldLevel,worldKey,type WorldMode} from '.
 import {worlds,bossRush,bossRushTitle,specialChallenges,mainLevels,type WorldLevel} from '../game/worlds'
 import {bossForm,bosses} from '../game/bosses'
 import type {IconName} from '../art/items'
-import {Icon,Pop,type Actions} from './common'
+import {BossPortrait,Icon,Pop,type Actions} from './common'
 import {ChapterBanner,MissionPanel,StageCard} from './Campaign'
-import {BossPortrait} from './BossPortrait'
 
 const regions:[IconName,string][]=[
  ['leaf','#b2f37e'],['fire','#ffaf6d'],['frost','#a6eaff'],['bolt','#ebc0ff'],['tower','#ffdc88'],['gate','#dcacfc']

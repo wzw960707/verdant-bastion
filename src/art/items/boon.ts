@@ -1,5 +1,5 @@
 import {canvas,tau,type Ink} from '../paint'
-import {item} from './draw'
+import {item} from './illustrated'
 import type {IconName} from './catalog'
 
 export type BoonIconTier=0|1|2|3

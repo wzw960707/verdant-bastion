@@ -7,8 +7,7 @@ import {allMonsters as monsters} from '../game/content'
 import {isCampaign,isChallenge,label,type Level} from '../game/levels'
 import {repeatGemChance,victoryCoins,victoryGems} from '../game/profile'
 import {bossRushTitle} from '../game/worlds'
-import {BossPortrait} from './BossPortrait'
-import {ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} from './common'
+import {BossPortrait,ChallengePayout,Icon,LevelInfo,LevelStart,Pop,Portrait,type Actions} from './common'
 
 const worldScenes:Landscape[]=['forest','lava','frost','storm','ruins','rift']
 const guardians:Record<Landscape,number>={forest:0,tide:6,lava:3,frost:4,storm:5,citadel:2,ruins:10,rift:11}

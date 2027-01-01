@@ -1,13 +1,10 @@
 import type { EvolutionId } from '../../game/evolution'
 import type { appearanceFor } from '../../game/skins'
-import { drawEnemy } from '../enemies'
-import { drawGuard } from '../guards'
-import { canvas } from '../paint'
+import { canvas, type Ink } from '../paint'
 import { dressGuard, recolorGuard } from '../skins'
 
-type Frame = {
+export type Frame = {
   id: number
-  enemy: boolean
   frame: number
   flash: boolean
   form?: EvolutionId
@@ -21,15 +18,17 @@ type Frame = {
 const poses = [0, 0, 0, 0, 1, 0.5, 0, 1.3, 0.65, -0.55, 0.75, -0.38]
 const wings = [0, 1, 0, -1, 1, 0, 0, -2, 2, -2, 2, -1]
 
-export function renderFrame({ id, enemy, frame, flash, form, phase, festival, skin }: Frame) {
+export type DrawActor = (ctx: Ink, actor: Frame, pose: number, wing: number) => void
+
+export function renderFrame(actor: Frame, draw: DrawActor) {
+  const { frame, flash, festival, skin } = actor
   const size = festival ? (frame === 0 && !flash ? 448 : 256) : frame === 0 ? 352 : 224
   const pic = canvas(size),
     ctx = pic.getContext('2d')!
   ctx.scale(size / 160, size / 160)
   const pose = festival && frame === 2 ? -0.09 : (poses[frame] ?? 0)
   const wing = wings[frame] ?? 0
-  if (enemy) drawEnemy(ctx, id, pose, wing, phase, flash)
-  else drawGuard(ctx, id, pose, wing, frame === 6, form, frame === 7 || frame === 8, flash)
+  draw(ctx, actor, pose, wing)
   if (skin && 'motif' in skin) dressGuard(ctx, skin, pose, wing)
   if (flash) {
     ctx.globalCompositeOperation = 'source-atop'

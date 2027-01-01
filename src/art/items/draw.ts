@@ -1,13 +1,13 @@
 import {flame,gold,ice,jade,lime,outline,painter,tau,violet,wood,type Ink,canvas} from '../paint'
-import {drawFestivalIcon,isFestivalAction} from './festival'
-import {drawExpeditionIcon,isExpeditionIcon} from './expedition'
+import type {WorldIcon} from './expedition'
 import {meteor,evolution} from './skills'
 import {prismStones,elementCore} from './materials'
 import {battleHome,battleSpeed,battlePause,battleSettings} from './controls'
-import type {IconName} from './catalog'
+import type {FestivalIconName,IconName} from './catalog'
 
-export function item(c:Ink,key:IconName){
- if(isExpeditionIcon(key))return drawExpeditionIcon(c,key,item)
+export type StandardIcon=Exclude<IconName,FestivalIconName|WorldIcon>
+
+export function item(c:Ink,key:StandardIcon){
  if(key==='prismStones')return prismStones(c)
  if(key==='elementCore')return elementCore(c)
  if(key==='meteor')return meteor(c)
@@ -16,7 +16,6 @@ export function item(c:Ink,key:IconName){
  if(key==='battleSpeed')return battleSpeed(c)
  if(key==='battlePause')return battlePause(c)
  if(key==='battleSettings')return battleSettings(c)
- if(drawFestivalIcon(c,key))return
  const {oval,dot,path,line,star,glow,gem,move,leaf,shade,grad,box}=painter(c)
  const g=shade(-44,45,...gold),k='#60361c'
  const sword=()=>{box(-4,5,8,38,3,'#78433a',outline,3)
@@ -364,16 +363,14 @@ export function item(c:Ink,key:IconName){
  }
 }
 const cache=new Map<IconName,HTMLCanvasElement>()
-export function iconCanvas(name:IconName){
+export function cachedIcon<T extends IconName>(name:T,draw:(c:Ink,key:T)=>void,scale=1){
  let image=cache.get(name)
  if(!image){
-  // Only the eight poster illustrations are enlarged on high-density screens.
-  const scale=isFestivalAction(name)?2:1
   image=canvas(192*scale)
   const c=image.getContext('2d')!
   c.translate(image.width/2,image.height/2)
   c.scale(1.8*scale,1.8*scale)
-  item(c,name)
+  draw(c,name)
   cache.set(name,image)
  }
  return image
