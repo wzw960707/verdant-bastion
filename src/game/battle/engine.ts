@@ -37,6 +37,7 @@ import * as damage from './damage'
 import { advanceShots, bellMark, castMeteor, resolveStrike } from './attacks'
 import { actGuards } from './guards'
 import { WaveSchedule } from './waves'
+import { hudSignature, type HudSection } from './hud'
 
 // Public battle state and fixed-step orchestration. Subsystems use Battle as
 // a type only, so no subsystem needs to load the engine or the public entry.
@@ -129,6 +130,20 @@ export class Battle {
 
   get revisionToken() {
     return this.revision
+  }
+
+  hudSignature(section?: HudSection) {
+    return hudSignature(this, section)
+  }
+
+  get warningRemaining() {
+    const warning = this.disaster.warning
+    return warning ? Math.max(0, Math.ceil(warning.at - this.waveTime - 1e-9)) : 0
+  }
+
+  get bossWarningRemaining() {
+    const boss = this.boss?.encounter
+    return boss?.warning ? Math.max(0, Math.ceil(boss.warning.endsAt - boss.time - 1e-9)) : 0
   }
 
   get total() {

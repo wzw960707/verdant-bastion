@@ -1,18 +1,19 @@
-name: Deploy Verdant Bastion to GitHub Pages
+name: Check and deploy Verdant Bastion
 
 on:
+  pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  # Keep PR and merge queue checks out of the Pages deployment queue.
+  group: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -24,12 +25,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Fast unit tests
+        run: npx vitest run --exclude "**/simulation.test.ts"
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         with:
           path: dist
 
   deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

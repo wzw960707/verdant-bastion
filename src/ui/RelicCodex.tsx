@@ -20,7 +20,7 @@ import {
   type RelicId,
   type RelicState,
 } from '../game/relics'
-import { Icon, Portrait } from './Picture'
+import { Icon, Portrait } from './PictureParts'
 import { RelicBuyButton } from './RelicBuyButton'
 export interface RelicCodexProps {
   state: RelicState

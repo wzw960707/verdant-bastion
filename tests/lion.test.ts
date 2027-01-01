@@ -4,7 +4,7 @@ import {guards,mobId} from '../src/game/content'
 import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
-import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
+import {openingOffer,pickBoon,squadFor} from './battleActions'
 
 const attack=guards[8].atk
 
@@ -98,6 +98,14 @@ test('an empty lane spends no cooldown, then fires immediately and waits across 
  expect([u.casts,next.hp]).toEqual([2,1000-attack])
 })
 
+function pickAndReinforce(b:Battle){
+ if(!b.drafting)return
+ pickBoon(b)
+ // With the owl out of the squad, reinforce the fourth lane's frost
+ // dragon during the last break to stop the final wave's three leaks.
+ if(b.wave===b.total-2)expect(b.upgradeGuard(b.at(2,3)!)).toBe('')
+}
+
 function eclipseOffer(){
  const p=squadFor(8)
  // Two real clears advance the draft seed to a first-hand lance.
@@ -106,8 +114,8 @@ function eclipseOffer(){
   const run=new Battle(campaign[0],p)
   expect(run.deploy(8,2,2)).toBe('')
   run.start()
-  while(run.active&&run.time<run.total*32){run.advance(.2);pickBoon(run)}
-  expect(run.phase).toBe('won')
+  while(run.active&&run.time<run.total*32){run.advance(.2);pickAndReinforce(run)}
+  expect([run.phase,run.escaped,run.kills]).toEqual(['won',0,100])
   expect(settle(p,run.result())).toBeTruthy()
  }
  expect(p.kills).toBe(786)
@@ -301,7 +309,7 @@ for(const {id,cost,period,power,finisher} of routes){
   let picks=0
   while(b.active&&b.time<b.total*32){
    b.advance(.2)
-   if(b.drafting){picks++;pickBoon(b)}
+   if(b.drafting){picks++;pickAndReinforce(b)}
    if(!b.evolved&&b.energy>=cost)expect(b.evolve(u,id)).toBe('')
   }
   expect([b.phase,b.escaped,b.placed,b.evolved,picks]).toEqual(['won',0,1,1,Math.floor(b.total/2)])
@@ -475,15 +483,14 @@ test('a new recruit earns 日蚀 in the first ten-wave battle and finishes with 
  expect(b.deploy(8,2,2)).toBe('')
  const u=b.at(2,2)!
  b.start()
- chooseOpeningPath(b)
+ const choice=openingOffer(b,'fracture','tax','lance')
  expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,4,2,true])
- const choice=b.build.choices.find(c=>c.id==='lance')!
  expect(choice.card.name).toBe('日蚀')
  expect(b.chooseBoon(choice)).toBe(true)
  expect(b.evolve(u,'royal')).toBe('')
  const form=u.evolution!
  expect(evolutionText(form,b.build.stacks)).toContain('日蚀削盾 60 点')
- while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
+ while(b.active&&b.time<b.total*32){b.advance(.2);pickAndReinforce(b)}
  expect([b.phase,b.escaped,b.build.total,b.evolved]).toEqual(['won',0,5,1])
  expect(b.ultimates).toBeGreaterThan(0)
  expect(b.ultimates).toBe(Math.floor(form.rounds/3))

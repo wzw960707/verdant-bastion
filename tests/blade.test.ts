@@ -4,7 +4,7 @@ import {guards,mobId} from '../src/game/content'
 import {campaign} from '../src/game/levels'
 import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {decode,fresh,settle} from '../src/game/profile'
-import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
+import {openingOffer,pickBoon,squadFor} from './battleActions'
 
 const attack=guards[11].atk
 
@@ -79,9 +79,9 @@ test('a new player can take 青刃回春 on the fifth wave and see the same valu
  const p=squadFor(11),b=new Battle(campaign[0],p)
  expect(b.deploy(11,8,2)).toBe('')
  const u=b.at(8,2)!
- b.start();chooseOpeningPath(b)
+ b.start()
+ const choice=openingOffer(b,'chill','tax','siphon')
  expect([b.wave,p.kills,b.drafting]).toEqual([4,0,true])
- const choice=b.build.choices.find(c=>c.id==='siphon')!
  expect(choice.card.description).toContain('从 8 提高到 28')
  expect(b.skillText(11)).toContain(guards[11].desc)
  expect(b.skillText(11)).toContain('前后 1.1 格')
@@ -192,8 +192,8 @@ for(const {id,period,cost,power,burst} of routes){
   const p=squadFor(11),b=new Battle(campaign[0],p)
   expect(b.deploy(11,8,2)).toBe('')
   const u=b.at(8,2)!
-  b.start();chooseOpeningPath(b)
-  expect(b.chooseBoon(b.build.choices.find(c=>c.id==='siphon')!)).toBe(true)
+  b.start()
+  expect(b.chooseBoon(openingOffer(b,'chill','tax','siphon'))).toBe(true)
   expect(b.evolve(u,id)).toBe('')
   while(b.active&&b.time<b.total*32){b.advance(.2);pickBoon(b)}
   expect([b.phase,b.build.total,b.evolved,b.escaped]).toEqual(['won',5,1,0])

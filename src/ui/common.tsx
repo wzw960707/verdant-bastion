@@ -2,7 +2,7 @@ import {lazy,Suspense,useLayoutEffect,useRef,type ReactNode,type KeyboardEventHa
 import {Pause,X,Check,Lock,Ticket} from 'lucide-react'
 import {festivalIcons} from '../art/items/catalog'
 import {type IconName,elementIcons} from '../art/items'
-import {Icon,Portrait} from './Picture'
+import {Icon,Portrait} from './PictureParts'
 import {guards,colors,elements,mods,modInfo,weatherInfo,weathers,terrains,terrainInfo,monsterFor,chapters,eventById} from '../game/content'
 import {festivalAdvice,festivalEndlessRules,masteryGoal} from '../game/festival'
 import {disasterInterval,firstWarning,themeFor,warningSeconds,type DisasterKind} from '../game/disaster'

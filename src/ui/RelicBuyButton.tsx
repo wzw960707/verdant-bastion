@@ -1,5 +1,5 @@
 import { previewRelicPurchase, type Bonuses, type Relic, type RelicId, type RelicState } from '../game/relics'
-import { Icon } from './Picture'
+import { Icon } from './PictureParts'
 import './relic-buy.css'
 
 type Props = {

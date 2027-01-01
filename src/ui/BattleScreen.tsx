@@ -1,7 +1,7 @@
 import {BattleResult} from './BattleResult'
 import {bossTarget} from '../art/worldMap'
 import {boons} from '../game/boons'
-import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
+import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type PointerEvent as ReactPointer,type MouseEvent as ReactMouse,type CSSProperties} from 'react'
 import {Ban,Play,Settings,Info,BookOpen,RotateCcw,LogOut,CloudRain,CloudLightning,Flower2,Snowflake,Hand,Backpack,Shield,Lock} from 'lucide-react'
 import {BuildLog,Draft} from './Draft'
 import {Environment} from './Environment'
@@ -26,12 +26,6 @@ function isInfoDialog(dialog:Dialog){
  return dialog==='level'||dialog==='weather'||dialog==='help'
 }
 type Props=Actions&{battle:Battle;home:()=>void;covered:boolean}
-type KeyboardState={
- covered:boolean;dialog:Dialog;sel:Selection;cursor:Aim|null;ready:boolean;team:number[];view:BoardView
- feedback:Feedback|undefined
- cancelEvolution:()=>void;modal:(dialog:Dialog)=>void;select:(id:Selection,keyboard?:boolean)=>void
- pause:()=>void;begin:()=>void;place:(aim:Aim|null)=>void;choose:(id:Selection,keyboard?:boolean)=>void;cycle:()=>void;aimAt:(cell:Aim|null)=>void
-}
 function useBattleSelector<T>(battle:Battle,selector:(battle:Battle)=>T){
  const subscribe=useCallback((listener:()=>void)=>battle.subscribe(listener),[battle])
  const getSnapshot=useCallback(()=>selector(battle),[battle,selector])
@@ -97,26 +91,38 @@ type BattleTopProps={
 }
 
 const BattleTop=memo(function BattleTop({battle:b,portrait,speed,onLevel,onWeather,onHelp,onPause,onLeave,onSettings,onCycle}:BattleTopProps){
- const l=b.level,phase=useBattleSelector(b,x=>x.phase),wave=useBattleSelector(b,x=>x.wave)
- const hp=useBattleSelector(b,x=>x.hp),waveTime=useBattleSelector(b,x=>x.waveTime)
- const progress=useBattleSelector(b,x=>Math.round(x.progress*1000))
- const warningAt=useBattleSelector(b,x=>x.disaster.warning?.at??0)
- const warning=warningAt>0
- const ready=phase==='ready',endless=l.mode==='endless'
+ useBattleSelector(b,x=>x.hudSignature('top'))
+ const {level:l,wave,hp,warningRemaining:remaining}=b
+ const warning=remaining>0,endless=l.mode==='endless'
  const trackLength=endless?endlessBossInterval:b.total,trackWave=endless?wave%trackLength:wave
- const remaining=warning?Math.ceil(warningAt-waveTime-1e-9):0
+ const fill=useRef<HTMLDivElement>(null)
+ useLayoutEffect(()=>{
+  const bar=fill.current!
+  // The bar follows HUD publications independently of the whole-second label.
+  let previous=-1
+  function updateWidth(){
+   const alert=b.disaster.warning
+   const current=endless?b.wave%trackLength:b.wave
+   const fraction=alert?(alert.at-b.waveTime)/warningSeconds:(current+(b.phase==='ready'?0:b.progress))/trackLength
+   if(fraction===previous)return
+   previous=fraction
+   bar.style.width=Math.min(1,Math.max(0,fraction))*100+'%'
+  }
+  updateWidth()
+  const unsubscribe=b.subscribe(updateWidth)
+  return ()=>{unsubscribe()}
+ },[b,endless,trackLength])
  const {theme}=b.disaster
  const Weather=[null,CloudRain,Flower2,Snowflake,CloudLightning,null][l.weather]
  const weatherButton=<button className="weather hud" title="天气、地形与元素反应" aria-label={weathers[l.weather]+' · 地形与元素反应'} onClick={onWeather}>{Weather?<Weather/>:<Icon name={l.weather===5?'moon':'sun'} size={43}/>} {!portrait&&<span>{weathers[l.weather]}</span>}</button>
  const guideButton=<button className="round battleHelp" aria-label="战斗指南" onClick={onHelp}><BookOpen/></button>
- const track=(warning?(warningAt-waveTime)/warningSeconds:(trackWave+(ready?0:progress/1000))/trackLength)*100
  return <div className="battleTop">
   <button className="round homeButton battleControl" aria-label="返回家园" title="返回家园" onClick={onLeave}><Icon name="battleHome" size={52}/></button>
   <button className="stageTag hud" aria-label={label(l)+' '+l.name+' · 树心 '+hp+'/5'} onClick={onLevel}><div><span className={l.mode==='story'||b.challenge?'':'modeName'}>{b.challenge?modeNames[l.mode].slice(0,2):l.mode==='special'?'特殊':l.mode==='rush'?'连战':label(l)}</span>{portrait&&b.event?b.event.name.split(' · ').at(-1):l.mode==='rush'?bossRushTitle:l.name}<Info size={21}/></div>
   <div className="hearts">{Array.from({length:5},(_,i)=><Icon key={i} name="heart" size={32} className={i>=hp?'spent':''}/>)}</div></button>
   <button className={'wave hud'+(warning?' danger':'')} onClick={onLevel}>
    <div className="waveText" aria-live="polite" aria-atomic="true">{warning?<>{theme.name} <strong>{remaining}s</strong></>:<>第 <strong>{wave+1}</strong> <i>/</i> {endless?'∞':b.total} 波</>}</div>
-   <div className="track"><div style={{width:track+'%'}}/>{!warning&&Array.from({length:trackLength-1},(_,i)=>trackLength>=10&&(i+1)%5!==0?null:<i key={i} className={trackWave>i?'past':''} style={{left:(i+1)*100/trackLength+'%'}}/>)}</div>
+   <div className="track"><div ref={fill}/>{!warning&&Array.from({length:trackLength-1},(_,i)=>trackLength>=10&&(i+1)%5!==0?null:<i key={i} className={trackWave>i?'past':''} style={{left:(i+1)*100/trackLength+'%'}}/>)}</div>
    <Icon name="flag" size={55}/><Icon name="skull" size={46}/>
   </button>
   <div className="topright">
@@ -136,8 +142,7 @@ type BattleHandProps={
 }
 
 const BattleHand=memo(function BattleHand({battle:b,team,sel,portrait,onDrag,onCardClick,onHover,onLeave}:BattleHandProps){
- const handState=useBattleSelector(b,x=>team.map(id=>`${x.cost(id)}:${x.energy>=x.cost(id)?1:0}:${x.attackPercent(id)}`).join('|'))
- void handState
+ useBattleSelector(b,x=>x.hudSignature('hand'))
  return <div className="hand">
   {team.map(id=>{
    const g=guards[id],cost=b.cost(id),match=b.disaster.matches(id)
@@ -155,8 +160,7 @@ const BattleHand=memo(function BattleHand({battle:b,team,sel,portrait,onDrag,onC
 
 type BattleToolsProps={battle:Battle;sel:Selection;hasEvolution:boolean;onChoose:(id:Selection,keyboard?:boolean)=>void}
 const BattleTools=memo(function BattleTools({battle:b,sel,hasEvolution,onChoose}:BattleToolsProps){
- const toolState=useBattleSelector(b,x=>`${Math.ceil(x.starCD)}|${Math.ceil(x.festival?.cooldown??0)}|${x.eventPhase}`)
- void toolState
+ useBattleSelector(b,x=>x.hudSignature('tools'))
  const festival=b.festival,event=b.event
  return <div className="tools">
   {festival&&event&&<button className={'skill festivalSkill '+(sel==='event'?'active':'')} aria-label={festival.action.name} aria-pressed={sel==='event'} title={festival.action.name+' · '+battleText(festival.action.aim,false)} onClick={e=>onChoose('event',e.detail===0)}><span><Icon name={festivalIcons[event.id].action} size={67}/>{festival.cooldown>0&&<i>{Math.ceil(festival.cooldown)}</i>}</span>{festival.action.name}</button>}
@@ -168,14 +172,14 @@ const BattleTools=memo(function BattleTools({battle:b,sel,hasEvolution,onChoose}
 
 type BattleEnergyProps={battle:Battle;onOpen:()=>void}
 const BattleEnergy=memo(function BattleEnergy({battle:b,onOpen}:BattleEnergyProps){
- const energy=useBattleSelector(b,x=>Math.floor(x.energy)),boosts=useBattleSelector(b,x=>x.supplyStatus)
+ useBattleSelector(b,x=>x.hudSignature('energy'))
+ const energy=Math.floor(b.energy),boosts=b.supplyStatus
  return <button className="energy" onClick={onOpen} aria-label="战斗背包" aria-description={energy+' 灵露 '+boosts} title={energy+' 灵露 · '+(boosts||'使用背包补给')}><Icon name="dew" size={94}/><strong className={energy>=10000?'largeBalance':undefined}>{dewBalance(energy)}</strong><small>+{+b.rate.toFixed(1)} / 秒</small><span><Backpack size={20}/></span></button>
 })
 
 type BattleBeginProps={battle:Battle;onBegin:()=>void}
 const BattleBegin=memo(function BattleBegin({battle:b,onBegin}:BattleBeginProps){
- const state=useBattleSelector(b,x=>`${x.phase}|${Math.ceil(x.breakTime)}|${x.kills}`)
- void state
+ useBattleSelector(b,x=>x.hudSignature('begin'))
  return <div className="begin">{(b.phase==='ready'||b.breakTime>0)?<button className="gold start" onClick={onBegin}><Icon name={b.phase==='ready'?'swords':'flag'} size={55}/>{b.phase==='ready'?'开始战斗':'迎击 '+Math.ceil(b.breakTime)}</button>:<div className="kills"><Icon name="skull" size={40}/><span>击退</span> <strong>{b.kills}</strong></div>}</div>
 })
 
@@ -188,17 +192,12 @@ type BattleFieldReadoutProps={
 const BattleFieldReadout=memo(function BattleFieldReadout({
  battle:b,portrait,view,profile:p,sel,cursor,aim,obstacle,guard,hoverCard,feedback,continuingEvolution,onWeather,onHelp,onUpgrade
 }:BattleFieldReadoutProps){
- const tick=useBattleSelector(b,x=>[
-  x.phase,x.wave,Math.floor(x.waveTime*10),x.message,x.messageTime>0,Math.floor(x.energy),Math.ceil(x.starCD),
-  Math.ceil(x.festival?.cooldown??0),x.disaster.warning?.at??0,x.disaster.impact?.hits??0,
-  x.units.map(u=>Math.ceil(u.hp)).join(','),x.enemies.map(e=>Math.ceil(e.hp)).join(',')
- ].join('|'))
- void tick
+ useBattleSelector(b,x=>x.hudSignature('field'))
  const l=b.level,endless=l.mode==='endless',ready=b.phase==='ready',festival=b.festival,event=b.event
  const leader=b.boss,encounter=leader?.encounter,bossWarning=encounter?.warning
  const info=hoverCard>=0?hoverCard:typeof sel==='number'?sel:-1
  const {theme,warning,impact}=b.disaster
- const remaining=warning?Math.ceil(warning.at-b.waveTime-1e-9):0
+ const remaining=b.warningRemaining
  const affinity='契合 '+theme.elements.map(el=>elements[el]).join('、')+' · 其他元素攻击仅 '+theme.offThemePercent+'%'
  const disasterHint=warning?`${theme.name} · ${remaining} 秒后攻击标记格 · ${theme.damage} 点伤害，${theme.effect}`:
   impact?theme.name+' · '+(impact.hits?'命中 '+impact.hits+' 名守卫':'已避开'):''
@@ -207,20 +206,23 @@ const BattleFieldReadout=memo(function BattleFieldReadout({
  const status=b.messageTime>0?b.message:eventHint
  const boosts=b.supplyStatus
  const action=typeof sel==='number'?guards[sel].name+' · '+b.elementHint(sel):sel==='rain'?'星雨':sel==='event'?festival?.action.name:sel==='evolve'?'进化':'回收'
- const site=obstacle||(aim&&typeof sel==='number'?[
-  b.disaster.targets(aim.col,aim.row)?theme.name+'危险格':'',
-  b.terrain.describe(aim.col,aim.row,b.waveTime,sel),
-  b.enemies.some(e=>e.hp>0&&e.y===aim.row&&Math.floor(e.x)===aim.col)&&typeof b.deploymentQuote(sel,aim.col,aim.row)==='number'?'可与敌人同格部署':''
- ].filter(Boolean).join(' · '):'')
- const target=aim&&b.at(aim.col,aim.row)
+ // Subscribe to the displayed details only while the corresponding cell or
+ // actor is in view. Other enemies' health and passive income are irrelevant.
+ const site=useBattleSelector(b,x=>obstacle||(aim&&typeof sel==='number'?[
+  x.disaster.targets(aim.col,aim.row)?theme.name+'危险格':'',
+  x.terrain.describe(aim.col,aim.row,x.waveTime,sel),
+  x.enemies.some(e=>e.hp>0&&e.y===aim.row&&Math.floor(e.x)===aim.col)&&typeof x.deploymentQuote(sel,aim.col,aim.row)==='number'?'可与敌人同格部署':''
+ ].filter(Boolean).join(' · '):''))
+ const target=useBattleSelector(b,x=>aim&&x.at(aim.col,aim.row))
  const refund=sel==='recycle'&&target&&!target.tree?'返还 '+b.refund(target)+' 灵露（'+(ready?'备战全额':b.combatRefund+'%')+'）':''
  const evolveHint=sel==='evolve'?(target?.evolution?evolutions[target.evolution.id].name+(target.id===7?' · 引爆即施放终技':' · 查看终技与蓄力'):
   continuingEvolution?'选择下一位守卫 · 再点进化取消':'选择高亮守卫 · 点击路线立即进化'):''
  const targetHint=target?.tree&&(sel==='evolve'||sel==='recycle')?escortHint:evolveHint||refund
  const error=feedback&&'error' in feedback?feedback.error:''
  const inspection=feedback&&'cell' in feedback?feedback:undefined
- const detail=inspection?inspect(b,inspection):typeof error==='function'?error():error
+ const detail=useBattleSelector(b,x=>inspection?inspect(x,inspection):typeof error==='function'?error():error)
  const actor=inspection?.actor
+ useBattleSelector(b,x=>guard&&x.guardUpgradeQuote(guard).reason)
  const quote=guard&&b.guardUpgradeQuote(guard)
  const dewPreview=quote?.nextDew!==undefined?'升级后每次产露 '+quote.nextDew:''
  const evolved=feedback&&'evolved' in feedback&&feedback.evolved
@@ -228,7 +230,7 @@ const BattleFieldReadout=memo(function BattleFieldReadout({
  const last=b.fields.last,reaction=last&&last.until>b.time?recipes[last.id]:null
  const screenCell=cursor&&view.grid(cursor.col,cursor.row)
  const worldHint=b.world?.progress(b)
- const chiefHint=encounter?(bossWarning?bossWarning.skill.name+' · '+Math.max(0,bossWarning.endsAt-encounter.time).toFixed(1)+' 秒 · '+bossWarning.skill.hint:encounter.definition.name+' · 阶段 '+encounter.phase+' · '+(encounter.parts.find(part=>part.id===leader?.focus)?.name??encounter.tactic?.tip??'点选部位集火')):''
+ const chiefHint=encounter?(bossWarning?bossWarning.skill.name+' · '+b.bossWarningRemaining+' 秒 · '+bossWarning.skill.hint:encounter.definition.name+' · 阶段 '+encounter.phase+' · '+(encounter.parts.find(part=>part.id===leader?.focus)?.name??encounter.tactic?.tip??'点选部位集火')):''
  let contextHint=''
  if(screenCell)contextHint=`${action} · 第 ${screenCell.row+1} 行 第 ${screenCell.col+1} 列　${targetHint||site||'方向键选格 · Enter 确认 · Esc 取消'}`
  else if(targetHint)contextHint=targetHint
@@ -289,6 +291,8 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  const [vertical,setVertical]=useState<BoardView>()
  const view=portrait?(vertical??portraitView):landscapeView
  const phase=useBattleSelector(b,x=>x.phase)
+ const wave=useBattleSelector(b,x=>x.wave)
+ const hasBoss=useBattleSelector(b,x=>!!x.boss)
  const effects=p.settings.effects,drafting=phase==='draft'
  const docRef=useRef({dialog,covered,effects,cursor})
  docRef.current={dialog,covered,effects,cursor}
@@ -298,7 +302,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  const festival=b.festival,event=b.event
  const finish=useRef(()=>{})
  const team=b.profile.team
- const hasEvolution=team.some(canEvolve)||b.units.some(canEvolveUnit)
+ const hasEvolution=useBattleSelector(b,x=>team.some(canEvolve)||x.units.some(canEvolveUnit))
  const l=b.level,ready=phase==='ready', endless=l.mode==='endless'
  function aimAt(cell:Aim|null){
   inform(undefined)
@@ -339,6 +343,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
   dismissEvolution()
   const error=b.evolve(evolution,id)
   if(error){select(null);warn(error);return}
+  b.publish()
   if(b.canEvolveAgain()){
    continuingEvolution.current=true
    returnFocus.current=canvas.current
@@ -348,16 +353,16 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  function upgrade(u:Unit,cell:Aim){
   if(docRef.current.covered||docRef.current.dialog||b.at(cell.col,cell.row)!==u)return
   const issue=b.upgradeGuard(u)
-  if(!issue)audio.play('claim')
+  if(!issue){b.publish();audio.play('claim')}
   // Keep the same guard selected for the next purchase and restart the
-  // inspection timeout. The quote updates on every HUD frame.
+  // inspection timeout.
   inform({cell,actor:u})
  }
  const finishDraft=useCallback(()=>{
   select(null)
   returnFocus.current=canvas.current
   b.publish()
- },[])
+ },[b])
  function openSettings(){rememberFocus();suspend();settings()}
  function pause(){
  if(b.finished)return
@@ -368,7 +373,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  function begin(){
  select(null);setHoverCard(-1)
  if(ready){b.start();b.publish()}
- else if(b.breakTime>0)b.nextWave()
+ else if(b.breakTime>0){b.nextWave();b.publish()}
  }
  function cycle(){
  inform(undefined)
@@ -400,7 +405,9 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  function locate(clientX:number,clientY:number){
  const r=canvas.current!.getBoundingClientRect()
  if(!r.width||!r.height)return null
- return cellAt((clientX-r.left)/r.width*view.width,(clientY-r.top)/r.height*view.height,view)
+ const cell=cellAt((clientX-r.left)/r.width*view.width,(clientY-r.top)/r.height*view.height,view)
+ const old=hover.current
+ return old&&cell&&old.col===cell.col&&old.row===cell.row?old:cell
  }
  function place(a:Aim|null){
  if(!a||!b.playable||docRef.current.covered||docRef.current.dialog)return
@@ -566,13 +573,35 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  raf=requestAnimationFrame(frame)
  return ()=>{cancelAnimationFrame(raf);dragging.current?.()}
  },[b,view])
- const keyboardState=useRef<KeyboardState|null>(null)
- keyboardState.current={covered,dialog,sel,cursor,ready,team,view,feedback,
-  cancelEvolution,modal,select,pause,begin,place,choose,cycle,aimAt}
+ // Keyboard and HUD handlers share the latest committed actions. Keep the
+ // callbacks passed to memoized controls stable across unrelated renders.
+ const actions={covered,dialog,sel,cursor,ready,team,view,feedback,
+  cancelEvolution,modal,select,pause,begin,place,choose,cycle,aimAt,leave,openSettings,upgrade,drag}
+ const actionsRef=useRef(actions)
+ useLayoutEffect(()=>{actionsRef.current=actions})
+ const hud=useMemo(()=>({
+  level:()=>actionsRef.current.modal('level'),
+  weather:()=>actionsRef.current.modal('weather'),
+  help:()=>actionsRef.current.modal('help'),
+  bag:()=>actionsRef.current.modal('bag'),
+  pause:()=>actionsRef.current.pause(),
+  leave:()=>actionsRef.current.leave(),
+  settings:()=>actionsRef.current.openSettings(),
+  cycle:()=>actionsRef.current.cycle(),
+  upgrade:(unit:Unit,cell:Aim)=>actionsRef.current.upgrade(unit,cell),
+  drag:(e:ReactPointer<HTMLButtonElement>,id:number)=>actionsRef.current.drag(e,id),
+  cardClick:(id:number,e:ReactMouse<HTMLButtonElement>)=>{
+   if(e.detail===0||!skipCardClick.current)actionsRef.current.choose(id,e.detail===0)
+  },
+  hover:(id:number)=>{inform(undefined);setHoverCard(id)},
+  leaveCard:()=>setHoverCard(-1),
+  choose:(id:Selection,keyboard?:boolean)=>actionsRef.current.choose(id,keyboard),
+  begin:()=>actionsRef.current.begin()
+ }),[])
  useEffect(()=>{
  function key(e:KeyboardEvent){
- const state=keyboardState.current
- if(!state||state.covered||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
+ const state=actionsRef.current
+ if(state.covered||b.finished||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.matches('input,textarea,select')))return
  if(b.drafting)return
  lastTap.current=null
@@ -605,20 +634,19 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  if(e.code==='KeyR')state.choose('recycle',true)
  if(e.code==='KeyF')state.cycle()
  }
- function blur(){if(document.hidden&&(b.active||b.drafting))keyboardState.current?.modal('pause')}
+ function blur(){if(document.hidden&&(b.active||b.drafting))actionsRef.current.modal('pause')}
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',blur)
  return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',blur)}
  },[b])
- const trackLength=endless?endlessBossInterval:b.total,trackWave=endless?b.wave%trackLength:b.wave
- const climax=!!b.boss||trackWave===trackLength-1
+ const trackLength=endless?endlessBossInterval:b.total,trackWave=endless?wave%trackLength:wave
+ const climax=hasBoss||trackWave===trackLength-1
  const musicScene=sceneForLevel(l,phase==='pause'||drafting?'playing':phase,climax)
- const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+b.wave*.055)
+ const musicIntensity=musicScene==='boss'?1:musicScene==='prep'?.34:musicScene==='victory'||musicScene==='defeat'?.8:Math.min(1,.58+wave*.055)
  useEffect(()=>{audio.setScene(musicScene,musicIntensity)},[musicScene,musicIntensity])
  useEffect(()=>{audio.setEventTheme(l.event)},[l.event])
  // Reserve space for targets from preparation through the last wave, even
  // while inspecting a cell or aiming a skill temporarily hides the buttons.
  const hasBossParts=l.world?.kind==='boss'||l.world?.kind==='bossRush'
- const leader=useBattleSelector(b,x=>x.boss)
  const aim=useBattleSelector(b,()=>cursor??(sel===null?null:hover.current))
  const obstacle=useBattleSelector(b,x=>aim&&typeof sel==='number'?x.deploymentObstacle(aim.col,aim.row):undefined)
  const guard=useBattleSelector(b,x=>{
@@ -642,6 +670,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  onPointerMove={e=>{hover.current=point(e)}} onPointerLeave={()=>hover.current=null}
  onClick={e=>{
   if(e.button!==0||dragging.current)return
+  const leader=b.boss
   if(leader?.encounter&&selected.current===null){
    const r=e.currentTarget.getBoundingClientRect()
    const part=bossTarget(leader,view,(e.clientX-r.left)*view.width/r.width,(e.clientY-r.top)*view.height/r.height)
@@ -661,27 +690,26 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
  })}
  </div>
  <BattleTop battle={b} portrait={portrait} speed={speed}
-  onLevel={()=>modal('level')} onWeather={()=>modal('weather')} onHelp={()=>modal('help')}
-  onPause={pause} onLeave={leave} onSettings={openSettings} onCycle={cycle}/>
+  onLevel={hud.level} onWeather={hud.weather} onHelp={hud.help}
+  onPause={hud.pause} onLeave={hud.leave} onSettings={hud.settings} onCycle={hud.cycle}/>
  <BattleFieldReadout battle={b} portrait={portrait} view={view} profile={p} sel={sel} cursor={cursor}
   aim={aim} obstacle={obstacle} guard={guard} hoverCard={hoverCard} feedback={feedback} continuingEvolution={continuingEvolution.current}
-  onWeather={()=>modal('weather')} onHelp={()=>modal('help')} onUpgrade={upgrade}/>
+  onWeather={hud.weather} onHelp={hud.help} onUpgrade={hud.upgrade}/>
  <div className="dock">
-  <BattleEnergy battle={b} onOpen={()=>modal('bag')}/>
-  <BattleHand battle={b} team={team} sel={sel} portrait={portrait} onDrag={drag}
-   onCardClick={(id,e)=>{if(e.detail===0||!skipCardClick.current)choose(id,e.detail===0)}}
-   onHover={id=>{inform(undefined);setHoverCard(id)}} onLeave={()=>setHoverCard(-1)}/>
-  <BattleTools battle={b} sel={sel} hasEvolution={hasEvolution} onChoose={choose}/>
-  <BattleBegin battle={b} onBegin={begin}/>
+  <BattleEnergy battle={b} onOpen={hud.bag}/>
+  <BattleHand battle={b} team={team} sel={sel} portrait={portrait} onDrag={hud.drag}
+   onCardClick={hud.cardClick} onHover={hud.hover} onLeave={hud.leaveCard}/>
+  <BattleTools battle={b} sel={sel} hasEvolution={hasEvolution} onChoose={hud.choose}/>
+  <BattleBegin battle={b} onBegin={hud.begin}/>
  </div>
  </div>
- {b.build.choices.length>0&&<Draft key={b.wave} battle={b} open={drafting&&!covered&&!dialog}
+ {b.build.choices.length>0&&<Draft key={wave} battle={b} open={drafting&&!covered&&!dialog}
    onChosen={finishDraft} pause={pause} review={()=>modal('build')}/>}
  {(dialog==='build'||dialog==='pauseBuild')&&
   <BuildLog battle={b} close={()=>modal(dialog==='pauseBuild'?'pause':null)}/>}
  {dialog==='pause'&&<Pop title="战斗暂停" close={()=>modal(null)}>
  <div className="stack">
- <p>{label(l)}　{l.name}　·　第 {b.wave+1} 波</p>
+ <p>{label(l)}　{l.name}　·　第 {wave+1} 波</p>
  <button className="gold" onClick={()=>modal(null)}><Play fill="currentColor"/>继续游戏</button>
  <button className="btn" onClick={()=>play(l)}><RotateCcw/>重新挑战</button>
  <button className="btn" onClick={()=>{setDialog(null);settings()}}><Settings/>游戏设置</button>
@@ -705,7 +733,7 @@ export function BattleScreen({battle:b,p,portrait,update,play,home,settings,cove
    <div className="grow"><strong>{g.name} × {p.bag[i]}</strong>
     <p>{g.effect==='bottle'?`战斗中补充 ${b.bottleDew} 灵露`:g.desc}</p></div>
    <button className="btn" disabled={!!issue} aria-label={issue?g.name+'，'+issue:'使用'+g.name}
-    onClick={()=>{if(update(s=>b.useItem(i,s))){inform(undefined);modal(null)}}}>{issue||'使用'}</button>
+    onClick={()=>{if(update(s=>b.useItem(i,s))){inform(undefined);modal(null);b.publish()}}}>{issue||'使用'}</button>
   </div>
  })}
  </div></Pop>}

@@ -6,6 +6,10 @@ export default defineConfig({
   test: { dir: 'tests' },
   base: './',
   build: {
+    // Route panels share the global layout tokens. Keep their CSS in the
+    // entry stylesheet so a slow CSS request cannot reveal an unstyled panel.
+    cssCodeSplit: false,
+    modulePreload: { polyfill: true },
     rollupOptions: {
       output: {
         // Route chunks come from import(). Keep shared drawing helpers out of

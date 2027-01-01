@@ -1,15 +1,87 @@
-import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
+import {Component,Fragment,lazy,Suspense,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ComponentType,type LazyExoticComponent,type ReactNode} from 'react'
 import {syncAchievements} from './game/achievements'
 import type {Battle} from './game/battle'
 import {type Level,calendar} from './game/levels'
-import {newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
+import {BACKUP,KEY,decode,newBadgeNames,openProfile,SaveConflict,rollover,type Profile} from './game/profile'
 import {Hub} from './ui/Hub'
 import type {Actions} from './ui/common'
 import {audio} from './audio/sound'
 
-const BattleSession=lazy(()=>import('./ui/BattleSession'))
-const Guide=lazy(()=>import('./ui/Options').then(m=>({default:m.Guide})))
-const Preferences=lazy(()=>import('./ui/Options').then(m=>({default:m.Preferences})))
+const CHUNK_RELOAD_KEY='verdant-bastion:chunk-reload'
+let memoryReloaded=false
+
+function isChunkLoadError(error:unknown){
+ const message=error instanceof Error?error.message:String(error)
+ return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading chunk|dynamically imported module/i.test(message)
+}
+
+/** Reload once after a deployment invalidates a route chunk. */
+export function reloadForChunkFailure(){
+ if(typeof window==='undefined'||memoryReloaded)return false
+ try{
+  if(window.sessionStorage.getItem(CHUNK_RELOAD_KEY)==='1')return false
+  window.sessionStorage.setItem(CHUNK_RELOAD_KEY,'1')
+ }catch{
+  // Private browsing or a blocked storage area still gets an in-memory guard.
+  if(memoryReloaded)return false
+ }
+ memoryReloaded=true
+ window.location.reload()
+ return true
+}
+
+export function lazyWithRetry<T extends ComponentType<any>>(loader:()=>Promise<{default:T}>):LazyExoticComponent<T>{
+ return lazy(async()=>{
+  try{return await loader()}
+  catch(error){
+   if(isChunkLoadError(error))reloadForChunkFailure()
+   throw error
+  }
+ })
+}
+
+function restoreBackupAndReload(){
+ try{
+  const backup=window.localStorage.getItem(BACKUP)
+  if(backup){
+   decode(backup)
+   window.localStorage.setItem(KEY,backup)
+  }
+ }catch{
+  // Keep the current record intact when the backup is unavailable or invalid.
+ }
+ window.location.reload()
+}
+
+type ErrorBoundaryProps={children:ReactNode}
+type ErrorBoundaryState={error:unknown;attempt:number}
+
+export class ErrorBoundary extends Component<ErrorBoundaryProps,ErrorBoundaryState>{
+ state:ErrorBoundaryState={error:null,attempt:0}
+ static getDerivedStateFromError(error:unknown):Partial<ErrorBoundaryState>{return {error}}
+ retry=()=>this.setState(state=>({error:null,attempt:state.attempt+1}))
+ render(){
+  if(this.state.error){
+   const detail=this.state.error instanceof Error?this.state.error.message:String(this.state.error)
+   return <div role="alert" className="appError" style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:'24px',boxSizing:'border-box',background:'#102f29',color:'#fff5d7',fontFamily:'sans-serif'}}>
+    <section style={{maxWidth:'36rem',textAlign:'center'}}>
+     <h1>页面资源加载失败</h1>
+     <p>可以先重试当前页面。若仍无法恢复，请使用上一份存档重载。</p>
+     <div style={{display:'flex',justifyContent:'center',gap:'12px',flexWrap:'wrap'}}>
+      <button type="button" onClick={this.retry}>重试</button>
+      <button type="button" onClick={restoreBackupAndReload}>恢复存档 / 重载</button>
+     </div>
+     <details style={{marginTop:'18px',textAlign:'left',opacity:.75}}><summary>错误详情</summary><pre style={{whiteSpace:'pre-wrap'}}>{detail}</pre></details>
+    </section>
+   </div>
+  }
+  return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>
+ }
+}
+
+const BattleSession=lazyWithRetry(()=>import('./ui/BattleSession'))
+const Guide=lazyWithRetry(()=>import('./ui/Options').then(m=>({default:m.Guide})))
+const Preferences=lazyWithRetry(()=>import('./ui/Options').then(m=>({default:m.Preferences})))
 
 function viewportSize(){
  const viewport=window.visualViewport
@@ -20,7 +92,7 @@ export function viewportSupport(width:number,height:number,_coarse=false):Viewpo
  if(height>width)return 'portrait'
  return 'supported'
 }
-export default function App(){
+function AppContent(){
  const [initial]=useState(()=>openProfile())
  const [p,setP]=useState(initial.profile)
  const current=useRef(p)
@@ -87,6 +159,11 @@ export default function App(){
   }
  },[])
  useEffect(()=>{
+ const preloadError=(event:Event)=>{
+  event.preventDefault()
+  reloadForChunkFailure()
+ }
+ window.addEventListener('vite:preloadError',preloadError)
  const focus=()=>audio.focus(!document.hidden)
  const unlock=()=>audio.unlock(current.current.settings)
  const button=(e:MouseEvent)=>{if((e.target as HTMLElement)?.closest('button'))audio.play('click')}
@@ -99,6 +176,7 @@ export default function App(){
  if(calendar().day!==current.current.day)update(()=>{})
  },15000)
  return ()=>{
+ window.removeEventListener('vite:preloadError',preloadError)
  document.removeEventListener('visibilitychange',focus)
  document.removeEventListener('pointerdown',unlock,true)
  document.removeEventListener('keydown',unlock,true)
@@ -126,5 +204,9 @@ export default function App(){
  </Suspense>:<><Hub {...actions}/>{options(null)}</>}
  {message&&<div role="status" className="toast" key={message}>{message}</div>}
  </main>
+}
+
+export default function App(){
+ return <ErrorBoundary><AppContent/></ErrorBoundary>
 }
 

@@ -5,7 +5,7 @@ import {evolutionAttack,evolutions,evolutionText,pathsForUnit,ultimateReady} fro
 import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
 import {playFestival} from './festivalScenario'
-import {chooseOpeningPath,pickBoon,squadFor} from './battleActions'
+import {openingOffer,pickBoon,squadFor} from './battleActions'
 
 const attack=guards[9].atk
 
@@ -75,8 +75,7 @@ test('a five-wave path from zero kills updates 逆流 only on confirming 飓风 
  const p=squadFor(9),b=new Battle(campaign[0],p)
  expect(b.deploy(9,2,2)).toBe('')
  b.start()
- chooseOpeningPath(b)
- const choice=b.build.choices.find(c=>c.id==='gust')!
+ const choice=openingOffer(b,'chill','tax','gust')
  expect([p.kills,b.wave,choice.card.name]).toEqual([0,4,'飓风'])
  expect(choice.card.description).toContain('45%')
  expect(b.skillText(9)).toContain('击退 0.88 格，首领 0.15 格')

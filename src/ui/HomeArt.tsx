@@ -5,9 +5,9 @@ import {cachedIcon,item,type StandardIcon} from '../art/items/draw'
 import {cachedSprite,guardActor} from '../art/sprites/atlas'
 import {guards} from '../game/content'
 import type {Profile} from '../game/profile'
-import {Picture} from './CanvasPicture'
+import {Picture} from './Picture'
 
-const FestivalPortrait=lazy(()=>import('./Picture').then(m=>({default:m.Portrait})))
+const FestivalPortrait=lazy(()=>import('./PictureParts').then(m=>({default:m.Portrait})))
 
 export function Icon({name,size=34}:{name:StandardIcon;size?:number}){
  return <Picture source={cachedIcon(name,item)} size={size} className="icon"/>

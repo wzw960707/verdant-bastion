@@ -4,7 +4,7 @@ import {bossId,guards,mobId} from '../src/game/content'
 import {evolutionAttack,evolutionText,evolutions,pathsForUnit,ultimateReady} from '../src/game/evolution'
 import {campaign,makeLevel} from '../src/game/levels'
 import {decode,fresh,settle} from '../src/game/profile'
-import {fullSquad,chooseOpeningPath,pickBoon,squadFor} from './battleActions'
+import {fullSquad,openingOffer,pickBoon,squadFor} from './battleActions'
 import {playFestival} from './festivalScenario'
 
 const attack=guards[10].atk
@@ -60,17 +60,26 @@ for(const halo of [0,1])test('base pulse checks both edges and diagonals, not a 
  }
 })
 
-test('a real 环鸣 offer updates attack reach only, never the support area, and resets on restart',()=>{
- const p=squadFor(10),b=new Battle(campaign[0],p)
+function haloOpening(){
+ // Replace the frost dragon so the owl stays in the opening formation.
+ // This lineup can draw halo on wave five with zero lifetime kills.
+ const p=squadFor(10,4),b=new Battle(campaign[0],p)
  expect(b.deploy(10,6,2)).toBe('')
- const u=b.at(6,2)!
+ function offerHalo(){
+  b.start()
+  return openingOffer(b,'interest','heavy','halo')
+ }
+ return {p,b,u:b.at(6,2)!,offerHalo}
+}
+
+test('a real 环鸣 offer updates attack reach only, never the support area, and resets on restart',()=>{
+ const {p,b,u,offerHalo}=haloOpening()
  const initial=b.skillText(10)
  expect(initial).toContain('邻格攻速 +30%')
  expect(initial).toContain('前后 1.1 格，跨线 1 格')
  expect(initial).toBe(b.elementHint(10)+' · '+guards[10].desc)
- b.start();chooseOpeningPath(b)
+ const offer=offerHalo()
  expect([p.kills,b.wave,b.build.total,b.drafting]).toEqual([0,4,2,true])
- const offer=b.build.choices.find(c=>c.id==='halo')!
  expect(offer.card.name).toBe('环鸣')
  expect(offer.card.description).toContain('支援范围不变')
  expect(b.chooseBoon(offer)).toBe(true)
@@ -86,8 +95,10 @@ test('a real 环鸣 offer updates attack reach only, never the support area, and
  target.hp=target.max=1000
  u.timer=0;b.advance(STEP)
  expect(target.mark).toBe(4)
- expect(near.timer).toBeCloseTo(1-STEP*.88*1.3)
- expect(far.timer).toBeCloseTo(1-STEP*.88)
+ // Heavy slows both archers by 12%. Only the adjacent one gets the aura.
+ const tick=STEP*.88
+ expect(near.timer).toBeCloseTo(1-tick*1.3,6)
+ expect(far.timer).toBeCloseTo(1-tick,6)
  expect(new Battle(campaign[0],p).skillText(10)).toBe(initial)
 })
 
@@ -237,12 +248,9 @@ for(const {id,cost,period,power} of routes){
  })
 
  test(id+' completes the opening after a real fifth-wave halo purchase without persisting its form',()=>{
-  const p=squadFor(10),b=new Battle(campaign[0],p)
-  expect(b.deploy(10,6,2)).toBe('')
-  const u=b.at(6,2)!
+  const {p,b,u,offerHalo}=haloOpening()
   expect(b.evolve(u,id)).toContain('还需 '+(cost-75))
-  b.start();chooseOpeningPath(b)
-  expect(b.chooseBoon(b.build.choices.find(c=>c.id==='halo')!)).toBe(true)
+  expect(b.chooseBoon(offerHalo())).toBe(true)
   const before=u.casts
   expect(before).toBeGreaterThan(0)
   expect(b.evolve(u,id)).toBe('')
